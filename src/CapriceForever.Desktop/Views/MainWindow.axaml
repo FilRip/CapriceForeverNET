@@ -92,6 +92,13 @@
       </MenuItem>
       <MenuItem Header="_Outils">
         <MenuItem Header="_Débogueur Z80..." InputGesture="F12" Click="OnDebugger" />
+        <Separator />
+        <MenuItem Header="_CRTC 6845..." Tag="Crtc" Click="OnHardware" />
+        <MenuItem Header="_Gate Array..." Tag="GateArray" Click="OnHardware" />
+        <MenuItem Header="_PPI 8255..." Tag="Ppi" Click="OnHardware" />
+        <MenuItem Header="P_SG AY-3-8912..." Tag="Psg" Click="OnHardware" />
+        <MenuItem Header="Contrôleur de _disquette µPD765..." Tag="Fdc" Click="OnHardware" />
+        <MenuItem Header="_ASIC (CPC+)..." Tag="Asic" Click="OnHardware" />
       </MenuItem>
       <MenuItem Header="A_ide">
         <MenuItem Header="_Clavier..." Click="OnKeyboardHelp" />

@@ -6,3 +6,4 @@ cd "$(dirname "$0")"
 python3 prepare_sources.py "${1:-../../v26.10}" ../build/csrc
 python3 c2cs.py c2cs.json
 python3 macros.py c2cs.json
+python3 patches.py

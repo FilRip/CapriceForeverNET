@@ -6,3 +6,4 @@ if "%~1"=="" (set SRC=..\..\v26.10) else (set SRC=%~1)
 python prepare_sources.py "%SRC%" ..\build\csrc || exit /b 1
 python c2cs.py c2cs.json || exit /b 1
 python macros.py c2cs.json || exit /b 1
+python patches.py || exit /b 1

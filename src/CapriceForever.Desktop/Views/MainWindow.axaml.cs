@@ -71,6 +71,9 @@ public partial class MainWindow : Window
                 }
                 return;
             }
+            // the tool windows go with the main window (their timers stop before the emulation)
+            _debugger?.Close();
+            foreach (var w in _hardware.Values.ToList()) w.Close();
             _settings.Save();
             _runner.Dispose();
         };
@@ -358,6 +361,34 @@ public partial class MainWindow : Window
         }
         else _debugger.Activate();
         return _debugger;
+    }
+
+    // chip windows (Outils menu): one per chip, size and position kept for the session
+    readonly Dictionary<HardwareComponent, HardwareWindow> _hardware = new();
+    readonly Dictionary<HardwareComponent, (PixelPoint Position, double Width, double Height)> _hardwareBounds = new();
+
+    void OnHardware(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string tag } && Enum.TryParse(tag, out HardwareComponent c)) OpenHardware(c);
+    }
+
+    /// <summary>Opens the window of a chip (or brings it to the front).</summary>
+    public HardwareWindow OpenHardware(HardwareComponent component)
+    {
+        if (_hardware.TryGetValue(component, out var existing)) { existing.Activate(); return existing; }
+        var w = new HardwareWindow(this, _runner, component);
+        if (_hardwareBounds.TryGetValue(component, out var b))
+        {
+            w.WindowStartupLocation = WindowStartupLocation.Manual;
+            w.Position = b.Position;
+            w.Width = b.Width;
+            w.Height = b.Height;
+        }
+        w.Closing += (_, _) => { if (w.WindowState == WindowState.Normal) _hardwareBounds[component] = (w.Position, w.Width, w.Height); };
+        w.Closed += (_, _) => _hardware.Remove(component);
+        _hardware[component] = w;
+        w.Show();
+        return w;
     }
 
     /// <summary>Pause or restart the emulation (debugger).</summary>

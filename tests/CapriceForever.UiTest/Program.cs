@@ -121,6 +121,132 @@ if (Environment.GetEnvironmentVariable("DEBUGGER") is string dbgShot)
     K(Key.F9); K(Key.F5); Pump(500);
 }
 
+if (Environment.GetEnvironmentVariable("CRTCADJ") is string adjShot)
+{
+    var w = window.OpenHardware(CapriceForever.Core.Host.HardwareComponent.Crtc);
+    Pump(800);
+    void A(int r, int d) { var t = w.AdjustAsync(r, d); while (!t.IsCompleted) Pump(20); }
+    for (int i = 0; i < 8; i++) A(1, -1);       // 32 characters wide
+    A(2, -2);                                     // picture moved
+    A(12, -1); A(12, +1);
+    for (int i = 0; i < 300; i++) A(4, +1);       // wraps on 7 bits
+    var regs = window.Runner.InvokeAsync(m => Enumerable.Range(0, 16).Select(i => m.NativeCPCRegister(i)).ToArray());
+    Pump(1500);
+    while (!regs.IsCompleted) Pump(20);
+    Console.WriteLine("CRTC : " + string.Join(" ", regs.Result.Select(v => v.ToString("X2"))));
+    w.CaptureRenderedFrame()?.Save(adjShot);
+    window.CaptureRenderedFrame()?.Save(adjShot.Replace(".png", "_ecran.png"));
+}
+
+if (Environment.GetEnvironmentVariable("ASICTEST") is string asicShot)
+{
+    // CPC+ set up by hand: sprite 0 (stripes) and sprite 5 (square), sprite colours, DMA channel 0 playing on voice A
+    window.Runner.Post(m =>
+    {
+        for (int i = 0; i < 256; i++) m.WriteAsic((ushort)(0x4000 + i), (byte)((i % 15) + 1));
+        for (int i = 0; i < 256; i++) m.WriteAsic((ushort)(0x4500 + i), (byte)((i / 16 is 0 or 15 || i % 16 is 0 or 15) ? 3 : 0));
+        m.WriteAsic(0x6000, 100); m.WriteAsic(0x6002, 60); m.WriteAsic(0x6004, 0x0A);       // sprite 0: x2 / x2
+        m.WriteAsic(0x6028, 200); m.WriteAsic(0x602A, 90); m.WriteAsic(0x602C, 0x0F);       // sprite 5: x4 / x4
+        for (int c = 1; c < 16; c++) { m.WriteAsic((ushort)(0x6420 + c * 2), (byte)((c << 4) | (15 - c))); m.WriteAsic((ushort)(0x6421 + c * 2), (byte)(c / 2)); }
+        byte[] list = { 0xC8, 0x00, 0x00, 0x01, 0x3E, 0x07, 0xFF, 0x2F, 0x0F, 0x08, 0x20, 0x10, 0x06, 0x08, 0x20, 0x10, 0x01, 0x40, 0x20, 0x40 };
+        for (int i = 0; i < list.Length; i++) m.PokeZ80((ushort)(0x9000 + i), list[i]);
+        m.WriteAsic(0x6C00, 0x00); m.WriteAsic(0x6C01, 0x90); m.WriteAsic(0x6C02, 0); m.WriteAsic(0x6C0F, 1);
+    });
+    Pump(1500);
+    var w = window.OpenHardware(CapriceForever.Core.Host.HardwareComponent.Asic);
+    Pump(1500);
+    Console.WriteLine("DMA : " + string.Join(" ", w.VuLevelsForTest.Select(v => v.ToString("F2"))));
+    window.CaptureRenderedFrame()?.Save(asicShot.Replace(".png", "_ecran1.png"));
+    w.SetSpriteHiddenForTest(5, true);
+    var t = w.SetAsicColourAsync(16, 15, 0, 15); while (!t.IsCompleted) Pump(20);           // border magenta
+    w.SetMutedForTest(0, true);
+    Pump(1500);
+    Console.WriteLine("DMA coupé : " + string.Join(" ", w.VuLevelsForTest.Select(v => v.ToString("F2"))));
+    var st = window.Runner.InvokeAsync(m => $"bord {m.GetAsicColour(16)}, sprite 5 caché {m.IsSpriteHidden(5)}, mag programme &{m.GetHardwareInfo(CapriceForever.Core.Host.HardwareComponent.Asic)[2].Rows[5].Value}");
+    while (!st.IsCompleted) Pump(5);
+    Console.WriteLine(st.Result);
+    window.CaptureRenderedFrame()?.Save(asicShot.Replace(".png", "_ecran2.png"));
+    string Hidden() { var h = window.Runner.InvokeAsync(m => string.Concat(Enumerable.Range(0, 16).Select(i => m.IsSpriteHidden(i) ? "C" : "v"))); while (!h.IsCompleted) Pump(5); return h.Result; }
+    w.ToggleSpriteForTest(0); Pump(200); Console.WriteLine("clic sprite 0 : " + Hidden());
+    w.ToggleSpriteForTest(0); Pump(200); Console.WriteLine("clic sprite 0 : " + Hidden());
+    w.SetAllSpritesHiddenForTest(true); Pump(200); Console.WriteLine("Cacher tous : " + Hidden());
+    w.CaptureRenderedFrame()?.Save(asicShot.Replace(".png", "_tous.png"));
+    w.SetAllSpritesHiddenForTest(false); Pump(200); Console.WriteLine("Afficher tous : " + Hidden());
+    w.ShowRgbPickerForTest(17);
+    Pump(600);
+    w.CaptureRenderedFrame()?.Save(asicShot);
+    w.Close(); Pump(500);
+    st = window.Runner.InvokeAsync(m => $"après fermeture : sprite 5 caché {m.IsSpriteHidden(5)}, DMA 0 coupé {m.IsDmaMuted(0)}");
+    while (!st.IsCompleted) Pump(5);
+    Console.WriteLine(st.Result);
+}
+
+if (Environment.GetEnvironmentVariable("PSGVU") is string vuShot)
+{
+    // channel A: loud tone, channel B: quiet tone, channel C: silent
+    Pump(2000);
+    window.Runner.Post(m => m.AutoType("sound 1,200,5000,15:sound 2,300,5000,5\r"));
+    Pump(9000);
+    window.CaptureRenderedFrame()?.Save(vuShot.Replace(".png", "_ecran.png"));
+    var w = window.OpenHardware(CapriceForever.Core.Host.HardwareComponent.Psg);
+    Pump(1500);
+    Console.WriteLine("Vu-mètres : " + string.Join(" ", w.VuLevelsForTest.Select(v => v.ToString("F2"))));
+    w.SetMutedForTest(0, true);
+    Pump(1000);
+    Console.WriteLine("A coupée : " + string.Join(" ", w.VuLevelsForTest.Select(v => v.ToString("F2"))));
+    var lv = window.Runner.InvokeAsync(m => m.IsPsgChannelMuted(0)); while (!lv.IsCompleted) Pump(5);
+    Console.WriteLine("Machine : A coupée = " + lv.Result);
+    w.CaptureRenderedFrame()?.Save(vuShot);
+    w.Close(); Pump(300);
+    lv = window.Runner.InvokeAsync(m => m.IsPsgChannelMuted(0)); while (!lv.IsCompleted) Pump(5);
+    Console.WriteLine("Après fermeture : A coupée = " + lv.Result);
+}
+
+if (Environment.GetEnvironmentVariable("INKS") is string inkShot)
+{
+    var w = window.OpenHardware(CapriceForever.Core.Host.HardwareComponent.GateArray);
+    Pump(1000);
+    string V() { var r = window.Runner.InvokeAsync(m => m.GetHardwareInfo(CapriceForever.Core.Host.HardwareComponent.GateArray)[3].Rows[0].Value); while (!r.IsCompleted) Pump(5); return r.Result; }
+    {
+        var r = window.Runner.InvokeAsync(m =>
+        {
+            var inks = m.GetHardwareInfo(CapriceForever.Core.Host.HardwareComponent.GateArray)[3].Rows.Select(x => Convert.ToByte(x.Value[1..], 16)).ToArray();
+            var found = new System.Collections.Generic.List<string>();
+            for (int a = 0x8000; a < 0xFFF0; a++)
+            {
+                bool ok = true, ok40 = true;
+                for (int i = 0; i < 14; i++) { byte v = m.PeekZ80((ushort)(a + i)); ok &= v == inks[i]; ok40 &= v == (inks[i] | 0x40); }
+                if (ok || ok40) found.Add($"&{a:X4}{(ok40 ? "+40" : "")}");
+            }
+            return string.Join(" ", inks.Select(x => x.ToString("X2"))) + " -> " + string.Join(", ", found);
+        });
+        while (!r.IsCompleted) Pump(5);
+        Console.WriteLine("Tables : " + r.Result);
+    }
+    var t = w.SetInkAsync(0, 28); while (!t.IsCompleted) Pump(20);      // paper: red (INK 3)
+    { var r = window.Runner.InvokeAsync(m => { m.SetInk(0, 28); return m.GetHardwareInfo(CapriceForever.Core.Host.HardwareComponent.GateArray)[3].Rows[0].Value; }); while (!r.IsCompleted) Pump(5); Console.WriteLine("même appel : " + r.Result); }
+    Console.WriteLine("juste après : " + V()); Pump(50); Console.WriteLine("50 ms : " + V()); Pump(500); Console.WriteLine("550 ms : " + V());
+    t = w.SetInkAsync(0, 28); while (!t.IsCompleted) Pump(20);
+    t = w.SetInkAsync(16, 18); while (!t.IsCompleted) Pump(20);         // border: bright green (INK 18)
+    Pump(500);
+    w.ShowInkPickerForTest(1);
+    Pump(500);
+    w.CaptureRenderedFrame()?.Save(inkShot);
+    window.CaptureRenderedFrame()?.Save(inkShot.Replace(".png", "_ecran.png"));
+}
+
+if (Environment.GetEnvironmentVariable("HW") is string hwShot)
+{
+    foreach (var c in Enum.GetValues<CapriceForever.Core.Host.HardwareComponent>())
+    {
+        var w = window.OpenHardware(c);
+        Pump(1200);
+        w.CaptureRenderedFrame()?.Save($"{hwShot}_{c}.png");
+        w.Close();
+        Pump(100);
+    }
+}
+
 if (Environment.GetEnvironmentVariable("DASMNAV") is string navShot)
 {
     var dbg = window.OpenDebugger();

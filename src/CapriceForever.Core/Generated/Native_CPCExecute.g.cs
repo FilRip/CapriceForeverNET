@@ -76702,7 +76702,7 @@ public static unsafe partial class Native
           {
             {
               ushort instruction = (&NativeCPC->ASIC->dma_ch_0)[0].instruction;
-              audio_set_AY_Register(NativeCPC->PSG, ((uint)(((((int)instruction) >> (int)8)) & 15)), ((byte)((((int)instruction) & 255))));
+              AsicDmaWriteAY(NativeCPC, 0, ((uint)(((((int)instruction) >> (int)8)) & 15)), ((byte)((((int)instruction) & 255))));
               ASIC->DMA_cycle = ((byte)7);
               (&NativeCPC->ASIC->dma_ch_0)[0].instruction = ((ushort)0);
             }
@@ -76712,7 +76712,7 @@ public static unsafe partial class Native
           {
             {
               ushort instruction_2 = (&NativeCPC->ASIC->dma_ch_0)[1].instruction;
-              audio_set_AY_Register(NativeCPC->PSG, ((uint)(((((int)instruction_2) >> (int)8)) & 15)), ((byte)((((int)instruction_2) & 255))));
+              AsicDmaWriteAY(NativeCPC, 1, ((uint)(((((int)instruction_2) >> (int)8)) & 15)), ((byte)((((int)instruction_2) & 255))));
               ASIC->DMA_cycle = ((byte)9);
               (&NativeCPC->ASIC->dma_ch_0)[1].instruction = ((ushort)0);
             }
@@ -76722,7 +76722,7 @@ public static unsafe partial class Native
           {
             {
               ushort instruction_3 = (&NativeCPC->ASIC->dma_ch_0)[2].instruction;
-              audio_set_AY_Register(NativeCPC->PSG, ((uint)(((((int)instruction_3) >> (int)8)) & 15)), ((byte)((((int)instruction_3) & 255))));
+              AsicDmaWriteAY(NativeCPC, 2, ((uint)(((((int)instruction_3) >> (int)8)) & 15)), ((byte)((((int)instruction_3) & 255))));
               ASIC->DMA_cycle = ((byte)0);
               (&NativeCPC->ASIC->dma_ch_0)[2].instruction = ((ushort)0);
             }

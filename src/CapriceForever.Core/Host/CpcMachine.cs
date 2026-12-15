@@ -451,6 +451,8 @@ public sealed unsafe partial class CpcMachine : IDisposable
         do
         {
             code = Native.Engine_CPCExecute(NativeCPC);
+            SamplePsgLevels();
+            EnforceHiddenSprites();
             if ((code & Native.EC_SOUND_BUFFER) != 0)
                 FlushAudio();
             if ((code & Native.EC_ERROR_MASK) != 0) break;

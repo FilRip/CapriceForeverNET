@@ -96,7 +96,7 @@ Clavier : les touches du PC correspondent aux touches du CPC **par position** ; 
 comporte donc en AZERTY et l'anglais en QWERTY, comme les vraies machines. Entrée = RETURN,
 Entrée du pavé = ENTER, Retour arrière = DEL, Suppr = CLR, Alt gauche = COPY, pavé numérique = f0 à f9.
 Raccourcis : F2 ouvrir et lancer, F3 sauvegarde rapide, Maj+F3 chargement rapide, F4 réglages de la machine, F10 STOP du Multiface 2, F5 réinitialiser, F6/F7 lecture/stop cassette, Pause, F11 plein écran,
-F12 débogueur Z80, Ctrl+F12 couper le son.
+F12 débogueur Z80, Ctrl+F12 couper le son. Fermer la fenêtre principale quitte l'application (avec les fenêtres d'outils).
 
 Manettes : les manettes USB/Bluetooth (Xbox, PlayStation…) sont reconnues via SDL2, branchées à chaud ;
 la 1re est le joystick 1 du CPC, la 2e le joystick 2. Croix/stick gauche = directions, A/X/gâchette droite =
@@ -135,6 +135,22 @@ ou double-clic pendant l'exécution), continuer/pause (F5), attendre le prochain
 début de la synchro verticale du CRTC, l'écran montre l'image dessinée jusque-là). Les points d'arrêt sont
 conservés lors d'un changement de machine. Dans le désassemblage, les flèches haut/bas font défiler au-delà de la
 page, Page précédente/suivante affichent la page d'avant/d'après.
+
+Composants (*Outils*) : une fenêtre par circuit, rafraîchie 5 fois par seconde, les valeurs qui viennent de
+changer en orange (pratique en pas à pas) :
+- CRTC 6845 : registres R0-R17 (boutons − et + pour changer R0-R15 d'un cran à la volée), type, adresse de l'écran, fréquence de l'image, compteurs (HCC, VCC, VLC), synchros ;
+- Gate Array : mode, ROM basse/haute, configuration RAM, mémoire vue par le Z80, compteur d'interruptions, encres (clic sur une couleur : choix parmi les 27 couleurs du CPC, appliqué à la volée ; sous BASIC les tables de couleurs du firmware suivent, comme avec INK) ;
+- PPI 8255 : ports A, B, C et contrôle, détail des bits (VBL, marque, 50/60 Hz, moteur, PSG...) ;
+- PSG AY-3-8912 : registres, fréquence, mixeur et volume de chaque voie, bruit, enveloppe ; bouton devant chaque voie
+  pour la couper ou l'activer (dans le son de l'émulateur, toutes réactivées à la fermeture de la fenêtre) et
+  vu-mètre du niveau de chaque voie (dégradé blanc, jaune, rouge) ;
+- contrôleur de disquette µPD765 : phase, moteur, MSR, commande et résultat, ST0-ST3, lecteurs ;
+- ASIC (CPC+) : verrou, interruption programmable, écran coupé, défilement fin, DMA, sprites, palette 12 bits ;
+  clic sur une couleur de la palette (stylos, bord, couleurs des sprites) : barres rouge/vert/bleu de 0 à 15, OK ou Annuler ;
+  images des 16 sprites (4 x 4) à droite de leur liste, bouton devant chaque sprite (ou clic sur son image) pour le
+  cacher sur l'écran du jeu, boutons « Afficher tous » et « Cacher tous » ;
+  bouton et vu-mètre pour chaque canal DMA (canal coupé : ses écritures de volume dans le PSG sont mises à 0).
+  Les sprites cachés et les canaux coupés reviennent à la fermeture de la fenêtre.
 
 Assembleur en ligne : machine en pause, double-clic sur une ligne du désassemblage, la saisie s'ouvre à droite
 de la ligne (qui reste visible). Entrée écrit l'instruction à l'adresse de la ligne (quelle que soit sa taille)

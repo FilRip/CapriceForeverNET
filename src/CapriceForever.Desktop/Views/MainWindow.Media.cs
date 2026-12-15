@@ -22,11 +22,14 @@ public partial class MainWindow
     string _tapePath;
 
     static readonly FilePickerFileType DiskFiles = new("Images disque (*.dsk)") { Patterns = new[] { "*.dsk", "*.DSK" } };
+    static readonly FilePickerFileType DiskOpenFiles = new("Images disque (*.dsk, *.ipf, *.raw)")
+    { Patterns = new[] { "*.dsk", "*.ipf", "*.raw", "*.DSK", "*.IPF", "*.RAW" } };
     static readonly FilePickerFileType TapeFiles = new("Cassettes (*.cdt, *.tzx, *.csw, *.wav)") { Patterns = new[] { "*.cdt", "*.tzx", "*.csw", "*.wav", "*.CDT", "*.TZX", "*.CSW", "*.WAV" } };
     static readonly FilePickerFileType SnapshotFiles = new("Snapshots (*.sna)") { Patterns = new[] { "*.sna", "*.SNA" } };
     static readonly FilePickerFileType CartridgeFiles = new("Cartouches CPC+ / GX4000 (*.cpr)") { Patterns = new[] { "*.cpr", "*.CPR" } };
     static readonly FilePickerFileType AllCpcFiles = new("Fichiers CPC (*.dsk, *.sna, *.cdt, *.tzx, *.csw, *.wav, *.cpr, *.zip)")
-    { Patterns = new[] { "*.dsk", "*.sna", "*.cdt", "*.tzx", "*.csw", "*.wav", "*.cpr", "*.zip", "*.DSK", "*.SNA", "*.CDT", "*.TZX", "*.CSW", "*.WAV", "*.CPR", "*.ZIP" } };
+    { Patterns = new[] { "*.dsk", "*.ipf", "*.raw", "*.sna", "*.cdt", "*.tzx", "*.csw", "*.wav", "*.cpr", "*.zip",
+                         "*.DSK", "*.IPF", "*.RAW", "*.SNA", "*.CDT", "*.TZX", "*.CSW", "*.WAV", "*.CPR", "*.ZIP" } };
 
     /// <summary>Same filter plus the .zip archives (open dialogs).</summary>
     static FilePickerFileType WithZip(FilePickerFileType t) =>
@@ -36,7 +39,7 @@ public partial class MainWindow
 
     static MediaKind KindOf(string path) => Path.GetExtension(MediaArchive.DisplayName(path) ?? "").ToLowerInvariant() switch
     {
-        ".dsk" => MediaKind.Disk,
+        ".dsk" or ".ipf" or ".raw" => MediaKind.Disk,
         ".cdt" or ".tzx" or ".csw" or ".wav" => MediaKind.Tape,
         ".sna" => MediaKind.Snapshot,
         ".cpr" => MediaKind.Cartridge,
@@ -47,11 +50,11 @@ public partial class MainWindow
     {
         AddHandler(DragDrop.DragOverEvent, (_, e) =>
         {
-            e.DragEffects = e.Data.Contains(DataFormats.Files) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
         });
         AddHandler(DragDrop.DropEvent, async (_, e) =>
         {
-            var file = e.Data.GetFiles()?.FirstOrDefault()?.TryGetLocalPath();
+            var file = e.DataTransfer.TryGetFiles()?.FirstOrDefault()?.TryGetLocalPath();
             if (file != null) await OpenAndRun(file);
         });
     }
@@ -191,6 +194,12 @@ public partial class MainWindow
             readOnly = MediaArchive.IsReadOnly(path);
         }
         catch (Exception ex) { ShowMessage("Lecture impossible", ex.Message); return; }
+        // IPF for another computer (TEmulator asks before loading it)
+        if (Core.Disk.FluxDiskImage.IsIpf(data) && !Core.Disk.FluxDiskImage.IpfIsAmstrad(data))
+        {
+            int answer = await Ask("Image IPF", $"{MediaArchive.DisplayName(path)} n'est pas une image IPF pour Amstrad CPC.\nLa charger quand même ?", "Charger", "Annuler");
+            if (answer != 0) return;
+        }
         string name = MediaArchive.DisplayName(path);
         string error = await _runner.InvokeAsync(m =>
         {
@@ -246,7 +255,7 @@ public partial class MainWindow
             $"La disquette du lecteur {drive} ({MediaArchive.DisplayName(path)}) a été modifiée.\nEnregistrer les modifications ?",
             "Enregistrer", "Ne pas enregistrer", "Annuler");
         if (answer == 2 || answer < 0) return false;
-        if (answer == 0) return await SaveDiskMenu(drive, MediaArchive.IsInArchive(path));
+        if (answer == 0) return await SaveDiskMenu(drive, MediaArchive.IsInArchive(path) || CpcMachine.IsConvertedDiskImage(MediaArchive.DisplayName(path)));
         return true;
     }
 
@@ -258,9 +267,9 @@ public partial class MainWindow
         UpdateStatus();
     }
 
-    async void OnInsertDiskA(object s, RoutedEventArgs e) { var p = await PickFile("Lecteur A", WithZip(DiskFiles)); if (p != null) await InsertDisk(DiskDrive.A, p, false); }
-    async void OnInsertDiskAndRun(object s, RoutedEventArgs e) { var p = await PickFile("Lecteur A", WithZip(DiskFiles)); if (p != null) await InsertDisk(DiskDrive.A, p, true); }
-    async void OnInsertDiskB(object s, RoutedEventArgs e) { var p = await PickFile("Lecteur B", WithZip(DiskFiles)); if (p != null) await InsertDisk(DiskDrive.B, p, false); }
+    async void OnInsertDiskA(object s, RoutedEventArgs e) { var p = await PickFile("Lecteur A", WithZip(DiskOpenFiles)); if (p != null) await InsertDisk(DiskDrive.A, p, false); }
+    async void OnInsertDiskAndRun(object s, RoutedEventArgs e) { var p = await PickFile("Lecteur A", WithZip(DiskOpenFiles)); if (p != null) await InsertDisk(DiskDrive.A, p, true); }
+    async void OnInsertDiskB(object s, RoutedEventArgs e) { var p = await PickFile("Lecteur B", WithZip(DiskOpenFiles)); if (p != null) await InsertDisk(DiskDrive.B, p, false); }
     async void OnSaveDiskA(object s, RoutedEventArgs e) => await SaveDiskMenu(DiskDrive.A, false);
     async void OnSaveDiskB(object s, RoutedEventArgs e) => await SaveDiskMenu(DiskDrive.B, false);
     async void OnSaveDiskAAs(object s, RoutedEventArgs e) => await SaveDiskMenu(DiskDrive.A, true);
@@ -274,9 +283,11 @@ public partial class MainWindow
     {
         string path = _diskPaths[(int)drive];
         if (path == null && !saveAs) { ShowMessage("Disquette", "Aucune disquette dans ce lecteur."); return false; }
-        if (saveAs || path == null || MediaArchive.IsInArchive(path))
+        // an archive, an IPF or a RAW image is never overwritten: the disk is saved as a new .dsk
+        if (saveAs || path == null || MediaArchive.IsInArchive(path) || CpcMachine.IsConvertedDiskImage(MediaArchive.DisplayName(path)))
         {
-            path = await PickSaveFile($"Enregistrer la disquette du lecteur {drive}", MediaArchive.DisplayName(path) ?? "disque.dsk", DiskFiles,
+            string suggested = path == null ? "disque.dsk" : Path.ChangeExtension(MediaArchive.DisplayName(path), ".dsk");
+            path = await PickSaveFile($"Enregistrer la disquette du lecteur {drive}", suggested, DiskFiles,
                 path != null ? MediaArchive.Folder(path) : null);
             if (path == null) return false;
         }

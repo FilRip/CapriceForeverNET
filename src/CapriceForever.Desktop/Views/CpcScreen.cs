@@ -1,4 +1,5 @@
-// Displays the CPC screen (768 x 272 visible pixels, each line drawn twice in height).
+// Displays the CPC screen (768 x 272 visible pixels, each line drawn twice in height),
+// with the display options: smoothing, integer zoom and scanlines.
 using System;
 using Avalonia;
 using Avalonia.Controls;
@@ -18,15 +19,23 @@ public sealed unsafe class CpcScreen : Control
 
     public static readonly StyledProperty<bool> SmoothProperty =
         AvaloniaProperty.Register<CpcScreen, bool>(nameof(Smooth), true);
+    public static readonly StyledProperty<bool> IntegerScaleProperty =
+        AvaloniaProperty.Register<CpcScreen, bool>(nameof(IntegerScale));
+    public static readonly StyledProperty<double> ScanlinesProperty =
+        AvaloniaProperty.Register<CpcScreen, double>(nameof(Scanlines));
 
     /// <summary>Bilinear filtering when the image is enlarged.</summary>
     public bool Smooth { get => GetValue(SmoothProperty); set => SetValue(SmoothProperty, value); }
+    /// <summary>Integer zoom: every CPC pixel has exactly the same size on the screen.</summary>
+    public bool IntegerScale { get => GetValue(IntegerScaleProperty); set => SetValue(IntegerScaleProperty, value); }
+    /// <summary>Darkening of the gap between two CPC lines (0 = no scanlines, 1 = black).</summary>
+    public double Scanlines { get => GetValue(ScanlinesProperty); set => SetValue(ScanlinesProperty, value); }
 
     /// <summary>Display aspect ratio: 768 pixels wide for 2 x 272 lines.</summary>
     public const double AspectRatio = CpcMachineAspect;
     const double CpcMachineAspect = 768.0 / 544.0;
 
-    static CpcScreen() => AffectsRender<CpcScreen>(SmoothProperty);
+    static CpcScreen() => AffectsRender<CpcScreen>(SmoothProperty, IntegerScaleProperty, ScanlinesProperty);
 
     public CpcScreen()
     {
@@ -50,6 +59,8 @@ public sealed unsafe class CpcScreen : Control
 
     protected override Size MeasureOverride(Size availableSize) => new(768, 544);
 
+    double Scaling => TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
+
     public Rect ImageRect
     {
         get
@@ -57,19 +68,50 @@ public sealed unsafe class CpcScreen : Control
             var b = Bounds;
             double w = b.Width, h = w / CpcMachineAspect;
             if (h > b.Height) { h = b.Height; w = h * CpcMachineAspect; }
-            return new Rect((b.Width - w) / 2, (b.Height - h) / 2, w, h);
+            if (IntegerScale)
+            {
+                // whole number of physical pixels per CPC pixel (half a zoom step when the window is small)
+                double s = Scaling;
+                double k = Math.Floor(Math.Min(b.Width * s / 768.0, b.Height * s / 544.0));
+                if (k >= 1)
+                {
+                    w = 768.0 * k / s;
+                    h = 544.0 * k / s;
+                }
+            }
+            double x = Math.Round((b.Width - w) / 2 * Scaling) / Scaling;
+            double y = Math.Round((b.Height - h) / 2 * Scaling) / Scaling;
+            return new Rect(x, y, w, h);
         }
     }
 
     public override void Render(DrawingContext context)
     {
         context.FillRectangle(Brushes.Black, new Rect(Bounds.Size));
+        var rect = ImageRect;
         using (context.PushRenderOptions(new RenderOptions
         {
             BitmapInterpolationMode = Smooth ? BitmapInterpolationMode.MediumQuality : BitmapInterpolationMode.None
         }))
         {
-            context.DrawImage(_bitmap, new Rect(0, 0, CpcMachine.VisibleWidth, CpcMachine.VisibleHeight), ImageRect);
+            context.DrawImage(_bitmap, new Rect(0, 0, CpcMachine.VisibleWidth, CpcMachine.VisibleHeight), rect);
+        }
+
+        // Scanlines: the lower half of each CPC line is darkened (only when a line is at least
+        // 2 physical pixels high, otherwise they would make moiré patterns)
+        double lines = CpcMachine.VisibleHeight;
+        double lineHeight = rect.Height / lines;
+        if (Scanlines > 0 && lineHeight * Scaling >= 2)
+        {
+            var brush = new SolidColorBrush(Colors.Black, Math.Clamp(Scanlines, 0, 1));
+            double s = Scaling;
+            for (int i = 0; i < lines; i++)
+            {
+                // aligned on physical pixels
+                double top = Math.Round((rect.Y + (i + 0.5) * lineHeight) * s) / s;
+                double bottom = Math.Round((rect.Y + (i + 1) * lineHeight) * s) / s;
+                if (bottom > top) context.FillRectangle(brush, new Rect(rect.X, top, rect.Width, bottom - top));
+            }
         }
     }
 }

@@ -65399,7 +65399,7 @@ public static unsafe partial class Native
           {
             {
               CRTC->registers[4] = (val & 127u);
-              if ((CRTC->CharInstMR == ((delegate*<tCRTC*, void>)&video_CharMR2)))
+              if (((nint)(CRTC->CharInstMR) == (nint)((delegate*<tCRTC*, void>)&video_CharMR2)))
               {
                 if ((((((CRTC->line_count == CRTC->registers[4])) && ((CRTC->raster_count == CRTC->raster_max)))) || ((CRTC->registers[4] == 0u))))
                 {
@@ -66597,7 +66597,7 @@ public static unsafe partial class Native
           {
             {
               CRTC->registers[4] = (val & 127u);
-              if ((CRTC->CharInstMR == ((delegate*<tCRTC*, void>)&CRTC1_CharMR2)))
+              if (((nint)(CRTC->CharInstMR) == (nint)((delegate*<tCRTC*, void>)&CRTC1_CharMR2)))
               {
                 if ((((((CRTC->line_count == CRTC->registers[4])) && ((CRTC->raster_count == CRTC->raster_max)))) || ((CRTC->registers[4] == 0u))))
                 {
@@ -67462,7 +67462,7 @@ public static unsafe partial class Native
           {
             {
               CRTC->registers[4] = (val & 127u);
-              if ((CRTC->CharInstMR == ((delegate*<tCRTC*, void>)&CRTC3_CharMR2)))
+              if (((nint)(CRTC->CharInstMR) == (nint)((delegate*<tCRTC*, void>)&CRTC3_CharMR2)))
               {
                 if ((((((CRTC->line_count == CRTC->registers[4])) && ((CRTC->raster_count == CRTC->raster_max)))) || ((CRTC->registers[4] == 0u))))
                 {
@@ -67682,7 +67682,7 @@ public static unsafe partial class Native
               CRTC->PreRender(NativeCPC);
               StartScreen = NativeCPC->VDU->scr_pos;
               CRTC->Render(NativeCPC);
-              if ((((CRTC->PreRender == ((delegate*<tNativeCPC*, void>)&CRTC3_video_prerender_normal))) && ((CRTC->char_count) != 0)))
+              if (((((nint)(CRTC->PreRender) == (nint)((delegate*<tNativeCPC*, void>)&CRTC3_video_prerender_normal))) && ((CRTC->char_count) != 0)))
               {
                 if ((((((int)(ASIC->sprite_lines_[CRTC->sl_count])) & ((int)(ASIC->sprite_column_[(CRTC->char_count - 1u)])))) != 0))
                 {
@@ -70994,7 +70994,7 @@ public static unsafe partial class Native
   {
     unchecked
     {
-        if ((FDC->head_step_ptr != ((delegate*<tFDC*, void>)(null))))
+        if (((nint)(FDC->head_step_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
         {
           FDC->head_step_timer -= CycleCount;
           if ((FDC->head_step_timer <= 0))
@@ -71010,7 +71010,7 @@ public static unsafe partial class Native
             FDC->busy_timer = 0;
           }
         }
-        if ((FDC->on_delay_ptr != ((delegate*<tFDC*, void>)(null))))
+        if (((nint)(FDC->on_delay_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
         {
           FDC->delay_timer -= CycleCount;
           if ((FDC->delay_timer <= 0))
@@ -71043,9 +71043,9 @@ public static unsafe partial class Native
               FDC->from_index_timer = 0;
               FDC->index_timer += (int)(((((4000000u / 1000u)) * 200u)));
               (FDC->signal_index)++;
-              if ((FDC->on_sector_ptr == ((delegate*<tFDC*, void>)(null))))
+              if (((nint)(FDC->on_sector_ptr) == (nint)((delegate*<tFDC*, void>)(null))))
               {
-                if ((FDC->on_index_ptr != ((delegate*<tFDC*, void>)(null))))
+                if (((nint)(FDC->on_index_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
                 {
                   FDC->on_index_ptr(FDC);
                 }
@@ -71067,7 +71067,7 @@ public static unsafe partial class Native
             {
               FDC->from_index_timer += CycleCount;
             }
-            if ((FDC->on_sector_ptr != ((delegate*<tFDC*, void>)(null))))
+            if (((nint)(FDC->on_sector_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
             {
               FDC->sector_timer -= CycleCount;
               if ((FDC->sector_timer <= 0))
@@ -71075,7 +71075,7 @@ public static unsafe partial class Native
                 FDC->on_sector_ptr(FDC);
               }
             }
-            if ((FDC->head_on_track_ptr != ((delegate*<tFDC*, void>)(null))))
+            if (((nint)(FDC->head_on_track_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
             {
               FDC->head_on_track_timer -= CycleCount;
               if ((FDC->head_on_track_timer <= 0))
@@ -71261,7 +71261,7 @@ public static unsafe partial class Native
             FDC->data_register = val;
             FDC->data_transfer_ack = 1u;
             FDC->main_status_register &= 4294967167u;
-            if ((FDC->on_data_register_ptr != ((delegate*<tFDC*, void>)(null))))
+            if (((nint)(FDC->on_data_register_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
             {
               FDC->on_data_register_ptr(FDC);
             }
@@ -71479,7 +71479,7 @@ public static unsafe partial class Native
     {
         uint val = default;
         FDC->delayed_intstat = 0u;
-        if ((FDC->head_step_ptr == ((delegate*<tFDC*, void>)(null))))
+        if (((nint)(FDC->head_step_ptr) == (nint)((delegate*<tFDC*, void>)(null))))
         {
           val = (FDC->ST0_register & 4294967288u);
           if (((FDC->flags & 2u) != 0))
@@ -71854,7 +71854,7 @@ public static unsafe partial class Native
               FDC->on_index_ptr = ((delegate*<tFDC*, void>)&fdc_write_index);
               FDC->on_sector_chrn_ptr = ((delegate*<tFDC*, void>)&fdc_write_sector);
               FDC->on_abort_ptr = ((delegate*<tFDC*, void>)&fdc_write_abort);
-              if ((((FDC->on_sector_ptr != ((delegate*<tFDC*, void>)(null)))) && ((FDC->on_sector_ptr != ((delegate*<tFDC*, void>)&fdc_track_first_sector)))))
+              if (((((nint)(FDC->on_sector_ptr) != (nint)((delegate*<tFDC*, void>)(null)))) && (((nint)(FDC->on_sector_ptr) != (nint)((delegate*<tFDC*, void>)&fdc_track_first_sector)))))
               {
                 fdc_write_sector(FDC);
               }
@@ -72236,7 +72236,7 @@ public static unsafe partial class Native
             FDC->on_index_ptr = ((delegate*<tFDC*, void>)&fdc_scan_index);
             FDC->on_sector_chrn_ptr = ((delegate*<tFDC*, void>)&fdc_scan_sector);
             FDC->on_abort_ptr = ((delegate*<tFDC*, void>)&fdc_scan_abort);
-            if ((((FDC->on_sector_ptr != ((delegate*<tFDC*, void>)(null)))) && ((FDC->on_sector_ptr != ((delegate*<tFDC*, void>)&fdc_track_first_sector)))))
+            if (((((nint)(FDC->on_sector_ptr) != (nint)((delegate*<tFDC*, void>)(null)))) && (((nint)(FDC->on_sector_ptr) != (nint)((delegate*<tFDC*, void>)&fdc_track_first_sector)))))
             {
               fdc_scan_sector(FDC);
             }
@@ -72274,7 +72274,7 @@ public static unsafe partial class Native
         FDC->current_track_count = 162u;
         FDC->last_track_data_count = 0u;
         FDC->on_sector_data_ptr = ((delegate*<tFDC*, void>)(null));
-        if ((FDC->on_sector_chrn_ptr != ((delegate*<tFDC*, void>)(null))))
+        if (((nint)(FDC->on_sector_chrn_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
         {
           FDC->on_sector_chrn_ptr(FDC);
         }
@@ -72289,7 +72289,7 @@ public static unsafe partial class Native
     unchecked
     {
         FDC->current_track_count += 44u;
-        if ((FDC->on_sector_data_ptr != ((delegate*<tFDC*, void>)(null))))
+        if (((nint)(FDC->on_sector_data_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
         {
           FDC->on_sector_data_ptr(FDC);
           FDC->on_sector_data_ptr = ((delegate*<tFDC*, void>)(null));
@@ -72335,7 +72335,7 @@ public static unsafe partial class Native
         (FDC->active_drive->current_sector)++;
         (FDC->active_sector)++;
         FDC->on_sector_data_ptr = ((delegate*<tFDC*, void>)(null));
-        if ((FDC->on_sector_chrn_ptr != ((delegate*<tFDC*, void>)(null))))
+        if (((nint)(FDC->on_sector_chrn_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
         {
           FDC->on_sector_chrn_ptr(FDC);
         }
@@ -72480,7 +72480,7 @@ public static unsafe partial class Native
         else
         {
           FDC->head_on_track_ptr = ((delegate*<tFDC*, void>)(null));
-          if ((FDC->on_end_of_transfer_ptr != ((delegate*<tFDC*, void>)(null))))
+          if (((nint)(FDC->on_end_of_transfer_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
           {
             FDC->on_end_of_transfer_ptr(FDC);
           }
@@ -72525,7 +72525,7 @@ public static unsafe partial class Native
         else
         {
           FDC->head_on_track_ptr = ((delegate*<tFDC*, void>)(null));
-          if ((FDC->on_end_of_transfer_ptr != ((delegate*<tFDC*, void>)(null))))
+          if (((nint)(FDC->on_end_of_transfer_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
           {
             FDC->on_end_of_transfer_ptr(FDC);
           }
@@ -72591,7 +72591,7 @@ public static unsafe partial class Native
             sector = FDC->active_sector;
             if ((sector->data_gap3_length != 0))
             {
-              if ((FDC->on_sector_ptr != ((delegate*<tFDC*, void>)(null))))
+              if (((nint)(FDC->on_sector_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
               {
                 FDC->buffer_count = 12u;
                 FDC->data_register = 0u;
@@ -72617,7 +72617,7 @@ public static unsafe partial class Native
         else
         {
           FDC->head_on_track_ptr = ((delegate*<tFDC*, void>)(null));
-          if ((FDC->on_end_of_transfer_ptr != ((delegate*<tFDC*, void>)(null))))
+          if (((nint)(FDC->on_end_of_transfer_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
           {
             FDC->on_end_of_transfer_ptr(FDC);
           }
@@ -72662,7 +72662,7 @@ public static unsafe partial class Native
         else
         {
           FDC->head_on_track_ptr = ((delegate*<tFDC*, void>)(null));
-          if ((FDC->on_end_of_transfer_ptr != ((delegate*<tFDC*, void>)(null))))
+          if (((nint)(FDC->on_end_of_transfer_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
           {
             FDC->on_end_of_transfer_ptr(FDC);
           }
@@ -72697,7 +72697,7 @@ public static unsafe partial class Native
           }
           else
           {
-            if ((FDC->on_sector_ptr != ((delegate*<tFDC*, void>)(null))))
+            if (((nint)(FDC->on_sector_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
             {
               FDC->buffer_count = 12u;
               FDC->data_register = 0u;
@@ -72715,7 +72715,7 @@ public static unsafe partial class Native
         else
         {
           FDC->head_on_track_ptr = ((delegate*<tFDC*, void>)(null));
-          if ((FDC->on_end_of_transfer_ptr != ((delegate*<tFDC*, void>)(null))))
+          if (((nint)(FDC->on_end_of_transfer_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
           {
             FDC->on_end_of_transfer_ptr(FDC);
           }
@@ -72759,7 +72759,7 @@ public static unsafe partial class Native
         else
         {
           FDC->head_on_track_ptr = ((delegate*<tFDC*, void>)(null));
-          if ((FDC->on_end_of_transfer_ptr != ((delegate*<tFDC*, void>)(null))))
+          if (((nint)(FDC->on_end_of_transfer_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
           {
             FDC->on_end_of_transfer_ptr(FDC);
           }
@@ -72804,7 +72804,7 @@ public static unsafe partial class Native
         else
         {
           FDC->head_on_track_ptr = ((delegate*<tFDC*, void>)(null));
-          if ((FDC->on_end_of_transfer_ptr != ((delegate*<tFDC*, void>)(null))))
+          if (((nint)(FDC->on_end_of_transfer_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
           {
             FDC->on_end_of_transfer_ptr(FDC);
           }
@@ -72849,7 +72849,7 @@ public static unsafe partial class Native
         else
         {
           FDC->head_on_track_ptr = ((delegate*<tFDC*, void>)(null));
-          if ((FDC->on_end_of_transfer_ptr != ((delegate*<tFDC*, void>)(null))))
+          if (((nint)(FDC->on_end_of_transfer_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
           {
             FDC->on_end_of_transfer_ptr(FDC);
           }
@@ -72893,7 +72893,7 @@ public static unsafe partial class Native
         else
         {
           FDC->head_on_track_ptr = ((delegate*<tFDC*, void>)(null));
-          if ((FDC->on_end_of_transfer_ptr != ((delegate*<tFDC*, void>)(null))))
+          if (((nint)(FDC->on_end_of_transfer_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
           {
             FDC->on_end_of_transfer_ptr(FDC);
           }
@@ -72944,7 +72944,7 @@ public static unsafe partial class Native
         else
         {
           FDC->head_on_track_ptr = ((delegate*<tFDC*, void>)(null));
-          if ((FDC->on_end_of_transfer_ptr != ((delegate*<tFDC*, void>)(null))))
+          if (((nint)(FDC->on_end_of_transfer_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
           {
             FDC->on_end_of_transfer_ptr(FDC);
           }
@@ -72998,7 +72998,7 @@ public static unsafe partial class Native
         else
         {
           FDC->head_on_track_ptr = ((delegate*<tFDC*, void>)(null));
-          if ((FDC->on_end_of_transfer_ptr != ((delegate*<tFDC*, void>)(null))))
+          if (((nint)(FDC->on_end_of_transfer_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
           {
             FDC->on_end_of_transfer_ptr(FDC);
           }
@@ -73047,7 +73047,7 @@ public static unsafe partial class Native
           else
           {
             FDC->head_on_track_ptr = ((delegate*<tFDC*, void>)(null));
-            if ((FDC->on_end_of_transfer_ptr != ((delegate*<tFDC*, void>)(null))))
+            if (((nint)(FDC->on_end_of_transfer_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
             {
               FDC->on_end_of_transfer_ptr(FDC);
             }
@@ -73108,7 +73108,7 @@ public static unsafe partial class Native
         else
         {
           FDC->head_on_track_ptr = ((delegate*<tFDC*, void>)(null));
-          if ((FDC->on_end_of_transfer_ptr != ((delegate*<tFDC*, void>)(null))))
+          if (((nint)(FDC->on_end_of_transfer_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
           {
             FDC->on_end_of_transfer_ptr(FDC);
           }
@@ -73152,7 +73152,7 @@ public static unsafe partial class Native
         else
         {
           FDC->head_on_track_ptr = ((delegate*<tFDC*, void>)(null));
-          if ((FDC->on_end_of_transfer_ptr != ((delegate*<tFDC*, void>)(null))))
+          if (((nint)(FDC->on_end_of_transfer_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
           {
             FDC->on_end_of_transfer_ptr(FDC);
           }
@@ -73197,7 +73197,7 @@ public static unsafe partial class Native
         else
         {
           FDC->head_on_track_ptr = ((delegate*<tFDC*, void>)(null));
-          if ((FDC->on_end_of_transfer_ptr != ((delegate*<tFDC*, void>)(null))))
+          if (((nint)(FDC->on_end_of_transfer_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
           {
             FDC->on_end_of_transfer_ptr(FDC);
           }
@@ -73241,7 +73241,7 @@ public static unsafe partial class Native
         else
         {
           FDC->head_on_track_ptr = ((delegate*<tFDC*, void>)(null));
-          if ((FDC->on_end_of_transfer_ptr != ((delegate*<tFDC*, void>)(null))))
+          if (((nint)(FDC->on_end_of_transfer_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
           {
             FDC->on_end_of_transfer_ptr(FDC);
           }
@@ -73351,7 +73351,7 @@ public static unsafe partial class Native
     unchecked
     {
         (FDC->index_count)++;
-        if ((((FDC->index_count >= 2u)) && ((FDC->on_end_of_transfer_ptr == ((delegate*<tFDC*, void>)(null))))))
+        if ((((FDC->index_count >= 2u)) && (((nint)(FDC->on_end_of_transfer_ptr) == (nint)((delegate*<tFDC*, void>)(null))))))
         {
           FDC->ST0_register |= 64u;
           FDC->ST1_register |= 4u;
@@ -73672,7 +73672,7 @@ public static unsafe partial class Native
     unchecked
     {
         (FDC->index_count)++;
-        if ((((FDC->index_count == 2u)) && ((FDC->on_end_of_transfer_ptr == ((delegate*<tFDC*, void>)(null))))))
+        if ((((FDC->index_count == 2u)) && (((nint)(FDC->on_end_of_transfer_ptr) == (nint)((delegate*<tFDC*, void>)(null))))))
         {
           FDC->ST0_register |= 64u;
           FDC->ST1_register |= 4u;
@@ -74103,7 +74103,7 @@ public static unsafe partial class Native
           }
           else
           {
-            if ((FDC->head_on_track_ptr == ((delegate*<tFDC*, void>)&fdc_format_write_sector)))
+            if (((nint)(FDC->head_on_track_ptr) == (nint)((delegate*<tFDC*, void>)&fdc_format_write_sector)))
             {
               byte loop = default;
               FDC->multi_revolution_command = 1u;
@@ -74452,7 +74452,7 @@ public static unsafe partial class Native
     unchecked
     {
         (FDC->index_count)++;
-        if ((((FDC->index_count == 2u)) && ((FDC->on_end_of_transfer_ptr == ((delegate*<tFDC*, void>)(null))))))
+        if ((((FDC->index_count == 2u)) && (((nint)(FDC->on_end_of_transfer_ptr) == (nint)((delegate*<tFDC*, void>)(null))))))
         {
           FDC->ST0_register |= 64u;
           FDC->ST1_register |= 4u;
@@ -74584,7 +74584,7 @@ public static unsafe partial class Native
         else
         {
           FDC->head_on_track_ptr = ((delegate*<tFDC*, void>)(null));
-          if ((FDC->on_end_of_transfer_ptr != ((delegate*<tFDC*, void>)(null))))
+          if (((nint)(FDC->on_end_of_transfer_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
           {
             FDC->on_end_of_transfer_ptr(FDC);
           }
@@ -74625,7 +74625,7 @@ public static unsafe partial class Native
         else
         {
           FDC->head_on_track_ptr = ((delegate*<tFDC*, void>)(null));
-          if ((FDC->on_end_of_transfer_ptr != ((delegate*<tFDC*, void>)(null))))
+          if (((nint)(FDC->on_end_of_transfer_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
           {
             FDC->on_end_of_transfer_ptr(FDC);
           }
@@ -74666,7 +74666,7 @@ public static unsafe partial class Native
         else
         {
           FDC->head_on_track_ptr = ((delegate*<tFDC*, void>)(null));
-          if ((FDC->on_end_of_transfer_ptr != ((delegate*<tFDC*, void>)(null))))
+          if (((nint)(FDC->on_end_of_transfer_ptr) != (nint)((delegate*<tFDC*, void>)(null))))
           {
             FDC->on_end_of_transfer_ptr(FDC);
           }

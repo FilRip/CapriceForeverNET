@@ -56,8 +56,18 @@ public sealed unsafe partial class CpcMachine
     }
 
     /// <summary>TEmulator::LoadDisk (DSK and extended DSK images).</summary>
+    /// <summary>True for the images converted to DSK when inserted (IPF, RAW): never written back.</summary>
+    public static bool IsConvertedDiskImage(string name)
+    {
+        string ext = System.IO.Path.GetExtension(name ?? "").ToLowerInvariant();
+        return ext == ".ipf" || ext == ".raw";
+    }
+
     public void InsertDisk(DiskDrive d, byte[] image, string name, bool writeProtected = false)
     {
+        // IPF / RAW (TEmulator: TIPFContainer / TRAWContainer then BuildDSKStructure)
+        if (Disk.FluxDiskImage.IsIpf(image)) image = Disk.FluxDiskImage.IpfToDsk(image, checkPlatform: false);
+        else if (Disk.FluxDiskImage.IsRaw(image)) image = Disk.FluxDiskImage.RawToDsk(image);
         EjectDisk(d);
         tDiskOperation* op = DiskOperation;
         op->NativeCPC = NativeCPC;

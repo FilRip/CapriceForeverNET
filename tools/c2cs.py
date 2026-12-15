@@ -780,6 +780,11 @@ class Translator:
             return '((%s)~%s)' % (t, self.paren(self.expr(sub)))
         raise Err('unaire %s' % op)
 
+    @staticmethod
+    def is_function_pointer(t):
+        t = t.get_canonical()
+        return t.kind == TK.POINTER and t.get_pointee().get_canonical().kind in (TK.FUNCTIONPROTO, TK.FUNCTIONNOPROTO)
+
     def binary(self, c):
         op = BIN.get(lib.clang_getCursorBinaryOperatorKind(c))
         a, b = self.children(c)
@@ -814,6 +819,10 @@ class Translator:
         ea = self.expr(a)
         eb = self.expr(b)
         if op in COMPARE:
+            # function pointers are compared as addresses (no CS8909 warning; same result: ldftn gives
+            # the stable entry point of a method)
+            if self.is_function_pointer(a.type) or self.is_function_pointer(b.type):
+                return '((nint)%s %s (nint)%s)' % (self.paren(ea), op, self.paren(eb))
             return '(%s %s %s)' % (ea, op, eb)
         # pointer - pointer: C ptrdiff_t (long long), C# long : same
         return '(%s %s %s)' % (ea, op, eb)

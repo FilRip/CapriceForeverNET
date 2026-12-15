@@ -97,7 +97,12 @@ public sealed unsafe class EmulatorRunner : IDisposable
         m.AudioOutput = OnAudio;
         m.AudioEnabled = _audio != null;
         _machine = m;
+        try { MachineCreated?.Invoke(m); }
+        catch (Exception ex) { Error?.Invoke(ex); }
     }
+
+    /// <summary>Called on the emulation thread after each machine creation (display settings...).</summary>
+    public Action<CpcMachine> MachineCreated { get; set; }
 
     short[] _out = Array.Empty<short>();
     double _dcInL, _dcInR, _dcOutL, _dcOutR;

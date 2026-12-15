@@ -237,6 +237,22 @@ public sealed unsafe partial class CpcMachine : IDisposable
 
     public uint Reset() => Native.Engine_CPCReset(NativeCPC);
 
+    /// <summary>Monitor of the CPC (Engine_CPCSetColor): colour CTM644, green GT65, or red "night mode".</summary>
+    public enum Monitor { Colour, Green, Night }
+
+    /// <summary>
+    /// Changes the monitor and the brightness (<paramref name="intensity"/> 5 to 15, 10 = normal) of the running
+    /// machine: the palette is recomputed by the engine, the CPC+ ASIC colours included.
+    /// </summary>
+    public void SetDisplay(Monitor monitor, int intensity)
+    {
+        tNativeCPC* cpc = NativeCPC;
+        cpc->ScreenType = (byte)(monitor == Monitor.Colour ? 0 : 1);
+        cpc->NightModeActive = (byte)(monitor == Monitor.Night ? 1 : 0);
+        cpc->ScreenIntensity = (byte)Math.Clamp(intensity, 1, 20);
+        Native.Engine_CPCSetColor(cpc);
+    }
+
     // ------------------------------------------------------------------ keyboard
     /// <summary>CPC keyboard layout (cpc_kbd_uk / cpc_kbd_fr / cpc_kbd_sp): CPC_KEY_xxx -> matrix code.</summary>
     public ushort* KeyboardMap { get; private set; }

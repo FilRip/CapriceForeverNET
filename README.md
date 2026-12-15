@@ -104,13 +104,21 @@ feu 1, B/Y/gâchette gauche = feu 2, START = ESPACE (désactivable). F8 : clavie
 Ctrl gauche = feu 1, Alt gauche = feu 2). F9 : vitesse maximale. Son : *Son > Amplification* (x2 par défaut ;
 le signal est centré comme à la sortie d'un vrai CPC).
 
-Fichiers : disquettes `.dsk` (lecteurs A et B, enregistrement des modifications), cassettes `.cdt`, `.tzx`,
+Fichiers : disquettes `.dsk`, `.ipf` et `.raw` (lecteurs A et B, enregistrement des modifications), cassettes `.cdt`, `.tzx`,
 `.csw` et `.wav`, snapshots `.sna` (chargement et enregistrement). Un fichier glissé sur la fenêtre est
 chargé et lancé automatiquement (`RUN"` détecté sur la disquette, `|TAPE` + `RUN"` pour une cassette).
 Archives `.zip` : acceptées partout (ouvrir et lancer, glisser-déposer, menus des lecteurs, cassette,
 snapshot, cartouche). Un seul fichier compatible est inséré directement ; s'il y en a plusieurs, une
 fenêtre demande lequel insérer. L'archive n'est jamais modifiée : une disquette d'archive modifiée par le CPC
 s'enregistre dans un nouveau fichier `.dsk` (proposé à côté de l'archive).
+
+Disquettes IPF (SPS/CAPS) et RAW (CT Raw de KryoFlux) : converties en DSK étendu au chargement par le
+décodeur de l'original (portage de `TIPFContainer`/`TRAWContainer`, sans la DLL CAPS) : secteurs faibles, GAP3
+particuliers et erreurs de CRC conservés. L'image d'origine n'est jamais réécrite (enregistrement en `.dsk`).
+`tests/tools/mkipf.py` et `mkraw.py` fabriquent des images de test à partir d'un DSK.
+
+Affichage : moniteur couleur (CTM644), vert (GT65) ou mode nuit (rouge), luminosité de 60 à 150 %, scanlines
+(25, 50 ou 75 %), lissage, zoom en pixels entiers (tous les pixels du CPC de la même taille).
 
 Sauvegarde rapide : F3 enregistre l'état complet de la machine, Maj+F3 le recharge (emplacements 1 à 9 dans
 *Fichier > Emplacement de sauvegarde rapide*). Les fichiers vont dans `<dossier des snapshots>\<nom du jeu>\

@@ -55,7 +55,7 @@ public static class Cartridge
     }
 
     static long ChunkSize(byte[] d, int p) =>
-        d[p + 4] | (d[p + 5] << 8) | (d[p + 6] << 16) | ((long)d[p + 7] << 24);
+        (uint)(d[p + 4] | d[p + 5] << 8 | d[p + 6] << 16 | d[p + 7] << 24);
 
     /// <summary>
     /// Finds a cartridge file named in a profile ("Cartridges\Game.cpr", a full path, or a plain name):

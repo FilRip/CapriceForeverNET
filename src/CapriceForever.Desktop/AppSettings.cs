@@ -12,6 +12,14 @@ public sealed class AppSettings
     public Core.Host.MachineProfile Profile { get; set; }
     public string RomsDirectory { get; set; }
     public bool Smooth { get; set; } = true;
+    /// <summary>0 = colour monitor, 1 = green monitor, 2 = night mode (red).</summary>
+    public int Monitor { get; set; }
+    /// <summary>Brightness of the CPC palette (10 = normal, 5 to 15).</summary>
+    public int Brightness { get; set; } = 10;
+    /// <summary>Darkening of the scanlines in % (0 = none).</summary>
+    public int Scanlines { get; set; }
+    /// <summary>Integer zoom only (all the CPC pixels have the same size).</summary>
+    public bool IntegerScale { get; set; }
     public bool Muted { get; set; }
     public double Volume { get; set; } = 1.0;
     public double Gain { get; set; } = 2.0;

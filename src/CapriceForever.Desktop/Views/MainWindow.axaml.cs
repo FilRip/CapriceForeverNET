@@ -43,6 +43,7 @@ public partial class MainWindow : Window
 
         InitMedia();
         InitQuickSave();
+        InitDisplay();
         _runner.AutoTurboDisk = _settings.AutoTurboDisk;
         _runner.AutoTurboTape = _settings.AutoTurboTape;
         InitInput();

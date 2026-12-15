@@ -77,7 +77,12 @@
         <MenuItem Header="_Aide sur les manettes..." Click="OnJoystickHelp" />
       </MenuItem>
       <MenuItem Header="_Affichage">
-        <MenuItem x:Name="SmoothItem" Header="_Lissage de l'image" Click="OnSmooth" ToggleType="CheckBox" />
+        <MenuItem x:Name="MonitorMenu" Header="_Moniteur" />
+        <MenuItem x:Name="BrightnessMenu" Header="_Luminosité" />
+        <MenuItem x:Name="ScanlinesMenu" Header="_Scanlines (lignes de balayage)" />
+        <Separator />
+        <MenuItem x:Name="SmoothItem" Header="Lissage de l'_image" Click="OnSmooth" ToggleType="CheckBox" />
+        <MenuItem x:Name="IntegerScaleItem" Header="Zoom en pi_xels entiers" Click="OnIntegerScale" ToggleType="CheckBox" />
         <MenuItem Header="_Plein écran" InputGesture="F11" Click="OnFullScreen" />
       </MenuItem>
       <MenuItem Header="_Son">

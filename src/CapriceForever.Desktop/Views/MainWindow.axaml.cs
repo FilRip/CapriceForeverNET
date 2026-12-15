@@ -1,0 +1,405 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using CapriceForever.Core.Host;
+using CapriceForever.Core.Imaging;
+using CapriceForever.Desktop.Emulation;
+using CapriceForever.Desktop.Input;
+
+namespace CapriceForever.Desktop.Views;
+
+public partial class MainWindow : Window
+{
+    readonly AppSettings _settings = AppSettings.Load();
+    readonly EmulatorRunner _runner = new();
+    readonly HashSet<PhysicalKey> _pressed = new();
+    readonly DispatcherTimer _statusTimer;
+    int _framePending;
+    bool _closeConfirmed;
+    MachineProfile _profile;
+
+    public EmulatorRunner Runner => _runner;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        Screen.Smooth = _settings.Smooth;
+        SmoothItem.IsChecked = _settings.Smooth;
+        MuteItem.IsChecked = _settings.Muted;
+        _runner.Muted = _settings.Muted;
+
+        ModelsMenu.SubmenuOpened += (_, _) => BuildProfilesMenu();
+
+        InitMedia();
+        InitInput();
+        _runner.FrameReady += OnFrameReady;
+        _runner.Error += ex => Dispatcher.UIThread.Post(() => ShowMessage("Erreur", ex.Message));
+
+        AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, OnPreviewKeyUp, RoutingStrategies.Tunnel);
+        Deactivated += (_, _) => ReleaseAllKeys();
+
+        _statusTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => UpdateStatus());
+        _statusTimer.Start();
+
+        Opened += (_, _) => StartEmulation();
+        Closing += async (_, e) =>
+        {
+            if (!_closeConfirmed)
+            {
+                // the disks modified by the CPC are saved (or not) before quitting
+                e.Cancel = true;
+                if (await ConfirmSaveDisk(DiskDrive.A) && await ConfirmSaveDisk(DiskDrive.B))
+                {
+                    _closeConfirmed = true;
+                    Close();
+                }
+                return;
+            }
+            _settings.Save();
+            _runner.Dispose();
+        };
+    }
+
+    // ------------------------------------------------------------------ emulation
+    void StartEmulation()
+    {
+        string roms = _settings.RomsDirectory;
+        if (string.IsNullOrEmpty(roms) || !Directory.Exists(roms))
+            roms = CpcModel.FindRomsDirectory(AppContext.BaseDirectory) ?? CpcModel.FindRomsDirectory(Environment.CurrentDirectory);
+        _settings.RomsDirectory = roms;
+        var profile = _settings.Profile ??
+            (MachineProfile.BuiltIn.FirstOrDefault(m => m.Name == _settings.Model) ?? MachineProfile.BuiltIn.First(m => m.Name == "CPC 6128 FR")).Clone();
+        try
+        {
+            var warnings = new List<string>();
+            var settings = profile.CreateSettings(roms, warnings);
+            _profile = profile;
+            _runner.Start(settings);
+            if (warnings.Count > 0) ShowMessage("ROMs", string.Join("\n", warnings));
+        }
+        catch (Exception ex)
+        {
+            ShowMessage("Démarrage impossible", ex.Message);
+        }
+        Screen.Focus();
+    }
+
+    /// <summary>Restarts the emulator with another machine profile (the disks and the tape stay inserted).</summary>
+    public async Task<bool> ApplyProfile(MachineProfile profile)
+    {
+        if (!await ConfirmSaveDisk(DiskDrive.A) || !await ConfirmSaveDisk(DiskDrive.B)) return false;
+        try
+        {
+            var warnings = new List<string>();
+            var settings = profile.CreateSettings(_settings.RomsDirectory, warnings);
+            _profile = profile;
+            _settings.Profile = profile;
+            ReleaseAllKeys();
+            var disks = _diskPaths.ToArray();
+            string tape = _tapePath;
+            _runner.Restart(settings, m =>
+            {
+                for (int d = 0; d < 2; d++)
+                    if (disks[d] != null && File.Exists(disks[d]))
+                        m.InsertDisk((DiskDrive)d, File.ReadAllBytes(disks[d]), Path.GetFileName(disks[d]), new FileInfo(disks[d]).IsReadOnly);
+                if (tape != null && File.Exists(tape))
+                    m.InsertTape(File.ReadAllBytes(tape), Path.GetFileName(tape));
+            });
+            if (warnings.Count > 0) ShowMessage("ROMs", string.Join("\n", warnings));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            ShowMessage("Changement de machine impossible", ex.Message);
+            return false;
+        }
+        finally
+        {
+            Screen.Focus();
+        }
+    }
+
+    public async void ChangeModel(MachineProfile profile) => await ApplyProfile(profile.Clone());
+
+    /// <summary>Folder of the .ini profiles: "Settings" next to the ROMs folder.</summary>
+    string ProfilesDirectory
+    {
+        get
+        {
+            var parent = _settings.RomsDirectory == null ? null : Directory.GetParent(Path.TrimEndingDirectorySeparator(_settings.RomsDirectory));
+            string dir = parent == null ? null : Path.Combine(parent.FullName, "Settings");
+            return dir != null && Directory.Exists(dir) ? dir : null;
+        }
+    }
+
+    void BuildProfilesMenu()
+    {
+        ModelsMenu.Items.Clear();
+        void Add(MachineProfile p, string header)
+        {
+            var item = new MenuItem
+            {
+                Header = header,
+                ToggleType = MenuItemToggleType.Radio,
+                GroupName = "profile",
+                IsChecked = _profile != null && (p.FilePath != null ? p.FilePath == _profile.FilePath : p.Name == _profile.Name),
+            };
+            item.Click += (_, _) => ChangeModel(p);
+            ModelsMenu.Items.Add(item);
+        }
+        foreach (var p in MachineProfile.BuiltIn) Add(p, p.Name);
+        string dir = ProfilesDirectory;
+        if (dir != null)
+        {
+            var files = Directory.GetFiles(dir, "*.ini").OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+            if (files.Count > 0)
+            {
+                var sub = new MenuItem { Header = "Profils de Caprice Forever (dossier Settings)" };
+                foreach (var f in files)
+                {
+                    MachineProfile p;
+                    try { p = MachineProfile.Load(f); } catch { continue; }
+                    var item = new MenuItem
+                    {
+                        Header = p.Name + (p.IsPlus ? "  (CPC+ : bientôt)" : ""),
+                        IsEnabled = !p.IsPlus,
+                        ToggleType = MenuItemToggleType.Radio,
+                        GroupName = "profile",
+                        IsChecked = _profile?.FilePath == f,
+                    };
+                    item.Click += (_, _) => ChangeModel(p);
+                    sub.Items.Add(item);
+                }
+                ModelsMenu.Items.Add(new Separator());
+                ModelsMenu.Items.Add(sub);
+            }
+        }
+        ModelsMenu.Items.Add(new Separator());
+        var open = new MenuItem { Header = "Ouvrir un profil .ini..." };
+        open.Click += async (_, _) =>
+        {
+            var p = await PickFile("Profil de machine", new Avalonia.Platform.Storage.FilePickerFileType("Profils (*.ini)") { Patterns = new[] { "*.ini" } });
+            if (p == null) return;
+            try { await ApplyProfile(MachineProfile.Load(p)); }
+            catch (Exception ex) { ShowMessage("Profil", ex.Message); }
+        };
+        var save = new MenuItem { Header = "Enregistrer le profil sous..." };
+        save.Click += async (_, _) =>
+        {
+            if (_profile == null) return;
+            var path = await PickSaveFile("Enregistrer le profil", (_profile.Name.TrimEnd(' ', '*')) + ".ini",
+                new Avalonia.Platform.Storage.FilePickerFileType("Profils (*.ini)") { Patterns = new[] { "*.ini" } });
+            if (path == null) return;
+            try { _profile.Save(path); _settings.Profile = _profile; }
+            catch (Exception ex) { ShowMessage("Profil", ex.Message); }
+        };
+        ModelsMenu.Items.Add(open);
+        ModelsMenu.Items.Add(save);
+    }
+
+    async void OnMachineSettings(object sender, RoutedEventArgs e)
+    {
+        if (_profile == null) return;
+        var dlg = new SettingsWindow(_profile, _settings.RomsDirectory);
+        await dlg.ShowDialog(this);
+        if (dlg.Result != null) await ApplyProfile(dlg.Result);
+    }
+
+    void OnFrameReady()
+    {
+        // one pending UI update at most
+        if (System.Threading.Interlocked.Exchange(ref _framePending, 1) == 1) return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _framePending = 0;
+            Screen.UpdateFrom(_runner);
+        }, DispatcherPriority.Render);
+    }
+
+    void UpdateStatus()
+    {
+        StatusModel.Text = _profile == null ? "" : $"{_profile.Name}  (CRTC {_profile.CRTCType})";
+        StatusAudio.Text = !_runner.AudioAvailable ? "Son : indisponible" : _runner.Muted ? "Son : coupé" : "Son : actif";
+        StatusSpeed.Text = (_settings.KeyboardJoystick ? "Clavier-joystick   " : "") +
+            (_runner.Paused ? "Pause" : _runner.Turbo ? $"Turbo {_runner.Speed * 100:F0} %" : $"{_runner.Speed * 100:F0} %");
+        RefreshMediaStatus();
+    }
+
+    // ------------------------------------------------------------------ keyboard
+    void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        // Emulator shortcuts
+        switch (e.Key)
+        {
+            case Key.F2: OnOpenAndRun(null, null); e.Handled = true; return;
+            case Key.F4: OnMachineSettings(null, null); e.Handled = true; return;
+            case Key.F5: OnReset(null, null); e.Handled = true; return;
+            case Key.F6: OnTapePlay(null, null); e.Handled = true; return;
+            case Key.F7: OnTapeStop(null, null); e.Handled = true; return;
+            case Key.F8: OnKeyboardJoystick(null, null); e.Handled = true; return;
+            case Key.F9: OnTurbo(null, null); e.Handled = true; return;
+            case Key.Pause: OnPause(null, null); e.Handled = true; return;
+            case Key.F11: OnFullScreen(null, null); e.Handled = true; return;
+            case Key.F12: OnMute(null, null); e.Handled = true; return;
+        }
+        if (KeyboardJoystickKey(e, true)) return;
+        if (KeyboardMapper.TryGetCpcKey(e.PhysicalKey, out byte code))
+        {
+            if (_pressed.Add(e.PhysicalKey))
+                _runner.Post(m => m.PressMatrixKey(code));
+            e.Handled = true; // the CPC gets the key (Alt does not open the menu)
+        }
+    }
+
+    void OnPreviewKeyUp(object sender, KeyEventArgs e)
+    {
+        if (KeyboardJoystickKey(e, false)) return;
+        if (KeyboardMapper.TryGetCpcKey(e.PhysicalKey, out byte code))
+        {
+            _pressed.Remove(e.PhysicalKey);
+            // SHIFT and CONTROL have two PC keys each
+            bool stillDown = _pressed.Any(k => KeyboardMapper.TryGetCpcKey(k, out byte c) && c == code);
+            if (!stillDown)
+                _runner.Post(m => m.ReleaseMatrixKey(code));
+            e.Handled = true;
+        }
+    }
+
+    void ReleaseAllKeys()
+    {
+        _pressed.Clear();
+        _joysticks.KeyboardMask = 0;
+        _runner.Post(m =>
+        {
+            unsafe
+            {
+                for (int i = 0; i < Core.Native.NATIVECPC_KEYBOARD_MATRIX_NBLINES; i++)
+                    m.NativeCPC->keyboard_matrix[i] = 0xFF;
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------ menu
+    void OnReset(object sender, RoutedEventArgs e)
+    {
+        ReleaseAllKeys();
+        _runner.Post(m => m.Reset());
+        Screen.Focus();
+    }
+
+    void OnPause(object sender, RoutedEventArgs e)
+    {
+        _runner.Paused = !_runner.Paused;
+        PauseItem.IsChecked = _runner.Paused;
+        UpdateStatus();
+    }
+
+    void OnSmooth(object sender, RoutedEventArgs e)
+    {
+        _settings.Smooth = !_settings.Smooth;
+        Screen.Smooth = _settings.Smooth;
+        SmoothItem.IsChecked = _settings.Smooth;
+    }
+
+    void OnFullScreen(object sender, RoutedEventArgs e)
+    {
+        bool full = WindowState != WindowState.FullScreen;
+        WindowState = full ? WindowState.FullScreen : WindowState.Normal;
+        MainMenu.IsVisible = !full;
+        StatusBar.IsVisible = !full;
+    }
+
+    void OnMute(object sender, RoutedEventArgs e)
+    {
+        _settings.Muted = !_settings.Muted;
+        _runner.Muted = _settings.Muted;
+        MuteItem.IsChecked = _settings.Muted;
+        UpdateStatus();
+    }
+
+    async void OnChooseRoms(object sender, RoutedEventArgs e)
+    {
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Dossier des ROMs" });
+        var path = folders.FirstOrDefault()?.TryGetLocalPath();
+        if (path == null) return;
+        _settings.RomsDirectory = path;
+        if (_profile == null) StartEmulation();
+        else ChangeModel(_profile);
+    }
+
+    async void OnScreenshot(object sender, RoutedEventArgs e)
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Capture d'écran",
+            SuggestedFileName = "capture.png",
+            DefaultExtension = "png",
+            FileTypeChoices = new[] { new FilePickerFileType("Image PNG") { Patterns = new[] { "*.png" } } }
+        });
+        var path = file?.TryGetLocalPath();
+        if (path == null) return;
+        SaveScreenshot(path);
+    }
+
+    /// <summary>Saves the current image (768 x 544, each line doubled) as PNG.</summary>
+    public unsafe void SaveScreenshot(string path)
+    {
+        int w = CpcMachine.VisibleWidth, h = CpcMachine.VisibleHeight;
+        var img = new uint[w * h * 2];
+        fixed (uint* p = img)
+        {
+            _runner.CopyScreen(p, w * 8); // even lines
+            for (int y = 0; y < h; y++)
+                Buffer.MemoryCopy(p + 2 * y * w, p + (2 * y + 1) * w, w * 4, w * 4);
+            PngWriter.Save(path, p, w, h * 2, w * 4);
+        }
+    }
+
+    void OnQuit(object sender, RoutedEventArgs e) => Close();
+
+    void OnKeyboardHelp(object sender, RoutedEventArgs e) => ShowMessage("Clavier",
+        "Les touches du PC sont placées comme celles du CPC (correspondance par position) :\n" +
+        "le CPC français se comporte en AZERTY, le CPC anglais en QWERTY.\n\n" +
+        "Entrée = RETURN, pavé Entrée = ENTER, Retour arrière = DEL, Suppr = CLR,\n" +
+        "Alt gauche = COPY, pavé numérique = touches de fonction f0 à f9.\n\n" +
+        "F2 : ouvrir et lancer   F5 : réinitialiser   F6 / F7 : lecture / stop cassette\n" +
+        "F8 : clavier comme joystick   F9 : vitesse maximale\n" +
+        "Pause : pause   F11 : plein écran   F12 : couper le son\n\n" +
+        "Vous pouvez aussi glisser-déposer un fichier .dsk, .sna, .cdt ou .wav sur la fenêtre.");
+
+    void OnAbout(object sender, RoutedEventArgs e) => ShowMessage("À propos",
+        "Caprice Forever .NET\n\nPortage en C# de Caprice Forever, émulateur Amstrad CPC / CPC+\n" +
+        "Code d'origine © Frédéric Coste - Licence GPL v3");
+
+    void ShowMessage(string title, string text)
+    {
+        var ok = new Button { Content = "OK", HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
+        var dlg = new Window
+        {
+            Title = title,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new StackPanel
+            {
+                Margin = new Thickness(20),
+                MaxWidth = 560,
+                Children = { new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, ok }
+            }
+        };
+        ok.Click += (_, _) => dlg.Close();
+        if (IsVisible) dlg.ShowDialog(this); else dlg.Show();
+    }
+}

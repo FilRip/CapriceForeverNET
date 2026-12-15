@@ -1,0 +1,280 @@
+// CapriceForever.Core - Machine profiles, compatible with the .ini files of Caprice Forever
+// (sections [Emulator] and [Roms] of TSettings).
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+namespace CapriceForever.Core.Host;
+
+public sealed class MachineProfile
+{
+    public const string EmptyRom = "Empty";
+    public const string DefaultOS = "Default OS";
+    public const string DefaultBASIC = "Default BASIC";
+    public const string DefaultAMSDOS = "Default AMSDOS";
+    public const string DefaultSiliconDisc = "Default Silicon Disc 1.3";
+
+    public static readonly string[] DeviceNames =
+    {
+        "CPC_464_UK", "CPC_664_UK", "CPC_6128_UK", "CPC_464_FR", "CPC_664_FR", "CPC_6128_FR", "CPC_464_SP", "CPC_6128_SP",
+        "PLUS_464_UK", "PLUS_464_FR", "PLUS_464_SP", "PLUS_6128_UK", "PLUS_6128_FR", "PLUS_6128_SP",
+    };
+
+    public static readonly string[] DeviceLabels =
+    {
+        "CPC 464 (anglais)", "CPC 664 (anglais)", "CPC 6128 (anglais)", "CPC 464 (français)", "CPC 664 (français)",
+        "CPC 6128 (français)", "CPC 464 (espagnol)", "CPC 6128 (espagnol)",
+        "464 Plus (anglais)", "464 Plus (français)", "464 Plus (espagnol)",
+        "6128 Plus (anglais)", "6128 Plus (français)", "6128 Plus (espagnol)",
+    };
+
+    public static readonly string[] Brands = { "Amstrad", "Orion", "Schneider", "Awa", "Solavox", "Saisho", "Triumph", "Isp" };
+
+    /// <summary>Name shown in the menus (file name without extension for a .ini profile).</summary>
+    public string Name { get; set; } = "CPC 6128 FR";
+    /// <summary>Full path of the .ini file (null for a built-in profile).</summary>
+    public string FilePath { get; set; }
+
+    public int Device { get; set; } = Native.CPC_MODEL_6128_FR;
+    public string Brand { get; set; } = "Amstrad";
+    public int CRTCType { get; set; }
+    public bool FloppyDrive { get; set; } = true;
+    public bool FastFDC { get; set; }
+    public bool Memory64k { get; set; } = true;
+    public bool Memory256k { get; set; }
+    public bool SiliconDisc256k { get; set; }
+    public bool Memory4M { get; set; }
+
+    public string LowerROM { get; set; } = DefaultOS;
+    public string[] UpperROMs { get; set; } = DefaultUpperROMs(true);
+    public string CartridgeFilename { get; set; } = "None";
+    string _deviceName;   // device name read from the .ini (may be a variant unknown here)
+
+    public bool IsPlus => Device >= Native.PLUS_MODEL_464_UK;
+    public bool Is464 => Device is Native.CPC_MODEL_464_UK or Native.CPC_MODEL_464_FR or Native.CPC_MODEL_464_SP;
+
+    public static string[] DefaultUpperROMs(bool amsdos)
+    {
+        var r = Enumerable.Repeat(EmptyRom, Native.NB_UPPER_ROMS).ToArray();
+        r[0] = DefaultBASIC;
+        if (amsdos) r[7] = DefaultAMSDOS;
+        return r;
+    }
+
+    public MachineProfile Clone()
+    {
+        var p = (MachineProfile)MemberwiseClone();
+        p.UpperROMs = (string[])UpperROMs.Clone();
+        return p;
+    }
+
+    public override string ToString() => Name;
+
+    /// <summary>Built-in profiles (the standard machines).</summary>
+    public static IReadOnlyList<MachineProfile> BuiltIn { get; } = new[]
+    {
+        Make("CPC 464 UK", Native.CPC_MODEL_464_UK, false, false),
+        Make("CPC 464 UK + DDI-1", Native.CPC_MODEL_464_UK, false, true),
+        Make("CPC 664 UK", Native.CPC_MODEL_664_UK, false, true),
+        Make("CPC 6128 UK", Native.CPC_MODEL_6128_UK, true, true),
+        Make("CPC 6128 FR", Native.CPC_MODEL_6128_FR, true, true),
+    };
+
+    static MachineProfile Make(string name, int device, bool mem64k, bool disc) => new()
+    {
+        Name = name,
+        Device = device,
+        Memory64k = mem64k,
+        FloppyDrive = disc,
+        UpperROMs = DefaultUpperROMs(disc),
+    };
+
+    // ------------------------------------------------------------------ .ini files
+    public static MachineProfile Load(string path)
+    {
+        var ini = ReadIni(path);
+        var p = new MachineProfile { Name = Path.GetFileNameWithoutExtension(path), FilePath = path };
+        string Get(string section, string key, string def) =>
+            ini.TryGetValue(section + "/" + key, out var v) ? v : def;
+        bool GetBool(string key, bool def) => Get("Emulator", key, def ? "1" : "0") == "1";
+
+        string devName = Get("Emulator", "Device", "CPC_6128_UK");
+        int dev = Array.IndexOf(DeviceNames, devName);
+        if (dev < 0)
+            dev = Array.FindIndex(DeviceNames, n => devName.StartsWith(n + "_", StringComparison.OrdinalIgnoreCase));
+        p.Device = dev < 0 ? Native.CPC_MODEL_6128_UK : dev;
+        p._deviceName = devName;
+        p.Brand = Get("Emulator", "Brand", "Amstrad");
+        p.CRTCType = int.TryParse(Get("Emulator", "CRTCType", "0"), out int crtc) ? Math.Clamp(crtc, 0, 4) : 0;
+        p.FloppyDrive = GetBool("FloppyDrive", true);
+        p.FastFDC = GetBool("FastFDC", false);
+        p.Memory64k = GetBool("64kMemoryExtension", false);
+        p.Memory256k = GetBool("256kMemoryExtension", false);
+        p.SiliconDisc256k = GetBool("256kSiliconDisc", false);
+        p.Memory4M = GetBool("4MMemoryExtension", false);
+        p.LowerROM = Get("Roms", "LowerROM", DefaultOS);
+        p.CartridgeFilename = Get("Roms", "CartridgeFilename", "None");
+        p.UpperROMs = new string[Native.NB_UPPER_ROMS];
+        for (int i = 0; i < Native.NB_UPPER_ROMS; i++)
+            p.UpperROMs[i] = Get("Roms", "UpperROM" + i, i == 0 ? DefaultBASIC : EmptyRom);
+        return p;
+    }
+
+    public void Save(string path)
+    {
+        // keeps the keys of the original file that are not managed here (devices, directories...)
+        var lines = File.Exists(path) ? File.ReadAllLines(path, Encoding.Latin1).ToList() : new List<string>();
+        void Set(string section, string key, string value)
+        {
+            int s = lines.FindIndex(l => l.Trim().Equals("[" + section + "]", StringComparison.OrdinalIgnoreCase));
+            if (s < 0)
+            {
+                if (lines.Count > 0 && lines[^1].Trim().Length > 0) lines.Add("");
+                lines.Add("[" + section + "]");
+                lines.Add(key + "=" + value);
+                return;
+            }
+            int end = lines.FindIndex(s + 1, l => l.TrimStart().StartsWith("["));
+            if (end < 0) end = lines.Count;
+            for (int i = s + 1; i < end; i++)
+            {
+                int eq = lines[i].IndexOf('=');
+                if (eq > 0 && lines[i][..eq].Trim().Equals(key, StringComparison.OrdinalIgnoreCase))
+                {
+                    lines[i] = key + "=" + value;
+                    return;
+                }
+            }
+            int at = end;
+            while (at > s + 1 && lines[at - 1].Trim().Length == 0) at--;
+            lines.Insert(at, key + "=" + value);
+        }
+        string B(bool b) => b ? "1" : "0";
+        if (!(_deviceName ?? "").StartsWith(DeviceNames[Device], StringComparison.OrdinalIgnoreCase))
+            Set("Emulator", "Device", DeviceNames[Device]);
+        Set("Emulator", "Brand", Brand);
+        Set("Emulator", "CRTCType", CRTCType.ToString());
+        Set("Emulator", "FloppyDrive", B(FloppyDrive));
+        Set("Emulator", "FastFDC", B(FastFDC));
+        Set("Emulator", "64kMemoryExtension", B(Memory64k));
+        Set("Emulator", "256kMemoryExtension", B(Memory256k));
+        Set("Emulator", "256kSiliconDisc", B(SiliconDisc256k));
+        Set("Emulator", "4MMemoryExtension", B(Memory4M));
+        Set("Roms", "LowerROM", LowerROM);
+        Set("Roms", "CartridgeFilename", CartridgeFilename);
+        for (int i = 0; i < Native.NB_UPPER_ROMS; i++) Set("Roms", "UpperROM" + i, UpperROMs[i]);
+        // CRLF like the files written by Caprice Forever under Windows
+        File.WriteAllText(path, string.Join("\r\n", lines) + "\r\n", Encoding.Latin1);
+        FilePath = path;
+        Name = Path.GetFileNameWithoutExtension(path);
+    }
+
+    static Dictionary<string, string> ReadIni(string path)
+    {
+        var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        string section = "";
+        foreach (var raw in File.ReadAllLines(path, Encoding.Latin1))
+        {
+            string line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith(";")) continue;
+            if (line.StartsWith("[") && line.EndsWith("]")) { section = line[1..^1].Trim(); continue; }
+            int eq = line.IndexOf('=');
+            if (eq <= 0) continue;
+            d[section + "/" + line[..eq].Trim()] = line[(eq + 1)..].Trim();
+        }
+        return d;
+    }
+
+    // ------------------------------------------------------------------ ROMs
+    /// <summary>Built-in ROM resource (TEmulator: TResourceStream "ROMCPC..."), OS + BASIC = 32 Ko.</summary>
+    static string BuiltInSystemRom(int device) => device switch
+    {
+        Native.CPC_MODEL_464_FR => "ROMCPC464_FR",
+        Native.CPC_MODEL_464_SP => "ROMCPC464_SP",
+        Native.CPC_MODEL_664_UK or Native.CPC_MODEL_664_FR => "ROMCPC664_UK",
+        Native.CPC_MODEL_6128_UK => "ROMCPC6128_UK",
+        Native.CPC_MODEL_6128_FR => "ROMCPC6128_FR",
+        Native.CPC_MODEL_6128_SP => "ROMCPC6128_SP",
+        _ => "ROMCPC464_UK",
+    };
+
+    /// <summary>Reads a ROM built into the emulator (e.g. "ROMAMSDOS", "ROMSILICONDISK13").</summary>
+    public static byte[] BuiltInRom(string name)
+    {
+        using var st = typeof(MachineProfile).Assembly.GetManifestResourceStream("Roms." + name + ".bin")
+            ?? throw new FileNotFoundException("ROM interne absente : " + name);
+        var data = new byte[st.Length];
+        st.ReadExactly(data);
+        return data;
+    }
+
+    /// <summary>Builds the engine settings: reads the ROMs. <paramref name="warnings"/> lists the problems met.</summary>
+    public CpcSettings CreateSettings(string romsDirectory, List<string> warnings)
+    {
+        if (IsPlus)
+            throw new NotSupportedException("Les CPC+ (464 Plus, 6128 Plus) ne sont pas encore disponibles dans cette version.");
+        var system = BuiltInSystemRom(Device);
+        var sys = BuiltInRom(system);
+        var s = new CpcSettings
+        {
+            CPCDevice = Device,
+            CPCBrand = Math.Max(0, Array.FindIndex(Brands, b => b.Equals(Brand, StringComparison.OrdinalIgnoreCase))),
+            CRTCType = CRTCType,
+            UseFloppyDrive = FloppyDrive,
+            UseFastFDC = FastFDC,
+            Use64kMemoryExtension = Memory64k,
+            Use256kMemoryExtension = Memory256k,
+            Use256kSiliconDisc = SiliconDisc256k,
+            Use4MMemoryExtension = Memory4M,
+        };
+        s.LowerROM = sys.AsSpan(0, Native.ROM_SIZE).ToArray();
+        if (LowerROM != DefaultOS && !string.IsNullOrEmpty(LowerROM) && LowerROM != EmptyRom)
+        {
+            try { s.LowerROM = ReadRom(romsDirectory, LowerROM); }
+            catch (FileNotFoundException) { warnings.Add("ROM basse introuvable : " + LowerROM + " (ROM d'origine utilisée)"); }
+        }
+        s.UpperROMs = new byte[Native.NB_UPPER_ROMS][];
+        for (int i = 0; i < Native.NB_UPPER_ROMS; i++)
+        {
+            string r = UpperROMs[i]?.Trim();
+            if (string.IsNullOrEmpty(r) || r == EmptyRom) continue;
+            if (r == DefaultBASIC) s.UpperROMs[i] = sys.AsSpan(Native.ROM_SIZE, Native.ROM_SIZE).ToArray();
+            else if (r == DefaultAMSDOS) s.UpperROMs[i] = BuiltInRom("ROMAMSDOS");
+            else if (r == DefaultSiliconDisc) s.UpperROMs[i] = BuiltInRom("ROMSILICONDISK13");
+            else if (r.StartsWith("Default", StringComparison.OrdinalIgnoreCase))
+                warnings.Add($"ROM {i} « {r} » : non disponible dans cette version, ignorée.");
+            else
+            {
+                try { s.UpperROMs[i] = ReadRom(romsDirectory, r); }
+                catch (FileNotFoundException) { warnings.Add($"ROM {i} introuvable : {r}"); }
+            }
+        }
+        // ROM 0 is always mapped (BASIC by default)
+        s.UpperROMs[0] ??= sys.AsSpan(Native.ROM_SIZE, Native.ROM_SIZE).ToArray();
+        return s;
+    }
+
+    public static byte[] ReadRom(string dir, string name)
+    {
+        string path = Path.IsPathRooted(name) ? (File.Exists(name) ? name : null) : FindFile(dir, name);
+        if (path == null) throw new FileNotFoundException("ROM introuvable : " + name, name);
+        var data = File.ReadAllBytes(path);
+        // AMSDOS header (128 bytes) in front of some ROM files
+        if (data.Length == Native.ROM_SIZE + 128) data = data.AsSpan(128).ToArray();
+        if (data.Length < Native.ROM_SIZE) Array.Resize(ref data, Native.ROM_SIZE);
+        return data;
+    }
+
+    static string FindFile(string dir, string name)
+    {
+        if (string.IsNullOrEmpty(dir)) return null;
+        string path = Path.Combine(dir, name);
+        if (File.Exists(path)) return path;
+        string folder = Path.GetDirectoryName(path);
+        if (!Directory.Exists(folder)) return null;
+        string file = Path.GetFileName(path);
+        return Directory.EnumerateFiles(folder).FirstOrDefault(f => string.Equals(Path.GetFileName(f), file, StringComparison.OrdinalIgnoreCase));
+    }
+}

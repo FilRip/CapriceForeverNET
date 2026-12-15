@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>12</LangVersion>
+    <RootNamespace>CapriceForever.Core</RootNamespace>
+    <Description>Moteur d'émulation Amstrad CPC/CPC+ de Caprice Forever, traduit en C#.</Description>
+    <Authors>Frédéric Coste (code C d'origine) - portage .NET</Authors>
+    <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
+    <NoWarn>$(NoWarn);CS0162;CS0164;CS0168;CS0219;CS8321;CS0649;CS1717;CS0414</NoWarn>
+    <CheckForOverflowUnderflow>false</CheckForOverflowUnderflow>
+    <!-- The engine is always compiled with optimizations (even in Debug): it must run in real time -->
+    <Optimize>true</Optimize>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- ROMs built into the emulator (resources of the original Caprice Forever) -->
+    <EmbeddedResource Include="Resources\Roms\*.bin" LogicalName="Roms.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

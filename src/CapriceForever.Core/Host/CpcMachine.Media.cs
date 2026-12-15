@@ -1,0 +1,558 @@
+// CapriceForever.Core - Disks, tapes, snapshots and auto-typing.
+// Port of Windows/TEmulator.cpp (LoadDisk, EjectDisk, WriteDisk, DetectAutoStart, HandleAutoType,
+// InsertTape*, PlayTape, StopTape, RewindTape, EjectTape, LoadSnapshot, ApplySnapshot, ApplySnapshotChunkMEM)
+// and Windows/TAudioContext.cpp (ConvertWAVToCSW). Copyright (C) Frédéric Coste - .NET port, GPL v3.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+
+namespace CapriceForever.Core.Host;
+
+public enum DiskDrive { A = 0, B = 1 }
+
+public sealed unsafe partial class CpcMachine
+{
+    // ================================================================== disks
+    tDiskOperation* DiskOperation => (tDiskOperation*)(_context + Native.CONTEXT_OFFSET_DISKOPERATION);
+
+    tDrive* GetDrive(DiskDrive d) => d == DiskDrive.A ? NativeCPC->FDC->DriveA : NativeCPC->FDC->DriveB;
+
+    readonly string[] _diskNames = new string[2];
+
+    /// <summary>Name of the disk image in the drive (null when empty).</summary>
+    public string GetDiskName(DiskDrive d) => _diskNames[(int)d];
+
+    public bool IsDiskInserted(DiskDrive d) => GetDrive(d)->dataP != null;
+
+    /// <summary>The disk was written by the CPC since it was inserted or saved.</summary>
+    public bool IsDiskModified(DiskDrive d) => GetDrive(d)->altered != 0;
+
+    public bool IsDiskWriteProtected(DiskDrive d) => GetDrive(d)->write_protected != 0;
+
+    public void SetDiskWriteProtected(DiskDrive d, bool value)
+    {
+        tDrive* drive = GetDrive(d);
+        drive->write_protected = value ? ~0u : 0u;
+        drive->signal_updated++;
+    }
+
+    /// <summary>TEmulator::EjectDisk</summary>
+    public void EjectDisk(DiskDrive d)
+    {
+        tDiskOperation* op = DiskOperation;
+        op->NativeCPC = NativeCPC;
+        op->Drive = GetDrive(d);
+        op->DiskContentP = null;
+        Native.Engine_DiskEject(op);
+        if (op->DiskContentP != null)
+        {
+            Rt.Free(op->DiskContentP);
+            op->DiskContentP = null;
+        }
+        _diskNames[(int)d] = null;
+        op->Drive->signal_updated++;
+        op->Drive->signal_content_change++;
+    }
+
+    /// <summary>TEmulator::LoadDisk (DSK and extended DSK images).</summary>
+    public void InsertDisk(DiskDrive d, byte[] image, string name, bool writeProtected = false)
+    {
+        EjectDisk(d);
+        tDiskOperation* op = DiskOperation;
+        op->NativeCPC = NativeCPC;
+        op->Drive = GetDrive(d);
+        op->disk_size = (uint)image.Length;
+        op->DiskContentP = (byte*)Rt.Malloc((nuint)image.Length);
+        image.AsSpan().CopyTo(new Span<byte>(op->DiskContentP, image.Length));
+        if (writeProtected)
+        {
+            op->Drive->write_protected = ~0u;
+            op->Drive->read_only = 1;
+        }
+        op->Drive->signal_updated++;
+        op->Drive->signal_content_change++;
+
+        uint err = Native.Engine_DiskLoad(op);
+        if (err == Native.vfsErrDSKExtraInfo)
+        {
+            op->Drive->additional_info_available = 1;
+            err = 0;
+        }
+        if (err != 0)
+        {
+            EjectDisk(d);
+            throw new InvalidDataException(err switch
+            {
+                Native.vfsErrDSKNoData => "Image disque incomplète (données manquantes).",
+                Native.vfsErrDSKTooManySides => "Image disque invalide : trop de faces.",
+                Native.vfsErrDSKNoTrackInfo => "Image disque invalide : signature « Track-Info » absente.",
+                Native.vfsErrDSKBadSignature => "Ce fichier n'est pas une image disque DSK (signature absente ou incorrecte).",
+                _ => $"Erreur au chargement de l'image disque (code 0x{err:X4})."
+            });
+        }
+        _diskNames[(int)d] = name;
+    }
+
+    /// <summary>TEmulator::WriteDisk: returns the DSK image of the disk in the drive, with the CPC's changes.</summary>
+    public byte[] GetDiskImage(DiskDrive d)
+    {
+        tDrive* drive = GetDrive(d);
+        if (drive->dataP == null) return null;
+        tDiskOperation* op = DiskOperation;
+        op->NativeCPC = NativeCPC;
+        op->Drive = drive;
+        if (drive->new_data_size != 0)
+        {
+            Native.Engine_DiskOptimize(op);
+            drive->new_dataP = (byte*)Rt.Malloc(drive->new_data_size);
+        }
+        uint err = Native.Engine_DiskSave(op);
+        if (err != 0) throw new IOException($"Erreur à l'enregistrement de l'image disque (code 0x{err:X4}).");
+        var result = new byte[drive->data_size];
+        new ReadOnlySpan<byte>(drive->dataP, result.Length).CopyTo(result);
+        drive->altered = 0;
+        return result;
+    }
+
+    /// <summary>TEmulator::DetectAutoStart: command that starts the program of the disk (e.g. RUN"DISC), or null.</summary>
+    public string DetectAutoStart(DiskDrive d, byte user = 0)
+    {
+        tDiskOperation* op = DiskOperation;
+        new Span<byte>(op, sizeof(tDiskOperation)).Clear();
+        op->NativeCPC = NativeCPC;
+        op->Drive = GetDrive(d);
+        op->User = user;
+        byte* command = stackalloc byte[64];
+        new Span<byte>(command, 64).Clear();
+        op->Param = command;
+        uint rc = Native.Native_DiskAutoStart(op);
+        if (rc != Native.AutoStartOK) return null;
+        return Rt.ToStr((sbyte*)command);
+    }
+
+    // ================================================================== auto-type
+    // TEmulator::HandleAutoType: one key every AUTOTYPEPRESS + AUTOTYPERELEASE frames (80 ms + 80 ms).
+    const int AutoTypePressFrames = 80 / Native.CYCLES_MS + 1;
+    const int AutoTypeReleaseFrames = 80 / Native.CYCLES_MS + 1;
+    readonly Queue<char> _autoType = new();
+    int _autoTypeDelay, _autoTypeState;
+    char _autoTypeChar;
+
+    /// <summary>Types a text on the CPC keyboard ('\n' = RETURN), after <paramref name="delayFrames"/> frames.</summary>
+    public void AutoType(string text, int delayFrames = 0)
+    {
+        _autoType.Clear();
+        foreach (char c in text) _autoType.Enqueue(c == '\n' ? '\r' : c);
+        _autoTypeDelay = Math.Max(1, delayFrames);
+        _autoTypeState = 1;
+    }
+
+    public bool IsAutoTyping => _autoTypeState != 0;
+
+    void HandleAutoType()
+    {
+        if (_autoTypeState == 0 || --_autoTypeDelay > 0) return;
+        switch (_autoTypeState)
+        {
+            case 1: // next key
+                if (_autoType.Count == 0)
+                {
+                    ReleaseMatrixKey(Native.CPC_KBD_SHIFT);
+                    ReleaseMatrixKey(Native.CPC_KBD_CTRL);
+                    _autoTypeState = 0;
+                    return;
+                }
+                _autoTypeChar = _autoType.Dequeue();
+                AsciiKeyDown(_autoTypeChar);
+                _autoTypeDelay = AutoTypePressFrames;
+                _autoTypeState = 2;
+                break;
+            case 2: // release
+                AsciiKeyUp(_autoTypeChar);
+                _autoTypeDelay = AutoTypeReleaseFrames;
+                _autoTypeState = 1;
+                break;
+        }
+    }
+
+    // ================================================================== tapes
+    tTape* Tape => NativeCPC->Tape;
+    string _tapeName;
+
+    public string TapeName => _tapeName;
+    public bool IsTapeInserted => _tapeName != null;
+    public bool IsTapePlaying => Tape->tape_play_button != 0;
+    public bool IsTapeMotorOn => Tape->tape_motor != 0;
+    public uint TapePositionMs => Tape->timer_from_play_ms;
+    public uint TapeDurationMs => Tape->total_duration_ms;
+
+    /// <summary>TEmulator::EjectTape</summary>
+    public void EjectTape()
+    {
+        tTape* t = Tape;
+        t->tape_play_button = 0;
+        if (t->pbCSWBuffer != null) { Rt.Free(t->pbCSWBuffer); t->pbCSWBuffer = null; }
+        if (t->pbPPIBuffer != null) { Rt.Free(t->pbPPIBuffer); t->pbPPIBuffer = null; }
+        Native.Engine_TapeEject(t);
+        _tapeName = null;
+    }
+
+    /// <summary>TEmulator::InsertTape: CDT/TZX, CSW or WAV image, chosen by the file extension.</summary>
+    public void InsertTape(byte[] image, string name)
+    {
+        string ext = Path.GetExtension(name).ToLowerInvariant();
+        EjectTape();
+        if (ext == ".wav")
+        {
+            var (pulses, rate, polarity) = TapeAudio.WavToPulses(image);
+            InsertTapePulses(pulses, rate, polarity);
+        }
+        else if (ext == ".csw")
+        {
+            var (pulses, rate, polarity) = TapeAudio.ReadCsw(image);
+            InsertTapePulses(pulses, rate, polarity);
+        }
+        else
+        {
+            byte* data = (byte*)Rt.Malloc((nuint)image.Length);
+            image.AsSpan().CopyTo(new Span<byte>(data, image.Length));
+            uint err = Native.Engine_TapeInsert(Tape, data, (uint)image.Length);
+            Rt.Free(data);
+            if (err != 0)
+            {
+                EjectTape();
+                throw new InvalidDataException($"Ce fichier n'est pas une image cassette CDT/TZX valide (code 0x{err:X4}).");
+            }
+        }
+        _tapeName = name;
+        RewindTape();
+    }
+
+    /// <summary>TEmulator::InsertTapeCSW (the tape is a list of pulse lengths in samples).</summary>
+    void InsertTapePulses(List<uint> pulses, uint sampleRate, bool startHigh)
+    {
+        if (pulses.Count == 0) throw new InvalidDataException("Aucun signal exploitable dans ce fichier audio.");
+        tTape* t = Tape;
+        // CSW buffer (RLE), kept for the engine
+        var csw = TapeAudio.EncodeCswRle(pulses);
+        t->bTapeLevel = (byte)(startHigh ? Native.TAPE_LEVEL_HIGH : Native.TAPE_LEVEL_LOW);
+        t->csw_sample_rate = sampleRate;
+        t->csw_cycles_per_sample = (uint)(((Native.CLOCK_Z80 + (sampleRate / 2)) << Native.TAPE_CSW_CYCLE_SHIFT) / sampleRate);
+        t->iTapeCycleCount = t->csw_cycles_per_sample;
+        t->pbCSWBuffer = (byte*)Rt.Malloc((nuint)csw.Length);
+        csw.AsSpan().CopyTo(new Span<byte>(t->pbCSWBuffer, csw.Length));
+        t->pbCSWData = t->pbCSWBuffer;
+        t->pbCSWEnd = t->pbCSWBuffer + csw.Length;
+        ulong total = 0;
+        foreach (var p in pulses) total += p;
+        t->total_duration_s = (uint)(total / sampleRate) + 1;
+        t->total_duration_ms = (t->total_duration_s + 1) * 1000;
+        // first pulse
+        t->csw_nbsamples = *t->pbCSWData++;
+        if (t->csw_nbsamples == 0 && t->pbCSWEnd - t->pbCSWData >= 4)
+        {
+            t->csw_nbsamples = (uint)(t->pbCSWData[0] | t->pbCSWData[1] << 8 | t->pbCSWData[2] << 16 | t->pbCSWData[3] << 24);
+            t->pbCSWData += 4;
+        }
+        // PPI buffer: one level per sample
+        t->pbPPIBuffer = (byte*)Rt.Malloc((nuint)total);
+        t->pbPPIData = t->pbPPIBuffer;
+        t->pbPPIEnd = t->pbPPIBuffer + total;
+        byte level = (byte)(startHigh ? Native.TAPE_LEVEL_HIGH : Native.TAPE_LEVEL_LOW);
+        byte* p2 = t->pbPPIBuffer;
+        foreach (var n in pulses)
+        {
+            new Span<byte>(p2, (int)n).Fill(level);
+            p2 += n;
+            level = (byte)(level == Native.TAPE_LEVEL_LOW ? Native.TAPE_LEVEL_HIGH : Native.TAPE_LEVEL_LOW);
+        }
+        t->counter000_ms = 0;
+    }
+
+    /// <summary>TEmulator::RewindTape</summary>
+    public void RewindTape()
+    {
+        tTape* t = Tape;
+        Native.Engine_TapeRewind(t);
+        if (t->pbPPIBuffer != null) t->pbPPIData = t->pbPPIBuffer;
+        t->timer_from_play_ms = t->blocks != null ? t->blocks[t->current_block].time_offset_ms : 0;
+        t->timer_play_ms = 0;
+    }
+
+    /// <summary>TEmulator::PlayTape</summary>
+    public void PlayTape()
+    {
+        Tape->tape_play_button = 1;
+        Tape->bTapeLevel = (byte)Native.TAPE_LEVEL_LOW;
+        Tape->iTapeCycleCount = Native.TAPE_PLAY_START_PAUSE;
+    }
+
+    /// <summary>TEmulator::StopTape</summary>
+    public void StopTape()
+    {
+        Tape->tape_play_button = 0;
+        Tape->tape_rec_button = 0;
+        Tape->bTapeLevel = (byte)Native.TAPE_LEVEL_LOW;
+        Tape->iTapeCycleCount = Native.TAPE_PLAY_START_PAUSE;
+    }
+
+    // ================================================================== snapshots
+    /// <summary>Applies a snapshot (TEmulator::LoadSnapshot / ApplySnapshot). The machine must already be the right model.</summary>
+    public void LoadSnapshot(byte[] file)
+    {
+        var info = SnapshotInfo.Read(file);
+        fixed (byte* fileP = file)
+        {
+            byte* end = fileP + file.Length;
+            // header + RAM dump
+            uint ramBytes = info.DumpSizeKB * 1024;
+            if (ramBytes > NativeCPC->ram_size * 1024) ramBytes = NativeCPC->ram_size * 1024;
+            if (0x100 + ramBytes > file.Length) ramBytes = (uint)Math.Max(0, file.Length - 0x100);
+            Buffer.MemoryCopy(fileP + 0x100, NativeCPC->pbRAM, ramBytes, ramBytes);
+            if (NativeCPC->Z80OUTHandlerPtr == null || NativeCPC->SetAYRegisterPtr == null)
+                throw new InvalidOperationException("Le moteur n'est pas prêt.");
+            ApplySnapshot(fileP);
+            // chunks (version 3)
+            byte* p = fileP + 0x100 + info.DumpSizeKB * 1024;
+            while (p + 8 <= end)
+            {
+                uint size = (uint)(p[4] | p[5] << 8 | p[6] << 16 | p[7] << 24);
+                if (p + 8 + size > end) break;
+                if ((p[0] == 'M' && p[1] == 'E' && p[2] == 'M') || (p[0] == 'M' && p[1] == 'X'))
+                    ApplySnapshotChunkMEM(p, size);
+                p += 8 + size;
+            }
+        }
+    }
+
+    void ApplySnapshotChunkMEM(byte* p, uint size)
+    {
+        uint offset;
+        if (p[2] == 'M') offset = (uint)(p[3] - '0') * 0x10000;
+        else
+        {
+            offset = (uint)((p[2] - '0') * 0x10) * 0x10000;
+            if (p[3] >= 'a') offset += (uint)(p[3] - 'a' + 0xA) * 0x10000;
+            else if (p[3] >= 'A') offset += (uint)(p[3] - 'A' + 0xA) * 0x10000;
+            else offset += (uint)(p[3] - '0') * 0x10000;
+        }
+        if (offset > (NativeCPC->ram_size - 64) * 1024) return;
+        if (size < 0x10000)
+        {
+            if (Native.DecodeRLE(NativeCPC->pbRAM + offset, p + 8, size, 0x10000, 0xE5) != 0x10000)
+                throw new InvalidDataException("Snapshot invalide (bloc mémoire compressé incorrect).");
+        }
+        else Buffer.MemoryCopy(p + 8, NativeCPC->pbRAM + offset, 0x10000, 0x10000);
+    }
+
+    /// <summary>TEmulator::ApplySnapshot</summary>
+    void ApplySnapshot(byte* sh)
+    {
+        tNativeCPC* n = NativeCPC;
+        tZ80* z = n->Z80;
+        z->Regs.AF.UChar.h = sh[0x12]; z->Regs.AF.UChar.l = sh[0x11];
+        z->Regs.BC.UChar.h = sh[0x14]; z->Regs.BC.UChar.l = sh[0x13];
+        z->Regs.DE.UChar.h = sh[0x16]; z->Regs.DE.UChar.l = sh[0x15];
+        z->Regs.HL.UChar.h = sh[0x18]; z->Regs.HL.UChar.l = sh[0x17];
+        z->Regs.R = (byte)(sh[0x19] & 0x7F);
+        z->Regs.Rb7 = (byte)(sh[0x19] & 0x80);
+        z->Regs.I = sh[0x1A];
+        if (sh[0x1B] != 0) z->Regs.IFF1 = Native.Pflag;
+        if (sh[0x1C] != 0) z->Regs.IFF2 = Native.Pflag;
+        z->Regs.IX.UChar.h = sh[0x1E]; z->Regs.IX.UChar.l = sh[0x1D];
+        z->Regs.IY.UChar.h = sh[0x20]; z->Regs.IY.UChar.l = sh[0x1F];
+        z->Regs.SP.UChar.h = sh[0x22]; z->Regs.SP.UChar.l = sh[0x21];
+        z->Regs.PC.UChar.h = sh[0x24]; z->Regs.PC.UChar.l = sh[0x23];
+        z->Regs.IM = sh[0x25];
+        z->Regs.AFx.UChar.h = sh[0x27]; z->Regs.AFx.UChar.l = sh[0x26];
+        z->Regs.BCx.UChar.h = sh[0x29]; z->Regs.BCx.UChar.l = sh[0x28];
+        z->Regs.DEx.UChar.h = sh[0x2B]; z->Regs.DEx.UChar.l = sh[0x2A];
+        z->Regs.HLx.UChar.h = sh[0x2D]; z->Regs.HLx.UChar.l = sh[0x2C];
+
+        // Gate Array
+        tGateArray* ga = n->GateArray;
+        tLittleEndianRegister port = default;
+        port.UChar.h = 0x7F;
+        for (int i = 0; i < 17; i++)
+        {
+            ga->pen = (uint)i;
+            n->Z80OUTHandlerPtr(n, port, (uint)(sh[0x2F + i] | (1 << 6)));
+            if (ga->newcolor_delay != 0)
+            {
+                ga->newcolor_delay = 0;
+                ga->ink_values[ga->pen] = ga->newcolor;
+                ga->palette[ga->pen] = n->colours[ga->newcolor];
+            }
+        }
+        n->Z80OUTHandlerPtr(n, port, (uint)(sh[0x2E] & 0x3F));
+        n->Z80OUTHandlerPtr(n, port, (uint)((sh[0x40] & 0x3F) | (2 << 6)));
+        n->Z80OUTHandlerPtr(n, port, (uint)((sh[0x41] & 0x3F) | (3 << 6)));
+        // CRTC
+        port.UChar.h = 0xBD;
+        for (int i = 0; i < 18; i++)
+        {
+            n->CRTC->reg_select = (uint)i;
+            n->Z80OUTHandlerPtr(n, port, sh[0x43 + i]);
+        }
+        port.UChar.h = 0xBC;
+        n->Z80OUTHandlerPtr(n, port, sh[0x42]);
+        // ROM select
+        port.UChar.h = 0xDF;
+        n->Z80OUTHandlerPtr(n, port, sh[0x55]);
+        // PPI
+        port.UChar.h = 0xF7; n->Z80OUTHandlerPtr(n, port, sh[0x59]);
+        port.UChar.h = 0xF4; n->Z80OUTHandlerPtr(n, port, sh[0x56]);
+        port.UChar.h = 0xF5; n->Z80OUTHandlerPtr(n, port, sh[0x57]);
+        port.UChar.h = 0xF6; n->Z80OUTHandlerPtr(n, port, sh[0x58]);
+        // PSG
+        tPSG* psg = n->PSG;
+        psg->control = n->PPI->portC;
+        psg->reg_select = sh[0x5A];
+        for (int i = 0; i < 16; i++) n->SetAYRegisterPtr(psg, (uint)i, sh[0x5B + i]);
+
+        if (sh[0x10] < 3) return;
+
+        // Version 3
+        n->FDC->motor = sh[0x9C];
+        n->FDC->DriveA->current_track = sh[0x9D];
+        n->FDC->DriveB->current_track = sh[0x9E];
+        n->printer_port = (byte)(sh[0xA1] ^ 0x80);
+        psg->AmplitudeEnv = sh[0xA2] << 1;
+        psg->FirstPeriod = 0;
+        byte env = psg->RegisterAY.UChar.EnvType;
+        if (sh[0xA3] == 0x01 && env is 4 or 5 or 6 or 7 or 13 or 14 or 15) psg->FirstPeriod = 1;
+        else if (sh[0xA3] == 0xFF && env is 0 or 1 or 2 or 3 or 9 or 10 or 11) psg->FirstPeriod = 1;
+
+        tCRTC* crtc = n->CRTC;
+        tVDU* vdu = n->VDU;
+        crtc->addr = (uint)(sh[0xA5] + sh[0xA6] * 256);
+        vdu->scanline = sh[0xA7] + sh[0xA8] * 256;
+        if (vdu->scanline > crtc->MaxVSync) vdu->scanline = crtc->MaxVSync;
+        crtc->char_count = sh[0xA9];
+        crtc->line_count = (uint)(sh[0xAB] & 127);
+        crtc->raster_count = (uint)(sh[0xAC] & 31);
+        crtc->hsw_count = sh[0xAE] & 15;
+        crtc->vsw_count = sh[0xAF] & 15;
+        uint flags = (uint)(sh[0xB0] + sh[0xB1] * 256);
+        crtc->flag_invsync = (flags & 1) != 0 ? 1u : 0u;
+        if ((flags & 2) != 0)
+        {
+            crtc->flags1.inHSYNC = 0xFF;
+            crtc->flag_hadhsync = 1;
+            if (crtc->hsw_count >= 3 && crtc->hsw_count < 7) crtc->flag_inmonhsync = 1;
+        }
+        crtc->flag_invta = (flags & 0x80) != 0 ? 1u : 0u;
+        ga->hs_count = (uint)(sh[0xB2] & 3);
+        ga->sl_count = sh[0xB3];
+        z->Regs.int_pending = sh[0xB4];
+        crtc->sl_count = crtc->flag_invta != 0 ? 0 : ((crtc->line_count << 3) | (crtc->raster_count & 7));
+    }
+
+    /// <summary>Saves a version 3 snapshot (header + uncompressed RAM, readable by every CPC emulator).</summary>
+    public byte[] SaveSnapshot()
+    {
+        tNativeCPC* n = NativeCPC;
+        uint ramKB = Math.Min(n->ram_size, 128u);
+        var file = new byte[0x100 + ramKB * 1024];
+        fixed (byte* sh = file)
+        {
+            Encoding.ASCII.GetBytes("MV - SNA").CopyTo(file, 0);
+            sh[0x10] = 3;
+            tZ80* z = n->Z80;
+            sh[0x11] = z->Regs.AF.UChar.l; sh[0x12] = z->Regs.AF.UChar.h;
+            sh[0x13] = z->Regs.BC.UChar.l; sh[0x14] = z->Regs.BC.UChar.h;
+            sh[0x15] = z->Regs.DE.UChar.l; sh[0x16] = z->Regs.DE.UChar.h;
+            sh[0x17] = z->Regs.HL.UChar.l; sh[0x18] = z->Regs.HL.UChar.h;
+            sh[0x19] = (byte)((z->Regs.R & 0x7F) | (z->Regs.Rb7 & 0x80));
+            sh[0x1A] = z->Regs.I;
+            sh[0x1B] = (byte)(z->Regs.IFF1 != 0 ? 1 : 0);
+            sh[0x1C] = (byte)(z->Regs.IFF2 != 0 ? 1 : 0);
+            sh[0x1D] = z->Regs.IX.UChar.l; sh[0x1E] = z->Regs.IX.UChar.h;
+            sh[0x1F] = z->Regs.IY.UChar.l; sh[0x20] = z->Regs.IY.UChar.h;
+            sh[0x21] = z->Regs.SP.UChar.l; sh[0x22] = z->Regs.SP.UChar.h;
+            sh[0x23] = z->Regs.PC.UChar.l; sh[0x24] = z->Regs.PC.UChar.h;
+            sh[0x25] = z->Regs.IM;
+            sh[0x26] = z->Regs.AFx.UChar.l; sh[0x27] = z->Regs.AFx.UChar.h;
+            sh[0x28] = z->Regs.BCx.UChar.l; sh[0x29] = z->Regs.BCx.UChar.h;
+            sh[0x2A] = z->Regs.DEx.UChar.l; sh[0x2B] = z->Regs.DEx.UChar.h;
+            sh[0x2C] = z->Regs.HLx.UChar.l; sh[0x2D] = z->Regs.HLx.UChar.h;
+            tGateArray* ga = n->GateArray;
+            sh[0x2E] = (byte)ga->pen;
+            for (int i = 0; i < 17; i++) sh[0x2F + i] = (byte)ga->ink_values[i];
+            sh[0x40] = (byte)(ga->ROM_config & 0x3F);
+            sh[0x41] = (byte)(ga->RAM_config & 0x3F);
+            sh[0x42] = (byte)n->CRTC->reg_select;
+            for (int i = 0; i < 18; i++) sh[0x43 + i] = (byte)n->CRTC->registers[i];
+            sh[0x55] = (byte)ga->upper_ROM;
+            sh[0x56] = (byte)n->PPI->portA; sh[0x57] = (byte)n->PPI->portB;
+            sh[0x58] = (byte)n->PPI->portC; sh[0x59] = (byte)n->PPI->control;
+            sh[0x5A] = (byte)n->PSG->reg_select;
+            for (int i = 0; i < 16; i++) sh[0x5B + i] = n->PSG->RegisterAY.Index[i];
+            sh[0x6B] = (byte)ramKB; sh[0x6C] = (byte)(ramKB >> 8);
+            sh[0x6D] = n->CPCModel switch
+            {
+                Native.CPC_MODEL_464_UK or Native.CPC_MODEL_464_FR or Native.CPC_MODEL_464_SP => 0,
+                Native.CPC_MODEL_664_UK or Native.CPC_MODEL_664_FR => 1,
+                _ => 2,
+            };
+            sh[0x9C] = (byte)n->FDC->motor;
+            sh[0x9D] = (byte)n->FDC->DriveA->current_track;
+            sh[0x9E] = (byte)n->FDC->DriveB->current_track;
+            sh[0xA1] = (byte)(n->printer_port ^ 0x80);
+            sh[0xA4] = (byte)n->crtc_type;
+            sh[0xA5] = (byte)n->CRTC->addr; sh[0xA6] = (byte)(n->CRTC->addr >> 8);
+            sh[0xA7] = (byte)n->VDU->scanline; sh[0xA8] = (byte)(n->VDU->scanline >> 8);
+            sh[0xA9] = (byte)n->CRTC->char_count;
+            sh[0xAB] = (byte)n->CRTC->line_count;
+            sh[0xAC] = (byte)n->CRTC->raster_count;
+            sh[0xAE] = (byte)n->CRTC->hsw_count;
+            sh[0xAF] = (byte)n->CRTC->vsw_count;
+            uint flags = (n->CRTC->flag_invsync != 0 ? 1u : 0) | (n->CRTC->flags1.inHSYNC != 0 ? 2u : 0) | (n->CRTC->flag_invta != 0 ? 0x80u : 0);
+            sh[0xB0] = (byte)flags;
+            sh[0xB2] = (byte)ga->hs_count;
+            sh[0xB3] = (byte)ga->sl_count;
+            sh[0xB4] = z->Regs.int_pending;
+            Encoding.ASCII.GetBytes("Caprice Forever .NET").CopyTo(file, 0xE0);
+            Buffer.MemoryCopy(n->pbRAM, sh + 0x100, ramKB * 1024, ramKB * 1024);
+        }
+        return file;
+    }
+}
+
+/// <summary>Information read from a snapshot header (to choose the machine before loading it).</summary>
+public sealed class SnapshotInfo
+{
+    public int Version;
+    /// <summary>0 = CPC 464, 1 = CPC 664, 2 = CPC 6128, 4 = 6128 Plus, 5 = 464 Plus (version 2 and above).</summary>
+    public int CpcModel = 2;
+    public int CrtcType;
+    /// <summary>RAM dump size in the header (Ko).</summary>
+    public uint DumpSizeKB;
+    /// <summary>Total RAM size including the MEM chunks (Ko).</summary>
+    public uint RamSizeKB;
+
+    public static SnapshotInfo Read(byte[] f)
+    {
+        if (f.Length < 0x100 || Encoding.ASCII.GetString(f, 0, 8) != "MV - SNA")
+            throw new InvalidDataException("Ce fichier n'est pas un snapshot CPC (.sna).");
+        var info = new SnapshotInfo
+        {
+            Version = f[0x10],
+            DumpSizeKB = (uint)((f[0x6B] + f[0x6C] * 256) & ~0x3F),
+        };
+        if (info.Version >= 2) info.CpcModel = f[0x6D];
+        if (info.Version >= 3) info.CrtcType = f[0xA4];
+        info.RamSizeKB = info.DumpSizeKB;
+        int p = 0x100 + (int)info.DumpSizeKB * 1024;
+        while (p + 8 <= f.Length)
+        {
+            int size = f[p + 4] | f[p + 5] << 8 | f[p + 6] << 16 | f[p + 7] << 24;
+            if (f[p] == 'M' && f[p + 1] == 'E' && f[p + 2] == 'M' && f[p + 3] >= '0' && f[p + 3] <= '8')
+                info.RamSizeKB = Math.Max(info.RamSizeKB, (uint)(64 + (f[p + 3] - '0') * 64));
+            if (size < 0 || p + 8 + size > f.Length) break;
+            p += 8 + size;
+        }
+        return info;
+    }
+}

@@ -1,0 +1,361 @@
+// Disks, tapes and snapshots (menus, drag and drop, automatic start).
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using CapriceForever.Core.Host;
+
+namespace CapriceForever.Desktop.Views;
+
+public partial class MainWindow
+{
+    readonly string[] _diskPaths = new string[2];
+    string _tapePath;
+
+    static readonly FilePickerFileType DiskFiles = new("Images disque (*.dsk)") { Patterns = new[] { "*.dsk", "*.DSK" } };
+    static readonly FilePickerFileType TapeFiles = new("Cassettes (*.cdt, *.tzx, *.csw, *.wav)") { Patterns = new[] { "*.cdt", "*.tzx", "*.csw", "*.wav", "*.CDT", "*.TZX", "*.CSW", "*.WAV" } };
+    static readonly FilePickerFileType SnapshotFiles = new("Snapshots (*.sna)") { Patterns = new[] { "*.sna", "*.SNA" } };
+    static readonly FilePickerFileType AllCpcFiles = new("Fichiers CPC (*.dsk, *.sna, *.cdt, *.tzx, *.csw, *.wav)")
+    { Patterns = new[] { "*.dsk", "*.sna", "*.cdt", "*.tzx", "*.csw", "*.wav", "*.DSK", "*.SNA", "*.CDT", "*.TZX", "*.CSW", "*.WAV" } };
+
+    enum MediaKind { Unknown, Disk, Tape, Snapshot }
+
+    static MediaKind KindOf(string path) => Path.GetExtension(path).ToLowerInvariant() switch
+    {
+        ".dsk" => MediaKind.Disk,
+        ".cdt" or ".tzx" or ".csw" or ".wav" => MediaKind.Tape,
+        ".sna" => MediaKind.Snapshot,
+        _ => MediaKind.Unknown,
+    };
+
+    void InitMedia()
+    {
+        AddHandler(DragDrop.DragOverEvent, (_, e) =>
+        {
+            e.DragEffects = e.Data.Contains(DataFormats.Files) ? DragDropEffects.Copy : DragDropEffects.None;
+        });
+        AddHandler(DragDrop.DropEvent, async (_, e) =>
+        {
+            var file = e.Data.GetFiles()?.FirstOrDefault()?.TryGetLocalPath();
+            if (file != null) await OpenAndRun(file);
+        });
+    }
+
+    async Task<string> PickFile(string title, params FilePickerFileType[] types)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+            FileTypeFilter = types,
+        });
+        return files.FirstOrDefault()?.TryGetLocalPath();
+    }
+
+    async Task<string> PickSaveFile(string title, string suggested, FilePickerFileType type)
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = title,
+            SuggestedFileName = suggested,
+            DefaultExtension = type.Patterns[0].TrimStart('*', '.'),
+            FileTypeChoices = new[] { type },
+        });
+        return file?.TryGetLocalPath();
+    }
+
+    /// <summary>Opens any CPC file and starts it (also used for drag and drop).</summary>
+    public async Task OpenAndRun(string path)
+    {
+        switch (KindOf(path))
+        {
+            case MediaKind.Disk: await InsertDisk(DiskDrive.A, path, run: true); break;
+            case MediaKind.Tape: await InsertTape(path, run: true); break;
+            case MediaKind.Snapshot: await LoadSnapshot(path); break;
+            default: ShowMessage("Fichier non reconnu", "Formats pris en charge : disquettes .dsk, cassettes .cdt/.tzx/.csw/.wav, snapshots .sna."); break;
+        }
+        Screen.Focus();
+    }
+
+    // ------------------------------------------------------------------ disks
+    async Task InsertDisk(DiskDrive drive, string path, bool run)
+    {
+        if (!await ConfirmSaveDisk(drive)) return;
+        byte[] data;
+        bool readOnly;
+        try
+        {
+            data = await File.ReadAllBytesAsync(path);
+            readOnly = new FileInfo(path).IsReadOnly;
+        }
+        catch (Exception ex) { ShowMessage("Lecture impossible", ex.Message); return; }
+        string name = Path.GetFileName(path);
+        string error = await _runner.InvokeAsync(m =>
+        {
+            try
+            {
+                m.InsertDisk(drive, data, name, readOnly);
+                if (run && drive == DiskDrive.A) RunDisk(m);
+                return null;
+            }
+            catch (Exception ex) { return ex.Message; }
+        });
+        if (error != null) { ShowMessage("Disquette", error); return; }
+        _diskPaths[(int)drive] = path;
+        (drive == DiskDrive.A ? WriteProtectAItem : WriteProtectBItem).IsChecked = readOnly;
+        UpdateStatus();
+    }
+
+    /// <summary>Starts the program of the disk in drive A (TEmulator::DetectAutoStart + auto-type).</summary>
+    static void RunDisk(CpcMachine m)
+    {
+        string cmd = m.DetectAutoStart(DiskDrive.A);
+        m.Reset();
+        // wait for the BASIC prompt (TEmulator: AUTOTYPERESETTIME_MS = 2 s)
+        m.AutoType(cmd != null ? cmd + "\n" : "cat\n", 100);
+    }
+
+    async Task<bool> SaveDisk(DiskDrive drive, string path)
+    {
+        string error = await _runner.InvokeAsync(m =>
+        {
+            try
+            {
+                var img = m.GetDiskImage(drive);
+                if (img == null) return "Aucune disquette dans ce lecteur.";
+                File.WriteAllBytes(path, img);
+                return null;
+            }
+            catch (Exception ex) { return ex.Message; }
+        });
+        if (error != null) { ShowMessage("Enregistrement de la disquette", error); return false; }
+        _diskPaths[(int)drive] = path;
+        return true;
+    }
+
+    /// <summary>Asks to save the disk if the CPC modified it. Returns false if the user cancels.</summary>
+    async Task<bool> ConfirmSaveDisk(DiskDrive drive)
+    {
+        string path = _diskPaths[(int)drive];
+        if (path == null) return true;
+        bool modified = await _runner.InvokeAsync(m => m.IsDiskInserted(drive) && m.IsDiskModified(drive));
+        if (!modified) return true;
+        var answer = await Ask("Disquette modifiée",
+            $"La disquette du lecteur {drive} ({Path.GetFileName(path)}) a été modifiée.\nEnregistrer les modifications ?",
+            "Enregistrer", "Ne pas enregistrer", "Annuler");
+        if (answer == 2 || answer < 0) return false;
+        if (answer == 0) return await SaveDisk(drive, path);
+        return true;
+    }
+
+    async Task EjectDisk(DiskDrive drive)
+    {
+        if (!await ConfirmSaveDisk(drive)) return;
+        _runner.Post(m => m.EjectDisk(drive));
+        _diskPaths[(int)drive] = null;
+        UpdateStatus();
+    }
+
+    async void OnInsertDiskA(object s, RoutedEventArgs e) { var p = await PickFile("Lecteur A", DiskFiles); if (p != null) await InsertDisk(DiskDrive.A, p, false); }
+    async void OnInsertDiskAndRun(object s, RoutedEventArgs e) { var p = await PickFile("Lecteur A", DiskFiles); if (p != null) await InsertDisk(DiskDrive.A, p, true); }
+    async void OnInsertDiskB(object s, RoutedEventArgs e) { var p = await PickFile("Lecteur B", DiskFiles); if (p != null) await InsertDisk(DiskDrive.B, p, false); }
+    async void OnSaveDiskA(object s, RoutedEventArgs e) => await SaveDiskMenu(DiskDrive.A, false);
+    async void OnSaveDiskB(object s, RoutedEventArgs e) => await SaveDiskMenu(DiskDrive.B, false);
+    async void OnSaveDiskAAs(object s, RoutedEventArgs e) => await SaveDiskMenu(DiskDrive.A, true);
+    async void OnSaveDiskBAs(object s, RoutedEventArgs e) => await SaveDiskMenu(DiskDrive.B, true);
+    async void OnEjectDiskA(object s, RoutedEventArgs e) => await EjectDisk(DiskDrive.A);
+    async void OnEjectDiskB(object s, RoutedEventArgs e) => await EjectDisk(DiskDrive.B);
+    void OnRunDiskA(object s, RoutedEventArgs e) { _runner.Post(RunDisk); Screen.Focus(); }
+
+    async Task SaveDiskMenu(DiskDrive drive, bool saveAs)
+    {
+        string path = _diskPaths[(int)drive];
+        if (path == null && !saveAs) { ShowMessage("Disquette", "Aucune disquette dans ce lecteur."); return; }
+        if (saveAs || path == null)
+        {
+            path = await PickSaveFile($"Enregistrer la disquette du lecteur {drive}", Path.GetFileName(path ?? "disque.dsk"), DiskFiles);
+            if (path == null) return;
+        }
+        await SaveDisk(drive, path);
+        UpdateStatus();
+    }
+
+    void OnWriteProtectA(object s, RoutedEventArgs e) => ToggleWriteProtect(DiskDrive.A, WriteProtectAItem);
+    void OnWriteProtectB(object s, RoutedEventArgs e) => ToggleWriteProtect(DiskDrive.B, WriteProtectBItem);
+
+    void ToggleWriteProtect(DiskDrive drive, MenuItem item)
+    {
+        bool value = item.IsChecked != true;
+        item.IsChecked = value;
+        _runner.Post(m => m.SetDiskWriteProtected(drive, value));
+    }
+
+    // ------------------------------------------------------------------ tapes
+    async Task InsertTape(string path, bool run)
+    {
+        byte[] data;
+        try { data = await File.ReadAllBytesAsync(path); }
+        catch (Exception ex) { ShowMessage("Lecture impossible", ex.Message); return; }
+        string name = Path.GetFileName(path);
+        bool hasDisc = _profile != null && _profile.FloppyDrive && _profile.UpperROMs[7] != MachineProfile.EmptyRom;
+        string error = await _runner.InvokeAsync(m =>
+        {
+            try
+            {
+                m.InsertTape(data, name);
+                if (run)
+                {
+                    m.Reset();
+                    m.PlayTape();
+                    // RUN" then a key for "Press PLAY then any key" (|TAPE first on machines with a disc drive)
+                    m.AutoType((hasDisc ? "|tape\n" : "") + "run\"\n\n", 100);
+                }
+                return null;
+            }
+            catch (Exception ex) { return ex.Message; }
+        });
+        if (error != null) { ShowMessage("Cassette", error); return; }
+        _tapePath = path;
+        UpdateStatus();
+    }
+
+    async void OnInsertTape(object s, RoutedEventArgs e) { var p = await PickFile("Cassette", TapeFiles); if (p != null) await InsertTape(p, false); }
+    async void OnInsertTapeAndRun(object s, RoutedEventArgs e) { var p = await PickFile("Cassette", TapeFiles); if (p != null) await InsertTape(p, true); }
+    void OnTapePlay(object s, RoutedEventArgs e) { _runner.Post(m => { if (m.IsTapeInserted) m.PlayTape(); }); Screen.Focus(); }
+    void OnTapeStop(object s, RoutedEventArgs e) { _runner.Post(m => m.StopTape()); Screen.Focus(); }
+    void OnTapeRewind(object s, RoutedEventArgs e) { _runner.Post(m => { if (m.IsTapeInserted) m.RewindTape(); }); Screen.Focus(); }
+    void OnTapeEject(object s, RoutedEventArgs e) { _runner.Post(m => m.EjectTape()); _tapePath = null; UpdateStatus(); }
+
+    // ------------------------------------------------------------------ snapshots
+    async Task LoadSnapshot(string path)
+    {
+        byte[] data;
+        SnapshotInfo info;
+        try
+        {
+            data = await File.ReadAllBytesAsync(path);
+            info = SnapshotInfo.Read(data);
+        }
+        catch (Exception ex) { ShowMessage("Snapshot", ex.Message); return; }
+        if (info.CpcModel >= 3)
+        {
+            ShowMessage("Snapshot", "Ce snapshot a été pris sur un CPC+ : ces machines ne sont pas encore disponibles dans cette version.");
+            return;
+        }
+        // Same machine as the snapshot, in the language of the current machine
+        var profile = (_profile ?? MachineProfile.BuiltIn[3]).Clone();
+        int lang = profile.Device switch
+        {
+            Core.Native.CPC_MODEL_464_FR or Core.Native.CPC_MODEL_664_FR or Core.Native.CPC_MODEL_6128_FR => 1,
+            Core.Native.CPC_MODEL_464_SP or Core.Native.CPC_MODEL_6128_SP => 2,
+            _ => 0,
+        };
+        profile.Device = info.CpcModel switch
+        {
+            0 => lang == 1 ? Core.Native.CPC_MODEL_464_FR : lang == 2 ? Core.Native.CPC_MODEL_464_SP : Core.Native.CPC_MODEL_464_UK,
+            1 => lang == 1 ? Core.Native.CPC_MODEL_664_FR : Core.Native.CPC_MODEL_664_UK,
+            _ => lang == 1 ? Core.Native.CPC_MODEL_6128_FR : lang == 2 ? Core.Native.CPC_MODEL_6128_SP : Core.Native.CPC_MODEL_6128_UK,
+        };
+        if (profile.Device != (_profile?.Device ?? -1))
+        {
+            profile.Name = MachineProfile.DeviceLabels[profile.Device];
+            profile.FilePath = null;
+        }
+        profile.CRTCType = info.Version >= 3 ? info.CrtcType : profile.CRTCType;
+        profile.Memory64k = info.RamSizeKB > 64;
+        if (!await ConfirmSaveDisk(DiskDrive.A) || !await ConfirmSaveDisk(DiskDrive.B)) return;
+        CpcSettings settings;
+        try
+        {
+            settings = profile.CreateSettings(_settings.RomsDirectory, new List<string>());
+        }
+        catch (Exception ex) { ShowMessage("Snapshot", ex.Message); return; }
+        _profile = profile;
+        _settings.Profile = profile;
+        ReleaseAllKeys();
+        _diskPaths[0] = _diskPaths[1] = null;
+        _tapePath = null;
+        _runner.Restart(settings, m =>
+        {
+            m.RunFrame();
+            m.RunFrame();
+            m.LoadSnapshot(data);
+        });
+        UpdateStatus();
+    }
+
+    async void OnLoadSnapshot(object s, RoutedEventArgs e) { var p = await PickFile("Charger un snapshot", SnapshotFiles); if (p != null) await LoadSnapshot(p); }
+
+    async void OnSaveSnapshot(object s, RoutedEventArgs e)
+    {
+        var path = await PickSaveFile("Enregistrer un snapshot", "snapshot.sna", SnapshotFiles);
+        if (path == null) return;
+        string error = await _runner.InvokeAsync(m =>
+        {
+            try { File.WriteAllBytes(path, m.SaveSnapshot()); return null; }
+            catch (Exception ex) { return ex.Message; }
+        });
+        if (error != null) ShowMessage("Snapshot", error);
+    }
+
+    async void OnOpenAndRun(object s, RoutedEventArgs e)
+    {
+        var p = await PickFile("Ouvrir et lancer", AllCpcFiles, DiskFiles, TapeFiles, SnapshotFiles);
+        if (p != null) await OpenAndRun(p);
+    }
+
+    // ------------------------------------------------------------------ status
+    void RefreshMediaStatus()
+    {
+        var parts = new List<string>();
+        if (_diskPaths[0] != null) parts.Add("A: " + Path.GetFileName(_diskPaths[0]));
+        if (_diskPaths[1] != null) parts.Add("B: " + Path.GetFileName(_diskPaths[1]));
+        string text = string.Join("   ", parts);
+        if (_tapePath == null) { StatusMedia.Text = text; return; }
+        string tapeName = Path.GetFileName(_tapePath);
+        _ = _runner.InvokeAsync(m => (m.IsTapePlaying, m.IsTapeMotorOn, m.TapePositionMs, m.TapeDurationMs)).ContinueWith(t =>
+        {
+            if (t.IsFaulted) return;
+            var (playing, motor, pos, total) = t.Result;
+            string tape = $"Cassette : {tapeName} {(playing ? (motor ? "▶" : "▷") : "■")} {pos / 60000}:{pos / 1000 % 60:00}/{total / 60000}:{total / 1000 % 60:00}";
+            Dispatcher.UIThread.Post(() => StatusMedia.Text = text.Length > 0 ? text + "   " + tape : tape);
+        });
+    }
+
+    /// <summary>Dialog with buttons; returns the index of the clicked button (-1 if closed).</summary>
+    Task<int> Ask(string title, string text, params string[] buttons)
+    {
+        var tcs = new TaskCompletionSource<int>();
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Margin = new Avalonia.Thickness(0, 16, 0, 0) };
+        var dlg = new Window
+        {
+            Title = title,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new StackPanel
+            {
+                Margin = new Avalonia.Thickness(20),
+                MaxWidth = 560,
+                Children = { new TextBlock { Text = text, TextWrapping = Avalonia.Media.TextWrapping.Wrap }, panel }
+            }
+        };
+        for (int i = 0; i < buttons.Length; i++)
+        {
+            int index = i;
+            var b = new Button { Content = buttons[i] };
+            b.Click += (_, _) => { tcs.TrySetResult(index); dlg.Close(); };
+            panel.Children.Add(b);
+        }
+        dlg.Closed += (_, _) => tcs.TrySetResult(-1);
+        dlg.ShowDialog(this);
+        return tcs.Task;
+    }
+}

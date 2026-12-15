@@ -1,0 +1,237 @@
+// Runs the emulated CPC on a background thread at 50 frames per second.
+// Pacing: the audio queue when sound is available (no drift between image and sound),
+// otherwise a 20 ms clock.
+using System;
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Threading;
+using CapriceForever.Core.Host;
+using CapriceForever.Desktop.Audio;
+
+namespace CapriceForever.Desktop.Emulation;
+
+public sealed unsafe class EmulatorRunner : IDisposable
+{
+    public const int FrameRate = 50;
+
+    readonly ConcurrentQueue<Action<CpcMachine>> _commands = new();
+    readonly object _screenLock = new();
+    readonly uint[] _screen = new uint[CpcMachine.VisibleWidth * CpcMachine.VisibleHeight];
+    Thread _thread;
+    volatile bool _stop;
+    CpcMachine _machine;
+    OpenALAudioOutput _audio;
+
+    public bool Paused { get; set; }
+    public bool AudioAvailable => _audio != null;
+    public bool Muted { get; set; }
+    public double Speed { get; private set; }
+
+    /// <summary>Raised (on the emulation thread) when a new image is available.</summary>
+    public event Action FrameReady;
+    /// <summary>Raised (on the emulation thread) when the machine could not start.</summary>
+    public event Action<Exception> Error;
+
+    public void Start(CpcSettings settings)
+    {
+        _audio = OpenALAudioOutput.TryCreate(CpcMachine.AudioFrequency);
+        _pendingSettings = settings;
+        _thread = new Thread(Run) { IsBackground = true, Name = "CPC emulation" };
+        _thread.Start();
+    }
+
+    CpcSettings _pendingSettings;
+
+    /// <summary>Executes an action on the emulation thread, between two frames.</summary>
+    public void Post(Action<CpcMachine> action) => _commands.Enqueue(action);
+
+    /// <summary>Executes a function on the emulation thread and returns its result
+    /// (default value when no machine is running).</summary>
+    public System.Threading.Tasks.Task<T> InvokeAsync<T>(Func<CpcMachine, T> func)
+    {
+        var tcs = new System.Threading.Tasks.TaskCompletionSource<T>(System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
+        if (_thread == null || !_thread.IsAlive) { tcs.SetResult(default); return tcs.Task; }
+        _commands.Enqueue(m =>
+        {
+            try { tcs.SetResult(func(m)); }
+            catch (Exception ex) { tcs.SetException(ex); }
+        });
+        // no machine: the command is dropped, answer default after a while
+        System.Threading.Tasks.Task.Delay(3000).ContinueWith(_ => tcs.TrySetResult(default));
+        return tcs.Task;
+    }
+
+    /// <summary>Restarts the emulator with another machine configuration, then runs <paramref name="then"/>.</summary>
+    public void Restart(CpcSettings settings, Action<CpcMachine> then = null)
+    {
+        _pendingThen = then;
+        _pendingSettings = settings;
+    }
+
+    Action<CpcMachine> _pendingThen;
+
+    /// <summary>Copies the last image (visible area, 0x00RRGGBB) into <paramref name="dst"/>.</summary>
+    public void CopyScreen(uint* dst, int dstStrideBytes)
+    {
+        lock (_screenLock)
+        {
+            fixed (uint* src = _screen)
+            {
+                for (int y = 0; y < CpcMachine.VisibleHeight; y++)
+                    Buffer.MemoryCopy(src + y * CpcMachine.VisibleWidth, (byte*)dst + y * dstStrideBytes,
+                        CpcMachine.VisibleWidth * 4, CpcMachine.VisibleWidth * 4);
+            }
+        }
+    }
+
+    void CreateMachine(CpcSettings settings)
+    {
+        _machine?.Dispose();
+        _machine = null;
+        _audio?.Stop();
+        var m = new CpcMachine(settings);
+        uint err = m.Start();
+        if (err != 0) throw new InvalidOperationException($"Le moteur n'a pas démarré (code 0x{err:X8})");
+        m.AudioOutput = OnAudio;
+        m.AudioEnabled = _audio != null;
+        _machine = m;
+    }
+
+    short[] _out = Array.Empty<short>();
+    double _dcInL, _dcInR, _dcOutL, _dcOutR;
+
+    /// <summary>Amplification of the CPC sound (1 = level of the original Caprice Forever).</summary>
+    public double Gain { get; set; } = 2.0;
+
+    /// <summary>Maximum speed (no waiting for the clock or the sound card, sound off).</summary>
+    public bool Turbo { get; set; }
+
+    void OnAudio(ReadOnlySpan<short> samples)
+    {
+        if (_audio == null || Turbo) return;
+        if (_out.Length != samples.Length) _out = new short[samples.Length];
+        // The PSG levels are always positive: remove the DC offset (first order high-pass
+        // filter at ~10 Hz, like the capacitor of the CPC audio output), then amplify.
+        const double R = 0.999;
+        double gain = Muted ? 0 : Gain;
+        for (int i = 0; i + 1 < samples.Length; i += 2)
+        {
+            double l = samples[i], r = samples[i + 1];
+            _dcOutL = l - _dcInL + R * _dcOutL; _dcInL = l;
+            _dcOutR = r - _dcInR + R * _dcOutR; _dcInR = r;
+            _out[i] = Clip(_dcOutL * gain);
+            _out[i + 1] = Clip(_dcOutR * gain);
+        }
+        _audio.Submit(_out);
+    }
+
+    static short Clip(double v) => v > 32767 ? (short)32767 : v < -32768 ? (short)-32768 : (short)v;
+
+    void Run()
+    {
+        var clock = Stopwatch.StartNew();
+        double nextFrame = 0;
+        var speedClock = Stopwatch.StartNew();
+        int speedFrames = 0;
+        while (!_stop)
+        {
+            try
+            {
+                var s = Interlocked.Exchange(ref _pendingSettings, null);
+                if (s != null)
+                {
+                    CreateMachine(s);
+                    nextFrame = clock.Elapsed.TotalMilliseconds;
+                    var then = Interlocked.Exchange(ref _pendingThen, null);
+                    try { then?.Invoke(_machine); }
+                    catch (Exception ex) { Error?.Invoke(ex); }
+                }
+                while (_commands.TryDequeue(out var cmd))
+                {
+                    if (_machine == null) continue;
+                    try { cmd(_machine); }
+                    catch (Exception ex) { Error?.Invoke(ex); }
+                }
+
+                if (_machine == null || Paused)
+                {
+                    Thread.Sleep(10);
+                    nextFrame = clock.Elapsed.TotalMilliseconds;
+                    continue;
+                }
+
+                InputUpdate?.Invoke(_machine);
+
+                // Pacing: the clock (never faster than real time) ...
+                double now = clock.Elapsed.TotalMilliseconds;
+                if (Turbo)
+                {
+                    nextFrame = now;
+                    _machine.RunFrame();
+                    if (++_turboFrames % 10 == 0) PublishFrame();
+                    CountSpeed(speedClock, ref speedFrames);
+                    continue;
+                }
+                bool audioStarving = _audio != null && _audio.Queued < 2;
+                if (now < nextFrame && !audioStarving)
+                {
+                    Thread.Sleep(Math.Max(0, (int)(nextFrame - now) - 1));
+                    while (clock.Elapsed.TotalMilliseconds < nextFrame) Thread.SpinWait(50);
+                }
+                nextFrame = Math.Max(nextFrame + 1000.0 / FrameRate, clock.Elapsed.TotalMilliseconds - 100);
+                // ... and the sound card: keep 2 to 4 frames of sound in advance
+                if (_audio != null)
+                    while (!_stop && _audio.Queued >= 4) Thread.Sleep(2);
+
+                _machine.RunFrame();
+                PublishFrame();
+                CountSpeed(speedClock, ref speedFrames);
+            }
+            catch (Exception ex)
+            {
+                _machine?.Dispose();
+                _machine = null;
+                Error?.Invoke(ex);
+            }
+        }
+    }
+
+    int _turboFrames;
+
+    /// <summary>Called on the emulation thread before each frame (joysticks).</summary>
+    public event Action<CpcMachine> InputUpdate;
+
+    void PublishFrame()
+    {
+        lock (_screenLock)
+        {
+            fixed (uint* dst = _screen)
+            {
+                uint* src = _machine.ScreenBits + CpcMachine.VisibleY * CpcMachine.ScreenWidth;
+                for (int y = 0; y < CpcMachine.VisibleHeight; y++)
+                    Buffer.MemoryCopy(src + y * CpcMachine.ScreenWidth, dst + y * CpcMachine.VisibleWidth,
+                        CpcMachine.VisibleWidth * 4, CpcMachine.VisibleWidth * 4);
+            }
+        }
+        FrameReady?.Invoke();
+    }
+
+    void CountSpeed(Stopwatch speedClock, ref int speedFrames)
+    {
+        speedFrames++;
+        if (speedClock.ElapsedMilliseconds >= 1000)
+        {
+            Speed = speedFrames * 1000.0 / speedClock.ElapsedMilliseconds / FrameRate;
+            speedFrames = 0;
+            speedClock.Restart();
+        }
+    }
+
+    public void Dispose()
+    {
+        _stop = true;
+        _thread?.Join(2000);
+        _machine?.Dispose();
+        _audio?.Dispose();
+    }
+}

@@ -1,0 +1,311 @@
+// CapriceForever.Core - Hosting of the emulation engine.
+// Port of the engine related parts of Windows/TEmulator.cpp (Start, ApplySettings,
+// ApplyROMMapping, Reset, Execute). Copyright (C) Frédéric Coste - .NET port, GPL v3.
+using System;
+using System.IO;
+
+namespace CapriceForever.Core.Host;
+
+/// <summary>Receives 16 bits signed stereo samples (L/R interleaved).</summary>
+public delegate void AudioHandler(ReadOnlySpan<short> samples);
+
+/// <summary>Machine configuration (subset of TSettings used by the engine).</summary>
+public sealed class CpcSettings
+{
+    public int CPCDevice = Native.CPC_MODEL_6128_UK;
+    public int CPCBrand = 0;            // 0 = Amstrad
+    public int CRTCType = 0;
+    public bool UseFloppyDrive = true;
+    public bool UseFastFDC = false;
+    public bool Use64kMemoryExtension = false;
+    public bool Use256kMemoryExtension = false;
+    public bool Use256kSiliconDisc = false;
+    public bool Use4MMemoryExtension = false;
+    public bool ColorMonitor = true;
+    public int ScreenIntensity = 10;
+    public bool ShowBrightSYNC = false;
+    public int VHoldAdjust = 0;
+    public bool AudioSpeakerStereo = true;
+    public bool AudioSpeaker16Bits = true;
+    public int AudioSpeakerFreq = 44100;
+
+    /// <summary>Lower ROM (OS), 16 Ko.</summary>
+    public byte[] LowerROM;
+    /// <summary>Upper ROM 0 (BASIC), 16 Ko.</summary>
+    public byte[] BasicROM;
+    /// <summary>Upper ROM 7 (AMSDOS), 16 Ko, or null.</summary>
+    public byte[] AmsdosROM;
+    /// <summary>The 32 upper ROMs (null = empty slot). When null, BasicROM and AmsdosROM are used.</summary>
+    public byte[][] UpperROMs;
+}
+
+/// <summary>
+/// One emulated Amstrad CPC. Owns the engine "context" (one unmanaged memory block,
+/// exactly like the original code) and the 32 bits per pixel screen buffer.
+/// </summary>
+public sealed unsafe partial class CpcMachine : IDisposable
+{
+    public const int ScreenWidth = Native.CPC_SCR_WIDTH;
+    public const int ScreenHeight = Native.CPC_SCR_HEIGHT;
+
+    readonly CpcSettings _settings;
+    byte* _context;
+    uint* _screen;
+    colours_rgb_entry* _palette;
+    tContextResources* _resources;
+
+    public tNativeCPC* NativeCPC { get; private set; }
+    public uint* ScreenBits => _screen;
+    public int ScreenBytesRow => ScreenWidth * 4;
+    public long FrameCount { get; private set; }
+
+    public CpcMachine(CpcSettings settings)
+    {
+        _settings = settings;
+        _context = (byte*)Rt.Malloc((nuint)Native.SIZETAB_CONTEXT);
+        _screen = (uint*)Rt.Malloc((nuint)(ScreenWidth * ScreenHeight * 4));
+        _palette = Rt.Alloc<colours_rgb_entry>(Native.COLOURS_NBELEMENT);
+
+        _resources = (tContextResources*)(_context + Native.CONTEXT_OFFSET_RESOURCES);
+        _resources->BmpOffScreenBits = _screen;
+        _resources->BmpOffScreenBytesRow = (ushort)(ScreenWidth * 4);
+        _resources->BmpOffScreenSizeInBytes = (uint)(ScreenWidth * ScreenHeight);
+        _resources->BmpBitsPerPixel = 32;
+    }
+
+    static void* MemNew(uint size) => Rt.Malloc(size);
+    static void MemDelete(void* p) => Rt.Free(p);
+
+    void ApplySettings()
+    {
+        tNativeCPC* cpc = NativeCPC;
+        cpc->ScreenType = (byte)(_settings.ColorMonitor ? 0 : 1);
+        cpc->ScreenIntensity = (byte)_settings.ScreenIntensity;
+        cpc->NightModeActive = 0;
+        cpc->ShowBrightSYNC = (byte)(_settings.ShowBrightSYNC ? 1 : 0);
+        cpc->SoundVolume = 100;
+        cpc->SpeakerStereo = (byte)(_settings.AudioSpeakerStereo ? 1 : 0);
+        cpc->Speaker16Bits = (byte)(_settings.AudioSpeaker16Bits ? 1 : 0);
+        cpc->SpeakerFreq = (ushort)_settings.AudioSpeakerFreq;
+        cpc->PlayCityStereo = 1;
+        cpc->PlayCity16Bits = 1;
+        cpc->PlayCityFreq = (ushort)_settings.AudioSpeakerFreq;
+
+        int[] brandJumpers = { Native.CPC_JUMPER_AMSTRAD, Native.CPC_JUMPER_ORION, Native.CPC_JUMPER_SCHNEIDER, Native.CPC_JUMPER_AWA,
+            Native.CPC_JUMPER_SOLAVOX, Native.CPC_JUMPER_SAISHO, Native.CPC_JUMPER_TRIUMPH, Native.CPC_JUMPER_ISP };
+        cpc->jumpers = (byte)(Native.CPC_JUMPER_50HZ |
+            (_settings.CPCBrand >= 0 && _settings.CPCBrand < brandJumpers.Length ? brandJumpers[_settings.CPCBrand] : Native.CPC_JUMPER_AMSTRAD));
+        cpc->CPCModel = (byte)_settings.CPCDevice;
+        cpc->Use64kMemoryExtension = (byte)(_settings.Use64kMemoryExtension ? 1 : 0);
+        cpc->Use256kMemoryExtension = (byte)(_settings.Use256kMemoryExtension ? 1 : 0);
+        cpc->Use256kSiliconDisc = (byte)(_settings.Use256kSiliconDisc ? 1 : 0);
+        cpc->Use4MMemoryExtension = (byte)(_settings.Use4MMemoryExtension ? 1 : 0);
+        cpc->UseXMEM = 0;
+        cpc->UseXMass = 0;
+        cpc->UseAlbireo = 0;
+    }
+
+    /// <summary>TEmulator::Start</summary>
+    public uint Start()
+    {
+        NativeCPC = (tNativeCPC*)(_context + Native.CONTEXT_OFFSET_NATIVECPC);
+        tNativeCPC* cpc = NativeCPC;
+        ApplySettings();
+
+        cpc->contextP = _context;
+        cpc->BmpOffScreenBits = _resources->BmpOffScreenBits;
+        cpc->BmpOffScreenBytesRow = _resources->BmpOffScreenBytesRow;
+        cpc->BmpOffScreenSizeInBytes = _resources->BmpOffScreenSizeInBytes;
+        cpc->BitsPerPixel = _resources->BmpBitsPerPixel;
+        cpc->WinPalettePtr = _palette;
+        cpc->MemPtrNewPtr = &MemNew;
+        cpc->MemPtrDeletePtr = &MemDelete;
+        cpc->random = (uint)Random.Shared.Next();
+        cpc->No64KRandom = 0;
+        cpc->FDCCommandTable = Native.FDCCommandTable;
+        cpc->DAATable = Native.DAATable;
+        cpc->crtc_type = (uint)_settings.CRTCType;
+        cpc->floppy_drive = (uint)(_settings.UseFloppyDrive ? 1 : 0);
+        cpc->fast_fdc = (uint)(_settings.UseFastFDC ? 1 : 0);
+        cpc->vhold_adjust = (uint)_settings.VHoldAdjust;
+        cpc->CartridgePagesCount = 0;
+        cpc->CartridgePages = null;
+
+        // Keyboard: all keys released
+        for (int i = 0; i < Native.NATIVECPC_KEYBOARD_MATRIX_NBLINES; i++) cpc->keyboard_matrix[i] = 0xFF;
+        KeyboardMap = _settings.CPCDevice switch
+        {
+            Native.CPC_MODEL_464_FR or Native.CPC_MODEL_6128_FR or Native.PLUS_MODEL_464_FR or Native.PLUS_MODEL_6128_FR => Native.cpc_kbd_fr,
+            Native.CPC_MODEL_464_SP or Native.CPC_MODEL_6128_SP or Native.PLUS_MODEL_464_SP or Native.PLUS_MODEL_6128_SP => Native.cpc_kbd_sp,
+            _ => Native.cpc_kbd_uk,
+        };
+
+        uint err = Native.Engine_CPCStart(cpc);
+        if (err != 0) return err;
+
+        ApplyROMMapping();
+
+        err = Reset();
+        if (err != 0) return err;
+
+        err = Native.Engine_CPCSetColor(cpc);
+        if (err != 0) return err;
+
+        err = Native.Engine_FirstCPCExecute(cpc);
+
+        // Audio (speaker): 16 bits stereo at SND_FREQ Hz, one buffer per frame
+        cpc->PSG->SndBufferSize = (uint)Native.SND_BUFFER_SIZE;
+        cpc->PSG->FilledBufferSize = 0;
+        return err & Native.EC_ERROR_MASK;
+    }
+
+    /// <summary>TEmulator::ApplyROMMapping (without cartridges, X-MEM and extended binaries).</summary>
+    void ApplyROMMapping()
+    {
+        tNativeCPC* cpc = NativeCPC;
+        byte* lower = _context + Native.CONTEXT_OFFSET_LOWERROM;
+        byte* upper = _context + Native.CONTEXT_OFFSET_UPPERROM;
+        cpc->pbROMlo = lower;
+        Copy(_settings.LowerROM, lower);
+        cpc->pbROMhi = cpc->pbExpansionROM = upper;
+
+        var roms = _settings.UpperROMs;
+        if (roms == null)
+        {
+            roms = new byte[Native.NB_UPPER_ROMS][];
+            roms[0] = _settings.BasicROM;
+            roms[7] = _settings.AmsdosROM;
+        }
+        // ROM 0 (BASIC) is always mapped (TEmulator: memmap_ROM[0] = mUpperROMP)
+        cpc->memmap_ROM[0] = upper;
+        Copy(roms[0], upper);
+        for (int i = 1; i < Native.NB_UPPER_ROMS; i++)
+        {
+            if (roms[i] == null) { cpc->memmap_ROM[i] = null; continue; }
+            cpc->memmap_ROM[i] = upper + i * Native.ROM_SIZE;
+            Copy(roms[i], cpc->memmap_ROM[i]);
+        }
+    }
+
+    static void Copy(byte[] src, byte* dst)
+    {
+        if (src == null) { new Span<byte>(dst, Native.ROM_SIZE).Clear(); return; }
+        if (src.Length < Native.ROM_SIZE) throw new InvalidDataException("ROM trop courte");
+        src.AsSpan(0, Native.ROM_SIZE).CopyTo(new Span<byte>(dst, Native.ROM_SIZE));
+    }
+
+    public uint Reset() => Native.Engine_CPCReset(NativeCPC);
+
+    // ------------------------------------------------------------------ keyboard
+    /// <summary>CPC keyboard layout (cpc_kbd_uk / cpc_kbd_fr / cpc_kbd_sp): CPC_KEY_xxx -> matrix code.</summary>
+    public ushort* KeyboardMap { get; private set; }
+
+    /// <summary>PRESS_KEY macro (Native_CPC.h).</summary>
+    public void PressMatrixKey(ushort key) =>
+        NativeCPC->keyboard_matrix[(byte)key >> 4] &= (byte)~(1 << ((byte)key & 7));
+
+    /// <summary>RELEASE_KEY macro (Native_CPC.h).</summary>
+    public void ReleaseMatrixKey(ushort key) =>
+        NativeCPC->keyboard_matrix[(byte)key >> 4] |= (byte)(1 << ((byte)key & 7));
+
+    /// <summary>Presses the CPC key (CPC_KEY_xxx index) with SHIFT/CTRL as required by the layout.</summary>
+    public void CpcKeyDown(int cpcKeyIndex)
+    {
+        ushort k = KeyboardMap[cpcKeyIndex];
+        PressMatrixKey(k);
+        if ((k & Native.MOD_CPC_SHIFT) != 0) PressMatrixKey(Native.CPC_KBD_SHIFT); else ReleaseMatrixKey(Native.CPC_KBD_SHIFT);
+        if ((k & Native.MOD_CPC_CTRL) != 0) PressMatrixKey(Native.CPC_KBD_CTRL); else ReleaseMatrixKey(Native.CPC_KBD_CTRL);
+    }
+
+    public void CpcKeyUp(int cpcKeyIndex)
+    {
+        ushort k = KeyboardMap[cpcKeyIndex];
+        ReleaseMatrixKey(k);
+        if ((k & Native.MOD_CPC_SHIFT) != 0) ReleaseMatrixKey(Native.CPC_KBD_SHIFT);
+        if ((k & Native.MOD_CPC_CTRL) != 0) ReleaseMatrixKey(Native.CPC_KBD_CTRL);
+    }
+
+    /// <summary>TEmulator::KeyboardSetAsciiKeyDown</summary>
+    public bool AsciiKeyDown(char c)
+    {
+        byte idx = Native.ascii_to_cpc_keyindex[(byte)c];
+        if (idx == Native.CPC_KEY_INVALID) return false;
+        CpcKeyDown(idx);
+        return true;
+    }
+
+    /// <summary>TEmulator::KeyboardSetAsciiKeyUp</summary>
+    public void AsciiKeyUp(char c)
+    {
+        byte idx = Native.ascii_to_cpc_keyindex[(byte)c];
+        if (idx != Native.CPC_KEY_INVALID) CpcKeyUp(idx);
+    }
+
+    /// <summary>Types a text (one key per 2 frames, released for 2 frames).</summary>
+    public void TypeText(string text)
+    {
+        foreach (char c in text)
+        {
+            if (!AsciiKeyDown(c)) continue;
+            RunFrame(); RunFrame();
+            AsciiKeyUp(c);
+            RunFrame(); RunFrame();
+        }
+    }
+
+    // ------------------------------------------------------------------ audio
+    /// <summary>Sample rate of the speaker output (Hz).</summary>
+    public const int AudioFrequency = Native.SND_FREQ;
+
+    /// <summary>Enables or disables the sound synthesis (TEmulator::AudioStart / AudioStop).</summary>
+    public bool AudioEnabled
+    {
+        get => NativeCPC != null && NativeCPC->PSG->snd_enabled != 0;
+        set { if (NativeCPC != null) NativeCPC->PSG->snd_enabled = (byte)(value ? 1 : 0); }
+    }
+
+    /// <summary>
+    /// Called with the audio produced by the engine (16 bits signed stereo samples, L/R interleaved).
+    /// The span is only valid during the call.
+    /// </summary>
+    public AudioHandler AudioOutput;
+
+    void FlushAudio()
+    {
+        tPSG* psg = NativeCPC->PSG;
+        uint bytes = psg->FilledBufferSize;
+        if (bytes > 0 && AudioOutput != null)
+            AudioOutput(new ReadOnlySpan<short>(psg->pbSndBuffer, (int)(bytes / 2)));
+        psg->FilledBufferSize = 0;
+    }
+
+    /// <summary>Runs the engine until the end of the current video frame.</summary>
+    public uint RunFrame()
+    {
+        uint code;
+        int guard = 0;
+        HandleAutoType();
+        do
+        {
+            code = Native.Engine_CPCExecute(NativeCPC);
+            if ((code & Native.EC_SOUND_BUFFER) != 0)
+                FlushAudio();
+            if ((code & Native.EC_ERROR_MASK) != 0) break;
+        }
+        while ((code & Native.EC_FRAME_COMPLETE) == 0 && ++guard < 100000);
+        FrameCount++;
+        return code;
+    }
+
+    /// <summary>Visible part of the screen buffer (Engine_GetGraphicFormat): 768 x 272.</summary>
+    public static readonly int VisibleWidth = 768, VisibleHeight = 272, VisibleY = 0;
+
+    public void Dispose()
+    {
+        if (NativeCPC != null) Native.Engine_CPCStop(NativeCPC);
+        NativeCPC = null;
+        Rt.Free(_context); _context = null;
+        Rt.Free(_screen); _screen = null;
+        Rt.Free(_palette); _palette = null;
+    }
+}

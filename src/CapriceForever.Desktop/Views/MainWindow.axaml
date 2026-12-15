@@ -1,0 +1,92 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:CapriceForever.Desktop.Views"
+        x:Class="CapriceForever.Desktop.Views.MainWindow"
+        Title="Caprice Forever .NET"
+        Width="820" Height="660" MinWidth="420" MinHeight="340"
+        Background="Black"
+        DragDrop.AllowDrop="True">
+  <DockPanel>
+    <Menu x:Name="MainMenu" DockPanel.Dock="Top">
+      <MenuItem Header="_Fichier">
+        <MenuItem Header="_Ouvrir et lancer..." InputGesture="F2" Click="OnOpenAndRun" />
+        <Separator />
+        <MenuItem Header="Charger un _snapshot..." Click="OnLoadSnapshot" />
+        <MenuItem Header="_Enregistrer un snapshot..." Click="OnSaveSnapshot" />
+        <Separator />
+        <MenuItem Header="Dossier des _ROMs..." Click="OnChooseRoms" />
+        <MenuItem Header="_Capture d'écran..." Click="OnScreenshot" />
+        <Separator />
+        <MenuItem Header="_Quitter" Click="OnQuit" />
+      </MenuItem>
+      <MenuItem Header="_Machine">
+        <MenuItem Header="_Réinitialiser" InputGesture="F5" Click="OnReset" />
+        <MenuItem x:Name="PauseItem" Header="_Pause" InputGesture="Pause" Click="OnPause" ToggleType="CheckBox" />
+        <MenuItem x:Name="TurboItem" Header="_Vitesse maximale" InputGesture="F9" Click="OnTurbo" ToggleType="CheckBox" />
+        <Separator />
+        <MenuItem x:Name="ModelsMenu" Header="_Modèle / profil">
+          <MenuItem Header="..." />
+        </MenuItem>
+        <MenuItem Header="Réglages de la _machine..." InputGesture="F4" Click="OnMachineSettings" />
+      </MenuItem>
+      <MenuItem Header="_Disquettes">
+        <MenuItem Header="Lecteur _A">
+          <MenuItem Header="_Insérer..." Click="OnInsertDiskA" />
+          <MenuItem Header="Insérer et _lancer..." Click="OnInsertDiskAndRun" />
+          <MenuItem Header="_Enregistrer" Click="OnSaveDiskA" />
+          <MenuItem Header="Enregistrer _sous..." Click="OnSaveDiskAAs" />
+          <MenuItem Header="É_jecter" Click="OnEjectDiskA" />
+          <MenuItem x:Name="WriteProtectAItem" Header="_Protégée en écriture" ToggleType="CheckBox" Click="OnWriteProtectA" />
+        </MenuItem>
+        <MenuItem Header="Lecteur _B">
+          <MenuItem Header="_Insérer..." Click="OnInsertDiskB" />
+          <MenuItem Header="_Enregistrer" Click="OnSaveDiskB" />
+          <MenuItem Header="Enregistrer _sous..." Click="OnSaveDiskBAs" />
+          <MenuItem Header="É_jecter" Click="OnEjectDiskB" />
+          <MenuItem x:Name="WriteProtectBItem" Header="_Protégée en écriture" ToggleType="CheckBox" Click="OnWriteProtectB" />
+        </MenuItem>
+        <Separator />
+        <MenuItem Header="Lancer le programme du lecteur A" Click="OnRunDiskA" />
+      </MenuItem>
+      <MenuItem Header="_Cassette">
+        <MenuItem Header="_Insérer..." Click="OnInsertTape" />
+        <MenuItem Header="Insérer et _lancer..." Click="OnInsertTapeAndRun" />
+        <Separator />
+        <MenuItem Header="Lecture (_PLAY)" InputGesture="F6" Click="OnTapePlay" />
+        <MenuItem Header="_Stop" InputGesture="F7" Click="OnTapeStop" />
+        <MenuItem Header="_Rembobiner" Click="OnTapeRewind" />
+        <MenuItem Header="É_jecter" Click="OnTapeEject" />
+      </MenuItem>
+      <MenuItem x:Name="JoystickMenu" Header="Ma_nettes">
+        <MenuItem x:Name="ControllersItem" Header="Aucune manette détectée" IsEnabled="False" />
+        <Separator />
+        <MenuItem x:Name="KeyboardJoystickItem" Header="_Clavier comme joystick" InputGesture="F8" Click="OnKeyboardJoystick" ToggleType="CheckBox" />
+        <MenuItem x:Name="StartSpaceItem" Header="Bouton START = touche _ESPACE" Click="OnStartSpace" ToggleType="CheckBox" />
+        <Separator />
+        <MenuItem Header="_Tester les manettes..." Click="OnJoystickTest" />
+        <MenuItem Header="_Aide sur les manettes..." Click="OnJoystickHelp" />
+      </MenuItem>
+      <MenuItem Header="_Affichage">
+        <MenuItem x:Name="SmoothItem" Header="_Lissage de l'image" Click="OnSmooth" ToggleType="CheckBox" />
+        <MenuItem Header="_Plein écran" InputGesture="F11" Click="OnFullScreen" />
+      </MenuItem>
+      <MenuItem Header="_Son">
+        <MenuItem x:Name="MuteItem" Header="_Couper le son" InputGesture="F12" Click="OnMute" ToggleType="CheckBox" />
+        <MenuItem x:Name="GainMenu" Header="_Amplification" />
+      </MenuItem>
+      <MenuItem Header="A_ide">
+        <MenuItem Header="_Clavier..." Click="OnKeyboardHelp" />
+        <MenuItem Header="À _propos..." Click="OnAbout" />
+      </MenuItem>
+    </Menu>
+    <Border x:Name="StatusBar" DockPanel.Dock="Bottom" Background="#202020" Padding="8,3">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+        <TextBlock x:Name="StatusModel" Foreground="#C0C0C0" FontSize="12" Margin="0,0,16,0" />
+        <TextBlock x:Name="StatusMedia" Grid.Column="1" Foreground="#C0C0C0" FontSize="12" TextTrimming="CharacterEllipsis" />
+        <TextBlock x:Name="StatusAudio" Grid.Column="2" Foreground="#C0C0C0" FontSize="12" Margin="16,0,16,0" />
+        <TextBlock x:Name="StatusSpeed" Grid.Column="3" Foreground="#C0C0C0" FontSize="12" />
+      </Grid>
+    </Border>
+    <v:CpcScreen x:Name="Screen" />
+  </DockPanel>
+</Window>

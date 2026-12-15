@@ -1,0 +1,127 @@
+# Caprice Forever .NET
+
+Portage en C# (.NET 8) de **Caprice Forever**, l'émulateur Amstrad CPC 464/664/6128 et CPC+ de Frédéric Coste.
+Le code d'origine est sous licence GPL v3, ce portage aussi (voir `LICENSE.txt`).
+
+## État d'avancement
+
+| Étape | Contenu | État |
+|---|---|---|
+| 1 | Moteur d'émulation portable (`CapriceForever.Core`) + tests | fait : le moteur complet démarre (CPC 6128 UK et FR jusqu'à `Ready`, BASIC et clavier) |
+| 2 | Application de bureau Avalonia (Windows, Linux) : écran, clavier, son | fait : première version utilisable |
+| 3 | Disquettes, cassettes, snapshots, réglages | faits : DSK, CDT/TZX/CSW/WAV, SNA, profils `.ini`, ROMs d'extension ; CPC+ à faire |
+| 4 | Outils : débogueur, éditeurs, visualiseurs, scripts | à faire |
+| 5 | Android, puis iOS | plus tard |
+
+## Organisation
+
+```
+CapriceForever.sln
+src/CapriceForever.Core/          Moteur (bibliothèque .NET 8, aucune dépendance)
+    Generated/                    Code C traduit automatiquement (ne pas modifier à la main)
+    Runtime/                      Fonctions de support (mémoire, maths, champs de bits)
+    Host/CpcMachine.cs            Pilotage du moteur (portage des parties moteur de TEmulator.cpp)
+    Imaging/PngWriter.cs          Captures d'écran PNG
+src/CapriceForever.Desktop/       Application de bureau Avalonia (Windows, Linux, macOS)
+    Views/MainWindow              Fenêtre principale, menus, clavier
+    Views/CpcScreen.cs            Affichage de l'écran du CPC
+    Emulation/EmulatorRunner.cs   Boucle d'émulation à 50 images/s (thread dédié)
+    Audio/OpenALAudioOutput.cs    Son via OpenAL Soft (comme l'original)
+    Input/KeyboardMapper.cs       Clavier PC -> matrice clavier du CPC (par position)
+tests/CapriceForever.BootTest/    Test de démarrage, de saisie clavier et ZEXDOC/ZEXALL
+tests/CapriceForever.UiTest/      Test de l'interface sans écran (capture de la fenêtre)
+tools/                            Traducteur C -> C# et scripts de régénération
+```
+
+## Comment le moteur a été converti
+
+Le moteur C (dossiers `Engine` et `Common` de la v26.10, environ 1,5 Mo de code) est traduit par
+`tools/c2cs.py`, un traducteur basé sur Clang écrit pour ce projet :
+
+- Clang analyse le C comme le compilateur d'origine (`long` sur 32 bits comme sous C++ Builder),
+  avec les options de compilation de `tools/defines.txt` ;
+- chaque `struct`/`union` devient une structure C# à disposition mémoire explicite, chaque fonction
+  une méthode statique de la classe `Native`, avec **les mêmes noms qu'en C** ;
+- le code reste en C# `unsafe` (pointeurs) pour être fidèle et rapide ; les macros sont développées ;
+- chaque méthode générée indique le fichier et la ligne C d'origine (`// Engine/Native_CPCExecute.c:4521`).
+
+Les fichiers `Generated/*.g.cs` ne doivent pas être modifiés à la main : on corrige le traducteur
+(ou on ajoute du code dans un fichier partiel à côté), puis on régénère.
+
+### Options de compilation (important)
+
+Les options (`AMSTRAD_PLUS`, `CRTC_ENGINE_V2`, `CRTC_PATCH_3`…) étaient définies dans les fichiers
+`Options\*.options.h` et `Patches\*.patches.h` du projet d'origine, absents de la copie disponible.
+Hypothèse retenue dans `tools/defines.txt` : toutes les fonctions et tous les correctifs activés, sauf :
+
+- les options que l'auteur désactivait explicitement dans la version 2019 (`CapriceForEveryone`, où elles
+  étaient encore écrites dans `Native_CPC.h` et `Native_CPCExecute.c`) : `CRTC_PATCH_3` (« Impact From Scratch »),
+  `ENABLE_TAPE_FORCE_PAUSES`, `USE_TAPE_SPEED_ADJUST`, `TAPE_CYCLE_COUNT_FLOAT`, `TMPI_SPEECH_FLOAT_MODE` ;
+- `FDC_PATCH_11` : il utilise une constante inexistante (`STA_ND`) et ne compile pas ;
+- `DEBUG_VDU_CONSTANTS` : activé en 2019, mais il remplace des constantes CRTC par des valeurs réglables
+  depuis l'interface ; sans elles l'image est cassée (à réactiver avec l'écran de réglage correspondant) ;
+- les options de débogage, de test et de compatibilité (`_TESTU`, `_TRACE`, `CAPRICE_4_2_ENGINE`,
+  `Z80_ORIGINAL_TIMINGS`, `PSG_AY_3_8910`, etc.).
+
+Si les dossiers `Options` et `Patches` sont retrouvés, il suffira d'ajuster `defines.txt` et de régénérer.
+
+## Lancer l'émulateur
+
+```
+dotnet run -c Release --project src/CapriceForever.Desktop
+```
+
+Les ROMs standard sont **intégrées** à l'application, comme dans l'original (ressources `ROMCPC464_FR`,
+`ROMCPC6128_SP`, `ROMAMSDOS`… copiées de `CapriceForEveryone\Resources\Amstrad ROMs`) : « Default OS »,
+« Default BASIC », « Default AMSDOS » et « Default Silicon Disc 1.3 » ne demandent aucun fichier.
+Le dossier `Roms` sert aux ROMs d'extension (Utopia, Protext, ParaDOS…) ; il est cherché à côté de
+l'application puis dans ses dossiers parents, sinon : *Fichier > Dossier des ROMs*.
+
+Machines : *Machine > Modèle / profil* propose les modèles intégrés et les profils `.ini` de Caprice Forever
+trouvés dans le dossier `Settings` voisin du dossier `Roms` (464/664/6128 UK, FR, SP, avec ou sans DDI-1 et
+64 Ko). *Machine > Réglages de la machine* (F4) : modèle, marque (Amstrad, Schneider, Orion…), type de CRTC
+0 à 4, lecteur de disquette, extensions mémoire, ROM basse et ROMs hautes. Les profils s'ouvrent et
+s'enregistrent au format `.ini` d'origine (les clés non gérées sont conservées). Les CPC+ viendront ensuite.
+
+Clavier : les touches du PC correspondent aux touches du CPC **par position** ; le CPC français se
+comporte donc en AZERTY et l'anglais en QWERTY, comme les vraies machines. Entrée = RETURN,
+Entrée du pavé = ENTER, Retour arrière = DEL, Suppr = CLR, Alt gauche = COPY, pavé numérique = f0 à f9.
+Raccourcis : F2 ouvrir et lancer, F4 réglages de la machine, F5 réinitialiser, F6/F7 lecture/stop cassette, Pause, F11 plein écran,
+F12 couper le son.
+
+Manettes : les manettes USB/Bluetooth (Xbox, PlayStation…) sont reconnues via SDL2, branchées à chaud ;
+la 1re est le joystick 1 du CPC, la 2e le joystick 2. Croix/stick gauche = directions, A/X/gâchette droite =
+feu 1, B/Y/gâchette gauche = feu 2, START = ESPACE (désactivable). F8 : clavier comme joystick (flèches,
+Ctrl gauche = feu 1, Alt gauche = feu 2). F9 : vitesse maximale. Son : *Son > Amplification* (x2 par défaut ;
+le signal est centré comme à la sortie d'un vrai CPC).
+
+Fichiers : disquettes `.dsk` (lecteurs A et B, enregistrement des modifications), cassettes `.cdt`, `.tzx`,
+`.csw` et `.wav`, snapshots `.sna` (chargement et enregistrement). Un fichier glissé sur la fenêtre est
+chargé et lancé automatiquement (`RUN"` détecté sur la disquette, `|TAPE` + `RUN"` pour une cassette).
+
+## Compiler et tester
+
+Prérequis : SDK .NET 8.
+
+```
+dotnet build -c Release
+dotnet run -c Release --project tests/CapriceForever.BootTest -- <dossier Roms> 150 boot.png
+dotnet run -c Release --project tests/CapriceForever.BootTest -- <dossier Roms> 150 basic.png "PRINT 2+2\n"
+dotnet run -c Release --project tests/CapriceForever.BootTest -- <dossier Roms> 10 x.png zex:zexdoc.com
+```
+
+Arguments : dossier des ROMs (`OS6128.ROM`, `BASIC1-1.ROM`, `AMSDOS.ROM`), nombre d'images à émuler,
+fichier PNG de capture, puis éventuellement un texte à taper (`\n` = touche Return) ou `zex:<fichier .com>`
+pour lancer le test d'instructions Z80 ZEXDOC/ZEXALL (long : de l'ordre d'une heure).
+Variable `CPC_PROFILE=<fichier .ini>` : démarre la machine décrite par un profil de Caprice Forever.
+
+## Régénérer le code traduit
+
+Prérequis : Python 3 et `pip install libclang==18.1.1`.
+
+```
+tools\regenerate.cmd            (Windows)
+sh tools/regenerate.sh          (Linux)
+```
+
+Par défaut, les sources C sont lues dans `..\v26.10` (le dossier voisin de `.NET`).

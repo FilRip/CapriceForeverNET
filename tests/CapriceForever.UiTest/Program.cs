@@ -1,0 +1,98 @@
+// Headless test of the desktop application: opens the main window without a screen,
+// types a BASIC command with the simulated PC keyboard and saves a capture of the window.
+using System;
+using System.Diagnostics;
+using System.Threading;
+using Avalonia;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using CapriceForever.Desktop;
+using CapriceForever.Desktop.Views;
+
+string output = args.Length > 0 ? args[0] : "window.png";
+string text = args.Length > 1 ? args[1] : null;
+
+AppBuilder.Configure<App>()
+    .UseSkia()
+    .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+    .WithInterFont()
+    .SetupWithoutStarting();
+
+var window = new MainWindow();
+window.Show();
+
+void Pump(int ms)
+{
+    var sw = Stopwatch.StartNew();
+    while (sw.ElapsedMilliseconds < ms)
+    {
+        Dispatcher.UIThread.RunJobs();
+        Thread.Sleep(5);
+    }
+}
+
+Pump(3000); // boot
+Console.WriteLine($"Avant : {window.Runner.Speed * 100:F0} %");
+if (Environment.GetEnvironmentVariable("SWITCH_MODEL") is string sm)
+{
+    window.ChangeModel(System.Linq.Enumerable.First(CapriceForever.Core.Host.MachineProfile.BuiltIn, m => m.Name == sm));
+    Pump(3000);
+    Console.WriteLine($"Après changement : {window.Runner.Speed * 100:F0} %");
+}
+
+if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
+{
+    var dlg = new SettingsWindow(CapriceForever.Core.Host.MachineProfile.BuiltIn[4], null);
+    dlg.Show();
+    Pump(500);
+    dlg.CaptureRenderedFrame()?.Save(shot);
+    dlg.Close();
+}
+
+if (Environment.GetEnvironmentVariable("OPEN_FILE") is string of)
+{
+    var task = window.OpenAndRun(of);
+    while (!task.IsCompleted) Pump(50);
+    Pump(int.Parse(Environment.GetEnvironmentVariable("WAIT_MS") ?? "5000"));
+}
+
+if (text != null)
+{
+    foreach (char c in text)
+    {
+        (PhysicalKey key, bool shift) = c switch
+        {
+            >= 'a' and <= 'z' => (PhysicalKey.A + (c - 'a'), false),
+            >= '0' and <= '9' => (c == '0' ? PhysicalKey.Digit0 : PhysicalKey.Digit1 + (c - '1'), false),
+            ' ' => (PhysicalKey.Space, false),
+            '(' => (PhysicalKey.Digit8, true),
+            ')' => (PhysicalKey.Digit9, true),
+            ',' => (PhysicalKey.Comma, false),
+            '\n' => (PhysicalKey.Enter, false),
+            _ => (PhysicalKey.None, false),
+        };
+        if (key == PhysicalKey.None) continue;
+        if (shift) window.KeyPress(Key.LeftShift, RawInputModifiers.None, PhysicalKey.ShiftLeft, null);
+        window.KeyPress(Key.None, RawInputModifiers.None, key, null);
+        Pump(60);
+        window.KeyRelease(Key.None, RawInputModifiers.None, key, null);
+        if (shift) window.KeyRelease(Key.LeftShift, RawInputModifiers.None, PhysicalKey.ShiftLeft, null);
+        Pump(60);
+    }
+    Pump(1500);
+}
+
+if (Environment.GetEnvironmentVariable("JOYTEST") == "1")
+{
+    window.KeyPress(Key.F8, RawInputModifiers.None, PhysicalKey.F8, null); Pump(100);
+    window.KeyRelease(Key.F8, RawInputModifiers.None, PhysicalKey.F8, null); Pump(100);
+    window.KeyPress(Key.Up, RawInputModifiers.None, PhysicalKey.ArrowUp, null);
+    window.KeyPress(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.ControlLeft, null);
+    Pump(1500);
+}
+
+var frame = window.CaptureRenderedFrame();
+frame?.Save(output);
+Console.WriteLine($"Capture : {output}  ({window.Runner.Speed * 100:F0} % de la vitesse réelle, son {(window.Runner.AudioAvailable ? "disponible" : "indisponible")})");
+window.Close();

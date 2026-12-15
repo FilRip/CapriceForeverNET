@@ -3,6 +3,7 @@
         xmlns:v="using:CapriceForever.Desktop.Views"
         x:Class="CapriceForever.Desktop.Views.MainWindow"
         Title="Caprice Forever .NET"
+        Icon="avares://CapriceForever/Assets/CapriceForever.ico"
         Width="820" Height="660" MinWidth="420" MinHeight="340"
         Background="Black"
         DragDrop.AllowDrop="True">
@@ -13,7 +14,12 @@
         <Separator />
         <MenuItem Header="Charger un _snapshot..." Click="OnLoadSnapshot" />
         <MenuItem Header="_Enregistrer un snapshot..." Click="OnSaveSnapshot" />
+        <MenuItem Header="Sauvegarde _rapide" InputGesture="F3" Click="OnQuickSave" />
+        <MenuItem Header="Chargement rap_ide" InputGesture="Shift+F3" Click="OnQuickLoad" />
+        <MenuItem x:Name="SlotsMenu" Header="Emplacement de sauvegarde rapide" />
+        <MenuItem Header="Ouvrir le dossier des snapshots" Click="OnOpenSnapshotsFolder" />
         <Separator />
+        <MenuItem Header="_Préférences..." Click="OnPreferences" />
         <MenuItem Header="Dossier des _ROMs..." Click="OnChooseRoms" />
         <MenuItem Header="_Capture d'écran..." Click="OnScreenshot" />
         <Separator />

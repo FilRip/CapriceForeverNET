@@ -1,6 +1,7 @@
 // Headless test of the desktop application: opens the main window without a screen,
 // types a BASIC command with the simulated PC keyboard and saves a capture of the window.
 using System;
+using System.Linq;
 using System.Diagnostics;
 using System.Threading;
 using Avalonia;
@@ -53,8 +54,35 @@ if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
 if (Environment.GetEnvironmentVariable("OPEN_FILE") is string of)
 {
     var task = window.OpenAndRun(of);
+    Pump(800);
+    // archive with several files: capture of the choice dialog, then 2nd file + Enter
+    if (!task.IsCompleted && window.OwnedWindows.Count > 0)
+    {
+        var dlg = window.OwnedWindows[0];
+        dlg.CaptureRenderedFrame()?.Save(Environment.GetEnvironmentVariable("CHOOSE_SHOT") ?? "choose.png");
+        if (Environment.GetEnvironmentVariable("CHOOSE_INDEX") is string ci)
+        {
+            var lb = System.Linq.Enumerable.First(Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.ListBox>());
+            lb.SelectedIndex = int.Parse(ci);
+        }
+        var ok = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.Button>().First(b => b.IsDefault);
+        ok.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        Pump(300);
+    }
     while (!task.IsCompleted) Pump(50);
     Pump(int.Parse(Environment.GetEnvironmentVariable("WAIT_MS") ?? "5000"));
+}
+
+if (Environment.GetEnvironmentVariable("QUICK") == "1")
+{
+    // F3 = quick save, F5 = reset, Shift+F3 = quick load
+    window.KeyPress(Key.F3, RawInputModifiers.None, PhysicalKey.F3, null); window.KeyRelease(Key.F3, RawInputModifiers.None, PhysicalKey.F3, null);
+    Pump(1500);
+    window.KeyPress(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null); window.KeyRelease(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null);
+    Pump(3000);
+    window.CaptureRenderedFrame()?.Save("after_reset.png");
+    window.KeyPress(Key.F3, RawInputModifiers.Shift, PhysicalKey.F3, null); window.KeyRelease(Key.F3, RawInputModifiers.Shift, PhysicalKey.F3, null);
+    Pump(1500);
 }
 
 if (text != null)

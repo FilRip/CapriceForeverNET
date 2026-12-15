@@ -17,6 +17,14 @@ public sealed class AppSettings
     public double Gain { get; set; } = 2.0;
     public bool KeyboardJoystick { get; set; }
     public bool StartIsSpace { get; set; } = true;
+    /// <summary>Base folder of the snapshots (quick saves); null = "Snap" next to the executable.</summary>
+    public string SnapshotsDirectory { get; set; }
+    /// <summary>Quick save slot (1 to 9).</summary>
+    public int QuickSaveSlot { get; set; } = 1;
+    /// <summary>Maximum speed while the disk drive is working (not in the original Caprice Forever).</summary>
+    public bool AutoTurboDisk { get; set; }
+    /// <summary>Maximum speed while a tape is loading.</summary>
+    public bool AutoTurboTape { get; set; }
 
     static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CapriceForever", "settings.json");

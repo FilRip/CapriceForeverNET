@@ -194,6 +194,44 @@ public sealed unsafe partial class CpcMachine
     public bool IsTapeInserted => _tapeName != null;
     public bool IsTapePlaying => Tape->tape_play_button != 0;
     public bool IsTapeMotorOn => Tape->tape_motor != 0;
+
+    /// <summary>True while a tape is being read (PLAY pressed and motor driven by the CPC).</summary>
+    public bool IsTapeLoading => IsTapeInserted && IsTapePlaying && IsTapeMotorOn;
+
+    /// <summary>True if a key of the CPC keyboard matrix (or a joystick direction/fire) is pressed.</summary>
+    public bool AnyKeyPressed
+    {
+        get
+        {
+            for (int i = 0; i < Native.NATIVECPC_KEYBOARD_MATRIX_NBLINES; i++)
+                if (NativeCPC->keyboard_matrix[i] != 0xFF) return true;
+            return false;
+        }
+    }
+
+    uint _fdcSignature;
+    int _diskHoldFrames;
+    bool _diskMotorWasOn;
+
+    /// <summary>
+    /// Disk activity, to call once per frame: true while the drive motor turns and the FDC works
+    /// (a command, data transfer or head move in the last 0.5 s, or the motor spin-up of 1.5 s).
+    /// A motor left on without any FDC work (some games) is not counted as activity.
+    /// </summary>
+    public bool UpdateDiskActivity()
+    {
+        tFDC* fdc = NativeCPC->FDC;
+        bool motor = fdc->motor != 0;
+        uint sig = fdc->phase * 0x9E3779B1u ^ fdc->cmd_index * 0x85EBCA6Bu ^ fdc->byte_count * 0xC2B2AE35u
+                   ^ fdc->sector_read_count * 0x27D4EB2Fu ^ fdc->DriveA->current_track * 31u ^ fdc->DriveB->current_track * 131u;
+        if (!motor) _diskHoldFrames = 0;
+        else if (!_diskMotorWasOn) _diskHoldFrames = 75;                          // spin-up wait of AMSDOS
+        else if (sig != _fdcSignature || fdc->phase != Native.CMD_PHASE) _diskHoldFrames = Math.Max(_diskHoldFrames, 25);
+        else if (_diskHoldFrames > 0) _diskHoldFrames--;
+        _fdcSignature = sig;
+        _diskMotorWasOn = motor;
+        return motor && _diskHoldFrames > 0;
+    }
     public uint TapePositionMs => Tape->timer_from_play_ms;
     public uint TapeDurationMs => Tape->total_duration_ms;
 

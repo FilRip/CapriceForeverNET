@@ -11,6 +11,7 @@
     <RootNamespace>CapriceForever.Desktop</RootNamespace>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\CapriceForever.ico</ApplicationIcon>
     <Product>Caprice Forever .NET</Product>
     <Description>Émulateur Amstrad CPC / CPC+ (portage .NET de Caprice Forever)</Description>
   </PropertyGroup>
@@ -23,6 +24,10 @@
     <PackageReference Include="Silk.NET.OpenAL" Version="2.23.0" />
     <PackageReference Include="Silk.NET.OpenAL.Soft.Native" Version="1.23.1" />
     <PackageReference Include="Silk.NET.SDL" Version="2.23.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\CapriceForever.ico" />
   </ItemGroup>
 
   <ItemGroup>

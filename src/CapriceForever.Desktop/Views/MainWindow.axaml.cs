@@ -42,6 +42,9 @@ public partial class MainWindow : Window
         ModelsMenu.SubmenuOpened += (_, _) => BuildProfilesMenu();
 
         InitMedia();
+        InitQuickSave();
+        _runner.AutoTurboDisk = _settings.AutoTurboDisk;
+        _runner.AutoTurboTape = _settings.AutoTurboTape;
         InitInput();
         _runner.FrameReady += OnFrameReady;
         _runner.Error += ex => Dispatcher.UIThread.Post(() => ShowMessage("Erreur", ex.Message));
@@ -112,10 +115,10 @@ public partial class MainWindow : Window
             _runner.Restart(settings, m =>
             {
                 for (int d = 0; d < 2; d++)
-                    if (disks[d] != null && File.Exists(disks[d]))
-                        m.InsertDisk((DiskDrive)d, File.ReadAllBytes(disks[d]), Path.GetFileName(disks[d]), new FileInfo(disks[d]).IsReadOnly);
-                if (tape != null && File.Exists(tape))
-                    m.InsertTape(File.ReadAllBytes(tape), Path.GetFileName(tape));
+                    if (disks[d] != null && MediaArchive.Exists(disks[d]))
+                        m.InsertDisk((DiskDrive)d, MediaArchive.Read(disks[d]), MediaArchive.DisplayName(disks[d]), MediaArchive.IsReadOnly(disks[d]));
+                if (tape != null && MediaArchive.Exists(tape))
+                    m.InsertTape(MediaArchive.Read(tape), MediaArchive.DisplayName(tape));
             });
             if (warnings.Count > 0) ShowMessage("ROMs", string.Join("\n", warnings));
             return true;
@@ -212,7 +215,7 @@ public partial class MainWindow : Window
     async void OnMachineSettings(object sender, RoutedEventArgs e)
     {
         if (_profile == null) return;
-        var dlg = new SettingsWindow(_profile, _settings.RomsDirectory);
+        var dlg = new SettingsWindow(_profile, _settings.RomsDirectory) { Icon = Icon };
         await dlg.ShowDialog(this);
         if (dlg.Result != null) await ApplyProfile(dlg.Result);
     }
@@ -233,7 +236,8 @@ public partial class MainWindow : Window
         StatusModel.Text = _profile == null ? "" : $"{_profile.Name}  (CRTC {_profile.CRTCType})";
         StatusAudio.Text = !_runner.AudioAvailable ? "Son : indisponible" : _runner.Muted ? "Son : coupé" : "Son : actif";
         StatusSpeed.Text = (_settings.KeyboardJoystick ? "Clavier-joystick   " : "") +
-            (_runner.Paused ? "Pause" : _runner.Turbo ? $"Turbo {_runner.Speed * 100:F0} %" : $"{_runner.Speed * 100:F0} %");
+            (_runner.Paused ? "Pause" : _runner.Turbo ? $"Turbo {_runner.Speed * 100:F0} %"
+                : _runner.AutoTurboActive ? $"Chargement rapide {_runner.Speed * 100:F0} %" : $"{_runner.Speed * 100:F0} %");
         RefreshMediaStatus();
     }
 
@@ -244,6 +248,11 @@ public partial class MainWindow : Window
         switch (e.Key)
         {
             case Key.F2: OnOpenAndRun(null, null); e.Handled = true; return;
+            case Key.F3:
+                if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)) OnQuickLoad(null, null);
+                else OnQuickSave(null, null);
+                e.Handled = true;
+                return;
             case Key.F4: OnMachineSettings(null, null); e.Handled = true; return;
             case Key.F5: OnReset(null, null); e.Handled = true; return;
             case Key.F6: OnTapePlay(null, null); e.Handled = true; return;
@@ -388,6 +397,7 @@ public partial class MainWindow : Window
         var ok = new Button { Content = "OK", HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
         var dlg = new Window
         {
+            Icon = Icon,
             Title = title,
             SizeToContent = SizeToContent.WidthAndHeight,
             CanResize = false,

@@ -64,6 +64,7 @@ public static class Cartridge
     public static string Find(string name, string romsDirectory)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Equals("None", StringComparison.OrdinalIgnoreCase)) return null;
+        if (MediaArchive.IsInArchive(name)) return MediaArchive.Exists(name) ? name : null;
         name = name.Replace('\\', Path.DirectorySeparatorChar);
         if (Path.IsPathRooted(name)) return File.Exists(name) ? name : null;
         var dirs = new List<string>();

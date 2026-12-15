@@ -4,10 +4,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using CapriceForever.Core.Host;
@@ -23,12 +25,16 @@ public partial class MainWindow
     static readonly FilePickerFileType TapeFiles = new("Cassettes (*.cdt, *.tzx, *.csw, *.wav)") { Patterns = new[] { "*.cdt", "*.tzx", "*.csw", "*.wav", "*.CDT", "*.TZX", "*.CSW", "*.WAV" } };
     static readonly FilePickerFileType SnapshotFiles = new("Snapshots (*.sna)") { Patterns = new[] { "*.sna", "*.SNA" } };
     static readonly FilePickerFileType CartridgeFiles = new("Cartouches CPC+ / GX4000 (*.cpr)") { Patterns = new[] { "*.cpr", "*.CPR" } };
-    static readonly FilePickerFileType AllCpcFiles = new("Fichiers CPC (*.dsk, *.sna, *.cdt, *.tzx, *.csw, *.wav, *.cpr)")
-    { Patterns = new[] { "*.dsk", "*.sna", "*.cdt", "*.tzx", "*.csw", "*.wav", "*.cpr", "*.DSK", "*.SNA", "*.CDT", "*.TZX", "*.CSW", "*.WAV", "*.CPR" } };
+    static readonly FilePickerFileType AllCpcFiles = new("Fichiers CPC (*.dsk, *.sna, *.cdt, *.tzx, *.csw, *.wav, *.cpr, *.zip)")
+    { Patterns = new[] { "*.dsk", "*.sna", "*.cdt", "*.tzx", "*.csw", "*.wav", "*.cpr", "*.zip", "*.DSK", "*.SNA", "*.CDT", "*.TZX", "*.CSW", "*.WAV", "*.CPR", "*.ZIP" } };
+
+    /// <summary>Same filter plus the .zip archives (open dialogs).</summary>
+    static FilePickerFileType WithZip(FilePickerFileType t) =>
+        new(t.Name.Replace(")", ", *.zip)")) { Patterns = t.Patterns.Concat(new[] { "*.zip", "*.ZIP" }).ToArray() };
 
     enum MediaKind { Unknown, Disk, Tape, Snapshot, Cartridge }
 
-    static MediaKind KindOf(string path) => Path.GetExtension(path).ToLowerInvariant() switch
+    static MediaKind KindOf(string path) => Path.GetExtension(MediaArchive.DisplayName(path) ?? "").ToLowerInvariant() switch
     {
         ".dsk" => MediaKind.Disk,
         ".cdt" or ".tzx" or ".csw" or ".wav" => MediaKind.Tape,
@@ -61,11 +67,13 @@ public partial class MainWindow
         return files.FirstOrDefault()?.TryGetLocalPath();
     }
 
-    async Task<string> PickSaveFile(string title, string suggested, FilePickerFileType type)
+    async Task<string> PickSaveFile(string title, string suggested, FilePickerFileType type, string folder = null)
     {
+        var start = folder != null && Directory.Exists(folder) ? await StorageProvider.TryGetFolderFromPathAsync(folder) : null;
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = title,
+            SuggestedStartLocation = start,
             SuggestedFileName = suggested,
             DefaultExtension = type.Patterns[0].TrimStart('*', '.'),
             FileTypeChoices = new[] { type },
@@ -73,16 +81,98 @@ public partial class MainWindow
         return file?.TryGetLocalPath();
     }
 
+    static string KindLabel(MediaKind k) => k switch
+    {
+        MediaKind.Disk => "disquette",
+        MediaKind.Tape => "cassette",
+        MediaKind.Snapshot => "snapshot",
+        MediaKind.Cartridge => "cartouche",
+        _ => "",
+    };
+
+    /// <summary>
+    /// For a .zip archive: returns "archive|file" of the compatible file, after asking which one when
+    /// there are several. Returns the path itself for an ordinary file, null if cancelled.
+    /// </summary>
+    async Task<string> ResolveArchive(string path, params MediaKind[] kinds)
+    {
+        if (!MediaArchive.IsArchive(path)) return path;
+        IReadOnlyList<(string Name, long Size)> entries;
+        try { entries = MediaArchive.List(path); }
+        catch (Exception ex) { ShowMessage("Archive", $"Lecture impossible de {Path.GetFileName(path)} :\n{ex.Message}"); return null; }
+        var found = entries.Where(e => kinds.Contains(KindOf(e.Name))).ToList();
+        if (found.Count == 0)
+        {
+            string wanted = string.Join(", ", kinds.Select(KindLabel));
+            ShowMessage("Archive", $"L'archive {Path.GetFileName(path)} ne contient aucun fichier compatible ({wanted}).");
+            return null;
+        }
+        if (found.Count == 1) return MediaArchive.Combine(path, found[0].Name);
+        string chosen = await ChooseFile(Path.GetFileName(path), found);
+        return chosen == null ? null : MediaArchive.Combine(path, chosen);
+    }
+
+    /// <summary>Dialog listing the compatible files of an archive.</summary>
+    Task<string> ChooseFile(string archiveName, List<(string Name, long Size)> files)
+    {
+        var tcs = new TaskCompletionSource<string>();
+        bool multiKind = files.Select(f => KindOf(f.Name)).Distinct().Count() > 1;
+        var items = files.Select(f =>
+        {
+            string size = f.Size >= 1024 * 1024 ? $"{f.Size / (1024.0 * 1024):0.0} Mo" : $"{Math.Max(1, f.Size / 1024)} Ko";
+            return $"{f.Name}   ({(multiKind ? KindLabel(KindOf(f.Name)) + ", " : "")}{size})";
+        }).ToList();
+        var list = new ListBox { ItemsSource = items, SelectedIndex = 0, MinHeight = 120, MaxHeight = 360 };
+        var ok = new Button { Content = "Insérer", IsDefault = true, MinWidth = 90 };
+        var cancel = new Button { Content = "Annuler", IsCancel = true, MinWidth = 90 };
+        var dlg = new Window
+        {
+            Icon = Icon,
+            Title = "Archive " + archiveName,
+            Width = 520,
+            SizeToContent = SizeToContent.Height,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new StackPanel
+            {
+                Margin = new Thickness(16),
+                Spacing = 12,
+                Children =
+                {
+                    new TextBlock { Text = $"L'archive contient {files.Count} fichiers compatibles. Lequel insérer ?", TextWrapping = TextWrapping.Wrap },
+                    list,
+                    new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { ok, cancel } },
+                },
+            },
+        };
+        string result = null;
+        void Accept()
+        {
+            if (list.SelectedIndex < 0) return;
+            result = files[list.SelectedIndex].Name;
+            dlg.Close();
+        }
+        ok.Click += (_, _) => Accept();
+        list.DoubleTapped += (_, _) => Accept();
+        cancel.Click += (_, _) => dlg.Close();
+        dlg.Closed += (_, _) => tcs.TrySetResult(result);
+        dlg.Opened += (_, _) => list.Focus();
+        dlg.ShowDialog(this);
+        return tcs.Task;
+    }
+
     /// <summary>Opens any CPC file and starts it (also used for drag and drop).</summary>
     public async Task OpenAndRun(string path)
     {
+        path = await ResolveArchive(path, MediaKind.Disk, MediaKind.Tape, MediaKind.Snapshot, MediaKind.Cartridge);
+        if (path == null) { Screen.Focus(); return; }
         switch (KindOf(path))
         {
             case MediaKind.Disk: await InsertDisk(DiskDrive.A, path, run: true); break;
             case MediaKind.Tape: await InsertTape(path, run: true); break;
             case MediaKind.Snapshot: await LoadSnapshot(path); break;
             case MediaKind.Cartridge: await InsertCartridge(path); break;
-            default: ShowMessage("Fichier non reconnu", "Formats pris en charge : disquettes .dsk, cassettes .cdt/.tzx/.csw/.wav, snapshots .sna, cartouches .cpr."); break;
+            default: ShowMessage("Fichier non reconnu", "Formats pris en charge : disquettes .dsk, cassettes .cdt/.tzx/.csw/.wav, snapshots .sna, cartouches .cpr, archives .zip."); break;
         }
         Screen.Focus();
     }
@@ -90,16 +180,18 @@ public partial class MainWindow
     // ------------------------------------------------------------------ disks
     async Task InsertDisk(DiskDrive drive, string path, bool run)
     {
+        path = await ResolveArchive(path, MediaKind.Disk);
+        if (path == null) return;
         if (!await ConfirmSaveDisk(drive)) return;
         byte[] data;
         bool readOnly;
         try
         {
-            data = await File.ReadAllBytesAsync(path);
-            readOnly = new FileInfo(path).IsReadOnly;
+            data = await Task.Run(() => MediaArchive.Read(path));
+            readOnly = MediaArchive.IsReadOnly(path);
         }
         catch (Exception ex) { ShowMessage("Lecture impossible", ex.Message); return; }
-        string name = Path.GetFileName(path);
+        string name = MediaArchive.DisplayName(path);
         string error = await _runner.InvokeAsync(m =>
         {
             try
@@ -151,10 +243,10 @@ public partial class MainWindow
         bool modified = await _runner.InvokeAsync(m => m.IsDiskInserted(drive) && m.IsDiskModified(drive));
         if (!modified) return true;
         var answer = await Ask("Disquette modifiée",
-            $"La disquette du lecteur {drive} ({Path.GetFileName(path)}) a été modifiée.\nEnregistrer les modifications ?",
+            $"La disquette du lecteur {drive} ({MediaArchive.DisplayName(path)}) a été modifiée.\nEnregistrer les modifications ?",
             "Enregistrer", "Ne pas enregistrer", "Annuler");
         if (answer == 2 || answer < 0) return false;
-        if (answer == 0) return await SaveDisk(drive, path);
+        if (answer == 0) return await SaveDiskMenu(drive, MediaArchive.IsInArchive(path));
         return true;
     }
 
@@ -166,9 +258,9 @@ public partial class MainWindow
         UpdateStatus();
     }
 
-    async void OnInsertDiskA(object s, RoutedEventArgs e) { var p = await PickFile("Lecteur A", DiskFiles); if (p != null) await InsertDisk(DiskDrive.A, p, false); }
-    async void OnInsertDiskAndRun(object s, RoutedEventArgs e) { var p = await PickFile("Lecteur A", DiskFiles); if (p != null) await InsertDisk(DiskDrive.A, p, true); }
-    async void OnInsertDiskB(object s, RoutedEventArgs e) { var p = await PickFile("Lecteur B", DiskFiles); if (p != null) await InsertDisk(DiskDrive.B, p, false); }
+    async void OnInsertDiskA(object s, RoutedEventArgs e) { var p = await PickFile("Lecteur A", WithZip(DiskFiles)); if (p != null) await InsertDisk(DiskDrive.A, p, false); }
+    async void OnInsertDiskAndRun(object s, RoutedEventArgs e) { var p = await PickFile("Lecteur A", WithZip(DiskFiles)); if (p != null) await InsertDisk(DiskDrive.A, p, true); }
+    async void OnInsertDiskB(object s, RoutedEventArgs e) { var p = await PickFile("Lecteur B", WithZip(DiskFiles)); if (p != null) await InsertDisk(DiskDrive.B, p, false); }
     async void OnSaveDiskA(object s, RoutedEventArgs e) => await SaveDiskMenu(DiskDrive.A, false);
     async void OnSaveDiskB(object s, RoutedEventArgs e) => await SaveDiskMenu(DiskDrive.B, false);
     async void OnSaveDiskAAs(object s, RoutedEventArgs e) => await SaveDiskMenu(DiskDrive.A, true);
@@ -177,17 +269,20 @@ public partial class MainWindow
     async void OnEjectDiskB(object s, RoutedEventArgs e) => await EjectDisk(DiskDrive.B);
     void OnRunDiskA(object s, RoutedEventArgs e) { _runner.Post(RunDisk); Screen.Focus(); }
 
-    async Task SaveDiskMenu(DiskDrive drive, bool saveAs)
+    /// <summary>Saves the disk (a disk read from an archive is saved as a new .dsk file).</summary>
+    async Task<bool> SaveDiskMenu(DiskDrive drive, bool saveAs)
     {
         string path = _diskPaths[(int)drive];
-        if (path == null && !saveAs) { ShowMessage("Disquette", "Aucune disquette dans ce lecteur."); return; }
-        if (saveAs || path == null)
+        if (path == null && !saveAs) { ShowMessage("Disquette", "Aucune disquette dans ce lecteur."); return false; }
+        if (saveAs || path == null || MediaArchive.IsInArchive(path))
         {
-            path = await PickSaveFile($"Enregistrer la disquette du lecteur {drive}", Path.GetFileName(path ?? "disque.dsk"), DiskFiles);
-            if (path == null) return;
+            path = await PickSaveFile($"Enregistrer la disquette du lecteur {drive}", MediaArchive.DisplayName(path) ?? "disque.dsk", DiskFiles,
+                path != null ? MediaArchive.Folder(path) : null);
+            if (path == null) return false;
         }
-        await SaveDisk(drive, path);
+        bool ok = await SaveDisk(drive, path);
         UpdateStatus();
+        return ok;
     }
 
     void OnWriteProtectA(object s, RoutedEventArgs e) => ToggleWriteProtect(DiskDrive.A, WriteProtectAItem);
@@ -203,10 +298,12 @@ public partial class MainWindow
     // ------------------------------------------------------------------ tapes
     async Task InsertTape(string path, bool run)
     {
+        path = await ResolveArchive(path, MediaKind.Tape);
+        if (path == null) return;
         byte[] data;
-        try { data = await File.ReadAllBytesAsync(path); }
+        try { data = await Task.Run(() => MediaArchive.Read(path)); }
         catch (Exception ex) { ShowMessage("Lecture impossible", ex.Message); return; }
-        string name = Path.GetFileName(path);
+        string name = MediaArchive.DisplayName(path);
         bool hasDisc = _profile != null && _profile.FloppyDrive && (_profile.IsPlus || _profile.UpperROMs[7] != MachineProfile.EmptyRom);
         string error = await _runner.InvokeAsync(m =>
         {
@@ -229,8 +326,8 @@ public partial class MainWindow
         UpdateStatus();
     }
 
-    async void OnInsertTape(object s, RoutedEventArgs e) { var p = await PickFile("Cassette", TapeFiles); if (p != null) await InsertTape(p, false); }
-    async void OnInsertTapeAndRun(object s, RoutedEventArgs e) { var p = await PickFile("Cassette", TapeFiles); if (p != null) await InsertTape(p, true); }
+    async void OnInsertTape(object s, RoutedEventArgs e) { var p = await PickFile("Cassette", WithZip(TapeFiles)); if (p != null) await InsertTape(p, false); }
+    async void OnInsertTapeAndRun(object s, RoutedEventArgs e) { var p = await PickFile("Cassette", WithZip(TapeFiles)); if (p != null) await InsertTape(p, true); }
     void OnTapePlay(object s, RoutedEventArgs e) { _runner.Post(m => { if (m.IsTapeInserted) m.PlayTape(); }); Screen.Focus(); }
     void OnTapeStop(object s, RoutedEventArgs e) { _runner.Post(m => m.StopTape()); Screen.Focus(); }
     void OnTapeRewind(object s, RoutedEventArgs e) { _runner.Post(m => { if (m.IsTapeInserted) m.RewindTape(); }); Screen.Focus(); }
@@ -239,11 +336,13 @@ public partial class MainWindow
     // ------------------------------------------------------------------ snapshots
     async Task LoadSnapshot(string path)
     {
+        path = await ResolveArchive(path, MediaKind.Snapshot);
+        if (path == null) return;
         byte[] data;
         SnapshotInfo info;
         try
         {
-            data = await File.ReadAllBytesAsync(path);
+            data = await Task.Run(() => MediaArchive.Read(path));
             info = SnapshotInfo.Read(data);
         }
         catch (Exception ex) { ShowMessage("Snapshot", ex.Message); return; }
@@ -312,6 +411,7 @@ public partial class MainWindow
         ReleaseAllKeys();
         _diskPaths[0] = _diskPaths[1] = null;
         _tapePath = null;
+        _lastSnapshotPath = path;
         _runner.Restart(settings, m =>
         {
             m.RunFrame();
@@ -321,7 +421,7 @@ public partial class MainWindow
         UpdateStatus();
     }
 
-    async void OnLoadSnapshot(object s, RoutedEventArgs e) { var p = await PickFile("Charger un snapshot", SnapshotFiles); if (p != null) await LoadSnapshot(p); }
+    async void OnLoadSnapshot(object s, RoutedEventArgs e) { var p = await PickFile("Charger un snapshot", WithZip(SnapshotFiles)); if (p != null) await LoadSnapshot(p); }
 
     async void OnSaveSnapshot(object s, RoutedEventArgs e)
     {
@@ -363,7 +463,9 @@ public partial class MainWindow
     /// <summary>Inserts a cartridge: the machine becomes a CPC+ if needed and restarts on the cartridge.</summary>
     async Task InsertCartridge(string path)
     {
-        try { Cartridge.Read(await File.ReadAllBytesAsync(path)); }
+        path = await ResolveArchive(path, MediaKind.Cartridge);
+        if (path == null) return;
+        try { Cartridge.Read(await Task.Run(() => MediaArchive.Read(path))); }
         catch (Exception ex) { ShowMessage("Cartouche", ex.Message); return; }
         var p = PlusProfileFor(_profile);
         p.CartridgeFilename = path;
@@ -374,7 +476,7 @@ public partial class MainWindow
 
     async void OnInsertCartridge(object s, RoutedEventArgs e)
     {
-        var p = await PickFile("Insérer une cartouche", CartridgeFiles);
+        var p = await PickFile("Insérer une cartouche", WithZip(CartridgeFiles));
         if (p != null) await InsertCartridge(p);
     }
 
@@ -388,17 +490,18 @@ public partial class MainWindow
     // ------------------------------------------------------------------ status
     void RefreshMediaStatus()
     {
+        if (_flashMessage != null && DateTime.Now < _flashUntil) { StatusMedia.Text = _flashMessage; return; }
         var parts = new List<string>();
-        if (_diskPaths[0] != null) parts.Add("A: " + Path.GetFileName(_diskPaths[0]));
-        if (_diskPaths[1] != null) parts.Add("B: " + Path.GetFileName(_diskPaths[1]));
+        if (_diskPaths[0] != null) parts.Add("A: " + MediaArchive.DisplayName(_diskPaths[0]));
+        if (_diskPaths[1] != null) parts.Add("B: " + MediaArchive.DisplayName(_diskPaths[1]));
         if (_profile?.IsPlus == true)
         {
             string cart = _runner.CartridgePath;
-            parts.Insert(0, "Cartouche : " + (cart != null ? Path.GetFileNameWithoutExtension(cart) : "?"));
+            parts.Insert(0, "Cartouche : " + (cart != null ? Path.GetFileNameWithoutExtension(MediaArchive.DisplayName(cart)) : "?"));
         }
         string text = string.Join("   ", parts);
         if (_tapePath == null) { StatusMedia.Text = text; return; }
-        string tapeName = Path.GetFileName(_tapePath);
+        string tapeName = MediaArchive.DisplayName(_tapePath);
         _ = _runner.InvokeAsync(m => (m.IsTapePlaying, m.IsTapeMotorOn, m.TapePositionMs, m.TapeDurationMs)).ContinueWith(t =>
         {
             if (t.IsFaulted) return;
@@ -415,6 +518,7 @@ public partial class MainWindow
         var panel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Margin = new Avalonia.Thickness(0, 16, 0, 0) };
         var dlg = new Window
         {
+            Icon = Icon,
             Title = title,
             SizeToContent = SizeToContent.WidthAndHeight,
             CanResize = false,

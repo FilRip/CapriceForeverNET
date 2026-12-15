@@ -1,0 +1,219 @@
+// Quick save / quick load: snapshots without file dialog, stored in
+// <snapshots folder>/<game name>/Emplacement <n>.sna (F3 = save, Shift+F3 = load).
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using CapriceForever.Core.Host;
+
+namespace CapriceForever.Desktop.Views;
+
+public partial class MainWindow
+{
+    /// <summary>Last snapshot loaded from a file (gives the game name when no media is inserted).</summary>
+    string _lastSnapshotPath;
+    string _flashMessage;
+    DateTime _flashUntil;
+
+    /// <summary>Default folder: "Snap" next to the executable.</summary>
+    public static string DefaultSnapshotsDirectory => Path.Combine(AppContext.BaseDirectory, "Snap");
+
+    string SnapshotsDirectory =>
+        string.IsNullOrWhiteSpace(_settings.SnapshotsDirectory) ? DefaultSnapshotsDirectory : _settings.SnapshotsDirectory;
+
+    /// <summary>Creates the snapshots folder if needed; returns an error message or null.</summary>
+    string EnsureSnapshotsDirectory()
+    {
+        try
+        {
+            Directory.CreateDirectory(SnapshotsDirectory);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return $"Impossible de créer le dossier des snapshots :\n{SnapshotsDirectory}\n{ex.Message}\n\n" +
+                   "Choisissez-en un autre dans Fichier > Préférences.";
+        }
+    }
+
+    void InitQuickSave()
+    {
+        // the folder is created at startup if it does not exist (silently: reported on the first save)
+        EnsureSnapshotsDirectory();
+        BuildSlotsMenu();
+    }
+
+    // ------------------------------------------------------------------ game name
+    static readonly Regex FaceSuffix = new(
+        @"[\s_\-]*[\(\[]?\s*(face|side|disk|disc|disque|cassette|tape)\s*[a-z0-9]{1,2}\s*[\)\]]?\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>Name of the current game: disk A, then disk B, tape, cartridge, last loaded snapshot.</summary>
+    string CurrentGameName()
+    {
+        string source = _diskPaths[0] ?? _diskPaths[1] ?? _tapePath;
+        if (source == null && _profile?.IsPlus == true)
+        {
+            string cart = _runner.CartridgePath;
+            if (cart != null && !MediaArchive.DisplayName(cart).Equals(Cartridge.SystemCartridge, StringComparison.OrdinalIgnoreCase))
+                source = cart;
+        }
+        source ??= _lastSnapshotPath;
+        string name;
+        if (source == null) name = "Sans jeu";
+        else if (MediaArchive.TrySplit(source, out var archive, out _))
+            name = Path.GetFileNameWithoutExtension(archive);      // a game archive gives its name to all its files
+        else
+            name = FaceSuffix.Replace(Path.GetFileNameWithoutExtension(source), "");
+        return SafeFolderName(name);
+    }
+
+    static string SafeFolderName(string name)
+    {
+        var invalid = Path.GetInvalidFileNameChars().Concat(new[] { '<', '>', ':', '"', '/', '\\', '|', '?', '*' }).ToHashSet();
+        var sb = new StringBuilder();
+        foreach (char c in name) sb.Append(invalid.Contains(c) || char.IsControl(c) ? '_' : c);
+        string s = sb.ToString().Trim().TrimEnd('.').Trim();
+        return s.Length == 0 ? "Sans jeu" : s;
+    }
+
+    string QuickSavePath(int slot) => Path.Combine(SnapshotsDirectory, CurrentGameName(), $"Emplacement {slot}.sna");
+
+    void Flash(string text)
+    {
+        _flashMessage = text;
+        _flashUntil = DateTime.Now.AddSeconds(3);
+        UpdateStatus();
+    }
+
+    // ------------------------------------------------------------------ save / load
+    async Task QuickSave()
+    {
+        string error = EnsureSnapshotsDirectory();
+        if (error != null) { ShowMessage("Sauvegarde rapide", error); return; }
+        int slot = _settings.QuickSaveSlot;
+        string path = QuickSavePath(slot);
+        error = await _runner.InvokeAsync(m =>
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllBytes(path, m.SaveSnapshot());
+                return null;
+            }
+            catch (Exception ex) { return ex.Message; }
+        });
+        if (error != null) { ShowMessage("Sauvegarde rapide", error); return; }
+        Flash($"Sauvegarde rapide {slot} : {CurrentGameName()}");
+    }
+
+    async Task QuickLoad()
+    {
+        int slot = _settings.QuickSaveSlot;
+        string path = QuickSavePath(slot);
+        if (!File.Exists(path))
+        {
+            Flash($"Aucune sauvegarde rapide {slot} pour « {CurrentGameName()} »");
+            return;
+        }
+        byte[] data;
+        SnapshotInfo info;
+        try
+        {
+            data = await File.ReadAllBytesAsync(path);
+            info = SnapshotInfo.Read(data);
+        }
+        catch (Exception ex) { ShowMessage("Chargement rapide", ex.Message); return; }
+
+        if (info.CpcModel == CurrentSnapshotModel())
+        {
+            // same machine: loaded into the running CPC, the disks and the tape stay inserted
+            ReleaseAllKeys();
+            string error = await _runner.InvokeAsync(m =>
+            {
+                try { m.LoadSnapshot(data); return null; }
+                catch (Exception ex) { return ex.Message; }
+            });
+            if (error != null) { ShowMessage("Chargement rapide", error); return; }
+        }
+        else
+        {
+            // other machine: restart as for an ordinary snapshot
+            string game = CurrentGameName();
+            await LoadSnapshot(path);
+            _lastSnapshotPath = Path.Combine(Path.GetDirectoryName(path), game + ".sna");
+        }
+        Flash($"Chargement rapide {slot} : {CurrentGameName()}");
+        Screen.Focus();
+    }
+
+    /// <summary>CPC model code of the snapshot header for the current machine.</summary>
+    int CurrentSnapshotModel()
+    {
+        if (_profile == null) return -1;
+        return _profile.Device switch
+        {
+            Core.Native.CPC_MODEL_464_UK or Core.Native.CPC_MODEL_464_FR or Core.Native.CPC_MODEL_464_SP => 0,
+            Core.Native.CPC_MODEL_664_UK or Core.Native.CPC_MODEL_664_FR => 1,
+            Core.Native.PLUS_MODEL_6128_UK or Core.Native.PLUS_MODEL_6128_FR or Core.Native.PLUS_MODEL_6128_SP => 4,
+            Core.Native.PLUS_MODEL_464_UK or Core.Native.PLUS_MODEL_464_FR or Core.Native.PLUS_MODEL_464_SP => 5,
+            _ => 2,
+        };
+    }
+
+    // ------------------------------------------------------------------ menu
+    void BuildSlotsMenu()
+    {
+        SlotsMenu.Items.Clear();
+        for (int i = 1; i <= 9; i++)
+        {
+            int slot = i;
+            var item = new MenuItem
+            {
+                Header = $"Emplacement _{slot}",
+                ToggleType = MenuItemToggleType.Radio,
+                GroupName = "slot",
+                IsChecked = slot == _settings.QuickSaveSlot,
+            };
+            item.Click += (_, _) => { _settings.QuickSaveSlot = slot; BuildSlotsMenu(); Flash($"Emplacement de sauvegarde rapide : {slot}"); };
+            SlotsMenu.Items.Add(item);
+        }
+    }
+
+    async void OnQuickSave(object s, RoutedEventArgs e) => await QuickSave();
+    async void OnQuickLoad(object s, RoutedEventArgs e) => await QuickLoad();
+
+    async void OnOpenSnapshotsFolder(object s, RoutedEventArgs e)
+    {
+        string error = EnsureSnapshotsDirectory();
+        if (error != null) { ShowMessage("Snapshots", error); return; }
+        string game = Path.Combine(SnapshotsDirectory, CurrentGameName());
+        string dir = Directory.Exists(game) ? game : SnapshotsDirectory;
+        await Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(dir));
+    }
+
+    async void OnPreferences(object s, RoutedEventArgs e)
+    {
+        var dlg = new PreferencesWindow(_settings.RomsDirectory, _settings.SnapshotsDirectory, DefaultSnapshotsDirectory,
+            _settings.AutoTurboDisk, _settings.AutoTurboTape) { Icon = Icon };
+        await dlg.ShowDialog(this);
+        if (!dlg.Accepted) return;
+        _runner.AutoTurboDisk = _settings.AutoTurboDisk = dlg.AutoTurboDisk;
+        _runner.AutoTurboTape = _settings.AutoTurboTape = dlg.AutoTurboTape;
+        _settings.SnapshotsDirectory = dlg.SnapshotsDirectory;
+        string error = EnsureSnapshotsDirectory();
+        if (error != null) ShowMessage("Snapshots", error);
+        if (dlg.RomsDirectory != _settings.RomsDirectory)
+        {
+            _settings.RomsDirectory = dlg.RomsDirectory;
+            if (_profile == null) StartEmulation();
+            else ChangeModel(_profile);
+        }
+        _settings.Save();
+    }
+}

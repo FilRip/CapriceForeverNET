@@ -95,7 +95,7 @@ Les snapshots CPC+ (bloc `CPC+`) se chargent et s'enregistrent ; ils gardent la 
 Clavier : les touches du PC correspondent aux touches du CPC **par position** ; le CPC français se
 comporte donc en AZERTY et l'anglais en QWERTY, comme les vraies machines. Entrée = RETURN,
 Entrée du pavé = ENTER, Retour arrière = DEL, Suppr = CLR, Alt gauche = COPY, pavé numérique = f0 à f9.
-Raccourcis : F2 ouvrir et lancer, F4 réglages de la machine, F5 réinitialiser, F6/F7 lecture/stop cassette, Pause, F11 plein écran,
+Raccourcis : F2 ouvrir et lancer, F3 sauvegarde rapide, Maj+F3 chargement rapide, F4 réglages de la machine, F5 réinitialiser, F6/F7 lecture/stop cassette, Pause, F11 plein écran,
 F12 couper le son.
 
 Manettes : les manettes USB/Bluetooth (Xbox, PlayStation…) sont reconnues via SDL2, branchées à chaud ;
@@ -107,6 +107,25 @@ le signal est centré comme à la sortie d'un vrai CPC).
 Fichiers : disquettes `.dsk` (lecteurs A et B, enregistrement des modifications), cassettes `.cdt`, `.tzx`,
 `.csw` et `.wav`, snapshots `.sna` (chargement et enregistrement). Un fichier glissé sur la fenêtre est
 chargé et lancé automatiquement (`RUN"` détecté sur la disquette, `|TAPE` + `RUN"` pour une cassette).
+Archives `.zip` : acceptées partout (ouvrir et lancer, glisser-déposer, menus des lecteurs, cassette,
+snapshot, cartouche). Un seul fichier compatible est inséré directement ; s'il y en a plusieurs, une
+fenêtre demande lequel insérer. L'archive n'est jamais modifiée : une disquette d'archive modifiée par le CPC
+s'enregistre dans un nouveau fichier `.dsk` (proposé à côté de l'archive).
+
+Sauvegarde rapide : F3 enregistre l'état complet de la machine, Maj+F3 le recharge (emplacements 1 à 9 dans
+*Fichier > Emplacement de sauvegarde rapide*). Les fichiers vont dans `<dossier des snapshots>\<nom du jeu>\
+Emplacement N.sna` ; le nom du jeu vient de la disquette A, sinon B, de la cassette, de la cartouche ou du
+dernier snapshot chargé (nom de l'archive pour un fichier tiré d'un `.zip`, sans « Face A »/« Side B »).
+Le dossier des snapshots se choisit dans *Fichier > Préférences* ; par défaut c'est `Snap` à côté de l'exe,
+créé au démarrage s'il n'existe pas. Sur la même machine, le chargement rapide garde les disquettes et la
+cassette insérées.
+
+Chargements accélérés (*Fichier > Préférences*, ajout par rapport à l'original) : vitesse maximale automatique
+pendant les accès disquette (moteur allumé et contrôleur actif) et/ou pendant le chargement d'une cassette
+(PLAY + moteur), retour à 100 % ensuite ; son coupé pendant ce temps. Pour la cassette, une touche ou la
+manette actionnée pendant que le moteur tourne arrête le turbo jusqu'au prochain démarrage du moteur (jeux qui
+laissent le moteur allumé). L'option « Disquette rapide » de la machine (F4) ne fait que supprimer les
+attentes du contrôleur, comme dans l'original : gain d'environ 25 % seulement.
 
 ## Compiler et tester
 

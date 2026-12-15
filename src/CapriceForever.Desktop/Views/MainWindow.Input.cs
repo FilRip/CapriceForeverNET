@@ -99,6 +99,7 @@ public partial class MainWindow
         var text = new TextBlock { FontFamily = new Avalonia.Media.FontFamily("Consolas, DejaVu Sans Mono, monospace"), MinWidth = 520, MinHeight = 160 };
         var dlg = new Window
         {
+            Icon = Icon,
             Title = "Test des manettes",
             SizeToContent = SizeToContent.WidthAndHeight,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,

@@ -244,7 +244,7 @@ public sealed class MachineProfile
                 cartridgePath = Cartridge.Find(Cartridge.SystemCartridge, romsDirectory)
                     ?? throw new FileNotFoundException($"La cartouche système {Cartridge.SystemCartridge} est introuvable dans le dossier des ROMs.");
             }
-            cartridge = Cartridge.Read(File.ReadAllBytes(cartridgePath));
+            cartridge = Cartridge.Read(MediaArchive.Read(cartridgePath));
             byte[] Page(int n) => n < cartridge.Length ? cartridge[n] : new byte[Native.ROM_SIZE];
             sys = new byte[2 * Native.ROM_SIZE];
             Page(0).CopyTo(sys, 0);

@@ -108,9 +108,19 @@ public sealed unsafe class EmulatorRunner : IDisposable
     /// <summary>Maximum speed (no waiting for the clock or the sound card, sound off).</summary>
     public bool Turbo { get; set; }
 
+    /// <summary>Automatic maximum speed while the disk drive is working.</summary>
+    public bool AutoTurboDisk { get; set; }
+    /// <summary>Automatic maximum speed while a tape is loading.</summary>
+    public bool AutoTurboTape { get; set; }
+    /// <summary>True while the automatic turbo is running.</summary>
+    public bool AutoTurboActive { get; private set; }
+
+    bool FastMode => Turbo || AutoTurboActive;
+    bool _tapeMotorWasOn, _tapeTurboSuspended, _keysWerePressed;
+
     void OnAudio(ReadOnlySpan<short> samples)
     {
-        if (_audio == null || Turbo) return;
+        if (_audio == null || FastMode) return;
         if (_out.Length != samples.Length) _out = new short[samples.Length];
         // The PSG levels are always positive: remove the DC offset (first order high-pass
         // filter at ~10 Hz, like the capacitor of the CPC audio output), then amplify.
@@ -164,9 +174,21 @@ public sealed unsafe class EmulatorRunner : IDisposable
 
                 InputUpdate?.Invoke(_machine);
 
+                // Automatic turbo while loading (disk drive working, tape playing)
+                bool disk = _machine.UpdateDiskActivity();
+                // Tape: some games leave the motor on after loading. A key or joystick pressed by the player
+                // while the tape turns stops the automatic turbo until the motor is started again.
+                bool tapeMotor = _machine.IsTapeMotorOn;
+                if (tapeMotor && !_tapeMotorWasOn) _tapeTurboSuspended = false;
+                _tapeMotorWasOn = tapeMotor;
+                bool keys = !_machine.IsAutoTyping && _machine.AnyKeyPressed;
+                if (keys && !_keysWerePressed && tapeMotor) _tapeTurboSuspended = true;
+                _keysWerePressed = keys;
+                AutoTurboActive = (AutoTurboDisk && disk) || (AutoTurboTape && !_tapeTurboSuspended && _machine.IsTapeLoading);
+
                 // Pacing: the clock (never faster than real time) ...
                 double now = clock.Elapsed.TotalMilliseconds;
-                if (Turbo)
+                if (FastMode)
                 {
                     nextFrame = now;
                     _machine.RunFrame();

@@ -13,6 +13,10 @@ public sealed unsafe class OpenALAudioOutput : IDisposable
     readonly Device* _device;
     readonly Context* _context;
     readonly uint _source;
+    readonly uint[] _buffers = new uint[BufferCount];
+    // Buffers handed to the source, in queue order. The bookkeeping uses our own ids only: the values
+    // returned by alSourceUnqueueBuffers are not trusted (in some source states they can be wrong).
+    readonly Queue<uint> _queued = new();
     readonly Queue<uint> _free = new();
     readonly int _frequency;
     bool _disposed;
@@ -23,7 +27,7 @@ public sealed unsafe class OpenALAudioOutput : IDisposable
     {
         _alc = alc; _al = al; _device = device; _context = context; _frequency = frequency;
         _source = _al.GenSource();
-        for (int i = 0; i < BufferCount; i++) _free.Enqueue(_al.GenBuffer());
+        for (int i = 0; i < BufferCount; i++) { _buffers[i] = _al.GenBuffer(); _free.Enqueue(_buffers[i]); }
     }
 
     /// <summary>Opens the default audio device; returns null when no audio is available.</summary>
@@ -52,7 +56,7 @@ public sealed unsafe class OpenALAudioOutput : IDisposable
         get
         {
             Reclaim();
-            return BufferCount - _free.Count;
+            return _queued.Count;
         }
     }
 
@@ -69,15 +73,26 @@ public sealed unsafe class OpenALAudioOutput : IDisposable
         _al.GetSourceProperty(_source, GetSourceInteger.SourceState, out int state);
         if ((SourceState)state != SourceState.Playing) return;
         _al.GetSourceProperty(_source, GetSourceInteger.BuffersProcessed, out int processed);
+        processed = Math.Min(processed, _queued.Count);
         while (processed-- > 0)
         {
             uint b = 0;
             _al.SourceUnqueueBuffers(_source, 1, &b);
-            _free.Enqueue(b);
+            _free.Enqueue(_queued.Dequeue());
         }
     }
 
     /// <summary>Queues 16 bits stereo samples. Returns false when every buffer is in use.</summary>
+    /// <summary>True while the source is playing.</summary>
+    public bool IsPlaying
+    {
+        get
+        {
+            _al.GetSourceProperty(_source, GetSourceInteger.SourceState, out int state);
+            return (SourceState)state == SourceState.Playing;
+        }
+    }
+
     public bool Submit(ReadOnlySpan<short> samples)
     {
         if (_disposed) return false;
@@ -87,24 +102,24 @@ public sealed unsafe class OpenALAudioOutput : IDisposable
         fixed (short* p = samples)
             _al.BufferData(b, BufferFormat.Stereo16, p, samples.Length * 2, _frequency);
         _al.SourceQueueBuffers(_source, 1, &b);
+        _queued.Enqueue(b);
         _al.GetSourceProperty(_source, GetSourceInteger.SourceState, out int state);
         if ((SourceState)state != SourceState.Playing && Queued >= 2)
             _al.SourcePlay(_source);
         return true;
     }
 
+    /// <summary>Stops the sound and gives all the buffers back (the source returns to its initial state).</summary>
     public void Stop()
     {
         _al.SourceStop(_source);
-        _al.GetSourceProperty(_source, GetSourceInteger.BuffersQueued, out int queued);
-        while (queued-- > 0)
-        {
-            uint b = 0;
-            _al.SourceUnqueueBuffers(_source, 1, &b);
-            _free.Enqueue(b);
-        }
         // back to the initial state (a stopped source would report new buffers as already played)
         _al.SourceRewind(_source);
+        // detaching the buffer releases the whole queue of a stopped/initial source
+        _al.SetSourceProperty(_source, SourceInteger.Buffer, 0);
+        _queued.Clear();
+        _free.Clear();
+        foreach (uint b in _buffers) _free.Enqueue(b);
     }
 
     public void Dispose()
@@ -113,7 +128,7 @@ public sealed unsafe class OpenALAudioOutput : IDisposable
         _disposed = true;
         Stop();
         _al.DeleteSource(_source);
-        foreach (var b in _free) _al.DeleteBuffer(b);
+        foreach (var b in _buffers) _al.DeleteBuffer(b);
         _alc.MakeContextCurrent(null);
         _alc.DestroyContext(_context);
         _alc.CloseDevice(_device);

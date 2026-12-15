@@ -87,6 +87,7 @@ if (Environment.GetEnvironmentVariable("QUICK") == "1")
 
 if (text != null)
 {
+    int keyMs = int.Parse(Environment.GetEnvironmentVariable("KEY_MS") ?? "60");
     foreach (char c in text)
     {
         (PhysicalKey key, bool shift) = c switch
@@ -103,12 +104,12 @@ if (text != null)
         if (key == PhysicalKey.None) continue;
         if (shift) window.KeyPress(Key.LeftShift, RawInputModifiers.None, PhysicalKey.ShiftLeft, null);
         window.KeyPress(Key.None, RawInputModifiers.None, key, null);
-        Pump(60);
+        Pump(keyMs);
         window.KeyRelease(Key.None, RawInputModifiers.None, key, null);
         if (shift) window.KeyRelease(Key.LeftShift, RawInputModifiers.None, PhysicalKey.ShiftLeft, null);
-        Pump(60);
+        Pump(keyMs);
     }
-    Pump(1500);
+    Pump(int.Parse(Environment.GetEnvironmentVariable("AFTER_MS") ?? "1500"));
 }
 
 if (Environment.GetEnvironmentVariable("JOYTEST") == "1")

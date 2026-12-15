@@ -116,7 +116,8 @@ public sealed unsafe class EmulatorRunner : IDisposable
     public bool AutoTurboActive { get; private set; }
 
     bool FastMode => Turbo || AutoTurboActive;
-    bool _tapeMotorWasOn, _tapeTurboSuspended, _keysWerePressed;
+    bool _tapeMotorWasOn, _tapeTurboSuspended, _keysWerePressed, _wasFast;
+    double _lastFastPublish;
 
     void OnAudio(ReadOnlySpan<short> samples)
     {
@@ -188,11 +189,21 @@ public sealed unsafe class EmulatorRunner : IDisposable
 
                 // Pacing: the clock (never faster than real time) ...
                 double now = clock.Elapsed.TotalMilliseconds;
-                if (FastMode)
+                bool fast = FastMode;
+                if (fast != _wasFast)
+                {
+                    // No sound is sent at maximum speed: the OpenAL source runs dry and stops, and a stopped
+                    // source never gives its buffers back. Empty it when entering and leaving the fast mode,
+                    // otherwise the wait for the sound card below never ends (frozen emulation).
+                    _audio?.Stop();
+                    _wasFast = fast;
+                }
+                if (fast)
                 {
                     nextFrame = now;
                     _machine.RunFrame();
-                    if (++_turboFrames % 10 == 0) PublishFrame();
+                    // screen refreshed 25 times per second at most: the interface stays responsive
+                    if (now - _lastFastPublish >= 40) { _lastFastPublish = now; PublishFrame(); }
                     CountSpeed(speedClock, ref speedFrames);
                     continue;
                 }
@@ -205,7 +216,15 @@ public sealed unsafe class EmulatorRunner : IDisposable
                 nextFrame = Math.Max(nextFrame + 1000.0 / FrameRate, clock.Elapsed.TotalMilliseconds - 100);
                 // ... and the sound card: keep 2 to 4 frames of sound in advance
                 if (_audio != null)
-                    while (!_stop && _audio.Queued >= 4) Thread.Sleep(2);
+                {
+                    var wait = Stopwatch.StartNew();
+                    while (!_stop && _audio.Queued >= 4)
+                    {
+                        // safety: a source that does not play any more is restarted instead of waited for
+                        if (!_audio.IsPlaying || wait.ElapsedMilliseconds > 200) { _audio.Stop(); break; }
+                        Thread.Sleep(2);
+                    }
+                }
 
                 _machine.RunFrame();
                 PublishFrame();
@@ -220,7 +239,6 @@ public sealed unsafe class EmulatorRunner : IDisposable
         }
     }
 
-    int _turboFrames;
 
     /// <summary>Called on the emulation thread before each frame (joysticks).</summary>
     public event Action<CpcMachine> InputUpdate;

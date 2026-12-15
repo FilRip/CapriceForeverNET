@@ -95,7 +95,7 @@ Les snapshots CPC+ (bloc `CPC+`) se chargent et s'enregistrent ; ils gardent la 
 Clavier : les touches du PC correspondent aux touches du CPC **par position** ; le CPC français se
 comporte donc en AZERTY et l'anglais en QWERTY, comme les vraies machines. Entrée = RETURN,
 Entrée du pavé = ENTER, Retour arrière = DEL, Suppr = CLR, Alt gauche = COPY, pavé numérique = f0 à f9.
-Raccourcis : F2 ouvrir et lancer, F3 sauvegarde rapide, Maj+F3 chargement rapide, F4 réglages de la machine, F5 réinitialiser, F6/F7 lecture/stop cassette, Pause, F11 plein écran,
+Raccourcis : F2 ouvrir et lancer, F3 sauvegarde rapide, Maj+F3 chargement rapide, F4 réglages de la machine, F10 STOP du Multiface 2, F5 réinitialiser, F6/F7 lecture/stop cassette, Pause, F11 plein écran,
 F12 couper le son.
 
 Manettes : les manettes USB/Bluetooth (Xbox, PlayStation…) sont reconnues via SDL2, branchées à chaud ;
@@ -116,6 +116,12 @@ Disquettes IPF (SPS/CAPS) et RAW (CT Raw de KryoFlux) : converties en DSK étend
 décodeur de l'original (portage de `TIPFContainer`/`TRAWContainer`, sans la DLL CAPS) : secteurs faibles, GAP3
 particuliers et erreurs de CRC conservés. L'image d'origine n'est jamais réécrite (enregistrement en `.dsk`).
 `tests/tools/mkipf.py` et `mkraw.py` fabriquent des images de test à partir d'un DSK.
+
+Périphériques (*Machine > Réglages de la machine*, F4, et profils `.ini`) :
+- **Multiface 2** : bouton STOP rouge = F10 (*Machine > Bouton STOP du Multiface 2*). ROM intégrée
+  (identique à `multface.rom`) ou fichier au choix ; la RAM du Multiface est conservée au reset.
+- **Techni-Musique** (synthétiseur vocal TMPI, MEA 8000) : la voix est mélangée au son du CPC, échantillon par
+  échantillon. Test : disquette de démonstration, `RUN"DEMO"` (horloge parlante toutes les 10 secondes).
 
 Affichage : moniteur couleur (CTM644), vert (GT65) ou mode nuit (rouge), luminosité de 60 à 150 %, scanlines
 (25, 50 ou 75 %), lissage, zoom en pixels entiers (tous les pixels du CPC de la même taille).

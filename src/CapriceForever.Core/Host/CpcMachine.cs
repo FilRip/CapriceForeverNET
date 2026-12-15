@@ -42,6 +42,10 @@ public sealed class CpcSettings
     public byte[][] CartridgePages;
     /// <summary>Path of the cartridge file (information, snapshots).</summary>
     public string CartridgePath;
+    /// <summary>ROM of the Multiface 2 (8 Ko); null = no Multiface 2.</summary>
+    public byte[] Multiface2ROM;
+    /// <summary>Techni-Musique speech synthesizer (TMPI, MEA 8000).</summary>
+    public bool UseTechniMusique;
 }
 
 /// <summary>
@@ -148,6 +152,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         if (err != 0) return err;
 
         ApplyROMMapping();
+        SetupPeripherals(cpc);
 
         err = Reset();
         if (err != 0) return err;
@@ -235,7 +240,49 @@ public sealed unsafe partial class CpcMachine : IDisposable
         src.AsSpan(0, Native.ROM_SIZE).CopyTo(new Span<byte>(dst, Native.ROM_SIZE));
     }
 
-    public uint Reset() => Native.Engine_CPCReset(NativeCPC);
+    /// <summary>Reset of the CPC (TEmulator::Reset): the Multiface 2 keeps its RAM, its ROM is restored.</summary>
+    public uint Reset()
+    {
+        uint err = Native.Engine_CPCReset(NativeCPC);
+        RestoreMultiface2Rom();
+        return err;
+    }
+
+    // ------------------------------------------------------------------ peripherals
+    byte* _mf2Memory;   // 8 Ko ROM + 8 Ko RAM of the Multiface 2 (mMultiface2MemP)
+
+    void SetupPeripherals(tNativeCPC* cpc)
+    {
+        // Techni-Musique (TMPI): mono samples at the speaker frequency, mixed with the PSG (FlushAudio)
+        cpc->TMPISpeech->enabled = (byte)(_settings.UseTechniMusique ? 1 : 0);
+        cpc->TMPISpeech->BufferSize = (uint)Native.SIZETAB_TMPI_BUFFER;
+        cpc->TMPISpeech->FilledBufferSize = 0;
+
+        // Multiface 2: memory paged by the engine when STOP is pressed
+        if (_mf2Memory != null) { NativeMemory.Free(_mf2Memory); _mf2Memory = null; }
+        cpc->pbMF2ROM = null;
+        if (_settings.Multiface2ROM != null)
+        {
+            _mf2Memory = (byte*)NativeMemory.AllocZeroed((nuint)Native.ROM_SIZE);
+            RestoreMultiface2Rom();
+            cpc->pbMF2ROM = _mf2Memory;
+        }
+    }
+
+    void RestoreMultiface2Rom()
+    {
+        if (_mf2Memory == null || _settings.Multiface2ROM == null) return;
+        int n = Math.Min(_settings.Multiface2ROM.Length, Native.MULTIFACE2_ROM_SIZE);
+        _settings.Multiface2ROM.AsSpan(0, n).CopyTo(new Span<byte>(_mf2Memory, n));
+    }
+
+    public bool HasMultiface2 => _mf2Memory != null;
+
+    /// <summary>Red STOP button of the Multiface 2 (TEmulator::StopMultiFace2): NMI at the next instruction.</summary>
+    public void StopMultiface2()
+    {
+        if (_mf2Memory != null) NativeCPC->mf2_stop_pressed = 1;
+    }
 
     /// <summary>Monitor of the CPC (Engine_CPCSetColor): colour CTM644, green GT65, or red "night mode".</summary>
     public enum Monitor { Colour, Green, Night }
@@ -327,13 +374,38 @@ public sealed unsafe partial class CpcMachine : IDisposable
     /// </summary>
     public AudioHandler AudioOutput;
 
+    short[] _mix = Array.Empty<short>();
+
     void FlushAudio()
     {
         tPSG* psg = NativeCPC->PSG;
+        tTMPISpeech* tmpi = NativeCPC->TMPISpeech;
         uint bytes = psg->FilledBufferSize;
         if (bytes > 0 && AudioOutput != null)
-            AudioOutput(new ReadOnlySpan<short>(psg->pbSndBuffer, (int)(bytes / 2)));
+        {
+            var speaker = new ReadOnlySpan<short>(psg->pbSndBuffer, (int)(bytes / 2));
+            int voice = tmpi->enabled != 0 ? (int)(tmpi->FilledBufferSize / 2) : 0;
+            if (voice == 0)
+                AudioOutput(speaker);
+            else
+            {
+                // TMPI: one mono sample per speaker sample (same clock in Z80_WAIT_STATES_AUDIO),
+                // played with the same gain as the speaker in the original (90 / 90)
+                if (_mix.Length != speaker.Length) _mix = new short[speaker.Length];
+                short* v = (short*)tmpi->pbBufferStart;
+                int frames = speaker.Length / 2;
+                for (int i = 0; i < frames; i++)
+                {
+                    int s = i < voice ? v[i] / 2 : 0;
+                    _mix[2 * i] = (short)Math.Clamp(speaker[2 * i] + s, short.MinValue, short.MaxValue);
+                    _mix[2 * i + 1] = (short)Math.Clamp(speaker[2 * i + 1] + s, short.MinValue, short.MaxValue);
+                }
+                AudioOutput(_mix);
+            }
+        }
         psg->FilledBufferSize = 0;
+        tmpi->FilledBufferSize = 0;
+        tmpi->bufferptr = (short*)tmpi->pbBufferStart;
     }
 
     /// <summary>Runs the engine until the end of the current video frame.</summary>
@@ -365,5 +437,6 @@ public sealed unsafe partial class CpcMachine : IDisposable
         Rt.Free(_screen); _screen = null;
         Rt.Free(_palette); _palette = null;
         FreeCartridge();
+        if (_mf2Memory != null) { NativeMemory.Free(_mf2Memory); _mf2Memory = null; }
     }
 }

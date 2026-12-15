@@ -36,6 +36,9 @@ public sealed class SettingsWindow : Window
     readonly CheckBox _mem256 = new() { Content = "Extension 256 Ko" };
     readonly CheckBox _silicon = new() { Content = "Silicon Disc 256 Ko" };
     readonly CheckBox _mem4m = new() { Content = "Extension 4 Mo" };
+    readonly CheckBox _mf2 = new() { Content = "Multiface 2 (bouton STOP : F10)" };
+    readonly TextBox _mf2Rom = new() { MinWidth = 260 };
+    readonly CheckBox _tmpi = new() { Content = "Techni-Musique : synthétiseur vocal TMPI" };
     readonly TextBox _lower = new() { MinWidth = 260 };
     readonly TextBox _cartridge = new() { MinWidth = 260 };
     readonly TextBox[] _upper = new TextBox[16];
@@ -60,6 +63,9 @@ public sealed class SettingsWindow : Window
         _mem256.IsChecked = _p.Memory256k;
         _silicon.IsChecked = _p.SiliconDisc256k;
         _mem4m.IsChecked = _p.Memory4M;
+        _mf2.IsChecked = _p.Multiface2;
+        _mf2Rom.Text = string.IsNullOrEmpty(_p.Multiface2ROM) ? MachineProfile.DefaultMultiface2 : _p.Multiface2ROM;
+        _tmpi.IsChecked = _p.TechniMusique;
         _lower.Text = _p.LowerROM;
         _cartridge.Text = _p.CartridgeFilename;
 
@@ -70,6 +76,9 @@ public sealed class SettingsWindow : Window
 
         var cart = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto") };
         AddRomRow(cart, 0, "Cartouche", _cartridge, Cartridge.SystemCartridge, cartridge: true);
+
+        var mf2 = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto") };
+        AddRomRow(mf2, 0, "ROM du Multiface 2", _mf2Rom, MachineProfile.DefaultMultiface2);
 
         var roms = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto") };
         AddRomRow(roms, 0, "ROM basse (système)", _lower, MachineProfile.DefaultOS);
@@ -108,6 +117,7 @@ public sealed class SettingsWindow : Window
                             Section("Machine"), machine,
                             Section("Disquettes"), _floppy, _fastFdc,
                             Section("Mémoire"), _mem64, _mem256, _silicon, _mem4m,
+                            Section("Périphériques"), _mf2, mf2, _tmpi,
                             Section("CPC+ (464 Plus, 6128 Plus)"),
                             new TextBlock
                             {
@@ -197,6 +207,10 @@ public sealed class SettingsWindow : Window
         _p.Memory256k = _mem256.IsChecked == true;
         _p.SiliconDisc256k = _silicon.IsChecked == true;
         _p.Memory4M = _mem4m.IsChecked == true;
+        _p.Multiface2 = _mf2.IsChecked == true;
+        string mf2Rom = Clean(_mf2Rom.Text, MachineProfile.DefaultMultiface2);
+        _p.Multiface2ROM = mf2Rom == MachineProfile.DefaultMultiface2 || mf2Rom == MachineProfile.EmptyRom ? "" : mf2Rom;
+        _p.TechniMusique = _tmpi.IsChecked == true;
         _p.LowerROM = Clean(_lower.Text, MachineProfile.DefaultOS);
         _p.CartridgeFilename = Clean(_cartridge.Text, "None");
         if (_p.IsPlus && _p.CartridgeFilename == "None") _p.CartridgeFilename = Cartridge.SystemCartridge;

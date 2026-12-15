@@ -15,6 +15,7 @@ public sealed class MachineProfile
     public const string DefaultBASIC = "Default BASIC";
     public const string DefaultAMSDOS = "Default AMSDOS";
     public const string DefaultSiliconDisc = "Default Silicon Disc 1.3";
+    public const string DefaultMultiface2 = "Default Multiface Two";
 
     public static readonly string[] DeviceNames =
     {
@@ -46,6 +47,12 @@ public sealed class MachineProfile
     public bool Memory256k { get; set; }
     public bool SiliconDisc256k { get; set; }
     public bool Memory4M { get; set; }
+    /// <summary>Multiface 2 connected (red STOP button).</summary>
+    public bool Multiface2 { get; set; }
+    /// <summary>ROM of the Multiface 2: empty or "Default Multiface Two" = ROM built into the emulator.</summary>
+    public string Multiface2ROM { get; set; } = "";
+    /// <summary>Techni-Musique speech synthesizer (TMPI).</summary>
+    public bool TechniMusique { get; set; }
 
     public string LowerROM { get; set; } = DefaultOS;
     public string[] UpperROMs { get; set; } = DefaultUpperROMs(true);
@@ -130,6 +137,12 @@ public sealed class MachineProfile
         p.Memory256k = GetBool("256kMemoryExtension", false);
         p.SiliconDisc256k = GetBool("256kSiliconDisc", false);
         p.Memory4M = GetBool("4MMemoryExtension", false);
+        p.Multiface2 = GetBool("Multiface2", false);
+        p.TechniMusique = GetBool("TechniMusique", false);
+        string mf2 = Get("Roms", "Multiface2ROM", "");
+        string mf2Dir = Get("Roms", "Multiface2Directory", "");
+        p.Multiface2ROM = mf2.Length == 0 || mf2.Equals(DefaultMultiface2, StringComparison.OrdinalIgnoreCase)
+            ? mf2 : (mf2Dir.Length == 0 || mf2Dir.EndsWith('\\') || mf2Dir.EndsWith('/') ? mf2Dir : mf2Dir + "\\") + mf2;
         p.LowerROM = Get("Roms", "LowerROM", DefaultOS);
         p.CartridgeFilename = Get("Roms", "CartridgeFilename", "None");
         p.UpperROMs = new string[Native.NB_UPPER_ROMS];
@@ -178,6 +191,16 @@ public sealed class MachineProfile
         Set("Emulator", "256kMemoryExtension", B(Memory256k));
         Set("Emulator", "256kSiliconDisc", B(SiliconDisc256k));
         Set("Emulator", "4MMemoryExtension", B(Memory4M));
+        Set("Emulator", "Multiface2", B(Multiface2));
+        Set("Emulator", "TechniMusique", B(TechniMusique));
+        if (!string.IsNullOrEmpty(Multiface2ROM) && !Multiface2ROM.Equals(DefaultMultiface2, StringComparison.OrdinalIgnoreCase))
+        {
+            // like the original: folder and file name in two keys
+            int cut = Multiface2ROM.LastIndexOfAny(new[] { '\\', '/' });
+            Set("Roms", "Multiface2Directory", cut >= 0 ? Multiface2ROM[..(cut + 1)] : "");
+            Set("Roms", "Multiface2ROM", cut >= 0 ? Multiface2ROM[(cut + 1)..] : Multiface2ROM);
+        }
+        else Set("Roms", "Multiface2ROM", "");
         Set("Roms", "LowerROM", LowerROM);
         Set("Roms", "CartridgeFilename", CartridgeFilename);
         for (int i = 0; i < Native.NB_UPPER_ROMS; i++) Set("Roms", "UpperROM" + i, UpperROMs[i]);
@@ -269,7 +292,23 @@ public sealed class MachineProfile
             Use4MMemoryExtension = Memory4M,
             CartridgePages = cartridge,
             CartridgePath = cartridgePath,
+            UseTechniMusique = TechniMusique,
         };
+        if (Multiface2)
+        {
+            // TEmulator: built-in ROM "ROMMultiface2" unless another file is chosen
+            if (string.IsNullOrWhiteSpace(Multiface2ROM) || Multiface2ROM.Equals(DefaultMultiface2, StringComparison.OrdinalIgnoreCase))
+                s.Multiface2ROM = BuiltInRom("ROMMULTIFACE2");
+            else
+            {
+                try { s.Multiface2ROM = ReadMultiface2Rom(romsDirectory, Multiface2ROM); }
+                catch (FileNotFoundException)
+                {
+                    warnings.Add($"ROM du Multiface 2 introuvable : {Multiface2ROM} (ROM intégrée utilisée).");
+                    s.Multiface2ROM = BuiltInRom("ROMMULTIFACE2");
+                }
+            }
+        }
         s.LowerROM = sys.AsSpan(0, Native.ROM_SIZE).ToArray();
         if (LowerROM != DefaultOS && !string.IsNullOrEmpty(LowerROM) && LowerROM != EmptyRom)
         {
@@ -295,6 +334,27 @@ public sealed class MachineProfile
         // ROM 0 is always mapped (BASIC by default)
         s.UpperROMs[0] ??= sys.AsSpan(Native.ROM_SIZE, Native.ROM_SIZE).ToArray();
         return s;
+    }
+
+    static byte[] ReadMultiface2Rom(string romsDirectory, string name)
+    {
+        string path = Path.IsPathRooted(name) && File.Exists(name) ? name : null;
+        if (path == null && romsDirectory != null)
+        {
+            // "Roms\Multiface 2\file" of the .ini profiles is relative to the Caprice Forever folder
+            var parent = Directory.GetParent(Path.TrimEndingDirectorySeparator(romsDirectory));
+            string rel = name.Replace('\\', Path.DirectorySeparatorChar);
+            foreach (var dir in new[] { parent?.FullName, romsDirectory })
+            {
+                if (dir == null) continue;
+                path = FindFile(dir, rel) ?? FindFile(dir, Path.GetFileName(rel));
+                if (path != null) break;
+            }
+        }
+        if (path == null) throw new FileNotFoundException(name);
+        var data = File.ReadAllBytes(path);
+        if (data.Length < Native.MULTIFACE2_ROM_SIZE) Array.Resize(ref data, Native.MULTIFACE2_ROM_SIZE);
+        return data;
     }
 
     public static byte[] ReadRom(string dir, string name)

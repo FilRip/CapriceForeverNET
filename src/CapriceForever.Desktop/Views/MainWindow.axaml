@@ -34,6 +34,7 @@
           <MenuItem Header="..." />
         </MenuItem>
         <MenuItem Header="Réglages de la _machine..." InputGesture="F4" Click="OnMachineSettings" />
+        <MenuItem x:Name="Multiface2Item" Header="Bouton _STOP du Multiface 2" InputGesture="F10" Click="OnMultiface2Stop" />
       </MenuItem>
       <MenuItem Header="_Disquettes">
         <MenuItem Header="Lecteur _A">

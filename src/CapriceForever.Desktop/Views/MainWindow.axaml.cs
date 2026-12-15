@@ -234,7 +234,9 @@ public partial class MainWindow : Window
 
     void UpdateStatus()
     {
-        StatusModel.Text = _profile == null ? "" : $"{_profile.Name}  (CRTC {_profile.CRTCType})";
+        StatusModel.Text = _profile == null ? "" : $"{_profile.Name}  (CRTC {_profile.CRTCType})"
+            + (_profile.Multiface2 ? "  MF2" : "") + (_profile.TechniMusique ? "  TMPI" : "");
+        Multiface2Item.IsEnabled = _profile?.Multiface2 == true;
         StatusAudio.Text = !_runner.AudioAvailable ? "Son : indisponible" : _runner.Muted ? "Son : coupé" : "Son : actif";
         StatusSpeed.Text = (_settings.KeyboardJoystick ? "Clavier-joystick   " : "") +
             (_runner.Paused ? "Pause" : _runner.Turbo ? $"Turbo {_runner.Speed * 100:F0} %"
@@ -260,6 +262,7 @@ public partial class MainWindow : Window
             case Key.F7: OnTapeStop(null, null); e.Handled = true; return;
             case Key.F8: OnKeyboardJoystick(null, null); e.Handled = true; return;
             case Key.F9: OnTurbo(null, null); e.Handled = true; return;
+            case Key.F10: OnMultiface2Stop(null, null); e.Handled = true; return;
             case Key.Pause: OnPause(null, null); e.Handled = true; return;
             case Key.F11: OnFullScreen(null, null); e.Handled = true; return;
             case Key.F12: OnMute(null, null); e.Handled = true; return;
@@ -302,6 +305,15 @@ public partial class MainWindow : Window
     }
 
     // ------------------------------------------------------------------ menu
+    /// <summary>Red STOP button of the Multiface 2 (F10).</summary>
+    void OnMultiface2Stop(object sender, RoutedEventArgs e)
+    {
+        if (_profile?.Multiface2 != true) return;
+        ReleaseAllKeys();
+        _runner.Post(m => m.StopMultiface2());
+        Screen.Focus();
+    }
+
     void OnReset(object sender, RoutedEventArgs e)
     {
         ReleaseAllKeys();

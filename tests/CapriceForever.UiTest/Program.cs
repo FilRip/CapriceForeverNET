@@ -73,6 +73,12 @@ if (Environment.GetEnvironmentVariable("OPEN_FILE") is string of)
     Pump(int.Parse(Environment.GetEnvironmentVariable("WAIT_MS") ?? "5000"));
 }
 
+if (Environment.GetEnvironmentVariable("MF2") == "1")
+{
+    window.KeyPress(Key.F10, RawInputModifiers.None, PhysicalKey.F10, null); window.KeyRelease(Key.F10, RawInputModifiers.None, PhysicalKey.F10, null);
+    Pump(3000);
+}
+
 if (Environment.GetEnvironmentVariable("QUICK") == "1")
 {
     // F3 = quick save, F5 = reset, Shift+F3 = quick load

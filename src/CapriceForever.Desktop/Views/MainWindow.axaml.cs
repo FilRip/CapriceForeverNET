@@ -266,7 +266,11 @@ public partial class MainWindow : Window
             case Key.F10: OnMultiface2Stop(null, null); e.Handled = true; return;
             case Key.Pause: OnPause(null, null); e.Handled = true; return;
             case Key.F11: OnFullScreen(null, null); e.Handled = true; return;
-            case Key.F12: OnMute(null, null); e.Handled = true; return;
+            case Key.F12:
+                if (e.KeyModifiers.HasFlag(KeyModifiers.Control)) OnMute(null, null);
+                else OpenDebugger();
+                e.Handled = true;
+                return;
         }
         if (KeyboardJoystickKey(e, true)) return;
         if (KeyboardMapper.TryGetCpcKey(e.PhysicalKey, out byte code))
@@ -320,6 +324,55 @@ public partial class MainWindow : Window
         ReleaseAllKeys();
         _runner.Post(m => m.Reset());
         Screen.Focus();
+    }
+
+    DebuggerWindow _debugger;
+    (PixelPoint Position, double Width, double Height, WindowState State)? _debuggerBounds;
+
+    void OnDebugger(object sender, RoutedEventArgs e) => OpenDebugger();
+
+    /// <summary>Opens the debugger (or brings it to the front).</summary>
+    public DebuggerWindow OpenDebugger()
+    {
+        if (_debugger == null)
+        {
+            _debugger = new DebuggerWindow(this, _runner);
+            // size and position kept for the session (not saved on disk)
+            if (_debuggerBounds is { } b)
+            {
+                _debugger.WindowStartupLocation = WindowStartupLocation.Manual;
+                _debugger.Position = b.Position;
+                _debugger.Width = b.Width;
+                _debugger.Height = b.Height;
+                _debugger.WindowState = b.State;
+            }
+            _debugger.Closing += (_, _) =>
+            {
+                var w = _debugger;
+                _debuggerBounds = (w.Position, w.WindowState == WindowState.Normal ? w.Width : _debuggerBounds?.Width ?? w.Width,
+                                   w.WindowState == WindowState.Normal ? w.Height : _debuggerBounds?.Height ?? w.Height,
+                                   w.WindowState == WindowState.Maximized ? WindowState.Maximized : WindowState.Normal);
+            };
+            _debugger.Closed += (_, _) => _debugger = null;
+            _debugger.Show();
+        }
+        else _debugger.Activate();
+        return _debugger;
+    }
+
+    /// <summary>Pause or restart the emulation (debugger).</summary>
+    public void SetPaused(bool paused)
+    {
+        if (paused) ReleaseAllKeys();
+        _runner.Paused = paused;
+        SyncPause();
+    }
+
+    /// <summary>Updates the Pause menu and the status bar after a change of the runner (breakpoint).</summary>
+    public void SyncPause()
+    {
+        PauseItem.IsChecked = _runner.Paused;
+        UpdateStatus();
     }
 
     void OnPause(object sender, RoutedEventArgs e)
@@ -399,7 +452,7 @@ public partial class MainWindow : Window
         "Alt gauche = COPY, pavé numérique = touches de fonction f0 à f9.\n\n" +
         "F2 : ouvrir et lancer   F5 : réinitialiser   F6 / F7 : lecture / stop cassette\n" +
         "F8 : clavier comme joystick   F9 : vitesse maximale\n" +
-        "Pause : pause   F11 : plein écran   F12 : couper le son\n\n" +
+        "Pause : pause   F11 : plein écran   F12 : débogueur   Ctrl+F12 : couper le son\n\n" +
         "Vous pouvez aussi glisser-déposer un fichier .dsk, .sna, .cdt ou .wav sur la fenêtre.");
 
     void OnAbout(object sender, RoutedEventArgs e) => ShowMessage("À propos",

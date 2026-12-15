@@ -97,12 +97,28 @@ public sealed unsafe class EmulatorRunner : IDisposable
         m.AudioOutput = OnAudio;
         m.AudioEnabled = _audio != null;
         _machine = m;
-        try { MachineCreated?.Invoke(m); }
+        try { MachineCreated?.Invoke(m); MachineStarted?.Invoke(m); }
         catch (Exception ex) { Error?.Invoke(ex); }
     }
 
     /// <summary>Called on the emulation thread after each machine creation (display settings...).</summary>
     public Action<CpcMachine> MachineCreated { get; set; }
+
+    /// <summary>Debugger: called on the emulation thread after each machine creation (breakpoints...).</summary>
+    public event Action<CpcMachine> MachineStarted;
+
+    /// <summary>Debugger: the emulation stopped on a breakpoint (raised on the emulation thread).</summary>
+    public event Action BreakpointReached;
+
+    void OnBreakpointHit()
+    {
+        Paused = true;
+        PublishFrame();
+        BreakpointReached?.Invoke();
+    }
+
+    /// <summary>Shows the current (partly drawn) image: to call on the emulation thread (InvokeAsync).</summary>
+    public void PublishNow() { if (_machine != null) PublishFrame(); }
 
     short[] _out = Array.Empty<short>();
     double _dcInL, _dcInR, _dcOutL, _dcOutR;
@@ -207,6 +223,7 @@ public sealed unsafe class EmulatorRunner : IDisposable
                 {
                     nextFrame = now;
                     _machine.RunFrame();
+                    if (_machine.BreakpointHit) { OnBreakpointHit(); continue; }
                     // screen refreshed 25 times per second at most: the interface stays responsive
                     if (now - _lastFastPublish >= 40) { _lastFastPublish = now; PublishFrame(); }
                     CountSpeed(speedClock, ref speedFrames);
@@ -232,6 +249,7 @@ public sealed unsafe class EmulatorRunner : IDisposable
                 }
 
                 _machine.RunFrame();
+                if (_machine.BreakpointHit) { OnBreakpointHit(); continue; }
                 PublishFrame();
                 CountSpeed(speedClock, ref speedFrames);
             }

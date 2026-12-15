@@ -96,7 +96,7 @@ Clavier : les touches du PC correspondent aux touches du CPC **par position** ; 
 comporte donc en AZERTY et l'anglais en QWERTY, comme les vraies machines. Entrée = RETURN,
 Entrée du pavé = ENTER, Retour arrière = DEL, Suppr = CLR, Alt gauche = COPY, pavé numérique = f0 à f9.
 Raccourcis : F2 ouvrir et lancer, F3 sauvegarde rapide, Maj+F3 chargement rapide, F4 réglages de la machine, F10 STOP du Multiface 2, F5 réinitialiser, F6/F7 lecture/stop cassette, Pause, F11 plein écran,
-F12 couper le son.
+F12 débogueur Z80, Ctrl+F12 couper le son.
 
 Manettes : les manettes USB/Bluetooth (Xbox, PlayStation…) sont reconnues via SDL2, branchées à chaud ;
 la 1re est le joystick 1 du CPC, la 2e le joystick 2. Croix/stick gauche = directions, A/X/gâchette droite =
@@ -126,6 +126,12 @@ Périphériques (*Machine > Réglages de la machine*, F4, et profils `.ini`) :
 - **Digiblaster** : convertisseur 8 bits sur le port imprimante (&EFxx).
 - Les synthétiseurs SSA-1 et DK'Tronics (SP0256) figurent dans les profils `.ini` mais leur code n'est pas dans
   les sources disponibles (ni 2019 ni 26.10) : non émulés pour l'instant.
+
+Débogueur Z80 (*Outils > Débogueur Z80*) : désassemblage (désassembleur de l'original) qui suit PC,
+registres et indicateurs (modifiables), pile, mémoire telle que la voit le Z80 (lecture, écriture d'octets),
+points d'arrêt en exécution, lecture ou écriture (liés à la ROM présente à l'adresse), pas à pas (F7),
+pas par-dessus les CALL/RST/DJNZ/LDIR (F8), exécution jusqu'au curseur (F4), point d'arrêt sur la ligne (F9,
+ou double-clic), continuer/pause (F5). Les points d'arrêt sont conservés lors d'un changement de machine.
 
 Affichage : moniteur couleur (CTM644), vert (GT65) ou mode nuit (rouge), luminosité de 60 à 150 %, scanlines
 (25, 50 ou 75 %), lissage, zoom en pixels entiers (tous les pixels du CPC de la même taille).

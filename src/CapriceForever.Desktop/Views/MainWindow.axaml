@@ -87,8 +87,11 @@
         <MenuItem Header="_Plein écran" InputGesture="F11" Click="OnFullScreen" />
       </MenuItem>
       <MenuItem Header="_Son">
-        <MenuItem x:Name="MuteItem" Header="_Couper le son" InputGesture="F12" Click="OnMute" ToggleType="CheckBox" />
+        <MenuItem x:Name="MuteItem" Header="_Couper le son" InputGesture="Ctrl+F12" Click="OnMute" ToggleType="CheckBox" />
         <MenuItem x:Name="GainMenu" Header="_Amplification" />
+      </MenuItem>
+      <MenuItem Header="_Outils">
+        <MenuItem Header="_Débogueur Z80..." InputGesture="F12" Click="OnDebugger" />
       </MenuItem>
       <MenuItem Header="A_ide">
         <MenuItem Header="_Clavier..." Click="OnKeyboardHelp" />

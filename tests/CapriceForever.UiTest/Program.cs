@@ -73,6 +73,26 @@ if (Environment.GetEnvironmentVariable("OPEN_FILE") is string of)
     Pump(int.Parse(Environment.GetEnvironmentVariable("WAIT_MS") ?? "5000"));
 }
 
+if (Environment.GetEnvironmentVariable("DEBUGGER") is string dbgShot)
+{
+    var dbg = window.OpenDebugger();
+    if (Environment.GetEnvironmentVariable("DBG_HEIGHT") is string dh) dbg.Height = double.Parse(dh);
+    Pump(800);
+    dbg.Activate();
+    Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dbg).OfType<Avalonia.Controls.ListBox>().First().Focus();
+    Pump(100);
+    void K(Key k) { var t = dbg.RunCommand(k); while (!t.IsCompleted) Pump(20); Pump(300); }
+    K(Key.F5);          // pause
+    K(Key.F7); K(Key.F7); K(Key.F7);
+    dbg.CaptureRenderedFrame()?.Save(dbgShot + "_pas.png");
+    K(Key.F9);          // breakpoint on the current line
+    K(Key.F5);          // continue: stops again on it
+    Pump(3000);
+    Console.WriteLine("Pause = " + window.Runner.Paused);
+    dbg.CaptureRenderedFrame()?.Save(dbgShot + "_arret.png");
+    K(Key.F9); K(Key.F5); Pump(500);
+}
+
 if (Environment.GetEnvironmentVariable("MF2") == "1")
 {
     window.KeyPress(Key.F10, RawInputModifiers.None, PhysicalKey.F10, null); window.KeyRelease(Key.F10, RawInputModifiers.None, PhysicalKey.F10, null);

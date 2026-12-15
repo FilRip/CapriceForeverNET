@@ -446,6 +446,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
     {
         uint code;
         int guard = 0;
+        BreakpointHit = false;
         HandleAutoType();
         do
         {
@@ -453,6 +454,8 @@ public sealed unsafe partial class CpcMachine : IDisposable
             if ((code & Native.EC_SOUND_BUFFER) != 0)
                 FlushAudio();
             if ((code & Native.EC_ERROR_MASK) != 0) break;
+            // debugger: stop in the middle of the frame (the next RunFrame goes on from there)
+            if ((code & Native.EC_BREAKPOINT) != 0 && OnBreakpoint()) return code;
         }
         while ((code & Native.EC_FRAME_COMPLETE) == 0 && ++guard < 100000);
         FrameCount++;
@@ -471,5 +474,6 @@ public sealed unsafe partial class CpcMachine : IDisposable
         Rt.Free(_palette); _palette = null;
         FreeCartridge();
         if (_mf2Memory != null) { NativeMemory.Free(_mf2Memory); _mf2Memory = null; }
+        FreeBreakpoints();
     }
 }

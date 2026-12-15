@@ -205,7 +205,9 @@ public sealed unsafe class JoystickInput : IDisposable
             {
                 if ((changedBits & (1 << bit)) == 0) continue;
                 ushort code = (ushort)((line << 4) | bit);
-                if ((masks[j] & (1 << bit)) != 0) m.PressMatrixKey(code); else m.ReleaseMatrixKey(code);
+                bool down = (masks[j] & (1 << bit)) != 0;
+                if (m.CheatModeTakesKey(code, down)) continue;      // Decathlon / Combat School: left / right = speed
+                if (down) m.PressMatrixKey(code); else m.ReleaseMatrixKey(code);
             }
             _applied[j] = masks[j];
             // START -> SPACE

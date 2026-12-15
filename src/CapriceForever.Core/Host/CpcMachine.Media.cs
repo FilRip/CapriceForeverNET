@@ -384,6 +384,7 @@ public sealed unsafe partial class CpcMachine
                 p += 8 + size;
             }
         }
+        ReapplyMouseDevice();         // lightgun or mouse connected again (TEmulator: mLightgunPlugEvent)
     }
 
     const int SNA_CHUNK_PLUS_SIZE = 0x8f8;

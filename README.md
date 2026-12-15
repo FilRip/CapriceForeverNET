@@ -104,6 +104,28 @@ feu 1, B/Y/gâchette gauche = feu 2, START = ESPACE (désactivable). F8 : clavie
 Ctrl gauche = feu 1, Alt gauche = feu 2). F9 : vitesse maximale. Son : *Son > Amplification* (x2 par défaut ;
 le signal est centré comme à la sortie d'un vrai CPC).
 
+Cheats Mode (aide pour les jeux où il faut secouer le joystick très vite, comme dans Caprice Forever) :
+- mode Decathlon : le joystick 1 va à gauche puis à droite en alternance ;
+- mode Combat School : le joystick 1 tourne (gauche, haut, droite, bas).
+Un seul mode à la fois. La vitesse se règle par *Plus vite* / *Plus lentement* ou, pendant le jeu, par gauche /
+droite du joystick 1 (manette ou clavier-joystick) : de 1 mouvement toutes les 2 images (1 pour Combat School)
+à 1 toutes les 15 images, 8 au départ. Les autres directions et les boutons de feu restent utilisables.
+*Poke...* : écrit un octet à une adresse de la mémoire vue par le Z80 (nombre de vies...). Adresse et valeur en
+décimal comme le POKE du BASIC, ou en hexadécimal avec &, #, $, 0x ou h. *Valider* (ou Entrée) écrit la valeur,
+autant de fois que voulu ; la fenêtre indique l'ancienne valeur.
+
+Souris (*Manettes*, comme dans Caprice Forever) : la souris du PC peut jouer le rôle d'un périphérique du CPC.
+Choisir à nouveau le même rétablit la souris normale.
+- Maj+F7 : souris Symbiface II (boutons gauche, milieu, droit) ;
+- Maj+F8 : souris AMX (déplacements sur le port joystick, boutons = feu 1, feu 3, feu 2) ;
+- souris Multiplay, port A (boutons en &F990, déplacements en &F992/&F993), sans raccourci comme dans l'original ;
+- Maj+F9 : crayon optique (l'adresse du CRTC sous le pointeur est lue par R16/R17) ;
+- Maj+F10 : pistolet Magnum Light Phaser (crayon optique, visée tant que la gâchette est appuyée) ;
+- Maj+F11 : pistolet Gunstick (gâchette = feu 1, rayon détecté = bas) ;
+- Maj+F12 : pistolet West Phaser (gâchette = feu 2 pendant 20 ms, rayon détecté = haut).
+Les pistolets « voient » les pixels clairs sous le viseur (pointeur en croix) ; pour les souris le pointeur
+est caché sur l'écran du CPC, le programme dessine le sien.
+
 Fichiers : disquettes `.dsk`, `.ipf` et `.raw` (lecteurs A et B, enregistrement des modifications), cassettes `.cdt`, `.tzx`,
 `.csw` et `.wav`, snapshots `.sna` (chargement et enregistrement). Un fichier glissé sur la fenêtre est
 chargé et lancé automatiquement (`RUN"` détecté sur la disquette, `|TAPE` + `RUN"` pour une cassette).

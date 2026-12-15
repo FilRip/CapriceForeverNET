@@ -47,6 +47,8 @@ public partial class MainWindow : Window
         _runner.AutoTurboDisk = _settings.AutoTurboDisk;
         _runner.AutoTurboTape = _settings.AutoTurboTape;
         InitInput();
+        InitMouse();
+        InitCheats();
         _runner.FrameReady += OnFrameReady;
         _runner.Error += ex => Dispatcher.UIThread.Post(() => ShowMessage("Erreur", ex.Message));
 
@@ -73,6 +75,7 @@ public partial class MainWindow : Window
             }
             // the tool windows go with the main window (their timers stop before the emulation)
             _debugger?.Close();
+            _poke?.Close();
             foreach (var w in _hardware.Values.ToList()) w.Close();
             _settings.Save();
             _runner.Dispose();
@@ -243,6 +246,8 @@ public partial class MainWindow : Window
         Multiface2Item.IsEnabled = _profile?.Multiface2 == true;
         StatusAudio.Text = !_runner.AudioAvailable ? "Son : indisponible" : _runner.Muted ? "Son : coupé" : "Son : actif";
         StatusSpeed.Text = (_settings.KeyboardJoystick ? "Clavier-joystick   " : "") +
+            (_mouseDevice != CpcMouseDevice.None ? $"Souris : {MouseDeviceName(_mouseDevice)}   " : "") +
+            (_cheatMode != CheatMode.None ? CheatStatus() + "   " : "") +
             (_runner.Paused ? "Pause" : _runner.Turbo ? $"Turbo {_runner.Speed * 100:F0} %"
                 : _runner.AutoTurboActive ? $"Chargement rapide {_runner.Speed * 100:F0} %" : $"{_runner.Speed * 100:F0} %");
         RefreshMediaStatus();
@@ -252,6 +257,12 @@ public partial class MainWindow : Window
     void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
         // Emulator shortcuts
+        if (e.KeyModifiers == KeyModifiers.Shift && MouseDeviceForKey(e.Key) is { } device)
+        {
+            ToggleMouseDevice(device);
+            e.Handled = true;
+            return;
+        }
         switch (e.Key)
         {
             case Key.F2: OnOpenAndRun(null, null); e.Handled = true; return;

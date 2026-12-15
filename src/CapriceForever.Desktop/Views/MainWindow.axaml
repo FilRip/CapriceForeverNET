@@ -74,8 +74,26 @@
         <MenuItem x:Name="KeyboardJoystickItem" Header="_Clavier comme joystick" InputGesture="F8" Click="OnKeyboardJoystick" ToggleType="CheckBox" />
         <MenuItem x:Name="StartSpaceItem" Header="Bouton START = touche _ESPACE" Click="OnStartSpace" ToggleType="CheckBox" />
         <Separator />
+        <MenuItem x:Name="MouseSymbifaceItem" Header="Souris comme souris _Symbiface" InputGesture="Shift+F7" Tag="Symbiface" Click="OnMouseDevice" ToggleType="CheckBox" />
+        <MenuItem x:Name="MouseAmxItem" Header="Souris comme souris A_MX" InputGesture="Shift+F8" Tag="Amx" Click="OnMouseDevice" ToggleType="CheckBox" />
+        <MenuItem x:Name="MouseMultiplayItem" Header="Souris comme souris M_ultiplay (port A)" Tag="Multiplay" Click="OnMouseDevice" ToggleType="CheckBox" />
+        <MenuItem x:Name="MouseLightpenItem" Header="Souris comme crayon _optique" InputGesture="Shift+F9" Tag="Lightpen" Click="OnMouseDevice" ToggleType="CheckBox" />
+        <MenuItem x:Name="MouseMagnumItem" Header="Souris comme pistolet Ma_gnum Light Phaser" InputGesture="Shift+F10" Tag="MagnumLightPhaser" Click="OnMouseDevice" ToggleType="CheckBox" />
+        <MenuItem x:Name="MouseGunStickItem" Header="Souris comme pistolet _Gunstick" InputGesture="Shift+F11" Tag="GunStick" Click="OnMouseDevice" ToggleType="CheckBox" />
+        <MenuItem x:Name="MouseWestPhaserItem" Header="Souris comme pistolet _West Phaser" InputGesture="Shift+F12" Tag="WestPhaser" Click="OnMouseDevice" ToggleType="CheckBox" />
+        <Separator />
         <MenuItem Header="_Tester les manettes..." Click="OnJoystickTest" />
         <MenuItem Header="_Aide sur les manettes..." Click="OnJoystickHelp" />
+      </MenuItem>
+      <MenuItem Header="C_heats Mode">
+        <MenuItem x:Name="DecathlonItem" Header="Mode _Decathlon (gauche / droite en alternance)" Tag="Decathlon" Click="OnCheatMode" ToggleType="CheckBox" />
+        <MenuItem x:Name="CombatSchoolItem" Header="Mode _Combat School (gauche, haut, droite, bas)" Tag="CombatSchool" Click="OnCheatMode" ToggleType="CheckBox" />
+        <Separator />
+        <MenuItem x:Name="CheatFasterItem" Header="Plus _vite" Click="OnCheatFaster" IsEnabled="False" />
+        <MenuItem x:Name="CheatSlowerItem" Header="Plus _lentement" Click="OnCheatSlower" IsEnabled="False" />
+        <MenuItem Header="(ou gauche / droite du joystick 1 pendant le jeu)" IsEnabled="False" />
+        <Separator />
+        <MenuItem Header="_Poke..." Click="OnPoke" />
       </MenuItem>
       <MenuItem Header="_Affichage">
         <MenuItem x:Name="MonitorMenu" Header="_Moniteur" />

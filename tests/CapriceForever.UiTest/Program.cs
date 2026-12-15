@@ -138,6 +138,45 @@ if (Environment.GetEnvironmentVariable("CRTCADJ") is string adjShot)
     window.CaptureRenderedFrame()?.Save(adjShot.Replace(".png", "_ecran.png"));
 }
 
+if (Environment.GetEnvironmentVariable("POKE") is string pokeShot)
+{
+    var w = window.OpenPoke();
+    Pump(500);
+    foreach (var (a, v) in new[] { ("&A000", "9"), ("40961", "&FF"), ("A002h", "300"), ("zz", "1") })
+    {
+        w.SetFields(a, v);
+        var t = w.Write(); while (!t.IsCompleted) Pump(10);
+        Console.WriteLine($"{a} <- {v} : {t.Result}");
+    }
+    var r = window.Runner.InvokeAsync(m => $"&A000={m.PeekZ80(0xA000):X2} &A001={m.PeekZ80(0xA001):X2}"); while (!r.IsCompleted) Pump(5);
+    Console.WriteLine("Mémoire : " + r.Result);
+    w.SetFields("&A000", "9");
+    Pump(300);
+    w.CaptureRenderedFrame()?.Save(pokeShot);
+}
+
+if (Environment.GetEnvironmentVariable("MOUSEDEV") is string mouseShot)
+{
+    // Shift+F9: lightpen, then the pointer in the middle of the CPC screen
+    window.KeyPress(Key.F9, RawInputModifiers.Shift, PhysicalKey.F9, null); window.KeyRelease(Key.F9, RawInputModifiers.Shift, PhysicalKey.F9, null);
+    Pump(300);
+    var screen = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<CapriceForever.Desktop.Views.CpcScreen>().First();
+    var r = screen.ImageRect;
+    var center = screen.TranslatePoint(new Point(r.X + r.Width / 2, r.Y + r.Height / 2), window).Value;
+    window.MouseMove(center, RawInputModifiers.None);
+    Pump(300);
+    var q = window.Runner.InvokeAsync(m => $"{m.MouseDevice}, décalage du crayon {m.LightpenOffset}");
+    while (!q.IsCompleted) Pump(5);
+    Console.WriteLine("Après Maj+F9 et souris au centre : " + q.Result + ", curseur " + screen.Cursor);
+    window.KeyPress(Key.F9, RawInputModifiers.Shift, PhysicalKey.F9, null); window.KeyRelease(Key.F9, RawInputModifiers.Shift, PhysicalKey.F9, null);
+    Pump(300);
+    q = window.Runner.InvokeAsync(m => $"{m.MouseDevice}"); while (!q.IsCompleted) Pump(5);
+    Console.WriteLine("Maj+F9 encore : " + q.Result);
+    window.SetMouseDevice(CapriceForever.Core.Host.CpcMouseDevice.GunStick);
+    Pump(600);
+    window.CaptureRenderedFrame()?.Save(mouseShot);
+}
+
 if (Environment.GetEnvironmentVariable("ASICTEST") is string asicShot)
 {
     // CPC+ set up by hand: sprite 0 (stripes) and sprite 5 (square), sprite colours, DMA channel 0 playing on voice A

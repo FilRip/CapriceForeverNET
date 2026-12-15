@@ -250,6 +250,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
     {
         uint err = Native.Engine_CPCReset(NativeCPC);
         RestoreMultiface2Rom();
+        ReapplyMouseDevice();         // the reset unplugs the lightguns of the engine
         return err;
     }
 
@@ -453,6 +454,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
             code = Native.Engine_CPCExecute(NativeCPC);
             SamplePsgLevels();
             EnforceHiddenSprites();
+            CheckLightgunTrigger();
             if ((code & Native.EC_SOUND_BUFFER) != 0)
                 FlushAudio();
             if ((code & Native.EC_ERROR_MASK) != 0) break;
@@ -461,6 +463,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         }
         while ((code & Native.EC_FRAME_COMPLETE) == 0 && ++guard < 100000);
         FrameCount++;
+        TickCheatMode();
         return code;
     }
 

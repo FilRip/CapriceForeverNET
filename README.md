@@ -131,7 +131,18 @@ Débogueur Z80 (*Outils > Débogueur Z80*) : désassemblage (désassembleur de l
 registres et indicateurs (modifiables), pile, mémoire telle que la voit le Z80 (lecture, écriture d'octets),
 points d'arrêt en exécution, lecture ou écriture (liés à la ROM présente à l'adresse), pas à pas (F7),
 pas par-dessus les CALL/RST/DJNZ/LDIR (F8), exécution jusqu'au curseur (F4), point d'arrêt sur la ligne (F9,
-ou double-clic), continuer/pause (F5). Les points d'arrêt sont conservés lors d'un changement de machine.
+ou double-clic pendant l'exécution), continuer/pause (F5), attendre le prochain VBL (F6 : exécution jusqu'au
+début de la synchro verticale du CRTC, l'écran montre l'image dessinée jusque-là). Les points d'arrêt sont
+conservés lors d'un changement de machine. Dans le désassemblage, les flèches haut/bas font défiler au-delà de la
+page, Page précédente/suivante affichent la page d'avant/d'après.
+
+Assembleur en ligne : machine en pause, double-clic sur une ligne du désassemblage, la saisie s'ouvre à droite
+de la ligne (qui reste visible). Entrée écrit l'instruction à l'adresse de la ligne (quelle que soit sa taille)
+et passe à la ligne suivante ; Entrée sur une saisie vide ou Échap pour sortir ; flèches haut/bas pour changer
+de ligne. Même syntaxe que le désassembleur, instructions non documentées comprises (`sll`, `ixh`, `out (c),0`...).
+Nombres : `&12`, `#12`, `$12`, `0x12`, `12h`, décimal, `'A'` ; `$` = adresse de la ligne (`jr $-2`) ;
+additions/soustractions simples (`ld hl,&C000+80`) ; directives `db` (octets et "texte") et `dw`.
+Le désassemblage s'élargit avec la fenêtre.
 
 Affichage : moniteur couleur (CTM644), vert (GT65) ou mode nuit (rouge), luminosité de 60 à 150 %, scanlines
 (25, 50 ou 75 %), lissage, zoom en pixels entiers (tous les pixels du CPC de la même taille).

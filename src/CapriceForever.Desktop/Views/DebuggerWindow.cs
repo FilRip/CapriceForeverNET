@@ -12,6 +12,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using CapriceForever.Core.Debug;
 using CapriceForever.Core.Host;
 using CapriceForever.Desktop.Emulation;
 
@@ -35,7 +36,7 @@ public sealed class DebuggerWindow : Window
     readonly TextBlock _regInfo = new() { FontFamily = Mono, FontSize = 13 };
     Z80State _lastRegs;
     readonly TextBlock _stack = new() { FontFamily = Mono, FontSize = 13 };
-    readonly TextBlock _memory = new() { FontFamily = Mono, FontSize = 13 };
+    readonly MemoryView _memory = new(Mono, 13);
     readonly ListBox _bpList = new() { FontFamily = Mono, FontSize = 12, MinHeight = 80 };
     readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
     readonly Button _runButton = new();
@@ -48,6 +49,16 @@ public sealed class DebuggerWindow : Window
     readonly TextBox _regValue = new() { Width = 80, Watermark = "&0000" };
     readonly ComboBox _bpKind = new() { ItemsSource = new[] { "Exécution", "Lecture", "Écriture" }, SelectedIndex = 0, Width = 110 };
     readonly TextBox _bpAddress = new() { Width = 80, Watermark = "&0000" };
+
+    // inline assembler: input box to the right of the disassembled line (machine paused)
+    readonly Canvas _dasmOverlay = new() { ClipToBounds = true };
+    readonly TextBox _asmInput = new()
+    {
+        FontFamily = Mono, FontSize = 13, MinHeight = 0, Padding = new Thickness(4, 0), IsVisible = false,
+        VerticalContentAlignment = VerticalAlignment.Center,
+        Watermark = "Entrée vide ou Échap : sortir",
+    };
+    int? _asmAddress;            // address of the line being written, null when not in write mode
 
     ushort _dasmStart;
     ushort _memStart;
@@ -115,13 +126,25 @@ public sealed class DebuggerWindow : Window
                 B("Pas à pas (F7)", "Exécute une instruction", StepInto),
                 B("Pas par-dessus (F8)", "Exécute un CALL, RST, DJNZ ou LDIR... d'un seul coup", StepOver),
                 B("Jusqu'à la ligne sélectionnée (F4)", "Exécute jusqu'à la ligne sélectionnée du désassemblage", RunToCursor),
-                B("Point d'arrêt (F9)", "Ajoute ou retire un point d'arrêt sur la ligne sélectionnée (ou double-clic)", ToggleBreakpointAtCursor),
+                B("Attendre prochain VBL (F6)", "Exécute jusqu'au début de la prochaine synchro verticale (VSYNC) du CRTC", RunToVbl),
+                B("Point d'arrêt (F9)", "Ajoute ou retire un point d'arrêt sur la ligne sélectionnée (ou double-clic pendant l'exécution)", ToggleBreakpointAtCursor),
                 _status,
             },
         };
 
         // disassembly
-        _dasm.DoubleTapped += async (_, _) => await ToggleBreakpointAtCursor();
+        // double-click: assembler when the machine is paused, breakpoint while it runs
+        _dasm.DoubleTapped += async (_, _) =>
+        {
+            if (_runner.Paused) StartAssembler(_dasm.SelectedIndex);
+            else await ToggleBreakpointAtCursor();
+        };
+        _asmInput.KeyDown += async (_, e) => await OnAssemblerKey(e);
+        // arrows at the top/bottom of the list and PageUp/PageDown: the disassembly scrolls
+        _dasm.AddHandler(KeyDownEvent, async (_, e) => await OnDasmKey(e), Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        _asmInput.LostFocus += (_, _) => { if (!_asmBusy) StopAssembler(); };
+        _dasmOverlay.Children.Add(_asmInput);
+        _dasmOverlay.SizeChanged += (_, _) => PlaceAssembler();
         _dasm.PointerWheelChanged += async (_, e) =>
         {
             e.Handled = true;
@@ -140,7 +163,12 @@ public sealed class DebuggerWindow : Window
                     Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 0, 4),
                     Children = { Label("Désassemblage"), _dasmAddress, go, _followPc },
                 }, Avalonia.Controls.Dock.Top),
-                _dasm,
+                Dock(new TextBlock
+                {
+                    Text = "En pause, double-clic sur une ligne : saisie d'une instruction en assembleur (écrite à l'adresse de la ligne).",
+                    FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
+                }, Avalonia.Controls.Dock.Bottom),
+                new Grid { Children = { _dasm, _dasmOverlay } },
             },
         };
 
@@ -164,18 +192,25 @@ public sealed class DebuggerWindow : Window
         memGo.Click += async (_, _) => await MemGoTo();
         var poke = new Button { Content = "Écrire" };
         poke.Click += async (_, _) => await Poke();
-        _memory.PointerWheelChanged += async (_, e) =>
+        _memory.StartChanged += async start =>
         {
-            e.Handled = true;
-            _memStart = (ushort)(_memStart + (e.Delta.Y < 0 ? 0x40 : -0x40));
+            _memStart = start;
+            _memAddress.Text = $"&{start:X4}";
             await RefreshAsync();
         };
+        // a byte typed in the dump: written in the order of typing (Post keeps the order)
+        _memory.WriteByte += (address, value) => _runner.Post(m => m.PokeZ80(address, value));
         var memPanel = new StackPanel
         {
             Spacing = 4,
             Children =
             {
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Label("Mémoire (vue du Z80)"), _memAddress, memGo, _pokeAddress, _pokeValue, poke } },
+                new TextBlock
+                {
+                    Text = "Double-clic sur un octet : saisie en hexadécimal ; dans le texte : saisie de texte (Tab : changer, Entrée/Échap : terminer). Clic droit sur un registre : mémoire à son adresse.",
+                    FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left,
+                },
                 new Border { Background = Brushes.Transparent, Child = _memory },
             },
         };
@@ -208,7 +243,9 @@ public sealed class DebuggerWindow : Window
         right.Children.Add(regPanel);
         right.Children.Add(memPanel);
         right.Children.Add(bpPanel);
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("440,*"), Margin = new Thickness(8, 0, 8, 8) };
+        // the right side keeps its natural width: the disassembly gets everything else (wider window = wider disassembly)
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(8, 0, 8, 8) };
+        grid.ColumnDefinitions[0].MinWidth = 420;
         grid.Children.Add(dasmPanel);
         Grid.SetColumn(right, 1);
         grid.Children.Add(right);
@@ -222,6 +259,164 @@ public sealed class DebuggerWindow : Window
             await RefreshAsync();
         };
         return new DockPanel { Children = { Dock(toolbar, Avalonia.Controls.Dock.Top), grid } };
+    }
+
+    // ------------------------------------------------------------------ inline assembler
+    bool _asmBusy;
+    double _charWidth;
+
+    void StartAssembler(int index)
+    {
+        if (index < 0 || index >= _lines.Count) return;
+        _asmAddress = _lines[index].Address;
+        _dasm.SelectedIndex = index;
+        _asmInput.Text = "";
+        _asmInput.IsVisible = true;
+        PlaceAssembler();
+        _status.Text = $"Assembleur à &{_asmAddress:X4} : tapez une instruction puis Entrée";
+        Dispatcher.UIThread.Post(() => _asmInput.Focus(), DispatcherPriority.Input);
+    }
+
+    void StopAssembler()
+    {
+        if (_asmAddress == null) return;
+        _asmAddress = null;
+        _asmInput.IsVisible = false;
+        if (_asmInput.IsFocused) _dasm.Focus();
+    }
+
+    /// <summary>Puts the input box on the line being written, to the right of its text.</summary>
+    void PlaceAssembler()
+    {
+        if (_asmAddress is not int address) return;
+        int index = _lines.FindIndex(l => l.Address == address);
+        if (index < 0) return;
+        _dasm.UpdateLayout();
+        if (_dasm.ContainerFromIndex(index) is not Control item) { Dispatcher.UIThread.Post(PlaceAssembler, DispatcherPriority.Render); return; }
+        var origin = item.TranslatePoint(new Point(0, 0), _dasmOverlay);
+        if (origin == null) return;
+        if (_charWidth <= 0)
+            _charWidth = new FormattedText("0000000000", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                                           new Typeface(Mono), 13, Brushes.Black).Width / 10;
+        // after the longest line, so the original line stays readable
+        int columns = (_dasm.ItemsSource as IEnumerable<string>)?.Max(t => t.Length) ?? 40;
+        double left = origin.Value.X + 6 + (columns + 2) * _charWidth;
+        double width = Math.Max(200, _dasmOverlay.Bounds.Width - left - 4);
+        left = Math.Max(0, Math.Min(left, _dasmOverlay.Bounds.Width - width - 4));
+        Canvas.SetLeft(_asmInput, left);
+        Canvas.SetTop(_asmInput, origin.Value.Y);
+        _asmInput.Width = width;
+        _asmInput.Height = Math.Max(DasmLineHeight, item.Bounds.Height);
+    }
+
+    async Task OnAssemblerKey(KeyEventArgs e)
+    {
+        if (_asmAddress is not int address) return;
+        switch (e.Key)
+        {
+            case Key.Escape:
+                e.Handled = true;
+                StopAssembler();
+                _status.Text = "En pause";
+                return;
+            case Key.Up or Key.Down:
+            {
+                e.Handled = true;
+                int index = _lines.FindIndex(l => l.Address == address) + (e.Key == Key.Up ? -1 : 1);
+                if (index < 1 || index >= _lines.Count - 1)
+                {
+                    await ScrollDasm(e.Key == Key.Up ? -1 : 1);
+                    index = _lines.FindIndex(l => l.Address == address) + (e.Key == Key.Up ? -1 : 1);
+                }
+                if (index >= 0 && index < _lines.Count)
+                {
+                    _asmAddress = _lines[index].Address;
+                    _dasm.SelectedIndex = index;
+                    _status.Text = $"Assembleur à &{_asmAddress:X4}";
+                    PlaceAssembler();
+                }
+                return;
+            }
+            case Key.Enter:
+                e.Handled = true;
+                break;
+            default:
+                return;
+        }
+
+        string text = _asmInput.Text ?? "";
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            // empty line validated: leave the write mode
+            StopAssembler();
+            _status.Text = "En pause";
+            return;
+        }
+        if (!_runner.Paused) { StopAssembler(); _status.Text = "Mettez la machine en pause (F5) pour assembler"; return; }
+
+        _asmBusy = true;
+        try
+        {
+            ushort at = (ushort)address;
+            var (bytes, error, next) = await _runner.InvokeAsync(m =>
+            {
+                try
+                {
+                    var b = Z80Assembler.Assemble(text, at);
+                    for (int i = 0; i < b.Length; i++) m.PokeZ80((ushort)(at + i), b[i]);
+                    ushort n = (ushort)(at + b.Length);
+                    return (b, (string)null, n);
+                }
+                catch (Z80AssemblerException ex)
+                {
+                    return ((byte[])null, ex.Message, (ushort)0);
+                }
+            });
+            if (error != null)
+            {
+                _status.Text = error;
+                _asmInput.SelectAll();
+                return;
+            }
+            _status.Text = $"&{at:X4} : {string.Join(" ", bytes.Select(b => b.ToString("X2")))} ({bytes.Length} octet{(bytes.Length > 1 ? "s" : "")})";
+
+            // next line: the instruction that follows the bytes just written
+            _asmAddress = next;
+            _asmInput.Text = "";
+            _followPc.IsChecked = false;
+            await RefreshAsync();
+            int index = _lines.FindIndex(l => l.Address == next);
+            if (index < 0 || index > _lines.Count - 3)
+            {
+                // not visible (or no longer an instruction boundary in the list): show it a few lines from the top
+                _dasmStart = await _runner.InvokeAsync(m => m.DisassemblyStartBefore(next, 6));
+                _asmAddress = next;
+                await RefreshAsync();
+                index = _lines.FindIndex(l => l.Address == next);
+            }
+            if (index < 0) { StopAssembler(); return; }
+            _asmAddress = next;
+            _asmInput.IsVisible = true;
+            _dasm.SelectedIndex = index;
+            PlaceAssembler();
+            _asmInput.Focus();
+        }
+        finally
+        {
+            _asmBusy = false;
+        }
+    }
+
+    /// <summary>For the tests: assembles a line at an address, as if typed in the disassembly.</summary>
+    public async Task<string> AssembleForTest(ushort address, string text)
+    {
+        _followPc.IsChecked = false;
+        _dasmStart = address;
+        await RefreshAsync();
+        StartAssembler(0);
+        _asmInput.Text = text;
+        await OnAssemblerKey(new KeyEventArgs { Key = Key.Enter, RoutedEvent = KeyDownEvent });
+        return _status.Text;
     }
 
     static Control Dock(Control c, Avalonia.Controls.Dock d) { DockPanel.SetDock(c, d); return c; }
@@ -275,6 +470,7 @@ public sealed class DebuggerWindow : Window
             Key.F8 => StepOver,
             Key.F4 => RunToCursor,
             Key.F9 => ToggleBreakpointAtCursor,
+            Key.F6 => RunToVbl,
             _ => null,
         };
 
@@ -326,6 +522,82 @@ public sealed class DebuggerWindow : Window
         UpdateRunButton();
     }
 
+    async Task RunToVbl()
+    {
+        if (!_runner.Paused) { _main.SetPaused(true); UpdateRunButton(); }
+        _status.Text = "Exécution jusqu'au prochain VBL...";
+        var result = await _runner.InvokeAsync(m => { var r = m.RunToVsync(); _runner.PublishNow(); return r; });
+        _followPc.IsChecked = true;
+        await RefreshAsync(centerOnPc: true, reason: result switch
+        {
+            CpcMachine.VsyncResult.Reached => "Début du VBL",
+            CpcMachine.VsyncResult.Breakpoint => "Arrêt sur point d'arrêt avant le VBL",
+            _ => "Pas de VBL depuis 3 images (CRTC sans synchro verticale ?)",
+        });
+    }
+
+    async Task OnDasmKey(KeyEventArgs e)
+    {
+        if (e.KeyModifiers != KeyModifiers.None || _lines.Count == 0) return;
+        int index = _dasm.SelectedIndex;
+        int last = _lines.Count - 1;
+        switch (e.Key)
+        {
+            case Key.Up when index <= 0:
+                e.Handled = true;
+                _followPc.IsChecked = false;
+                await ScrollDasm(-1);
+                _dasm.SelectedIndex = 0;
+                break;
+            case Key.Down when index >= last:
+                e.Handled = true;
+                _followPc.IsChecked = false;
+                await ScrollDasm(1);
+                _dasm.SelectedIndex = _lines.Count - 1;
+                break;
+            case Key.PageUp:
+            case Key.PageDown:
+                e.Handled = true;
+                _followPc.IsChecked = false;
+                await ScrollDasm(e.Key == Key.PageUp ? -(_lines.Count - 1) : _lines.Count - 1);
+                _dasm.SelectedIndex = Math.Clamp(index, 0, _lines.Count - 1);
+                break;
+            default:
+                return;
+        }
+        _dasm.ScrollIntoView(_dasm.SelectedIndex);
+        FocusDasmLine();
+    }
+
+    /// <summary>Keyboard focus on the selected line of the disassembly (arrows, PageUp/PageDown go on working).</summary>
+    void FocusDasmLine()
+    {
+        _dasm.UpdateLayout();
+        int i = _dasm.SelectedIndex;
+        if (i >= 0 && _dasm.ContainerFromIndex(i) is Control item && item.Focus(NavigationMethod.Directional)) return;
+        _dasm.Focus();
+    }
+
+    /// <summary>For the tests: name of the control that has the keyboard focus.</summary>
+    public string FocusedForTest => FocusManager?.GetFocusedElement() switch
+    {
+        ListBoxItem li => "ligne " + (li.Content as string)?.Trim(),
+        Control c => c.GetType().Name + " " + (c as ContentControl)?.Content,
+        _ => "aucun",
+    };
+
+    /// <summary>For the tests: a key in the disassembly list.</summary>
+    public Task DasmKeyForTest(Key key)
+    {
+        var e = new KeyEventArgs { Key = key, RoutedEvent = KeyDownEvent };
+        return OnDasmKey(e).ContinueWith(_ => { if (!e.Handled && key is Key.Up or Key.Down)
+            Dispatcher.UIThread.Post(() => _dasm.SelectedIndex += key == Key.Up ? -1 : 1); }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    public (int Selected, ushort FirstAddress, ushort SelectedAddress) DasmStateForTest =>
+        (_dasm.SelectedIndex, _lines.Count > 0 ? _lines[0].Address : (ushort)0,
+         _dasm.SelectedIndex >= 0 && _dasm.SelectedIndex < _lines.Count ? _lines[_dasm.SelectedIndex].Address : (ushort)0);
+
     async Task ToggleBreakpointAtCursor()
     {
         if (_dasm.SelectedIndex < 0 || _dasm.SelectedIndex >= _lines.Count) return;
@@ -374,6 +646,7 @@ public sealed class DebuggerWindow : Window
     {
         if (!TryParseAddress(_memAddress.Text, out ushort a)) { _status.Text = "Adresse invalide"; return; }
         _memStart = (ushort)(a & 0xFFF0);
+        _memory.Highlight = a;
         await RefreshAsync();
     }
 
@@ -413,11 +686,12 @@ public sealed class DebuggerWindow : Window
 
     // ------------------------------------------------------------------ refresh
     sealed record Snapshot(Z80State Regs, string Mapping, List<CpcMachine.DasmLine> Lines, ushort DasmStart,
-                           string Stack, string Memory, List<DebugBreakpoint> Breakpoints);
+                           string Stack, byte[] Memory, List<DebugBreakpoint> Breakpoints);
 
     // a refresh asked while another one runs is done right after it (never lost: breakpoint, step...)
     bool _pendingRefresh, _pendingCenter;
     string _pendingReason;
+    TaskCompletionSource _pendingDone;     // completed when the pending refresh has been done
 
     async Task RefreshAsync(bool centerOnPc = false, string reason = null)
     {
@@ -426,6 +700,8 @@ public sealed class DebuggerWindow : Window
             _pendingRefresh = true;
             _pendingCenter |= centerOnPc;
             _pendingReason = reason ?? _pendingReason;
+            _pendingDone ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            await _pendingDone.Task;      // the caller sees the refreshed data
             return;
         }
         _refreshing = true;
@@ -436,14 +712,19 @@ public sealed class DebuggerWindow : Window
             {
                 bool c = _pendingCenter;
                 string r = _pendingReason;
+                var done = _pendingDone;
                 _pendingRefresh = _pendingCenter = false;
                 _pendingReason = null;
-                await DoRefreshAsync(c, r);
+                _pendingDone = null;
+                try { await DoRefreshAsync(c, r); }
+                finally { done?.TrySetResult(); }
             }
         }
         finally
         {
             _refreshing = false;
+            _pendingDone?.TrySetResult();
+            _pendingDone = null;
         }
     }
 
@@ -471,25 +752,41 @@ public sealed class DebuggerWindow : Window
                     sb.AppendLine($"{a:X4}  {w:X4}{(i == 0 ? "  <- SP" : "")}");
                 }
                 return new Snapshot(r, m.MappingAt(r.PC), m.Disassemble(start, DasmLines), start, sb.ToString(),
-                                    m.HexDump(memStart, 16), m.Breakpoints.ToList());
+                                    ReadMemory(m, memStart), m.Breakpoints.ToList());
             });
             if (snap == null) return;
             _dasmStart = snap.DasmStart;
             _lines = snap.Lines;
             var bpSet = snap.Breakpoints.Where(b => b.Kind == BreakpointKind.Execute).Select(b => b.Address).ToHashSet();
             int selected = _dasm.SelectedIndex;
+            // new lines = new containers: the focused line disappears, the focus must stay in the list
+            bool hadFocus = _dasm.IsKeyboardFocusWithin;
             _dasm.ItemsSource = snap.Lines.Select(l =>
                 $"{(bpSet.Contains(l.Address) ? "●" : " ")}{(l.Address == snap.Regs.PC ? "▶" : " ")} {l.Address:X4}  {l.Bytes,-12} {l.Text}").ToList();
             int pcIndex = snap.Lines.FindIndex(l => l.Address == snap.Regs.PC);
             _dasm.SelectedIndex = centerOnPc && pcIndex >= 0 ? pcIndex : Math.Min(selected, snap.Lines.Count - 1);
+            if (hadFocus && !_asmInput.IsFocused) FocusDasmLine();
+            if (_asmAddress is int editing)
+            {
+                int i = snap.Lines.FindIndex(l => l.Address == editing);
+                if (i < 0 || !_runner.Paused) StopAssembler();
+                else { _dasm.SelectedIndex = i; PlaceAssembler(); }
+            }
             ShowRegisters(snap.Regs, snap.Mapping);
             _stack.Text = snap.Stack;
-            _memory.Text = snap.Memory;
+            _memory.SetContent(memStart, snap.Memory);
             _bpList.ItemsSource = _breakpoints.Select(b => b.Description).ToList();
             if (reason != null) _status.Text = $"{reason} : PC = &{snap.Regs.PC:X4} ({snap.Mapping})";
             else if (_runner.Paused && string.IsNullOrEmpty(_status.Text)) _status.Text = "En pause";
             UpdateRunButton();
         }
+    }
+
+    static byte[] ReadMemory(CpcMachine m, ushort start)
+    {
+        var bytes = new byte[MemoryView.Lines * 16];
+        for (int i = 0; i < bytes.Length; i++) bytes[i] = m.PeekZ80((ushort)(start + i));
+        return bytes;
     }
 
     // Registers: one cell per register; a double-click selects it in the "Modifier" list below
@@ -516,12 +813,31 @@ public sealed class DebuggerWindow : Window
                     Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand),
                 };
                 cell.DoubleTapped += (_, _) => SelectRegister(name);
+                cell.PointerPressed += async (_, e) =>
+                {
+                    // right click: memory at the address held by the register
+                    if (!e.GetCurrentPoint(cell).Properties.IsRightButtonPressed) return;
+                    if (name is "Flags" or "R") return;
+                    ushort value = name == "I" ? (ushort)(_lastRegs.I << 8) : RegisterValue(_lastRegs, name);
+                    e.Handled = true;
+                    await ShowMemoryAt(value, name);
+                };
                 Grid.SetRow(cell, row);
                 Grid.SetColumn(cell, col);
                 _registers.Children.Add(cell);
                 _regCells[name] = cell;
             }
         }
+    }
+
+    async Task ShowMemoryAt(ushort address, string from)
+    {
+        _memory.StopEditing();
+        _memStart = (ushort)(address & 0xFFF0);
+        _memAddress.Text = $"&{address:X4}";
+        _memory.Highlight = address;
+        _status.Text = $"Mémoire à l'adresse de {from} : &{address:X4}";
+        await RefreshAsync();
     }
 
     /// <summary>Selects a register in the "Modifier" list (double-click on the register).</summary>

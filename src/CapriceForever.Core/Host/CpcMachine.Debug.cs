@@ -3,6 +3,7 @@
 // To be called on the emulation thread.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -131,12 +132,15 @@ public sealed unsafe partial class CpcMachine
     /// </summary>
     public ushort DisassemblyStartBefore(ushort target, int lines)
     {
-        for (int back = lines * 4; back >= 0; back--)
+        // the decoding starts far enough before (at least 16 instructions): the Z80 code resynchronises by itself,
+        // a short look-back would often start in the middle of an instruction (wrong lines when scrolling up)
+        int lookBack = (lines + 16) * 4;
+        for (int back = lookBack; back >= 0; back--)
         {
             ushort start = (ushort)(target - back);
             ushort a = start;
             int count = 0;
-            while (count < lines * 4 && a != target && ((ushort)(target - a)) <= back)
+            while (count < lookBack && a != target && ((ushort)(target - a)) <= back)
             {
                 a = (ushort)(a + Disassemble(a).Length);
                 count++;
@@ -308,6 +312,34 @@ public sealed unsafe partial class CpcMachine
         _tempBreakpoint = address;
         ApplyBreakpoints();
         NativeCPC->LastBreakpointPC = NativeCPC->Z80->Regs.PC.UShort.l;
+    }
+
+    /// <summary>Result of <see cref="RunToVsync"/>.</summary>
+    public enum VsyncResult { Reached, Breakpoint, NoVsync }
+
+    /// <summary>
+    /// Runs instruction by instruction up to the start of the next vertical synchronisation of the CRTC
+    /// (the VBL: bit 0 of PPI port B goes to 1, the signal tested by the programs and by CALL &amp;BD19).
+    /// The emulation stops on the first instruction after the start of the VSYNC.
+    /// Stops before on an execution breakpoint; gives up after 3 frames without VSYNC (CRTC reprogrammed).
+    /// </summary>
+    public VsyncResult RunToVsync()
+    {
+        tNativeCPC* cpc = NativeCPC;
+        var executeBreakpoints = _breakpoints.Where(b => b.Kind == BreakpointKind.Execute).Select(b => b.Address).ToHashSet();
+        bool wasInVsync = cpc->CRTC->flag_invsync != 0;
+        long startFrame = FrameCount;
+        // a frame is about 20000 µs: at least 5000 instructions, never more than 20000
+        for (int i = 0; i < 80000; i++)
+        {
+            StepInstruction();
+            bool inVsync = cpc->CRTC->flag_invsync != 0;
+            if (inVsync && !wasInVsync) return VsyncResult.Reached;
+            wasInVsync = inVsync;
+            if (executeBreakpoints.Contains(cpc->Z80->Regs.PC.UShort.l)) return VsyncResult.Breakpoint;
+            if (FrameCount - startFrame > 3) break;
+        }
+        return VsyncResult.NoVsync;
     }
 
     /// <summary>Removes the temporary breakpoint (step over / run to cursor interrupted).</summary>

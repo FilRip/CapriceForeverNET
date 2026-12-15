@@ -20,6 +20,33 @@ AppBuilder.Configure<App>()
     .WithInterFont()
     .SetupWithoutStarting();
 
+if (Environment.GetEnvironmentVariable("MEMVIEW") is string mvShot)
+{
+    // memory editor alone: double-click on a byte, hexadecimal input, then text input
+    var mv = new MemoryView(new Avalonia.Media.FontFamily("DejaVu Sans Mono"), 13);
+    var writes = new System.Collections.Generic.List<string>();
+    mv.WriteByte += (a, v) => writes.Add($"{a:X4}={v:X2}");
+    var bytes = new byte[256]; for (int i = 0; i < 256; i++) bytes[i] = (byte)i;
+    mv.SetContent(0x4000, bytes);
+    mv.Highlight = 0x4012;
+    var w = new Avalonia.Controls.Window { Width = 700, Height = 330, Content = mv };
+    w.Show();
+    Dispatcher.UIThread.RunJobs();
+    double cw = mv.DesiredSize.Width / (6 + 48 + 2 + 17), lh = mv.DesiredSize.Height / 16.0;
+    void DoubleClick(Avalonia.Point p) { w.MouseDown(p, MouseButton.Left); w.MouseUp(p, MouseButton.Left); w.MouseDown(p, MouseButton.Left); w.MouseUp(p, MouseButton.Left); Dispatcher.UIThread.RunJobs(); }
+    DoubleClick(new Avalonia.Point((6 + 3 * 3 + 0.5) * cw, 1.5 * lh));        // byte 3 of line 1 -> &4013
+    w.KeyTextInput("A5C");
+    Dispatcher.UIThread.RunJobs();
+    w.CaptureRenderedFrame()?.Save(mvShot + "_hex.png");
+    w.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+    DoubleClick(new Avalonia.Point((6 + 48 + 2 + 5 + 0.5) * cw, 2.5 * lh));   // text, byte 5 of line 2 -> &4025
+    w.KeyTextInput("Hi!");
+    Dispatcher.UIThread.RunJobs();
+    w.CaptureRenderedFrame()?.Save(mvShot + "_txt.png");
+    Console.WriteLine("Écritures : " + string.Join(" ", writes));
+    return;
+}
+
 var window = new MainWindow();
 window.Show();
 
@@ -29,6 +56,7 @@ void Pump(int ms)
     while (sw.ElapsedMilliseconds < ms)
     {
         Dispatcher.UIThread.RunJobs();
+        Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Thread.Sleep(5);
     }
 }
@@ -91,6 +119,69 @@ if (Environment.GetEnvironmentVariable("DEBUGGER") is string dbgShot)
     Console.WriteLine("Pause = " + window.Runner.Paused);
     dbg.CaptureRenderedFrame()?.Save(dbgShot + "_arret.png");
     K(Key.F9); K(Key.F5); Pump(500);
+}
+
+if (Environment.GetEnvironmentVariable("DASMNAV") is string navShot)
+{
+    var dbg = window.OpenDebugger();
+    Pump(800);
+    void K(Key k) { var t = dbg.RunCommand(k); while (!t.IsCompleted) Pump(20); Pump(300); }
+    void D(Key k) { var t = dbg.DasmKeyForTest(k); while (!t.IsCompleted) Pump(20); Pump(100); }
+    void S(string what) { var st = dbg.DasmStateForTest; Console.WriteLine($"{what,-22} sel={st.Selected,2} haut=&{st.FirstAddress:X4} ligne=&{st.SelectedAddress:X4}  focus : {dbg.FocusedForTest}"); }
+    K(Key.F5);
+    dbg.Activate();
+    var lbx = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dbg).OfType<Avalonia.Controls.ListBox>().First();
+    (lbx.ContainerFromIndex(lbx.SelectedIndex) as Avalonia.Controls.Control)?.Focus();
+    Pump(100);
+    S("pause");
+    for (int i = 0; i < 40; i++) D(Key.Down);
+    S("40 x bas");
+    for (int i = 0; i < 60; i++) D(Key.Up);
+    S("60 x haut");
+    D(Key.PageDown); S("PageDown");
+    D(Key.PageDown); S("PageDown");
+    D(Key.PageUp); S("PageUp");
+    for (int i = 0; i < 3; i++)
+    {
+        K(Key.F6);
+        Console.WriteLine("F6 : " + Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dbg).OfType<Avalonia.Controls.TextBlock>()
+            .First(t => t.Text?.Contains("VBL") == true && !t.Text.Contains("(F6)")).Text);
+    }
+    dbg.CaptureRenderedFrame()?.Save(navShot);
+    window.CaptureRenderedFrame()?.Save(navShot.Replace(".png", "_ecran.png"));
+}
+
+if (Environment.GetEnvironmentVariable("ASM") is string asmShot)
+{
+    // inline assembler: paused machine, instructions written at &4000
+    var dbg = window.OpenDebugger();
+    dbg.Width = double.Parse(Environment.GetEnvironmentVariable("DBG_WIDTH") ?? "1180");
+    Pump(800);
+    void K(Key k) { var t = dbg.RunCommand(k); while (!t.IsCompleted) Pump(20); Pump(300); }
+    K(Key.F5);
+    string A(ushort at, string src) { var t = dbg.AssembleForTest(at, src); while (!t.IsCompleted) Pump(20); Pump(200); return t.Result; }
+    Console.WriteLine(A(0x4000, "ld a,&12"));
+    Console.WriteLine(A(0x4002, "ld (ix+5),#ff"));
+    Console.WriteLine(A(0x4006, "jr $-6"));
+    Console.WriteLine(A(0x4008, "call &bb5a"));
+    Console.WriteLine(A(0x400B, "mov a,b"));
+    Console.WriteLine(A(0x400B, "jr &4200"));
+    Console.WriteLine(A(0x400B, "db \"CPC\",0"));
+    var bytes = window.Runner.InvokeAsync(m => Enumerable.Range(0, 16).Select(i => m.PeekZ80((ushort)(0x4000 + i))).ToArray());
+    while (!bytes.IsCompleted) Pump(20);
+    Console.WriteLine("Mémoire &4000 : " + string.Join(" ", bytes.Result.Select(b => b.ToString("X2"))));
+    // leave the input open on the next line for the screenshot
+    var t2 = dbg.AssembleForTest(0x4000, "nop"); while (!t2.IsCompleted) Pump(20);
+    if (t2.IsFaulted) Console.WriteLine(t2.Exception);
+    Console.WriteLine("nop : " + t2.Result);
+    var b2 = window.Runner.InvokeAsync(m => m.PeekZ80(0x4000)); while (!b2.IsCompleted) Pump(20);
+    Console.WriteLine($"&4000 = {b2.Result:X2}");
+    var lb = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dbg).OfType<Avalonia.Controls.ListBox>().First();
+    Console.WriteLine("Liste : " + string.Join(" | ", ((System.Collections.Generic.IEnumerable<string>)lb.ItemsSource).Take(3)) + " sel=" + lb.SelectedIndex);
+    Pump(500);
+    Console.WriteLine("Liste : " + string.Join(" | ", ((System.Collections.Generic.IEnumerable<string>)lb.ItemsSource).Take(3)) + " sel=" + lb.SelectedIndex);
+    Pump(400);
+    dbg.CaptureRenderedFrame()?.Save(asmShot);
 }
 
 if (Environment.GetEnvironmentVariable("MF2") == "1")

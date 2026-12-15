@@ -235,7 +235,8 @@ public partial class MainWindow : Window
     void UpdateStatus()
     {
         StatusModel.Text = _profile == null ? "" : $"{_profile.Name}  (CRTC {_profile.CRTCType})"
-            + (_profile.Multiface2 ? "  MF2" : "") + (_profile.TechniMusique ? "  TMPI" : "");
+            + (_profile.Multiface2 ? "  MF2" : "") + (_profile.TechniMusique ? "  TMPI" : "")
+            + (_profile.PlayCity ? "  PlayCity" : "") + (_profile.Digiblaster ? "  Digiblaster" : "");
         Multiface2Item.IsEnabled = _profile?.Multiface2 == true;
         StatusAudio.Text = !_runner.AudioAvailable ? "Son : indisponible" : _runner.Muted ? "Son : coupé" : "Son : actif";
         StatusSpeed.Text = (_settings.KeyboardJoystick ? "Clavier-joystick   " : "") +

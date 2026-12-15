@@ -53,6 +53,10 @@ public sealed class MachineProfile
     public string Multiface2ROM { get; set; } = "";
     /// <summary>Techni-Musique speech synthesizer (TMPI).</summary>
     public bool TechniMusique { get; set; }
+    /// <summary>PlayCity (two extra AY chips).</summary>
+    public bool PlayCity { get; set; }
+    /// <summary>Digiblaster (8 bits DAC on the printer port).</summary>
+    public bool Digiblaster { get; set; }
 
     public string LowerROM { get; set; } = DefaultOS;
     public string[] UpperROMs { get; set; } = DefaultUpperROMs(true);
@@ -139,6 +143,8 @@ public sealed class MachineProfile
         p.Memory4M = GetBool("4MMemoryExtension", false);
         p.Multiface2 = GetBool("Multiface2", false);
         p.TechniMusique = GetBool("TechniMusique", false);
+        p.PlayCity = GetBool("PlayCity", false);
+        p.Digiblaster = GetBool("Digiblaster", false);
         string mf2 = Get("Roms", "Multiface2ROM", "");
         string mf2Dir = Get("Roms", "Multiface2Directory", "");
         p.Multiface2ROM = mf2.Length == 0 || mf2.Equals(DefaultMultiface2, StringComparison.OrdinalIgnoreCase)
@@ -193,6 +199,8 @@ public sealed class MachineProfile
         Set("Emulator", "4MMemoryExtension", B(Memory4M));
         Set("Emulator", "Multiface2", B(Multiface2));
         Set("Emulator", "TechniMusique", B(TechniMusique));
+        Set("Emulator", "PlayCity", B(PlayCity));
+        Set("Emulator", "Digiblaster", B(Digiblaster));
         if (!string.IsNullOrEmpty(Multiface2ROM) && !Multiface2ROM.Equals(DefaultMultiface2, StringComparison.OrdinalIgnoreCase))
         {
             // like the original: folder and file name in two keys
@@ -293,6 +301,8 @@ public sealed class MachineProfile
             CartridgePages = cartridge,
             CartridgePath = cartridgePath,
             UseTechniMusique = TechniMusique,
+            UsePlayCity = PlayCity,
+            UseDigiblaster = Digiblaster,
         };
         if (Multiface2)
         {

@@ -28,7 +28,7 @@ public sealed class CpcSettings
     public int VHoldAdjust = 0;
     public bool AudioSpeakerStereo = true;
     public bool AudioSpeaker16Bits = true;
-    public int AudioSpeakerFreq = 44100;
+    public int AudioSpeakerFreq = (int)Native.SND_FREQ;
 
     /// <summary>Lower ROM (OS), 16 Ko.</summary>
     public byte[] LowerROM;
@@ -46,6 +46,10 @@ public sealed class CpcSettings
     public byte[] Multiface2ROM;
     /// <summary>Techni-Musique speech synthesizer (TMPI, MEA 8000).</summary>
     public bool UseTechniMusique;
+    /// <summary>PlayCity (two more AY sound chips, stereo).</summary>
+    public bool UsePlayCity;
+    /// <summary>Digiblaster (8 bits DAC on the printer port).</summary>
+    public bool UseDigiblaster;
 }
 
 /// <summary>
@@ -96,6 +100,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         cpc->SpeakerStereo = (byte)(_settings.AudioSpeakerStereo ? 1 : 0);
         cpc->Speaker16Bits = (byte)(_settings.AudioSpeaker16Bits ? 1 : 0);
         cpc->SpeakerFreq = (ushort)_settings.AudioSpeakerFreq;
+        cpc->PlayCityInvert = 1;            // DEFAULT_PLAYCITY_INVERT
         cpc->PlayCityStereo = 1;
         cpc->PlayCity16Bits = 1;
         cpc->PlayCityFreq = (ushort)_settings.AudioSpeakerFreq;
@@ -258,6 +263,17 @@ public sealed unsafe partial class CpcMachine : IDisposable
         cpc->TMPISpeech->BufferSize = (uint)Native.SIZETAB_TMPI_BUFFER;
         cpc->TMPISpeech->FilledBufferSize = 0;
 
+        // PlayCity: stereo 16 bits samples, same clock as the speaker
+        cpc->PlayCity->enabled = (byte)(_settings.UsePlayCity ? 1 : 0);
+        cpc->PlayCity->snd_enabled = (byte)(_settings.UsePlayCity ? 1 : 0);   // TEmulator::AudioStart
+        cpc->PlayCity->SndBufferSize = (uint)Native.SIZETAB_PLAYCITY_BUFFER;
+        cpc->PlayCity->FilledBufferSize = 0;
+
+        // Digiblaster: stereo 8 bits unsigned samples, same clock as the speaker
+        cpc->Digiblaster->enabled = (byte)(_settings.UseDigiblaster ? 1 : 0);
+        cpc->Digiblaster->BufferSize = (uint)Native.SIZETAB_DIGIBLASTER_BUFFER;
+        cpc->Digiblaster->FilledBufferSize = 0;
+
         // Multiface 2: memory paged by the engine when STOP is pressed
         if (_mf2Memory != null) { NativeMemory.Free(_mf2Memory); _mf2Memory = null; }
         cpc->pbMF2ROM = null;
@@ -376,29 +392,42 @@ public sealed unsafe partial class CpcMachine : IDisposable
 
     short[] _mix = Array.Empty<short>();
 
+    /// <summary>
+    /// Speaker samples (stereo 16 bits) mixed with the sound peripherals, which all produce one sample per
+    /// speaker sample (Z80_WAIT_STATES_AUDIO). The original plays them on separate sources with the same gain
+    /// (90): the PlayCity is added as is (same level tables as the CPC AY), the TMPI voice and the Digiblaster
+    /// (full scale signals) at half level.
+    /// </summary>
     void FlushAudio()
     {
         tPSG* psg = NativeCPC->PSG;
         tTMPISpeech* tmpi = NativeCPC->TMPISpeech;
+        tPlayCity* city = NativeCPC->PlayCity;
+        tDigiblaster* digi = NativeCPC->Digiblaster;
         uint bytes = psg->FilledBufferSize;
         if (bytes > 0 && AudioOutput != null)
         {
             var speaker = new ReadOnlySpan<short>(psg->pbSndBuffer, (int)(bytes / 2));
+            int frames = speaker.Length / 2;
             int voice = tmpi->enabled != 0 ? (int)(tmpi->FilledBufferSize / 2) : 0;
-            if (voice == 0)
+            int cityFrames = city->enabled != 0 ? (int)(city->FilledBufferSize / 4) : 0;
+            int digiFrames = digi->enabled != 0 ? (int)(digi->FilledBufferSize / 2) : 0;
+            if (voice == 0 && cityFrames == 0 && digiFrames == 0)
                 AudioOutput(speaker);
             else
             {
-                // TMPI: one mono sample per speaker sample (same clock in Z80_WAIT_STATES_AUDIO),
-                // played with the same gain as the speaker in the original (90 / 90)
                 if (_mix.Length != speaker.Length) _mix = new short[speaker.Length];
                 short* v = (short*)tmpi->pbBufferStart;
-                int frames = speaker.Length / 2;
+                short* c = (short*)city->pbSndBuffer;
+                byte* d = digi->pbBufferStart;
                 for (int i = 0; i < frames; i++)
                 {
-                    int s = i < voice ? v[i] / 2 : 0;
-                    _mix[2 * i] = (short)Math.Clamp(speaker[2 * i] + s, short.MinValue, short.MaxValue);
-                    _mix[2 * i + 1] = (short)Math.Clamp(speaker[2 * i + 1] + s, short.MinValue, short.MaxValue);
+                    int l = speaker[2 * i], r = speaker[2 * i + 1];
+                    if (i < voice) { int s = v[i] / 2; l += s; r += s; }
+                    if (i < cityFrames) { l += c[2 * i]; r += c[2 * i + 1]; }
+                    if (i < digiFrames) { l += (d[2 * i] - 128) * 128; r += (d[2 * i + 1] - 128) * 128; }
+                    _mix[2 * i] = (short)Math.Clamp(l, short.MinValue, short.MaxValue);
+                    _mix[2 * i + 1] = (short)Math.Clamp(r, short.MinValue, short.MaxValue);
                 }
                 AudioOutput(_mix);
             }
@@ -406,6 +435,10 @@ public sealed unsafe partial class CpcMachine : IDisposable
         psg->FilledBufferSize = 0;
         tmpi->FilledBufferSize = 0;
         tmpi->bufferptr = (short*)tmpi->pbBufferStart;
+        city->FilledBufferSize = 0;
+        city->snd_bufferptr = city->pbSndBuffer;
+        digi->FilledBufferSize = 0;
+        digi->bufferptr = digi->pbBufferStart;
     }
 
     /// <summary>Runs the engine until the end of the current video frame.</summary>

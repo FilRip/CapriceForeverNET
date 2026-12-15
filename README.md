@@ -122,6 +122,10 @@ Périphériques (*Machine > Réglages de la machine*, F4, et profils `.ini`) :
   (identique à `multface.rom`) ou fichier au choix ; la RAM du Multiface est conservée au reset.
 - **Techni-Musique** (synthétiseur vocal TMPI, MEA 8000) : la voix est mélangée au son du CPC, échantillon par
   échantillon. Test : disquette de démonstration, `RUN"DEMO"` (horloge parlante toutes les 10 secondes).
+- **PlayCity** : deux puces AY supplémentaires (ports &F8xx/&F9xx), en stéréo, plus son CTC.
+- **Digiblaster** : convertisseur 8 bits sur le port imprimante (&EFxx).
+- Les synthétiseurs SSA-1 et DK'Tronics (SP0256) figurent dans les profils `.ini` mais leur code n'est pas dans
+  les sources disponibles (ni 2019 ni 26.10) : non émulés pour l'instant.
 
 Affichage : moniteur couleur (CTM644), vert (GT65) ou mode nuit (rouge), luminosité de 60 à 150 %, scanlines
 (25, 50 ou 75 %), lissage, zoom en pixels entiers (tous les pixels du CPC de la même taille).

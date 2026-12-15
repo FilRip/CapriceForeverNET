@@ -39,6 +39,8 @@ public sealed class SettingsWindow : Window
     readonly CheckBox _mf2 = new() { Content = "Multiface 2 (bouton STOP : F10)" };
     readonly TextBox _mf2Rom = new() { MinWidth = 260 };
     readonly CheckBox _tmpi = new() { Content = "Techni-Musique : synthétiseur vocal TMPI" };
+    readonly CheckBox _playCity = new() { Content = "PlayCity (2 puces sonores AY supplémentaires, stéréo)" };
+    readonly CheckBox _digiblaster = new() { Content = "Digiblaster (son numérique 8 bits sur le port imprimante)" };
     readonly TextBox _lower = new() { MinWidth = 260 };
     readonly TextBox _cartridge = new() { MinWidth = 260 };
     readonly TextBox[] _upper = new TextBox[16];
@@ -66,6 +68,8 @@ public sealed class SettingsWindow : Window
         _mf2.IsChecked = _p.Multiface2;
         _mf2Rom.Text = string.IsNullOrEmpty(_p.Multiface2ROM) ? MachineProfile.DefaultMultiface2 : _p.Multiface2ROM;
         _tmpi.IsChecked = _p.TechniMusique;
+        _playCity.IsChecked = _p.PlayCity;
+        _digiblaster.IsChecked = _p.Digiblaster;
         _lower.Text = _p.LowerROM;
         _cartridge.Text = _p.CartridgeFilename;
 
@@ -117,7 +121,7 @@ public sealed class SettingsWindow : Window
                             Section("Machine"), machine,
                             Section("Disquettes"), _floppy, _fastFdc,
                             Section("Mémoire"), _mem64, _mem256, _silicon, _mem4m,
-                            Section("Périphériques"), _mf2, mf2, _tmpi,
+                            Section("Périphériques"), _mf2, mf2, _tmpi, _playCity, _digiblaster,
                             Section("CPC+ (464 Plus, 6128 Plus)"),
                             new TextBlock
                             {
@@ -211,6 +215,8 @@ public sealed class SettingsWindow : Window
         string mf2Rom = Clean(_mf2Rom.Text, MachineProfile.DefaultMultiface2);
         _p.Multiface2ROM = mf2Rom == MachineProfile.DefaultMultiface2 || mf2Rom == MachineProfile.EmptyRom ? "" : mf2Rom;
         _p.TechniMusique = _tmpi.IsChecked == true;
+        _p.PlayCity = _playCity.IsChecked == true;
+        _p.Digiblaster = _digiblaster.IsChecked == true;
         _p.LowerROM = Clean(_lower.Text, MachineProfile.DefaultOS);
         _p.CartridgeFilename = Clean(_cartridge.Text, "None");
         if (_p.IsPlus && _p.CartridgeFilename == "None") _p.CartridgeFilename = Cartridge.SystemCartridge;

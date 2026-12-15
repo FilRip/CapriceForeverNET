@@ -49,6 +49,7 @@ public partial class MainWindow : Window
         InitInput();
         InitMouse();
         InitCheats();
+        InitMenuScroll();
         _runner.FrameReady += OnFrameReady;
         _runner.Error += ex => Dispatcher.UIThread.Post(() => ShowMessage("Erreur", ex.Message));
 
@@ -435,7 +436,7 @@ public partial class MainWindow : Window
     {
         bool full = WindowState != WindowState.FullScreen;
         WindowState = full ? WindowState.FullScreen : WindowState.Normal;
-        MainMenu.IsVisible = !full;
+        MenuBar.IsVisible = !full;
         StatusBar.IsVisible = !full;
     }
 

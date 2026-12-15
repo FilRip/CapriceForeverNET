@@ -96,6 +96,8 @@ Clavier : les touches du PC correspondent aux touches du CPC **par position** ; 
 comporte donc en AZERTY et l'anglais en QWERTY, comme les vraies machines. Entrée = RETURN,
 Entrée du pavé = ENTER, Retour arrière = DEL, Suppr = CLR, Alt gauche = COPY, pavé numérique = f0 à f9.
 Raccourcis : F2 ouvrir et lancer, F3 sauvegarde rapide, Maj+F3 chargement rapide, F4 réglages de la machine, F10 STOP du Multiface 2, F5 réinitialiser, F6/F7 lecture/stop cassette, Pause, F11 plein écran,
+Fenêtre trop étroite pour tous les menus : boutons ◀ ▶ à droite de la barre de menus (ou molette sur la barre)
+pour faire défiler les titres.
 F12 débogueur Z80, Ctrl+F12 couper le son. Fermer la fenêtre principale quitte l'application (avec les fenêtres d'outils).
 
 Manettes : les manettes USB/Bluetooth (Xbox, PlayStation…) sont reconnues via SDL2, branchées à chaud ;

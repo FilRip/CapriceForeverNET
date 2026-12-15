@@ -138,6 +138,22 @@ if (Environment.GetEnvironmentVariable("CRTCADJ") is string adjShot)
     window.CaptureRenderedFrame()?.Save(adjShot.Replace(".png", "_ecran.png"));
 }
 
+if (Environment.GetEnvironmentVariable("MENUSCROLL") is string menuShot)
+{
+    Console.WriteLine("820 px : " + window.VisibleMenusForTest);
+    window.Width = 430;
+    Pump(600);
+    Console.WriteLine("430 px : " + window.VisibleMenusForTest);
+    window.CaptureRenderedFrame()?.Save(menuShot.Replace(".png", "_1.png"));
+    for (int i = 0; i < 3; i++) { window.ScrollMenu(+1); Pump(200); Console.WriteLine("  > : " + window.VisibleMenusForTest); }
+    window.CaptureRenderedFrame()?.Save(menuShot.Replace(".png", "_2.png"));
+    for (int i = 0; i < 10; i++) { window.ScrollMenu(+1); Pump(100); }
+    Console.WriteLine("  fin : " + window.VisibleMenusForTest);
+    window.ScrollMenu(-1); Pump(200); Console.WriteLine("  < : " + window.VisibleMenusForTest);
+    window.Width = 1100; Pump(600);
+    Console.WriteLine("1100 px : " + window.VisibleMenusForTest);
+}
+
 if (Environment.GetEnvironmentVariable("POKE") is string pokeShot)
 {
     var w = window.OpenPoke();

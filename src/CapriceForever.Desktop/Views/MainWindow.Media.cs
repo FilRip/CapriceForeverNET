@@ -22,16 +22,18 @@ public partial class MainWindow
     static readonly FilePickerFileType DiskFiles = new("Images disque (*.dsk)") { Patterns = new[] { "*.dsk", "*.DSK" } };
     static readonly FilePickerFileType TapeFiles = new("Cassettes (*.cdt, *.tzx, *.csw, *.wav)") { Patterns = new[] { "*.cdt", "*.tzx", "*.csw", "*.wav", "*.CDT", "*.TZX", "*.CSW", "*.WAV" } };
     static readonly FilePickerFileType SnapshotFiles = new("Snapshots (*.sna)") { Patterns = new[] { "*.sna", "*.SNA" } };
-    static readonly FilePickerFileType AllCpcFiles = new("Fichiers CPC (*.dsk, *.sna, *.cdt, *.tzx, *.csw, *.wav)")
-    { Patterns = new[] { "*.dsk", "*.sna", "*.cdt", "*.tzx", "*.csw", "*.wav", "*.DSK", "*.SNA", "*.CDT", "*.TZX", "*.CSW", "*.WAV" } };
+    static readonly FilePickerFileType CartridgeFiles = new("Cartouches CPC+ / GX4000 (*.cpr)") { Patterns = new[] { "*.cpr", "*.CPR" } };
+    static readonly FilePickerFileType AllCpcFiles = new("Fichiers CPC (*.dsk, *.sna, *.cdt, *.tzx, *.csw, *.wav, *.cpr)")
+    { Patterns = new[] { "*.dsk", "*.sna", "*.cdt", "*.tzx", "*.csw", "*.wav", "*.cpr", "*.DSK", "*.SNA", "*.CDT", "*.TZX", "*.CSW", "*.WAV", "*.CPR" } };
 
-    enum MediaKind { Unknown, Disk, Tape, Snapshot }
+    enum MediaKind { Unknown, Disk, Tape, Snapshot, Cartridge }
 
     static MediaKind KindOf(string path) => Path.GetExtension(path).ToLowerInvariant() switch
     {
         ".dsk" => MediaKind.Disk,
         ".cdt" or ".tzx" or ".csw" or ".wav" => MediaKind.Tape,
         ".sna" => MediaKind.Snapshot,
+        ".cpr" => MediaKind.Cartridge,
         _ => MediaKind.Unknown,
     };
 
@@ -79,7 +81,8 @@ public partial class MainWindow
             case MediaKind.Disk: await InsertDisk(DiskDrive.A, path, run: true); break;
             case MediaKind.Tape: await InsertTape(path, run: true); break;
             case MediaKind.Snapshot: await LoadSnapshot(path); break;
-            default: ShowMessage("Fichier non reconnu", "Formats pris en charge : disquettes .dsk, cassettes .cdt/.tzx/.csw/.wav, snapshots .sna."); break;
+            case MediaKind.Cartridge: await InsertCartridge(path); break;
+            default: ShowMessage("Fichier non reconnu", "Formats pris en charge : disquettes .dsk, cassettes .cdt/.tzx/.csw/.wav, snapshots .sna, cartouches .cpr."); break;
         }
         Screen.Focus();
     }
@@ -119,7 +122,7 @@ public partial class MainWindow
         string cmd = m.DetectAutoStart(DiskDrive.A);
         m.Reset();
         // wait for the BASIC prompt (TEmulator: AUTOTYPERESETTIME_MS = 2 s)
-        m.AutoType(cmd != null ? cmd + "\n" : "cat\n", 100);
+        m.AutoType(m.AutoTypeStartBasic + (cmd != null ? cmd + "\n" : "cat\n"), 100);
     }
 
     async Task<bool> SaveDisk(DiskDrive drive, string path)
@@ -204,7 +207,7 @@ public partial class MainWindow
         try { data = await File.ReadAllBytesAsync(path); }
         catch (Exception ex) { ShowMessage("Lecture impossible", ex.Message); return; }
         string name = Path.GetFileName(path);
-        bool hasDisc = _profile != null && _profile.FloppyDrive && _profile.UpperROMs[7] != MachineProfile.EmptyRom;
+        bool hasDisc = _profile != null && _profile.FloppyDrive && (_profile.IsPlus || _profile.UpperROMs[7] != MachineProfile.EmptyRom);
         string error = await _runner.InvokeAsync(m =>
         {
             try
@@ -215,7 +218,7 @@ public partial class MainWindow
                     m.Reset();
                     m.PlayTape();
                     // RUN" then a key for "Press PLAY then any key" (|TAPE first on machines with a disc drive)
-                    m.AutoType((hasDisc ? "|tape\n" : "") + "run\"\n\n", 100);
+                    m.AutoType(m.AutoTypeStartBasic + (hasDisc ? "|tape\n" : "") + "run\"\n\n", 100);
                 }
                 return null;
             }
@@ -244,20 +247,47 @@ public partial class MainWindow
             info = SnapshotInfo.Read(data);
         }
         catch (Exception ex) { ShowMessage("Snapshot", ex.Message); return; }
-        if (info.CpcModel >= 3)
+        if (info.CpcModel == 3 || info.CpcModel > 5)
         {
-            ShowMessage("Snapshot", "Ce snapshot a été pris sur un CPC+ : ces machines ne sont pas encore disponibles dans cette version.");
+            ShowMessage("Snapshot", info.CpcModel == 6
+                ? "Ce snapshot a été pris sur une GX4000 : chargez la cartouche du jeu sur un 464 Plus."
+                : $"Modèle de CPC inconnu dans le snapshot ({info.CpcModel}).");
             return;
         }
         // Same machine as the snapshot, in the language of the current machine
+        // (a CPC+ snapshot keeps the current cartridge: the game must be the same)
         var profile = (_profile ?? MachineProfile.BuiltIn[3]).Clone();
+        if (info.CpcModel >= 4)
+        {
+            var plus = PlusProfileFor(profile);
+            bool want464 = info.CpcModel == 5;
+            bool is464 = plus.Device <= Core.Native.PLUS_MODEL_464_SP;
+            if (want464 != is464)
+            {
+                plus.Device += want464 ? -3 : 3;
+                plus.FloppyDrive = plus.Memory64k = !want464;
+            }
+            if (plus.Device != profile.Device) plus.Name = MachineProfile.DeviceLabels[plus.Device];
+            profile = plus;
+        }
         int lang = profile.Device switch
         {
-            Core.Native.CPC_MODEL_464_FR or Core.Native.CPC_MODEL_664_FR or Core.Native.CPC_MODEL_6128_FR => 1,
-            Core.Native.CPC_MODEL_464_SP or Core.Native.CPC_MODEL_6128_SP => 2,
+            Core.Native.CPC_MODEL_464_FR or Core.Native.CPC_MODEL_664_FR or Core.Native.CPC_MODEL_6128_FR
+                or Core.Native.PLUS_MODEL_464_FR or Core.Native.PLUS_MODEL_6128_FR => 1,
+            Core.Native.CPC_MODEL_464_SP or Core.Native.CPC_MODEL_6128_SP
+                or Core.Native.PLUS_MODEL_464_SP or Core.Native.PLUS_MODEL_6128_SP => 2,
             _ => 0,
         };
-        profile.Device = info.CpcModel switch
+        if (info.CpcModel < 4 && profile.IsPlus)
+        {
+            // CPC+ -> classic CPC: standard ROMs
+            profile.LowerROM = MachineProfile.DefaultOS;
+            profile.UpperROMs = MachineProfile.DefaultUpperROMs(true);
+            profile.CartridgeFilename = "None";
+            profile.CRTCType = 0;
+            profile.FloppyDrive = true;
+        }
+        if (info.CpcModel < 4) profile.Device = info.CpcModel switch
         {
             0 => lang == 1 ? Core.Native.CPC_MODEL_464_FR : lang == 2 ? Core.Native.CPC_MODEL_464_SP : Core.Native.CPC_MODEL_464_UK,
             1 => lang == 1 ? Core.Native.CPC_MODEL_664_FR : Core.Native.CPC_MODEL_664_UK,
@@ -311,12 +341,61 @@ public partial class MainWindow
         if (p != null) await OpenAndRun(p);
     }
 
+    // ------------------------------------------------------------------ cartridges (CPC+)
+    /// <summary>CPC+ machine of the same language as <paramref name="current"/> (a 6128 gives a 6128 Plus).</summary>
+    static MachineProfile PlusProfileFor(MachineProfile current)
+    {
+        if (current != null && current.IsPlus) return current.Clone();
+        int dev = current?.Device ?? Core.Native.CPC_MODEL_6128_UK;
+        bool is464 = current?.Is464 == true;
+        bool fr = dev is Core.Native.CPC_MODEL_464_FR or Core.Native.CPC_MODEL_664_FR or Core.Native.CPC_MODEL_6128_FR;
+        bool sp = dev is Core.Native.CPC_MODEL_464_SP or Core.Native.CPC_MODEL_6128_SP;
+        int plus = is464
+            ? (fr ? Core.Native.PLUS_MODEL_464_FR : sp ? Core.Native.PLUS_MODEL_464_SP : Core.Native.PLUS_MODEL_464_UK)
+            : (fr ? Core.Native.PLUS_MODEL_6128_FR : sp ? Core.Native.PLUS_MODEL_6128_SP : Core.Native.PLUS_MODEL_6128_UK);
+        var p = MachineProfile.BuiltIn.First(b => b.IsPlus).Clone();
+        p.Device = plus;
+        p.Name = MachineProfile.DeviceLabels[plus];
+        p.FloppyDrive = p.Memory64k = !is464;
+        return p;
+    }
+
+    /// <summary>Inserts a cartridge: the machine becomes a CPC+ if needed and restarts on the cartridge.</summary>
+    async Task InsertCartridge(string path)
+    {
+        try { Cartridge.Read(await File.ReadAllBytesAsync(path)); }
+        catch (Exception ex) { ShowMessage("Cartouche", ex.Message); return; }
+        var p = PlusProfileFor(_profile);
+        p.CartridgeFilename = path;
+        p.FilePath = null;
+        if (!p.Name.EndsWith("*")) p.Name += " *";
+        await ApplyProfile(p);
+    }
+
+    async void OnInsertCartridge(object s, RoutedEventArgs e)
+    {
+        var p = await PickFile("Insérer une cartouche", CartridgeFiles);
+        if (p != null) await InsertCartridge(p);
+    }
+
+    async void OnSystemCartridge(object s, RoutedEventArgs e)
+    {
+        var p = PlusProfileFor(_profile);
+        p.CartridgeFilename = Cartridge.SystemCartridge;
+        await ApplyProfile(p);
+    }
+
     // ------------------------------------------------------------------ status
     void RefreshMediaStatus()
     {
         var parts = new List<string>();
         if (_diskPaths[0] != null) parts.Add("A: " + Path.GetFileName(_diskPaths[0]));
         if (_diskPaths[1] != null) parts.Add("B: " + Path.GetFileName(_diskPaths[1]));
+        if (_profile?.IsPlus == true)
+        {
+            string cart = _runner.CartridgePath;
+            parts.Insert(0, "Cartouche : " + (cart != null ? Path.GetFileNameWithoutExtension(cart) : "?"));
+        }
         string text = string.Join("   ", parts);
         if (_tapePath == null) { StatusMedia.Text = text; return; }
         string tapeName = Path.GetFileName(_tapePath);

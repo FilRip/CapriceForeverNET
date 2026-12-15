@@ -80,6 +80,22 @@ public sealed class MachineProfile
         Make("CPC 664 UK", Native.CPC_MODEL_664_UK, false, true),
         Make("CPC 6128 UK", Native.CPC_MODEL_6128_UK, true, true),
         Make("CPC 6128 FR", Native.CPC_MODEL_6128_FR, true, true),
+        MakePlus("464 Plus UK", Native.PLUS_MODEL_464_UK, false),
+        MakePlus("6128 Plus UK", Native.PLUS_MODEL_6128_UK, true),
+        MakePlus("6128 Plus FR", Native.PLUS_MODEL_6128_FR, true),
+    };
+
+    // Same as the "PLUS" profiles of Caprice Forever: CRTC 3 (ASIC), every ROM taken from the cartridge
+    static MachineProfile MakePlus(string name, int device, bool disc) => new()
+    {
+        Name = name,
+        Device = device,
+        CRTCType = 3,
+        Memory64k = disc,
+        FloppyDrive = disc,
+        LowerROM = EmptyRom,
+        UpperROMs = Enumerable.Repeat(EmptyRom, Native.NB_UPPER_ROMS).ToArray(),
+        CartridgeFilename = Cartridge.SystemCartridge,
     };
 
     static MachineProfile Make(string name, int device, bool mem64k, bool disc) => new()
@@ -213,10 +229,33 @@ public sealed class MachineProfile
     /// <summary>Builds the engine settings: reads the ROMs. <paramref name="warnings"/> lists the problems met.</summary>
     public CpcSettings CreateSettings(string romsDirectory, List<string> warnings)
     {
+        byte[] sys;            // OS + BASIC (32 Ko)
+        byte[] amsdos;
+        byte[][] cartridge = null;
+        string cartridgePath = null;
         if (IsPlus)
-            throw new NotSupportedException("Les CPC+ (464 Plus, 6128 Plus) ne sont pas encore disponibles dans cette version.");
-        var system = BuiltInSystemRom(Device);
-        var sys = BuiltInRom(system);
+        {
+            // CPC+: the system ROMs are in the cartridge (TEmulator::LoadCartridge)
+            cartridgePath = Cartridge.Find(CartridgeFilename, romsDirectory);
+            if (cartridgePath == null)
+            {
+                if (!string.IsNullOrWhiteSpace(CartridgeFilename) && !CartridgeFilename.Equals("None", StringComparison.OrdinalIgnoreCase))
+                    warnings.Add($"Cartouche introuvable : {CartridgeFilename} (cartouche système {Cartridge.SystemCartridge} utilisée).");
+                cartridgePath = Cartridge.Find(Cartridge.SystemCartridge, romsDirectory)
+                    ?? throw new FileNotFoundException($"La cartouche système {Cartridge.SystemCartridge} est introuvable dans le dossier des ROMs.");
+            }
+            cartridge = Cartridge.Read(File.ReadAllBytes(cartridgePath));
+            byte[] Page(int n) => n < cartridge.Length ? cartridge[n] : new byte[Native.ROM_SIZE];
+            sys = new byte[2 * Native.ROM_SIZE];
+            Page(0).CopyTo(sys, 0);
+            Page(1).CopyTo(sys, Native.ROM_SIZE);
+            amsdos = Page(3);
+        }
+        else
+        {
+            sys = BuiltInRom(BuiltInSystemRom(Device));
+            amsdos = BuiltInRom("ROMAMSDOS");
+        }
         var s = new CpcSettings
         {
             CPCDevice = Device,
@@ -228,6 +267,8 @@ public sealed class MachineProfile
             Use256kMemoryExtension = Memory256k,
             Use256kSiliconDisc = SiliconDisc256k,
             Use4MMemoryExtension = Memory4M,
+            CartridgePages = cartridge,
+            CartridgePath = cartridgePath,
         };
         s.LowerROM = sys.AsSpan(0, Native.ROM_SIZE).ToArray();
         if (LowerROM != DefaultOS && !string.IsNullOrEmpty(LowerROM) && LowerROM != EmptyRom)
@@ -241,7 +282,7 @@ public sealed class MachineProfile
             string r = UpperROMs[i]?.Trim();
             if (string.IsNullOrEmpty(r) || r == EmptyRom) continue;
             if (r == DefaultBASIC) s.UpperROMs[i] = sys.AsSpan(Native.ROM_SIZE, Native.ROM_SIZE).ToArray();
-            else if (r == DefaultAMSDOS) s.UpperROMs[i] = BuiltInRom("ROMAMSDOS");
+            else if (r == DefaultAMSDOS) s.UpperROMs[i] = amsdos;
             else if (r == DefaultSiliconDisc) s.UpperROMs[i] = BuiltInRom("ROMSILICONDISK13");
             else if (r.StartsWith("Default", StringComparison.OrdinalIgnoreCase))
                 warnings.Add($"ROM {i} « {r} » : non disponible dans cette version, ignorée.");

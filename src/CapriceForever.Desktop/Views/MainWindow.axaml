@@ -57,6 +57,10 @@
         <MenuItem Header="_Rembobiner" Click="OnTapeRewind" />
         <MenuItem Header="É_jecter" Click="OnTapeEject" />
       </MenuItem>
+      <MenuItem Header="Ca_rtouche">
+        <MenuItem Header="_Insérer une cartouche (.cpr)..." Click="OnInsertCartridge" />
+        <MenuItem Header="Cartouche _système du CPC+ (CPC__PLUS.CPR)" Click="OnSystemCartridge" />
+      </MenuItem>
       <MenuItem x:Name="JoystickMenu" Header="Ma_nettes">
         <MenuItem x:Name="ControllersItem" Header="Aucune manette détectée" IsEnabled="False" />
         <Separator />

@@ -9,7 +9,7 @@ Le code d'origine est sous licence GPL v3, ce portage aussi (voir `LICENSE.txt`)
 |---|---|---|
 | 1 | Moteur d'émulation portable (`CapriceForever.Core`) + tests | fait : le moteur complet démarre (CPC 6128 UK et FR jusqu'à `Ready`, BASIC et clavier) |
 | 2 | Application de bureau Avalonia (Windows, Linux) : écran, clavier, son | fait : première version utilisable |
-| 3 | Disquettes, cassettes, snapshots, réglages | faits : DSK, CDT/TZX/CSW/WAV, SNA, profils `.ini`, ROMs d'extension ; CPC+ à faire |
+| 3 | Disquettes, cassettes, snapshots, réglages, CPC+ | faits : DSK, CDT/TZX/CSW/WAV, SNA, profils `.ini`, ROMs d'extension, 464/6128 Plus et cartouches `.cpr` |
 | 4 | Outils : débogueur, éditeurs, visualiseurs, scripts | à faire |
 | 5 | Android, puis iOS | plus tard |
 
@@ -55,8 +55,10 @@ Les options (`AMSTRAD_PLUS`, `CRTC_ENGINE_V2`, `CRTC_PATCH_3`…) étaient défi
 Hypothèse retenue dans `tools/defines.txt` : toutes les fonctions et tous les correctifs activés, sauf :
 
 - les options que l'auteur désactivait explicitement dans la version 2019 (`CapriceForEveryone`, où elles
-  étaient encore écrites dans `Native_CPC.h` et `Native_CPCExecute.c`) : `CRTC_PATCH_3` (« Impact From Scratch »),
-  `ENABLE_TAPE_FORCE_PAUSES`, `USE_TAPE_SPEED_ADJUST`, `TAPE_CYCLE_COUNT_FLOAT`, `TMPI_SPEECH_FLOAT_MODE` ;
+  étaient encore écrites dans `Native_CPC.h` et `Native_CPCExecute.c`) : `ENABLE_TAPE_FORCE_PAUSES`, `USE_TAPE_SPEED_ADJUST`, `TAPE_CYCLE_COUNT_FLOAT`, `TMPI_SPEECH_FLOAT_MODE` ;
+- exception : `CRTC_PATCH_3`, désactivé en 2019, est **activé** : le code CPC+ de la version 26.10
+  (CRTC 3, `PATCH_PLUS_*`) utilise `raster_max`, qui n'est tenu à jour qu'avec ce correctif ; sans lui
+  l'écran du CRTC 3 reste vide ;
 - `FDC_PATCH_11` : il utilise une constante inexistante (`STA_ND`) et ne compile pas ;
 - `DEBUG_VDU_CONSTANTS` : activé en 2019, mais il remplace des constantes CRTC par des valeurs réglables
   depuis l'interface ; sans elles l'image est cassée (à réactiver avec l'écran de réglage correspondant) ;
@@ -81,7 +83,14 @@ Machines : *Machine > Modèle / profil* propose les modèles intégrés et les p
 trouvés dans le dossier `Settings` voisin du dossier `Roms` (464/664/6128 UK, FR, SP, avec ou sans DDI-1 et
 64 Ko). *Machine > Réglages de la machine* (F4) : modèle, marque (Amstrad, Schneider, Orion…), type de CRTC
 0 à 4, lecteur de disquette, extensions mémoire, ROM basse et ROMs hautes. Les profils s'ouvrent et
-s'enregistrent au format `.ini` d'origine (les clés non gérées sont conservées). Les CPC+ viendront ensuite.
+s'enregistrent au format `.ini` d'origine (les clés non gérées sont conservées).
+
+CPC+ : 464 Plus et 6128 Plus (UK, FR, SP) avec l'ASIC (4096 couleurs, sprites matériels, DMA sonore,
+défilement fin). Le système est dans la cartouche : `CPC_PLUS.CPR` (BASIC, AMSDOS, Burnin' Rubber) est
+cherchée dans le dossier des ROMs. *Cartouche > Insérer* (ou glisser un `.cpr` sur la fenêtre) passe la
+machine en CPC+ de la même langue et démarre la cartouche. Les profils `.ini` « PLUS » d'origine sont
+reconnus ; si leur cartouche (`Cartridges\...`) est absente, la cartouche système est utilisée.
+Les snapshots CPC+ (bloc `CPC+`) se chargent et s'enregistrent ; ils gardent la cartouche en cours.
 
 Clavier : les touches du PC correspondent aux touches du CPC **par position** ; le CPC français se
 comporte donc en AZERTY et l'anglais en QWERTY, comme les vraies machines. Entrée = RETURN,

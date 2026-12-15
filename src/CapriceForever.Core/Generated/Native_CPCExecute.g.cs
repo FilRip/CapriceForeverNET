@@ -65155,7 +65155,7 @@ public static unsafe partial class Native
           }
           if ((CRTC->char_count == CRTC->registers[0]))
           {
-            if ((CRTC->raster_count == CRTC->registers[9]))
+            if ((CRTC->raster_count == CRTC->raster_max))
             {
               CRTC->flag_reschar = 1u;
             }
@@ -65175,7 +65175,7 @@ public static unsafe partial class Native
             }
             if ((CRTC->flag_invta != 0))
             {
-              if ((((CRTC->raster_count == CRTC->registers[9])) && ((CRTC->line_count == CRTC->registers[4]))))
+              if ((((CRTC->raster_count == CRTC->raster_max)) && ((CRTC->line_count == CRTC->registers[4]))))
               {
                 CRTC->flag_resscan = 1u;
               }
@@ -65187,7 +65187,7 @@ public static unsafe partial class Native
           }
           if ((CRTC->char_count == CRTC->registers[1]))
           {
-            if ((CRTC->raster_count == CRTC->registers[9]))
+            if ((CRTC->raster_count == CRTC->raster_max))
             {
               CRTC->next_addr_char_count += CRTC->char_count;
               CRTC->next_addr = (CRTC->addr + CRTC->next_addr_char_count);
@@ -65255,7 +65255,7 @@ public static unsafe partial class Native
               }
             }
             CRTC->CharInstSL = ((delegate*<tCRTC*, void>)&video_CharSL1);
-            if ((CRTC->raster_count == CRTC->registers[9]))
+            if ((CRTC->raster_count == CRTC->raster_max))
             {
               CRTC->flag_resscan = 1u;
               CRTC->r9match = 1u;
@@ -65270,7 +65270,7 @@ public static unsafe partial class Native
               if ((CRTC->raster_count == CRTC->reg5))
               {
                 video_restart_frame(NativeCPC);
-                if ((CRTC->registers[9] == 0u))
+                if ((CRTC->raster_max == 0u))
                 {
                   CRTC->flag_resscan = 1u;
                 }
@@ -65291,6 +65291,7 @@ public static unsafe partial class Native
                 if ((VDU->scanline >= ((int)(CRTC->MaxVSync))))
                 {
                   video_frame_finished(VDU);
+                  CRTC->vbl_count = 0u;
                 }
               }
               else
@@ -65298,6 +65299,7 @@ public static unsafe partial class Native
                 if ((VDU->scanline > ((int)(CRTC->MinVSync))))
                 {
                   video_frame_finished(VDU);
+                  CRTC->vbl_count = 0u;
                 }
               }
             }
@@ -65306,6 +65308,7 @@ public static unsafe partial class Native
               if ((VDU->scanline >= ((int)(CRTC->MaxVSync))))
               {
                 video_frame_finished(VDU);
+                CRTC->vbl_count = 0u;
               }
             }
           }
@@ -65398,7 +65401,7 @@ public static unsafe partial class Native
               CRTC->registers[4] = (val & 127u);
               if ((CRTC->CharInstMR == ((delegate*<tCRTC*, void>)&video_CharMR2)))
               {
-                if ((((((CRTC->line_count == CRTC->registers[4])) && ((CRTC->raster_count == CRTC->registers[9])))) || ((CRTC->registers[4] == 0u))))
+                if ((((((CRTC->line_count == CRTC->registers[4])) && ((CRTC->raster_count == CRTC->raster_max)))) || ((CRTC->registers[4] == 0u))))
                 {
                   CRTC->flag_startvta = 1u;
                 }
@@ -65467,6 +65470,11 @@ public static unsafe partial class Native
           {
             {
               CRTC->registers[8] = val;
+              CRTC->raster_max = CRTC->registers[9];
+              if ((((CRTC->registers[8] & 3u)) == 3u))
+              {
+                CRTC->raster_max >>= (int)1;
+              }
               CRTC0_video_update_skew(CRTC);
             }
             break;
@@ -65475,7 +65483,12 @@ public static unsafe partial class Native
           {
             {
               CRTC->registers[9] = (val & 31u);
-              if ((CRTC->raster_count == CRTC->registers[9]))
+              CRTC->raster_max = CRTC->registers[9];
+              if ((((CRTC->registers[8] & 3u)) == 3u))
+              {
+                CRTC->raster_max >>= (int)1;
+              }
+              if ((CRTC->raster_count == CRTC->raster_max))
               {
                 CRTC->flag_resscan = 1u;
                 if (!(CRTC->r9match != 0))
@@ -65488,7 +65501,7 @@ public static unsafe partial class Native
               {
                 CRTC->r9match = 0u;
               }
-              if ((CRTC->raster_count == CRTC->registers[9]))
+              if ((CRTC->raster_count == CRTC->raster_max))
               {
                 if ((CRTC->char_count == CRTC->registers[1]))
                 {
@@ -65759,7 +65772,7 @@ public static unsafe partial class Native
           }
           if ((CRTC->char_count == CRTC->registers[0]))
           {
-            if ((CRTC->raster_count == CRTC->registers[9]))
+            if ((CRTC->raster_count == CRTC->raster_max))
             {
               CRTC->flag_reschar = 1u;
             }
@@ -65779,7 +65792,7 @@ public static unsafe partial class Native
             }
             if ((CRTC->flag_invta != 0))
             {
-              if ((((CRTC->raster_count == CRTC->registers[9])) && ((CRTC->line_count == CRTC->registers[4]))))
+              if ((((CRTC->raster_count == CRTC->raster_max)) && ((CRTC->line_count == CRTC->registers[4]))))
               {
                 CRTC->flag_resscan = 1u;
               }
@@ -65791,7 +65804,7 @@ public static unsafe partial class Native
           }
           if ((CRTC->char_count == CRTC->registers[1]))
           {
-            if ((CRTC->raster_count == CRTC->registers[9]))
+            if ((CRTC->raster_count == CRTC->raster_max))
             {
               CRTC->next_addr_char_count += CRTC->char_count;
               CRTC->next_addr = (CRTC->addr + CRTC->next_addr_char_count);
@@ -65838,6 +65851,10 @@ public static unsafe partial class Native
             if ((CRTC->flag_resframe != 0))
             {
               video_restart_frame(NativeCPC);
+              if ((((CRTC->registers[8] & 3u)) == 3u))
+              {
+                CRTC->scr_base = ((uint)(((((((CRTC->line_count & 1u)) ^ ((CRTC->vbl_count & 1u)))) == 0u)) ? 0 : 2048));
+              }
             }
             else
             {
@@ -65847,6 +65864,10 @@ public static unsafe partial class Native
                 CRTC->raster_count = 0u;
                 CRTC->vt_adjust_count = 0u;
                 CRTC->scr_base = 0u;
+                if ((((CRTC->registers[8] & 3u)) == 3u))
+                {
+                  CRTC->scr_base = ((uint)(((((((CRTC->line_count & 1u)) ^ ((CRTC->vbl_count & 1u)))) == 0u)) ? 2048 : 0));
+                }
               }
               else
               {
@@ -65858,10 +65879,14 @@ public static unsafe partial class Native
                   CRTC0_video_match_line_count(NativeCPC);
                 }
                 CRTC->scr_base = (((CRTC->scr_base + 2048u)) & 14336u);
+                if ((((CRTC->registers[8] & 3u)) == 3u))
+                {
+                  CRTC->scr_base = (((CRTC->scr_base + 2048u)) & 14336u);
+                }
               }
             }
             CRTC->CharInstSL = ((delegate*<tCRTC*, void>)&video_CharSL1);
-            if ((CRTC->raster_count == CRTC->registers[9]))
+            if ((CRTC->raster_count == CRTC->raster_max))
             {
               CRTC->flag_resscan = 1u;
               CRTC->r9match = 1u;
@@ -65876,7 +65901,7 @@ public static unsafe partial class Native
               if ((CRTC->raster_count == CRTC->reg5))
               {
                 video_restart_frame(NativeCPC);
-                if ((CRTC->registers[9] == 0u))
+                if ((CRTC->raster_max == 0u))
                 {
                   CRTC->flag_resscan = 1u;
                 }
@@ -65897,6 +65922,7 @@ public static unsafe partial class Native
                 if ((VDU->scanline >= ((int)(CRTC->MaxVSync))))
                 {
                   video_frame_finished(VDU);
+                  CRTC->vbl_count = 0u;
                 }
               }
               else
@@ -65904,6 +65930,7 @@ public static unsafe partial class Native
                 if ((VDU->scanline > ((int)(CRTC->MinVSync))))
                 {
                   video_frame_finished(VDU);
+                  CRTC->vbl_count = 0u;
                 }
               }
             }
@@ -65912,6 +65939,7 @@ public static unsafe partial class Native
               if ((VDU->scanline >= ((int)(CRTC->MaxVSync))))
               {
                 video_frame_finished(VDU);
+                CRTC->vbl_count = 0u;
               }
             }
           }
@@ -66366,7 +66394,7 @@ public static unsafe partial class Native
   {
     unchecked
     {
-        if ((((((CRTC->raster_count == CRTC->registers[9])) && ((CRTC->line_count == CRTC->registers[4])))) || ((CRTC->registers[4] == 0u))))
+        if ((((((CRTC->raster_count == CRTC->raster_max)) && ((CRTC->line_count == CRTC->registers[4])))) || ((CRTC->registers[4] == 0u))))
         {
           CRTC->flag_invta = 0u;
           CRTC->flag_startvta = 1u;
@@ -66571,12 +66599,12 @@ public static unsafe partial class Native
               CRTC->registers[4] = (val & 127u);
               if ((CRTC->CharInstMR == ((delegate*<tCRTC*, void>)&CRTC1_CharMR2)))
               {
-                if ((((((CRTC->line_count == CRTC->registers[4])) && ((CRTC->raster_count == CRTC->registers[9])))) || ((CRTC->registers[4] == 0u))))
+                if ((((((CRTC->line_count == CRTC->registers[4])) && ((CRTC->raster_count == CRTC->raster_max)))) || ((CRTC->registers[4] == 0u))))
                 {
                   CRTC->flag_startvta = 1u;
                 }
               }
-              if ((((CRTC->line_count == CRTC->registers[4])) && ((CRTC->raster_count == CRTC->registers[9]))))
+              if ((((CRTC->line_count == CRTC->registers[4])) && ((CRTC->raster_count == CRTC->raster_max))))
               {
                 CRTC->flag_resframe = 1u;
               }
@@ -66655,7 +66683,12 @@ public static unsafe partial class Native
           case 8u:
           {
             {
-              CRTC->registers[8] = val;
+              CRTC->registers[8] = (val & 3u);
+              CRTC->raster_max = CRTC->registers[9];
+              if ((((CRTC->registers[8] & 3u)) == 3u))
+              {
+                CRTC->raster_max >>= (int)1;
+              }
               CRTC1_video_update_skew(CRTC);
             }
             break;
@@ -66664,7 +66697,16 @@ public static unsafe partial class Native
           {
             {
               CRTC->registers[9] = (val & 31u);
-              if ((CRTC->raster_count == CRTC->registers[9]))
+              CRTC->raster_max = CRTC->registers[9];
+              if ((((CRTC->registers[8] & 3u)) == 3u))
+              {
+                CRTC->raster_max >>= (int)1;
+                if ((CRTC->registers[9] == 1u))
+                {
+                  CRTC->raster_max = 1u;
+                }
+              }
+              if ((CRTC->raster_count == CRTC->raster_max))
               {
                 CRTC->flag_resscan = 1u;
                 if (!(CRTC->r9match != 0))
@@ -66684,7 +66726,7 @@ public static unsafe partial class Native
               }
               else
               {
-                if (((((CRTC->raster_count < CRTC->registers[9])) && ((CRTC->r9match) != 0)) && (!(CRTC->flag_invta != 0))))
+                if (((((CRTC->raster_count < CRTC->raster_max)) && ((CRTC->r9match) != 0)) && (!(CRTC->flag_invta != 0))))
                 {
                   if ((CRTC->raster_count != 0))
                   {
@@ -66973,7 +67015,7 @@ public static unsafe partial class Native
           }
           if ((((CRTC->char_count == CRTC->registers[0])) && ((CRTC->registers[0]) != 0)))
           {
-            if ((CRTC->raster_count == CRTC->registers[9]))
+            if ((CRTC->raster_count == CRTC->raster_max))
             {
               CRTC->flag_reschar = 1u;
             }
@@ -66988,7 +67030,7 @@ public static unsafe partial class Native
             }
             if ((CRTC->flag_invta != 0))
             {
-              if ((((CRTC->raster_count == CRTC->registers[9])) && ((CRTC->line_count == CRTC->registers[4]))))
+              if ((((CRTC->raster_count == CRTC->raster_max)) && ((CRTC->line_count == CRTC->registers[4]))))
               {
                 CRTC->flag_resscan = 1u;
               }
@@ -67000,7 +67042,7 @@ public static unsafe partial class Native
           }
           if ((CRTC->char_count == CRTC->registers[1]))
           {
-            if ((CRTC->raster_count == CRTC->registers[9]))
+            if ((CRTC->raster_count == CRTC->raster_max))
             {
               CRTC->next_addr_char_count += CRTC->char_count;
               CRTC->next_addr = (CRTC->addr + CRTC->next_addr_char_count);
@@ -67047,6 +67089,13 @@ public static unsafe partial class Native
             if ((CRTC->flag_resframe != 0))
             {
               video_restart_frame(NativeCPC);
+              if ((((CRTC->registers[8] & 3u)) == 3u))
+              {
+                if (((CRTC->vbl_count & 1u) != 0))
+                {
+                  CRTC->scr_base = 2048u;
+                }
+              }
             }
             else
             {
@@ -67055,6 +67104,13 @@ public static unsafe partial class Native
                 CRTC->flag_resscan = 0u;
                 CRTC->raster_count = 0u;
                 CRTC->scr_base = 0u;
+                if ((((CRTC->registers[8] & 3u)) == 3u))
+                {
+                  if (((CRTC->vbl_count & 1u) != 0))
+                  {
+                    CRTC->scr_base = 2048u;
+                  }
+                }
               }
               else
               {
@@ -67065,10 +67121,14 @@ public static unsafe partial class Native
                   NativeCPC->VideoMatchLineCountPtr(NativeCPC);
                 }
                 CRTC->scr_base = (((CRTC->scr_base + 2048u)) & 14336u);
+                if ((((CRTC->registers[8] & 3u)) == 3u))
+                {
+                  CRTC->scr_base = (((CRTC->scr_base + 2048u)) & 14336u);
+                }
               }
             }
             CRTC->CharInstSL = ((delegate*<tCRTC*, void>)&video_CharSL1);
-            if ((CRTC->raster_count == CRTC->registers[9]))
+            if ((CRTC->raster_count == CRTC->raster_max))
             {
               CRTC->flag_resscan = 1u;
               CRTC->r9match = 1u;
@@ -67083,7 +67143,7 @@ public static unsafe partial class Native
               if ((CRTC->raster_count == CRTC->reg5))
               {
                 video_restart_frame(NativeCPC);
-                if ((CRTC->registers[9] == 0u))
+                if ((CRTC->raster_max == 0u))
                 {
                   CRTC->flag_resscan = 1u;
                 }
@@ -67109,6 +67169,7 @@ public static unsafe partial class Native
                 if ((VDU->scanline >= ((int)(CRTC->MaxVSync))))
                 {
                   video_frame_finished(VDU);
+                  CRTC->vbl_count = 0u;
                 }
               }
               else
@@ -67116,6 +67177,7 @@ public static unsafe partial class Native
                 if ((VDU->scanline > ((int)(CRTC->MinVSync))))
                 {
                   video_frame_finished(VDU);
+                  CRTC->vbl_count = 0u;
                 }
               }
             }
@@ -67124,6 +67186,7 @@ public static unsafe partial class Native
               if ((VDU->scanline >= ((((int)(CRTC->MaxVSync)) * 2))))
               {
                 video_frame_finished(VDU);
+                CRTC->vbl_count = 0u;
               }
             }
           }
@@ -67145,7 +67208,7 @@ public static unsafe partial class Native
   {
     unchecked
     {
-        if ((((((CRTC->raster_count == CRTC->registers[9])) && ((CRTC->line_count == CRTC->registers[4])))) || ((CRTC->registers[4] == 0u))))
+        if ((((((CRTC->raster_count == CRTC->raster_max)) && ((CRTC->line_count == CRTC->registers[4])))) || ((CRTC->registers[4] == 0u))))
         {
           CRTC->flag_invta = 0u;
           CRTC->flag_startvta = 1u;
@@ -67401,7 +67464,7 @@ public static unsafe partial class Native
               CRTC->registers[4] = (val & 127u);
               if ((CRTC->CharInstMR == ((delegate*<tCRTC*, void>)&CRTC3_CharMR2)))
               {
-                if ((((((CRTC->line_count == CRTC->registers[4])) && ((CRTC->raster_count == CRTC->registers[9])))) || ((CRTC->registers[4] == 0u))))
+                if ((((((CRTC->line_count == CRTC->registers[4])) && ((CRTC->raster_count == CRTC->raster_max)))) || ((CRTC->registers[4] == 0u))))
                 {
                   CRTC->flag_startvta = 1u;
                 }
@@ -67470,6 +67533,11 @@ public static unsafe partial class Native
           {
             {
               CRTC->registers[8] = val;
+              CRTC->raster_max = CRTC->registers[9];
+              if ((((CRTC->registers[8] & 3u)) == 3u))
+              {
+                CRTC->raster_max >>= (int)1;
+              }
               CRTC3_video_update_skew(CRTC, NativeCPC->ASIC);
             }
             break;
@@ -67478,7 +67546,12 @@ public static unsafe partial class Native
           {
             {
               CRTC->registers[9] = (val & 31u);
-              if ((CRTC->raster_count == CRTC->registers[9]))
+              CRTC->raster_max = CRTC->registers[9];
+              if ((((CRTC->registers[8] & 3u)) == 3u))
+              {
+                CRTC->raster_max >>= (int)1;
+              }
+              if ((CRTC->raster_count == CRTC->raster_max))
               {
                 CRTC->flag_resscan = 1u;
                 if (!(CRTC->r9match != 0))
@@ -67491,7 +67564,7 @@ public static unsafe partial class Native
               {
                 CRTC->r9match = 0u;
               }
-              if ((CRTC->raster_count == CRTC->registers[9]))
+              if ((CRTC->raster_count == CRTC->raster_max))
               {
                 if ((CRTC->char_count == CRTC->registers[1]))
                 {
@@ -67765,7 +67838,7 @@ public static unsafe partial class Native
           }
           if ((CRTC->char_count == CRTC->registers[0]))
           {
-            if ((CRTC->raster_count == CRTC->registers[9]))
+            if ((CRTC->raster_count == CRTC->raster_max))
             {
               CRTC->flag_reschar = 1u;
             }
@@ -67785,7 +67858,7 @@ public static unsafe partial class Native
             }
             if ((CRTC->flag_invta != 0))
             {
-              if ((((CRTC->raster_count == CRTC->registers[9])) && ((CRTC->line_count == CRTC->registers[4]))))
+              if ((((CRTC->raster_count == CRTC->raster_max)) && ((CRTC->line_count == CRTC->registers[4]))))
               {
                 CRTC->flag_resscan = 1u;
                 if (((CRTC->split_sl != 0) && ((((CRTC->sl_count & 255u)) == CRTC->split_sl))))
@@ -67807,7 +67880,7 @@ public static unsafe partial class Native
             }
             else
             {
-              if ((CRTC->raster_count == CRTC->registers[9]))
+              if ((CRTC->raster_count == CRTC->raster_max))
               {
                 CRTC->next_addr_char_count += CRTC->char_count;
               }
@@ -67861,6 +67934,10 @@ public static unsafe partial class Native
             if ((CRTC->flag_resframe != 0))
             {
               video_restart_frame(NativeCPC);
+              if ((((CRTC->registers[8] & 3u)) == 3u))
+              {
+                CRTC->scr_base = ((uint)(((((((CRTC->line_count & 1u)) ^ ((CRTC->vbl_count & 1u)))) == 0u)) ? 0 : 2048));
+              }
             }
             else
             {
@@ -67870,6 +67947,10 @@ public static unsafe partial class Native
                 CRTC->raster_count = 0u;
                 CRTC->vt_adjust_count = 0u;
                 CRTC->scr_base = 0u;
+                if ((((CRTC->registers[8] & 3u)) == 3u))
+                {
+                  CRTC->scr_base = ((uint)(((((((CRTC->line_count & 1u)) ^ ((CRTC->vbl_count & 1u)))) == 0u)) ? 2048 : 0));
+                }
               }
               else
               {
@@ -67882,10 +67963,14 @@ public static unsafe partial class Native
                   CRTC3_video_match_line_count(NativeCPC);
                 }
                 CRTC->scr_base = (((CRTC->scr_base + 2048u)) & 14336u);
+                if ((((CRTC->registers[8] & 3u)) == 3u))
+                {
+                  CRTC->scr_base = (((CRTC->scr_base + 2048u)) & 14336u);
+                }
               }
             }
             CRTC->CharInstSL = ((delegate*<tCRTC*, void>)&video_CharSL1);
-            if ((CRTC->raster_count == CRTC->registers[9]))
+            if ((CRTC->raster_count == CRTC->raster_max))
             {
               CRTC->flag_resscan = 1u;
               CRTC->r9match = 1u;
@@ -67900,7 +67985,7 @@ public static unsafe partial class Native
               if ((((((CRTC->raster_count + ASIC->vscroll)) & 7u)) == ((CRTC->reg5 & 7u))))
               {
                 video_restart_frame(NativeCPC);
-                if ((CRTC->registers[9] == 0u))
+                if ((CRTC->raster_max == 0u))
                 {
                   CRTC->flag_resscan = 1u;
                 }
@@ -67922,6 +68007,7 @@ public static unsafe partial class Native
                 if ((VDU->scanline >= ((int)(CRTC->MaxVSync))))
                 {
                   video_frame_finished(VDU);
+                  CRTC->vbl_count = 0u;
                 }
               }
               else
@@ -67929,6 +68015,7 @@ public static unsafe partial class Native
                 if ((VDU->scanline > ((int)(CRTC->MinVSync))))
                 {
                   video_frame_finished(VDU);
+                  CRTC->vbl_count = 0u;
                 }
               }
             }
@@ -67937,6 +68024,7 @@ public static unsafe partial class Native
               if ((VDU->scanline >= ((int)(CRTC->MaxVSync))))
               {
                 video_frame_finished(VDU);
+                CRTC->vbl_count = 0u;
               }
             }
           }
@@ -67985,7 +68073,7 @@ public static unsafe partial class Native
   {
     unchecked
     {
-        if ((((((CRTC->raster_count == CRTC->registers[9])) && ((CRTC->line_count == CRTC->registers[4])))) || ((CRTC->registers[4] == 0u))))
+        if ((((((CRTC->raster_count == CRTC->raster_max)) && ((CRTC->line_count == CRTC->registers[4])))) || ((CRTC->registers[4] == 0u))))
         {
           CRTC->flag_invta = 0u;
           CRTC->flag_startvta = 1u;

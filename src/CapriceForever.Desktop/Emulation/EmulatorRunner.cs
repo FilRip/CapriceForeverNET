@@ -26,6 +26,8 @@ public sealed unsafe class EmulatorRunner : IDisposable
     public bool AudioAvailable => _audio != null;
     public bool Muted { get; set; }
     public double Speed { get; private set; }
+    /// <summary>Cartridge file of the running CPC+ (null otherwise).</summary>
+    public string CartridgePath => _machine?.CartridgePath;
 
     /// <summary>Raised (on the emulation thread) when a new image is available.</summary>
     public event Action FrameReady;

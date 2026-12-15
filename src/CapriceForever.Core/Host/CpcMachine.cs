@@ -2,6 +2,7 @@
 // Port of the engine related parts of Windows/TEmulator.cpp (Start, ApplySettings,
 // ApplyROMMapping, Reset, Execute). Copyright (C) Frédéric Coste - .NET port, GPL v3.
 using System;
+using System.Runtime.InteropServices;
 using System.IO;
 
 namespace CapriceForever.Core.Host;
@@ -37,6 +38,10 @@ public sealed class CpcSettings
     public byte[] AmsdosROM;
     /// <summary>The 32 upper ROMs (null = empty slot). When null, BasicROM and AmsdosROM are used.</summary>
     public byte[][] UpperROMs;
+    /// <summary>16 Ko pages of the cartridge (CPC+ only). Page 0 = lower ROM, 1 = BASIC, 3 = AMSDOS.</summary>
+    public byte[][] CartridgePages;
+    /// <summary>Path of the cartridge file (information, snapshots).</summary>
+    public string CartridgePath;
 }
 
 /// <summary>
@@ -128,8 +133,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         cpc->floppy_drive = (uint)(_settings.UseFloppyDrive ? 1 : 0);
         cpc->fast_fdc = (uint)(_settings.UseFastFDC ? 1 : 0);
         cpc->vhold_adjust = (uint)_settings.VHoldAdjust;
-        cpc->CartridgePagesCount = 0;
-        cpc->CartridgePages = null;
+        SetupCartridge(cpc);
 
         // Keyboard: all keys released
         for (int i = 0; i < Native.NATIVECPC_KEYBOARD_MATRIX_NBLINES; i++) cpc->keyboard_matrix[i] = 0xFF;
@@ -186,6 +190,43 @@ public sealed unsafe partial class CpcMachine : IDisposable
             Copy(roms[i], cpc->memmap_ROM[i]);
         }
     }
+
+    byte* _cartridgeData;
+    byte** _cartridgeTable;
+
+    /// <summary>TEmulator: mNativeCPC->CartridgePages / CartridgePagesCount.</summary>
+    void SetupCartridge(tNativeCPC* cpc)
+    {
+        FreeCartridge();
+        var pages = _settings.CartridgePages;
+        if (pages == null || pages.Length == 0 || _settings.CPCDevice < Native.PLUS_MODEL_464_UK)
+        {
+            cpc->CartridgePagesCount = 0;
+            cpc->CartridgePages = null;
+            return;
+        }
+        // The secondary ROM mapping register (RMR2) selects pages 0 to 7 without checking the count:
+        // the table always has 8 entries at least, the missing pages are mirrored (as on the hardware).
+        int entries = Math.Max(pages.Length, 8);
+        _cartridgeData = (byte*)NativeMemory.AllocZeroed((nuint)(pages.Length * Native.ROM_SIZE));
+        _cartridgeTable = (byte**)NativeMemory.AllocZeroed((nuint)(entries * sizeof(byte*)));
+        for (int i = 0; i < pages.Length; i++)
+            pages[i].AsSpan(0, Math.Min(pages[i].Length, Native.ROM_SIZE)).CopyTo(new Span<byte>(_cartridgeData + i * Native.ROM_SIZE, Native.ROM_SIZE));
+        for (int i = 0; i < entries; i++) _cartridgeTable[i] = _cartridgeData + (i % pages.Length) * Native.ROM_SIZE;
+        cpc->CartridgePagesCount = (uint)pages.Length;
+        cpc->CartridgePages = _cartridgeTable;
+    }
+
+    void FreeCartridge()
+    {
+        if (_cartridgeData != null) NativeMemory.Free(_cartridgeData);
+        if (_cartridgeTable != null) NativeMemory.Free(_cartridgeTable);
+        _cartridgeData = null;
+        _cartridgeTable = null;
+    }
+
+    public bool IsPlus => _settings.CPCDevice >= Native.PLUS_MODEL_464_UK;
+    public string CartridgePath => _settings.CartridgePath;
 
     static void Copy(byte[] src, byte* dst)
     {
@@ -307,5 +348,6 @@ public sealed unsafe partial class CpcMachine : IDisposable
         Rt.Free(_context); _context = null;
         Rt.Free(_screen); _screen = null;
         Rt.Free(_palette); _palette = null;
+        FreeCartridge();
     }
 }

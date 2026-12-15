@@ -150,6 +150,13 @@ public sealed unsafe partial class CpcMachine
 
     public bool IsAutoTyping => _autoTypeState != 0;
 
+    /// <summary>Auto-type: one second pause.</summary>
+    public const char AutoTypePause = '\uE000';
+    /// <summary>Auto-type: key f1 (on the CPC+ start menu, f1 = BASIC).</summary>
+    public const char AutoTypeF1 = '\uE001';
+    /// <summary>Prefix that leaves the CPC+ start menu for BASIC (empty on a classic CPC).</summary>
+    public string AutoTypeStartBasic => IsPlus ? $"{AutoTypeF1}{AutoTypePause}" : "";
+
     void HandleAutoType()
     {
         if (_autoTypeState == 0 || --_autoTypeDelay > 0) return;
@@ -164,12 +171,15 @@ public sealed unsafe partial class CpcMachine
                     return;
                 }
                 _autoTypeChar = _autoType.Dequeue();
-                AsciiKeyDown(_autoTypeChar);
+                if (_autoTypeChar == AutoTypePause) { _autoTypeDelay = 50; return; }
+                if (_autoTypeChar == AutoTypeF1) PressMatrixKey(0x15);
+                else AsciiKeyDown(_autoTypeChar);
                 _autoTypeDelay = AutoTypePressFrames;
                 _autoTypeState = 2;
                 break;
             case 2: // release
-                AsciiKeyUp(_autoTypeChar);
+                if (_autoTypeChar == AutoTypeF1) ReleaseMatrixKey(0x15);
+                else AsciiKeyUp(_autoTypeChar);
                 _autoTypeDelay = AutoTypeReleaseFrames;
                 _autoTypeState = 1;
                 break;
@@ -321,9 +331,92 @@ public sealed unsafe partial class CpcMachine
                 if (p + 8 + size > end) break;
                 if ((p[0] == 'M' && p[1] == 'E' && p[2] == 'M') || (p[0] == 'M' && p[1] == 'X'))
                     ApplySnapshotChunkMEM(p, size);
+                else if (p[0] == 'C' && p[1] == 'P' && p[2] == 'C' && p[3] == '+' && IsPlus)
+                    ApplySnapshotChunkPLUS(p, size);
                 p += 8 + size;
             }
         }
+    }
+
+    const int SNA_CHUNK_PLUS_SIZE = 0x8f8;
+
+    /// <summary>TEmulator::ApplySnapshotChunkPLUS: sprites, palette, ASIC registers and DMA.</summary>
+    void ApplySnapshotChunkPLUS(byte* dataP, uint size)
+    {
+        if (size != SNA_CHUNK_PLUS_SIZE) throw new InvalidDataException("Bloc CPC+ invalide dans le snapshot.");
+        tNativeCPC* n = NativeCPC;
+        tASIC* asic = n->ASIC;
+        dataP += 8;
+        // hardware sprites pixels
+        for (uint addr = 0; addr < 0x800; addr++, dataP++)
+        {
+            Native.Engine_WriteASIC(n, 0x4000 + addr * 2, (byte)((*dataP >> 4) & 0xf));
+            Native.Engine_WriteASIC(n, 0x4000 + addr * 2 + 1, (byte)(*dataP & 0xf));
+        }
+        // hardware sprites settings
+        for (uint addr = 0; addr < 0x80; addr++, dataP++)
+        {
+            if ((addr & 7) < 5) Native.Engine_WriteASIC(n, 0x6000 + addr, *dataP);
+            else asic->RegisterPage[0x2000 + addr] = *dataP;
+        }
+        // palette
+        for (uint addr = 0; addr < 0x40; addr++, dataP++) Native.Engine_WriteASIC(n, 0x6400 + addr, *dataP);
+        // registers
+        for (uint addr = 0x6800; addr <= 0x6805; addr++) Native.Engine_WriteASIC(n, addr, *dataP++);
+        dataP += 2;  // internal data
+        dataP += 8;  // analog input channels
+        // DMA
+        for (uint addr = 0; addr < 0xc; addr++, dataP++) Native.Engine_WriteASIC(n, 0x6c00 + addr, *dataP);
+        dataP += 3;  // unused
+        Native.Engine_WriteASIC(n, 0x6c0f, *dataP);
+        asic->RegisterPage[0x2c0f] = *dataP++;
+        tDMAChannel* ch = &asic->dma_ch_0;
+        for (int i = 0; i < Native.ASIC_NB_DMA_CHANNELS; i++, dataP += 7)
+        {
+            ch[i].loops = (ushort)(dataP[0] | dataP[1] << 8);
+            ch[i].loop_address = (ushort)(dataP[2] | dataP[3] << 8);
+            ch[i].pause_ticks = (ushort)(dataP[4] | dataP[5] << 8);
+            ch[i].tick_cycles = dataP[6];
+        }
+        dataP += 1;  // internal data
+        asic->locked = (byte)(*dataP++ != 0 ? Native.cFalse : Native.cTrue);
+        asic->lockSeqPos = *dataP;
+        Native.Engine_GAMemoryManager(n);
+    }
+
+    /// <summary>TEmulator::SaveSnapshotChunkPLUS.</summary>
+    byte[] SaveSnapshotChunkPLUS()
+    {
+        var chunk = new byte[8 + SNA_CHUNK_PLUS_SIZE];
+        tASIC* asic = NativeCPC->ASIC;
+        fixed (byte* start = chunk)
+        {
+            byte* p = start;
+            *p++ = (byte)'C'; *p++ = (byte)'P'; *p++ = (byte)'C'; *p++ = (byte)'+';
+            *p++ = SNA_CHUNK_PLUS_SIZE & 0xff; *p++ = SNA_CHUNK_PLUS_SIZE >> 8; *p++ = 0; *p++ = 0;
+            for (int addr = 0; addr < 0x800; addr++)
+                *p++ = (byte)(((asic->sprites[addr * 2] & 0xf) << 4) | (asic->sprites[addr * 2 + 1] & 0xf));
+            for (int addr = 0; addr < 0x80; addr++) *p++ = asic->RegisterPage[0x2000 + addr];
+            for (int addr = 0; addr < 0x40; addr++) *p++ = asic->RegisterPage[0x2400 + addr];
+            for (int addr = 0; addr < 6; addr++) *p++ = asic->RegisterPage[0x2800 + addr];
+            p += 2;   // internal data
+            p += 8;   // analog input channels
+            for (int addr = 0; addr < 0xc; addr++) *p++ = asic->RegisterPage[0x2c00 + addr];
+            p += 3;   // unused
+            *p++ = asic->RegisterPage[0x2c0f];
+            tDMAChannel* ch = &asic->dma_ch_0;
+            for (int i = 0; i < Native.ASIC_NB_DMA_CHANNELS; i++)
+            {
+                *p++ = (byte)ch[i].loops; *p++ = (byte)(ch[i].loops >> 8);
+                *p++ = (byte)ch[i].loop_address; *p++ = (byte)(ch[i].loop_address >> 8);
+                *p++ = (byte)ch[i].pause_ticks; *p++ = (byte)(ch[i].pause_ticks >> 8);
+                *p++ = ch[i].tick_cycles;
+            }
+            p += 1;   // internal data
+            *p++ = (byte)(asic->locked == Native.cTrue ? 0 : 1);
+            *p++ = (byte)asic->lockSeqPos;
+        }
+        return chunk;
     }
 
     void ApplySnapshotChunkMEM(byte* p, uint size)
@@ -492,6 +585,8 @@ public sealed unsafe partial class CpcMachine
             sh[0x6B] = (byte)ramKB; sh[0x6C] = (byte)(ramKB >> 8);
             sh[0x6D] = n->CPCModel switch
             {
+                Native.PLUS_MODEL_6128_UK or Native.PLUS_MODEL_6128_FR or Native.PLUS_MODEL_6128_SP => 4,
+                Native.PLUS_MODEL_464_UK or Native.PLUS_MODEL_464_FR or Native.PLUS_MODEL_464_SP => 5,
                 Native.CPC_MODEL_464_UK or Native.CPC_MODEL_464_FR or Native.CPC_MODEL_464_SP => 0,
                 Native.CPC_MODEL_664_UK or Native.CPC_MODEL_664_FR => 1,
                 _ => 2,
@@ -516,6 +611,14 @@ public sealed unsafe partial class CpcMachine
             Encoding.ASCII.GetBytes("Caprice Forever .NET").CopyTo(file, 0xE0);
             Buffer.MemoryCopy(n->pbRAM, sh + 0x100, ramKB * 1024, ramKB * 1024);
         }
+        // CPC+ : ASIC state in a "CPC+" chunk (version 3 format)
+        if (IsPlus)
+        {
+            var plus = SaveSnapshotChunkPLUS();
+            int len = file.Length;
+            Array.Resize(ref file, len + plus.Length);
+            plus.CopyTo(file, len);
+        }
         return file;
     }
 }
@@ -524,7 +627,7 @@ public sealed unsafe partial class CpcMachine
 public sealed class SnapshotInfo
 {
     public int Version;
-    /// <summary>0 = CPC 464, 1 = CPC 664, 2 = CPC 6128, 4 = 6128 Plus, 5 = 464 Plus (version 2 and above).</summary>
+    /// <summary>0 = CPC 464, 1 = CPC 664, 2 = CPC 6128, 4 = 6128 Plus, 5 = 464 Plus, 6 = GX4000 (version 2 and above).</summary>
     public int CpcModel = 2;
     public int CrtcType;
     /// <summary>RAM dump size in the header (Ko).</summary>

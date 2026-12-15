@@ -37,6 +37,7 @@ public sealed class SettingsWindow : Window
     readonly CheckBox _silicon = new() { Content = "Silicon Disc 256 Ko" };
     readonly CheckBox _mem4m = new() { Content = "Extension 4 Mo" };
     readonly TextBox _lower = new() { MinWidth = 260 };
+    readonly TextBox _cartridge = new() { MinWidth = 260 };
     readonly TextBox[] _upper = new TextBox[16];
 
     public MachineProfile Result { get; private set; }
@@ -60,11 +61,15 @@ public sealed class SettingsWindow : Window
         _silicon.IsChecked = _p.SiliconDisc256k;
         _mem4m.IsChecked = _p.Memory4M;
         _lower.Text = _p.LowerROM;
+        _cartridge.Text = _p.CartridgeFilename;
 
         var machine = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto"), Margin = new Thickness(0, 4, 0, 0) };
         AddRow(machine, 0, "Modèle", _device);
         AddRow(machine, 1, "Marque (écran de démarrage)", _brand);
         AddRow(machine, 2, "Type de CRTC", _crtc);
+
+        var cart = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto") };
+        AddRomRow(cart, 0, "Cartouche", _cartridge, Cartridge.SystemCartridge, cartridge: true);
 
         var roms = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto") };
         AddRomRow(roms, 0, "ROM basse (système)", _lower, MachineProfile.DefaultOS);
@@ -103,6 +108,13 @@ public sealed class SettingsWindow : Window
                             Section("Machine"), machine,
                             Section("Disquettes"), _floppy, _fastFdc,
                             Section("Mémoire"), _mem64, _mem256, _silicon, _mem4m,
+                            Section("CPC+ (464 Plus, 6128 Plus)"),
+                            new TextBlock
+                            {
+                                Text = "Sur un CPC+, le système (OS, BASIC, AMSDOS) est dans la cartouche ; « Défaut » = cartouche système CPC_PLUS.CPR du dossier des ROMs. Choisissez le CRTC 3 (ASIC).",
+                                TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.8,
+                            },
+                            cart,
                             Section("ROMs"),
                             new TextBlock
                             {
@@ -132,7 +144,7 @@ public sealed class SettingsWindow : Window
         g.Children.Add(c);
     }
 
-    void AddRomRow(Grid g, int row, string label, TextBox box, string defaultName)
+    void AddRomRow(Grid g, int row, string label, TextBox box, string defaultName, bool cartridge = false)
     {
         g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         var t = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
@@ -141,10 +153,10 @@ public sealed class SettingsWindow : Window
         var def = new Button { Content = "Défaut", Margin = new Thickness(4, 2, 0, 2), IsVisible = defaultName != null };
         browse.Click += async (_, _) =>
         {
-            var name = await PickRom();
+            var name = await PickRom(cartridge);
             if (name != null) box.Text = name;
         };
-        empty.Click += (_, _) => box.Text = MachineProfile.EmptyRom;
+        empty.Click += (_, _) => box.Text = cartridge ? "None" : MachineProfile.EmptyRom;
         def.Click += (_, _) => box.Text = defaultName;
         box.Margin = new Thickness(0, 2);
         Grid.SetRow(t, row); Grid.SetRow(box, row); Grid.SetRow(browse, row); Grid.SetRow(empty, row); Grid.SetRow(def, row);
@@ -152,14 +164,16 @@ public sealed class SettingsWindow : Window
         g.Children.Add(t); g.Children.Add(box); g.Children.Add(browse); g.Children.Add(empty); g.Children.Add(def);
     }
 
-    async Task<string> PickRom()
+    async Task<string> PickRom(bool cartridge)
     {
         var start = _romsDir != null ? await StorageProvider.TryGetFolderFromPathAsync(_romsDir) : null;
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Choisir une ROM",
+            Title = cartridge ? "Choisir une cartouche" : "Choisir une ROM",
             SuggestedStartLocation = start,
-            FileTypeFilter = new[] { new FilePickerFileType("ROMs (*.rom, *.bin)") { Patterns = new[] { "*.rom", "*.ROM", "*.bin", "*.BIN" } }, FilePickerFileTypes.All },
+            FileTypeFilter = cartridge
+                ? new[] { new FilePickerFileType("Cartouches (*.cpr)") { Patterns = new[] { "*.cpr", "*.CPR" } }, FilePickerFileTypes.All }
+                : new[] { new FilePickerFileType("ROMs (*.rom, *.bin)") { Patterns = new[] { "*.rom", "*.ROM", "*.bin", "*.BIN" } }, FilePickerFileTypes.All },
         });
         var path = files.FirstOrDefault()?.TryGetLocalPath();
         if (path == null) return null;
@@ -184,6 +198,8 @@ public sealed class SettingsWindow : Window
         _p.SiliconDisc256k = _silicon.IsChecked == true;
         _p.Memory4M = _mem4m.IsChecked == true;
         _p.LowerROM = Clean(_lower.Text, MachineProfile.DefaultOS);
+        _p.CartridgeFilename = Clean(_cartridge.Text, "None");
+        if (_p.IsPlus && _p.CartridgeFilename == "None") _p.CartridgeFilename = Cartridge.SystemCartridge;
         for (int i = 0; i < _upper.Length; i++) _p.UpperROMs[i] = Clean(_upper[i].Text, MachineProfile.EmptyRom);
         if (!_p.Name.EndsWith("*") && _p.FilePath == null) _p.Name += " *";
         Result = _p;

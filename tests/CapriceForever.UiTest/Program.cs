@@ -138,6 +138,40 @@ if (Environment.GetEnvironmentVariable("CRTCADJ") is string adjShot)
     window.CaptureRenderedFrame()?.Save(adjShot.Replace(".png", "_ecran.png"));
 }
 
+if (Environment.GetEnvironmentVariable("KEYMAP") is string keymapShot)
+{
+    if (Environment.GetEnvironmentVariable("KEYMAP_LAYOUT") is string kl) CapriceForever.Desktop.Input.KeyboardMapper.Layout = int.Parse(kl);
+    var w = window.OpenKeyboardMapping();
+    Pump(600);
+    if (Environment.GetEnvironmentVariable("KEYMAP_LAYOUT") != null) { w.CaptureRenderedFrame()?.Save(keymapShot.Replace(".png", "_layout.png")); w.Close(); Pump(200); }
+    else {
+    w.SelectForTest("ESC");
+    w.PressForTest(PhysicalKey.F1, null);
+    w.AssignForTest();
+    Console.WriteLine(w.StatusForTest);
+    w.SelectForTest("F1");               // joystick fire 1
+    w.PressForTest(PhysicalKey.Space, " ");
+    Console.WriteLine("avant : " + w.StatusForTest);
+    w.AssignForTest();
+    Console.WriteLine("après : " + w.StatusForTest);
+    w.PressForTest(PhysicalKey.F5, null);
+    Console.WriteLine("F5 : " + w.StatusForTest);
+    Pump(300);
+    w.CaptureRenderedFrame()?.Save(keymapShot);
+    w.SaveForTest();
+    Console.WriteLine("F1 -> " + (CapriceForever.Desktop.Input.KeyboardMapper.TryGetCpcKey(PhysicalKey.F1, out byte c1) ? $"&{c1:X2}" : "rien")
+        + ", Espace -> " + (CapriceForever.Desktop.Input.KeyboardMapper.TryGetCpcKey(PhysicalKey.Space, out byte c2) ? $"&{c2:X2}" : "rien"));
+    Console.WriteLine("Fichier : " + CapriceForever.Desktop.Input.KeyboardMapper.FileLocation + "\n" + System.IO.File.ReadAllText(CapriceForever.Desktop.Input.KeyboardMapper.FileLocation).Length + " octets");
+    // the CPC gets ESC when F1 is pressed
+    window.KeyPress(Key.F1, RawInputModifiers.None, PhysicalKey.F1, null);
+    Pump(200);
+    var q = window.Runner.InvokeAsync(m => m.AnyKeyPressed); while (!q.IsCompleted) Pump(5);
+    Console.WriteLine("F1 enfoncée : une touche du CPC appuyée = " + q.Result);
+    window.KeyRelease(Key.F1, RawInputModifiers.None, PhysicalKey.F1, null);
+    w.Close();
+    }
+}
+
 if (Environment.GetEnvironmentVariable("MENUSCROLL") is string menuShot)
 {
     Console.WriteLine("820 px : " + window.VisibleMenusForTest);

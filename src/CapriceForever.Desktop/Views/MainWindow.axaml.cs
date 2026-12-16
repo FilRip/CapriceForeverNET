@@ -47,6 +47,7 @@ public partial class MainWindow : Window
         _runner.AutoTurboDisk = _settings.AutoTurboDisk;
         _runner.AutoTurboTape = _settings.AutoTurboTape;
         InitInput();
+        KeyboardMapper.Load();
         InitMouse();
         InitCheats();
         InitMenuScroll();
@@ -77,6 +78,7 @@ public partial class MainWindow : Window
             // the tool windows go with the main window (their timers stop before the emulation)
             _debugger?.Close();
             _poke?.Close();
+            _keyboardMapping?.Close();
             foreach (var w in _hardware.Values.ToList()) w.Close();
             _settings.Save();
             _runner.Dispose();
@@ -288,6 +290,7 @@ public partial class MainWindow : Window
                 return;
         }
         if (KeyboardJoystickKey(e, true)) return;
+        KeyboardMapper.NoteSymbol(e.PhysicalKey, e.KeySymbol);       // names of the keys (keyboard mapping window)
         if (KeyboardMapper.TryGetCpcKey(e.PhysicalKey, out byte code))
         {
             if (_pressed.Add(e.PhysicalKey))

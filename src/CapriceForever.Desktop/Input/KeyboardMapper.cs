@@ -2,7 +2,13 @@
 // The mapping is positional (physical keys): the PC key located where a CPC key is located
 // presses that CPC key. The CPC ROM then interprets it according to its own layout
 // (QWERTY for UK ROMs, AZERTY for French ROMs), exactly like a real machine.
+// The mapping can be redefined key by key (Entrées > Redéfinir toutes les touches du clavier); it is then saved in
+// keyboard.json next to settings.json and loaded at the next start.
+using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
 using Avalonia.Input;
 
 namespace CapriceForever.Desktop.Input;
@@ -15,7 +21,8 @@ public static class KeyboardMapper
     public static readonly byte CpcShift = M(2, 5);
     public static readonly byte CpcControl = M(2, 7);
 
-    static readonly Dictionary<PhysicalKey, byte> Map = new()
+    /// <summary>Mapping of origin (positional).</summary>
+    public static readonly IReadOnlyDictionary<PhysicalKey, byte> Default = new Dictionary<PhysicalKey, byte>()
     {
         // Line 0
         [PhysicalKey.ArrowUp] = M(0, 0),
@@ -108,5 +115,139 @@ public static class KeyboardMapper
     public static readonly byte JoyUp = M(9, 0), JoyDown = M(9, 1), JoyLeft = M(9, 2), JoyRight = M(9, 3),
         JoyFire2 = M(9, 4), JoyFire1 = M(9, 5);
 
-    public static bool TryGetCpcKey(PhysicalKey key, out byte code) => Map.TryGetValue(key, out code);
+    static Dictionary<PhysicalKey, byte> _map = new(Default);
+
+    /// <summary>Character shown by each physical key on this PC (seen when it is pressed), to name the keys.</summary>
+    static readonly Dictionary<PhysicalKey, string> _symbols = new();
+
+    public static bool TryGetCpcKey(PhysicalKey key, out byte code) => _map.TryGetValue(key, out code);
+
+    /// <summary>Copy of the mapping in use.</summary>
+    public static Dictionary<PhysicalKey, byte> Current => new(_map);
+
+    /// <summary>True when the mapping is not the one of origin.</summary>
+    public static bool IsCustom => _map.Count != Default.Count || _map.Any(p => !Default.TryGetValue(p.Key, out byte c) || c != p.Value);
+
+    // ------------------------------------------------------------------ file
+    static string FilePath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CapriceForever", "keyboard.json");
+
+    public static string FileLocation => FilePath;
+
+    /// <summary>
+    /// Keyboard shown in the mapping window: 0 UK, 1 FR (AZERTY), 2 SP, 3 CPC codes. With FR, the PC keys
+    /// not pressed yet are named as on a French AZERTY keyboard. By default, the language of the system.
+    /// </summary>
+    public static int Layout { get; set; } = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName switch
+    {
+        "fr" => 1, "es" => 2, _ => 0,
+    };
+
+    /// <summary>Saves the choice of keyboard (the keys in use are kept).</summary>
+    public static void SaveLayout() => Save();
+
+    sealed class FileData
+    {
+        public int? Layout { get; set; }
+        public Dictionary<string, string> Keys { get; set; } = new();
+        public Dictionary<string, string> Symbols { get; set; } = new();
+    }
+
+    /// <summary>Loads keyboard.json (if any). Called once at start.</summary>
+    public static void Load()
+    {
+        try
+        {
+            if (!File.Exists(FilePath)) return;
+            var data = JsonSerializer.Deserialize<FileData>(File.ReadAllText(FilePath));
+            if (data == null) return;
+            if (data.Layout is int layout && layout is >= 0 and <= 3) Layout = layout;
+            foreach (var (name, symbol) in data.Symbols)
+                if (Enum.TryParse(name, out PhysicalKey k)) _symbols[k] = symbol;
+            if (data.Keys.Count == 0) return;
+            var map = new Dictionary<PhysicalKey, byte>();
+            foreach (var (name, code) in data.Keys)
+                if (Enum.TryParse(name, out PhysicalKey k) && code.StartsWith("&") &&
+                    byte.TryParse(code[1..], System.Globalization.NumberStyles.HexNumber, null, out byte c))
+                    map[k] = c;
+            _map = map;
+        }
+        catch (Exception) { }
+    }
+
+    /// <summary>Puts a new mapping in use and saves it (the mapping of origin removes the file's keys).</summary>
+    public static void Apply(Dictionary<PhysicalKey, byte> map)
+    {
+        _map = new Dictionary<PhysicalKey, byte>(map);
+        Save();
+    }
+
+    static void Save()
+    {
+        try
+        {
+            var data = new FileData
+            {
+                Layout = Layout,
+                Keys = IsCustom ? _map.OrderBy(p => p.Value).ToDictionary(p => p.Key.ToString(), p => $"&{p.Value:X2}") : new(),
+                Symbols = _symbols.ToDictionary(p => p.Key.ToString(), p => p.Value),
+            };
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch (Exception) { }
+    }
+
+    // ------------------------------------------------------------------ names
+    /// <summary>Notes the character of a physical key (KeyDown of the PC keyboard).</summary>
+    public static void NoteSymbol(PhysicalKey key, string symbol)
+    {
+        if (string.IsNullOrEmpty(symbol) || symbol.Length > 2 || char.IsControl(symbol[0]) || symbol == " ") return;
+        _symbols[key] = symbol.ToUpperInvariant();
+    }
+
+    /// <summary>Name of a PC key for the user (its character on this keyboard when known).</summary>
+    public static string Name(PhysicalKey key)
+    {
+        string fixedName = key switch
+        {
+            PhysicalKey.ArrowUp => "Flèche haut", PhysicalKey.ArrowDown => "Flèche bas",
+            PhysicalKey.ArrowLeft => "Flèche gauche", PhysicalKey.ArrowRight => "Flèche droite",
+            PhysicalKey.ShiftLeft => "Maj gauche", PhysicalKey.ShiftRight => "Maj droite",
+            PhysicalKey.ControlLeft => "Ctrl gauche", PhysicalKey.ControlRight => "Ctrl droite",
+            PhysicalKey.AltLeft => "Alt", PhysicalKey.AltRight => "Alt Gr",
+            PhysicalKey.MetaLeft => "Windows", PhysicalKey.MetaRight => "Windows droite",
+            PhysicalKey.Space => "Espace", PhysicalKey.Enter => "Entrée", PhysicalKey.NumPadEnter => "Entrée (pavé)",
+            PhysicalKey.Backspace => "Retour arrière", PhysicalKey.Escape => "Échap", PhysicalKey.Tab => "Tab",
+            PhysicalKey.CapsLock => "Verr. Maj", PhysicalKey.Delete => "Suppr", PhysicalKey.Insert => "Inser",
+            PhysicalKey.Home => "Début", PhysicalKey.End => "Fin", PhysicalKey.PageUp => "Page haut", PhysicalKey.PageDown => "Page bas",
+            PhysicalKey.NumLock => "Verr. Num", PhysicalKey.NumPadDecimal => ". (pavé)", PhysicalKey.NumPadAdd => "+ (pavé)",
+            PhysicalKey.NumPadSubtract => "- (pavé)", PhysicalKey.NumPadMultiply => "* (pavé)", PhysicalKey.NumPadDivide => "/ (pavé)",
+            PhysicalKey.ContextMenu => "Menu",
+            _ when _symbols.ContainsKey(key) => null,
+            // French AZERTY keyboard (PC): the keys that differ from QWERTY
+            PhysicalKey.Q when Layout == 1 => "A", PhysicalKey.W when Layout == 1 => "Z", PhysicalKey.A when Layout == 1 => "Q",
+            PhysicalKey.Z when Layout == 1 => "W", PhysicalKey.Semicolon when Layout == 1 => "M", PhysicalKey.M when Layout == 1 => ",",
+            PhysicalKey.Comma when Layout == 1 => ";", PhysicalKey.Period when Layout == 1 => ":", PhysicalKey.Slash when Layout == 1 => "!",
+            PhysicalKey.Quote when Layout == 1 => "Ù", PhysicalKey.BracketLeft when Layout == 1 => "^", PhysicalKey.BracketRight when Layout == 1 => "$",
+            PhysicalKey.Backslash when Layout == 1 => "*", PhysicalKey.Backquote when Layout == 1 => "²", PhysicalKey.Minus when Layout == 1 => ")",
+            PhysicalKey.IntlBackslash when Layout == 1 => "<",
+            PhysicalKey.Digit1 when Layout == 1 => "&", PhysicalKey.Digit2 when Layout == 1 => "É", PhysicalKey.Digit3 when Layout == 1 => "\"",
+            PhysicalKey.Digit4 when Layout == 1 => "'", PhysicalKey.Digit5 when Layout == 1 => "(", PhysicalKey.Digit6 when Layout == 1 => "-",
+            PhysicalKey.Digit7 when Layout == 1 => "È", PhysicalKey.Digit8 when Layout == 1 => "_", PhysicalKey.Digit9 when Layout == 1 => "Ç",
+            PhysicalKey.Digit0 when Layout == 1 => "À",
+            // not pressed yet on this PC: the character of a US keyboard at this place
+            PhysicalKey.Minus => "-", PhysicalKey.Equal => "=", PhysicalKey.BracketLeft => "[", PhysicalKey.BracketRight => "]",
+            PhysicalKey.Backslash => "\\", PhysicalKey.Semicolon => ";", PhysicalKey.Quote => "'", PhysicalKey.Comma => ",",
+            PhysicalKey.Period => ".", PhysicalKey.Slash => "/", PhysicalKey.Backquote => "`", PhysicalKey.IntlBackslash => "< >",
+            >= PhysicalKey.NumPad0 and <= PhysicalKey.NumPad9 => $"{key - PhysicalKey.NumPad0} (pavé)",
+            >= PhysicalKey.F1 and <= PhysicalKey.F24 => $"F{key - PhysicalKey.F1 + 1}",
+            _ => null,
+        };
+        if (fixedName != null) return fixedName;
+        if (_symbols.TryGetValue(key, out string symbol)) return symbol;
+        string name = key.ToString();
+        if (name.StartsWith("Digit")) return name[5..];
+        return name;
+    }
 }

@@ -75,11 +75,13 @@
         <MenuItem Header="_Insérer une cartouche (.cpr)..." Click="OnInsertCartridge" />
         <MenuItem Header="Cartouche _système du CPC+ (CPC__PLUS.CPR)" Click="OnSystemCartridge" />
       </MenuItem>
-      <MenuItem x:Name="JoystickMenu" Header="Ma_nettes">
+      <MenuItem x:Name="JoystickMenu" Header="_Entrées">
         <MenuItem x:Name="ControllersItem" Header="Aucune manette détectée" IsEnabled="False" />
         <Separator />
         <MenuItem x:Name="KeyboardJoystickItem" Header="_Clavier comme joystick" InputGesture="F8" Click="OnKeyboardJoystick" ToggleType="CheckBox" />
         <MenuItem x:Name="StartSpaceItem" Header="Bouton START = touche _ESPACE" Click="OnStartSpace" ToggleType="CheckBox" />
+        <Separator />
+        <MenuItem Header="_Redéfinir les touches du clavier..." Click="OnKeyboardMapping" />
         <Separator />
         <MenuItem x:Name="MouseSymbifaceItem" Header="Souris comme souris _Symbiface" InputGesture="Shift+F7" Tag="Symbiface" Click="OnMouseDevice" ToggleType="CheckBox" />
         <MenuItem x:Name="MouseAmxItem" Header="Souris comme souris A_MX" InputGesture="Shift+F8" Tag="Amx" Click="OnMouseDevice" ToggleType="CheckBox" />

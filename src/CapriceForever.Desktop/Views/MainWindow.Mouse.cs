@@ -1,4 +1,4 @@
-// The PC mouse used as a CPC peripheral (Manettes menu, Shift+F7 to Shift+F12 as in Caprice Forever):
+// The PC mouse used as a CPC peripheral (Entrées menu, Shift+F7 to Shift+F12 as in Caprice Forever):
 // Symbiface II mouse, AMX mouse, Multiplay mouse, lightpen, Magnum Light Phaser, GunStick, West Phaser.
 using Avalonia;
 using Avalonia.Controls;

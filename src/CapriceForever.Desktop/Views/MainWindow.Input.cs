@@ -70,6 +70,22 @@ public partial class MainWindow
         return true;
     }
 
+    KeyboardMappingWindow _keyboardMapping;
+
+    void OnKeyboardMapping(object sender, RoutedEventArgs e) => OpenKeyboardMapping();
+
+    /// <summary>Opens the window to redefine the keys (one only).</summary>
+    public KeyboardMappingWindow OpenKeyboardMapping()
+    {
+        if (_keyboardMapping != null) { _keyboardMapping.Activate(); return _keyboardMapping; }
+        _keyboardMapping = new KeyboardMappingWindow(this);
+        // new mapping: no CPC key may stay pressed by the old one
+        _keyboardMapping.Saved += ReleaseAllKeys;
+        _keyboardMapping.Closed += (_, _) => _keyboardMapping = null;
+        _keyboardMapping.Show(this);
+        return _keyboardMapping;
+    }
+
     void OnKeyboardJoystick(object sender, RoutedEventArgs e)
     {
         _settings.KeyboardJoystick = !_settings.KeyboardJoystick;

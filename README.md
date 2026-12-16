@@ -106,6 +106,16 @@ feu 1, B/Y/gâchette gauche = feu 2, START = ESPACE (désactivable). F8 : clavie
 Ctrl gauche = feu 1, Alt gauche = feu 2). F9 : vitesse maximale. Son : *Son > Amplification* (x2 par défaut ;
 le signal est centré comme à la sortie d'un vrai CPC).
 
+Clavier (*Entrées > Redéfinir les touches du clavier*) : un clavier complet de CPC 6128 avec le joystick 0 ;
+cliquer une touche du CPC, appuyer sur la touche du PC voulue, *Affecter*. Sous chaque touche du CPC sont
+indiquées les touches du PC qui l'actionnent. *Par défaut* revient à la disposition d'origine (positionnelle).
+Onglets *Clavier UK*, *Clavier FR (AZERTY)*, *Clavier SP* (marquage des touches des CPC anglais, français et
+espagnols, repris de l'original) et *Codes CPC* (numéros de touche du firmware, ceux d'INKEY(n) et KEY DEF n, avec en option la ligne et le bit de la
+matrice lus directement par les programmes) ; avec le clavier FR, les touches du PC
+sont nommées comme sur un clavier AZERTY. Le choix est gardé.
+La disposition est enregistrée dans `keyboard.json` (à côté de `settings.json`, dans `%AppData%\CapriceForever`
+sous Windows) et rechargée au démarrage. F2 à F12 et Pause restent réservées aux raccourcis de l'émulateur.
+
 Cheats Mode (aide pour les jeux où il faut secouer le joystick très vite, comme dans Caprice Forever) :
 - mode Decathlon : le joystick 1 va à gauche puis à droite en alternance ;
 - mode Combat School : le joystick 1 tourne (gauche, haut, droite, bas).
@@ -116,7 +126,7 @@ droite du joystick 1 (manette ou clavier-joystick) : de 1 mouvement toutes les 2
 décimal comme le POKE du BASIC, ou en hexadécimal avec &, #, $, 0x ou h. *Valider* (ou Entrée) écrit la valeur,
 autant de fois que voulu ; la fenêtre indique l'ancienne valeur.
 
-Souris (*Manettes*, comme dans Caprice Forever) : la souris du PC peut jouer le rôle d'un périphérique du CPC.
+Souris (*Entrées*, comme dans Caprice Forever) : la souris du PC peut jouer le rôle d'un périphérique du CPC.
 Choisir à nouveau le même rétablit la souris normale.
 - Maj+F7 : souris Symbiface II (boutons gauche, milieu, droit) ;
 - Maj+F8 : souris AMX (déplacements sur le port joystick, boutons = feu 1, feu 3, feu 2) ;

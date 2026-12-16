@@ -228,6 +228,27 @@ if (Environment.GetEnvironmentVariable("VIDEO") is string videoPath)
     Console.WriteLine("Fichier : " + new System.IO.FileInfo(videoPath).Length + " octets, erreur : " + (v?.Error?.Message ?? "aucune"));
 }
 
+if (Environment.GetEnvironmentVariable("PLACEMENT") is string placement)
+{
+    // 1: the windows are moved and resized, then closed; 2: they come back at the same place
+    Pump(300);
+    if (placement == "1")
+    {
+        window.Position = new PixelPoint(120, 60); window.Width = 900; window.Height = 700;
+        var d = window.OpenDiskViewer(); Pump(300);
+        d.Position = new PixelPoint(400, 220); d.Width = 650; d.Height = 600; Pump(300);
+        var p = window.OpenPoke(); Pump(300);
+        p.Position = new PixelPoint(30, 500); Pump(300);
+        p.Close(); Pump(200);
+    }
+    else
+    {
+        var d = window.OpenDiskViewer(); Pump(300);
+        var p = window.OpenPoke(); Pump(300);
+        Console.WriteLine($"Principale {window.Position} {window.Width}x{window.Height} ; Disquette {d.Position} {d.Width}x{d.Height} ; Poke {p.Position}");
+    }
+}
+
 if (Environment.GetEnvironmentVariable("KEYMAP") is string keymapShot)
 {
     if (Environment.GetEnvironmentVariable("KEYMAP_LAYOUT") is string kl) CapriceForever.Desktop.Input.KeyboardMapper.Layout = int.Parse(kl);

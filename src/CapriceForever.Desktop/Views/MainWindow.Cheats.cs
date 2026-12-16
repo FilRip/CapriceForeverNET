@@ -53,6 +53,7 @@ public partial class MainWindow
     {
         if (_poke != null) { _poke.Activate(); return _poke; }
         _poke = new PokeWindow(this, _runner);
+        WindowPlacement.Attach(_poke, "Poke", _settings);
         _poke.Closed += (_, _) => _poke = null;
         _poke.Show(this);
         return _poke;

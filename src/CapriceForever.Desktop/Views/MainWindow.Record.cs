@@ -18,6 +18,7 @@ public partial class MainWindow
     {
         if (_mixer != null) { _mixer.Activate(); return _mixer; }
         _mixer = new MixerWindow(this, _runner, _settings);
+        WindowPlacement.Attach(_mixer, "Mixage", _settings);
         _mixer.Closed += (_, _) => _mixer = null;
         _mixer.Show(this);
         return _mixer;

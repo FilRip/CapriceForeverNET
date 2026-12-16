@@ -79,6 +79,7 @@ public partial class MainWindow
     {
         if (_keyboardMapping != null) { _keyboardMapping.Activate(); return _keyboardMapping; }
         _keyboardMapping = new KeyboardMappingWindow(this);
+        WindowPlacement.Attach(_keyboardMapping, "Clavier", _settings);
         // new mapping: no CPC key may stay pressed by the old one
         _keyboardMapping.Saved += ReleaseAllKeys;
         _keyboardMapping.Closed += (_, _) => _keyboardMapping = null;
@@ -133,6 +134,7 @@ public partial class MainWindow
         var timer = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(100), Avalonia.Threading.DispatcherPriority.Background,
             (_, _) => text.Text = _joysticks.Diagnostic);
         timer.Start();
+        WindowPlacement.Attach(dlg, "TestManettes", _settings);
         dlg.Closed += (_, _) => { timer.Stop(); _joysticks.DiagnosticEnabled = false; Screen.Focus(); };
         dlg.Show(this);
     }

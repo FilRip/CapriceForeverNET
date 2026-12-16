@@ -1,4 +1,5 @@
-// User settings of the desktop application (stored as JSON in the user's profile).
+// User settings of the desktop application, stored as JSON in the folder CapriceForever.NET of the user
+// (C:\Users\<name>\CapriceForever.NET on Windows, ~/CapriceForever.NET on Linux and macOS).
 using System;
 using System.IO;
 using System.Text.Json;
@@ -41,11 +42,38 @@ public sealed class AppSettings
     /// <summary>Maximum speed while a tape is loading.</summary>
     public bool AutoTurboTape { get; set; }
 
-    static string FilePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CapriceForever", "settings.json");
+    /// <summary>Position and size of each window (Views/WindowPlacement.cs), by name.</summary>
+    public System.Collections.Generic.Dictionary<string, Views.WindowBounds> Windows { get; set; } = new();
+
+    /// <summary>Folder of the files of the user (settings.json, keyboard.json).</summary>
+    public static string Folder => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "CapriceForever.NET");
+
+    /// <summary>Folder of the first versions (AppData\Roaming\CapriceForever, ~/.config/CapriceForever).</summary>
+    static string OldFolder => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CapriceForever");
+
+    static string FilePath => Path.Combine(Folder, "settings.json");
+
+    /// <summary>The files of the old folder are copied into the new one, once (the old folder is left as it is).</summary>
+    static void MoveOldFiles()
+    {
+        try
+        {
+            if (File.Exists(FilePath) || !Directory.Exists(OldFolder)) return;
+            Directory.CreateDirectory(Folder);
+            foreach (var name in new[] { "settings.json", "keyboard.json" })
+            {
+                string from = Path.Combine(OldFolder, name), to = Path.Combine(Folder, name);
+                if (File.Exists(from) && !File.Exists(to)) File.Copy(from, to);
+            }
+        }
+        catch (Exception) { }
+    }
 
     public static AppSettings Load()
     {
+        MoveOldFiles();
         try
         {
             if (File.Exists(FilePath))

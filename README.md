@@ -79,6 +79,14 @@ Les ROMs standard sont **intégrées** à l'application, comme dans l'original (
 Le dossier `Roms` sert aux ROMs d'extension (Utopia, Protext, ParaDOS…) ; il est cherché à côté de
 l'application puis dans ses dossiers parents, sinon : *Fichier > Dossier des ROMs*.
 
+Réglages : dans le dossier `CapriceForever.NET` de l'utilisateur (`C:\Users\<nom>\CapriceForever.NET` sous
+Windows, `~/CapriceForever.NET` sous Linux et macOS) : `settings.json` (réglages, mixage, position et taille des
+fenêtres) et `keyboard.json` (touches redéfinies). Les fichiers des premières versions (`%AppData%\CapriceForever`)
+y sont recopiés au premier démarrage. Chaque fenêtre (principale, débogueur, composants, Disquette, Poke, Mixage,
+clavier, test des manettes, configuration, préférences) revient à sa position et à sa taille ; une fenêtre fermée
+agrandie se rouvre agrandie, avec sa taille normale gardée ; une position hors des écrans du moment (écran
+débranché) n'est pas reprise, la fenêtre est alors centrée sur l'écran principal.
+
 Machines : *Machine > Modèle / profil* propose les modèles intégrés et les profils `.ini` de Caprice Forever
 trouvés dans le dossier `Settings` voisin du dossier `Roms` (464/664/6128 UK, FR, SP, avec ou sans DDI-1 et
 64 Ko). *Machine > Réglages de la machine* (F4) : modèle, marque (Amstrad, Schneider, Orion…), type de CRTC
@@ -113,8 +121,8 @@ Onglets *Clavier UK*, *Clavier FR (AZERTY)*, *Clavier SP* (marquage des touches 
 espagnols, repris de l'original) et *Codes CPC* (numéros de touche du firmware, ceux d'INKEY(n) et KEY DEF n, avec en option la ligne et le bit de la
 matrice lus directement par les programmes) ; avec le clavier FR, les touches du PC
 sont nommées comme sur un clavier AZERTY. Le choix est gardé.
-La disposition est enregistrée dans `keyboard.json` (à côté de `settings.json`, dans `%AppData%\CapriceForever`
-sous Windows) et rechargée au démarrage. F2 à F12 et Pause restent réservées aux raccourcis de l'émulateur.
+La disposition est enregistrée dans `keyboard.json` (à côté de `settings.json`, dans le dossier
+`CapriceForever.NET` de l'utilisateur) et rechargée au démarrage. F2 à F12 et Pause restent réservées aux raccourcis de l'émulateur.
 
 Cheats Mode (aide pour les jeux où il faut secouer le joystick très vite, comme dans Caprice Forever) :
 - mode Decathlon : le joystick 1 va à gauche puis à droite en alternance ;

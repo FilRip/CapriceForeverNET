@@ -129,8 +129,7 @@ public static class KeyboardMapper
     public static bool IsCustom => _map.Count != Default.Count || _map.Any(p => !Default.TryGetValue(p.Key, out byte c) || c != p.Value);
 
     // ------------------------------------------------------------------ file
-    static string FilePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CapriceForever", "keyboard.json");
+    static string FilePath => Path.Combine(AppSettings.Folder, "keyboard.json");
 
     public static string FileLocation => FilePath;
 

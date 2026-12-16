@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        WindowPlacement.Attach(this, "Principale", _settings);
 
         Screen.Smooth = _settings.Smooth;
         SmoothItem.IsChecked = _settings.Smooth;
@@ -235,6 +236,7 @@ public partial class MainWindow : Window
     {
         if (_profile == null) return;
         var dlg = new SettingsWindow(_profile, _settings.RomsDirectory) { Icon = Icon };
+        WindowPlacement.Attach(dlg, "Configuration", _settings);
         await dlg.ShowDialog(this);
         if (dlg.Result != null) await ApplyProfile(dlg.Result);
     }
@@ -357,7 +359,6 @@ public partial class MainWindow : Window
     }
 
     DebuggerWindow _debugger;
-    (PixelPoint Position, double Width, double Height, WindowState State)? _debuggerBounds;
 
     void OnDebugger(object sender, RoutedEventArgs e) => OpenDebugger();
 
@@ -367,22 +368,7 @@ public partial class MainWindow : Window
         if (_debugger == null)
         {
             _debugger = new DebuggerWindow(this, _runner);
-            // size and position kept for the session (not saved on disk)
-            if (_debuggerBounds is { } b)
-            {
-                _debugger.WindowStartupLocation = WindowStartupLocation.Manual;
-                _debugger.Position = b.Position;
-                _debugger.Width = b.Width;
-                _debugger.Height = b.Height;
-                _debugger.WindowState = b.State;
-            }
-            _debugger.Closing += (_, _) =>
-            {
-                var w = _debugger;
-                _debuggerBounds = (w.Position, w.WindowState == WindowState.Normal ? w.Width : _debuggerBounds?.Width ?? w.Width,
-                                   w.WindowState == WindowState.Normal ? w.Height : _debuggerBounds?.Height ?? w.Height,
-                                   w.WindowState == WindowState.Maximized ? WindowState.Maximized : WindowState.Normal);
-            };
+            WindowPlacement.Attach(_debugger, "Debogueur", _settings);
             _debugger.Closed += (_, _) => _debugger = null;
             _debugger.Show();
         }
@@ -390,9 +376,8 @@ public partial class MainWindow : Window
         return _debugger;
     }
 
-    // chip windows (Outils menu): one per chip, size and position kept for the session
+    // chip windows (Outils menu): one per chip
     readonly Dictionary<HardwareComponent, HardwareWindow> _hardware = new();
-    readonly Dictionary<HardwareComponent, (PixelPoint Position, double Width, double Height)> _hardwareBounds = new();
 
     void OnHardware(object sender, RoutedEventArgs e)
     {
@@ -404,14 +389,7 @@ public partial class MainWindow : Window
     {
         if (_hardware.TryGetValue(component, out var existing)) { existing.Activate(); return existing; }
         var w = new HardwareWindow(this, _runner, component);
-        if (_hardwareBounds.TryGetValue(component, out var b))
-        {
-            w.WindowStartupLocation = WindowStartupLocation.Manual;
-            w.Position = b.Position;
-            w.Width = b.Width;
-            w.Height = b.Height;
-        }
-        w.Closing += (_, _) => { if (w.WindowState == WindowState.Normal) _hardwareBounds[component] = (w.Position, w.Width, w.Height); };
+        WindowPlacement.Attach(w, "Composant." + component, _settings);
         w.Closed += (_, _) => _hardware.Remove(component);
         _hardware[component] = w;
         w.Show();

@@ -201,6 +201,7 @@ public partial class MainWindow
     {
         var dlg = new PreferencesWindow(_settings.RomsDirectory, _settings.SnapshotsDirectory, DefaultSnapshotsDirectory,
             _settings.AutoTurboDisk, _settings.AutoTurboTape) { Icon = Icon };
+        WindowPlacement.Attach(dlg, "Preferences", _settings);
         await dlg.ShowDialog(this);
         if (!dlg.Accepted) return;
         _runner.AutoTurboDisk = _settings.AutoTurboDisk = dlg.AutoTurboDisk;

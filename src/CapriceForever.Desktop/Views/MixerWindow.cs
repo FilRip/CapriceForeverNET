@@ -21,7 +21,7 @@ public sealed class MixerWindow : Window
     {
         (SoundSource.Speaker, "Speaker", "Le PSG AY-3-8912 : musique, bruitages, bips (et le DMA du CPC+)", () => _settings.MixSpeaker, v => _settings.MixSpeaker = v),
         (SoundSource.Drive, "Lecteur", "Bruits du lecteur de disquette : moteur et tête (se coupe aussi par le menu Son)", () => _settings.MixFloppy, v => _settings.MixFloppy = v),
-        (SoundSource.Tape, "Cassette", "Le son du chargement des cassettes", () => _settings.MixTape, v => _settings.MixTape = v),
+        (SoundSource.Tape, "Cassette", "Le son du chargement des cassettes et le clac du relais du moteur", () => _settings.MixTape, v => _settings.MixTape = v),
         (SoundSource.Speech, "Speech", "Synthèse vocale Techni-Musique", () => _settings.MixSpeech, v => _settings.MixSpeech = v),
         (SoundSource.Digiblaster, "Digiblaster", "Échantillons sur le port imprimante", () => _settings.MixDigiblaster, v => _settings.MixDigiblaster = v),
         (SoundSource.PlayCity, "PlayCity", "Les deux PSG de la carte PlayCity", () => _settings.MixPlayCity, v => _settings.MixPlayCity = v),

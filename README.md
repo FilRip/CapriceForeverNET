@@ -187,6 +187,10 @@ moteur est allumé (port &FA7E), avec une montée pendant les 300 ms du démarra
 déplacements sur plusieurs pistes, « tac... tac... » d'une lecture piste après piste. Rien n'est entendu en vitesse
 maximale (turbo, turbo automatique du lecteur), qui coupe tout le son.
 
+Relais de la cassette (`SOUND_K7_RELAY_464.wav`, 7 ms) : le « clac » du relais du moteur quand le CPC lance la
+cassette, en lecture comme en écriture (bit 4 du port C du PPI), sur toutes les machines ; au volume de
+*Son > Mixage > Cassette*.
+
 Enregistrement du son (*Son > Enregistrer le son dans un fichier WAV*) : tout ce que l'émulateur envoie à la carte
 son (PSG, DMA du CPC+, bips, Techni-Musique, PlayCity, Digiblaster), en WAV 16 bits stéréo, avec l'amplification
 choisie. La fréquence se choisit avant : celle d'origine du son de l'émulateur (62 500 Hz) ou 44 100 Hz (qualité CD,

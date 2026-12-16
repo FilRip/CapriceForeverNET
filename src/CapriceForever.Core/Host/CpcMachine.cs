@@ -468,6 +468,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         do
         {
             code = Native.Engine_CPCExecute(NativeCPC);
+            CheckTapeRelay();
             SamplePsgLevels();
             EnforceHiddenSprites();
             CheckLightgunTrigger();

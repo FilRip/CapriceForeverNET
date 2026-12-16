@@ -27,6 +27,8 @@ public sealed class AppSettings
     /// <summary>Son > Mixage: volume of each source in % (100 = level of origin).</summary>
     public int MixSpeaker { get; set; } = 100;
     public int MixFloppy { get; set; } = 100;
+    /// <summary>Son > Activer le son du lecteur de disquette (the volume of Mixage > Lecteur is kept when off).</summary>
+    public bool DriveSound { get; set; } = true;
     public int MixTape { get; set; } = 100;
     public int MixSpeech { get; set; } = 100;
     public int MixDigiblaster { get; set; } = 100;

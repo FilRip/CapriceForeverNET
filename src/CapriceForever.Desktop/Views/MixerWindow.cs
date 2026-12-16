@@ -20,7 +20,7 @@ public sealed class MixerWindow : Window
     (SoundSource? Source, string Name, string Detail, Func<int> Get, Action<int> Set)[] Rows => new (SoundSource?, string, string, Func<int>, Action<int>)[]
     {
         (SoundSource.Speaker, "Speaker", "Le PSG AY-3-8912 : musique, bruitages, bips (et le DMA du CPC+)", () => _settings.MixSpeaker, v => _settings.MixSpeaker = v),
-        (SoundSource.Drive, "Lecteur", "Bruits du lecteur de disquette : moteur et tête (6128, 664, 464 + DDI-1)", () => _settings.MixFloppy, v => _settings.MixFloppy = v),
+        (SoundSource.Drive, "Lecteur", "Bruits du lecteur de disquette : moteur et tête (se coupe aussi par le menu Son)", () => _settings.MixFloppy, v => _settings.MixFloppy = v),
         (SoundSource.Tape, "Cassette", "Le son du chargement des cassettes", () => _settings.MixTape, v => _settings.MixTape = v),
         (SoundSource.Speech, "Speech", "Synthèse vocale Techni-Musique", () => _settings.MixSpeech, v => _settings.MixSpeech = v),
         (SoundSource.Digiblaster, "Digiblaster", "Échantillons sur le port imprimante", () => _settings.MixDigiblaster, v => _settings.MixDigiblaster = v),
@@ -61,7 +61,7 @@ public sealed class MixerWindow : Window
                 Show();
                 int v = (int)slider.Value;
                 set(v);
-                if (source is SoundSource s) _runner.Post(m => m.SetVolume(s, v / 100f));
+                if (source is SoundSource s) _runner.Post(m => m.SetVolume(s, Volume(s, v, _settings)));
             };
             _sliders[i] = slider;
             Grid.SetRow(label, i * 2); Grid.SetRow(slider, i * 2); Grid.SetRow(value, i * 2);
@@ -101,8 +101,12 @@ public sealed class MixerWindow : Window
         m.SetVolume(SoundSource.Speech, s.MixSpeech / 100f);
         m.SetVolume(SoundSource.Digiblaster, s.MixDigiblaster / 100f);
         m.SetVolume(SoundSource.PlayCity, s.MixPlayCity / 100f);
-        m.SetVolume(SoundSource.Drive, s.MixFloppy / 100f);
+        m.SetVolume(SoundSource.Drive, Volume(SoundSource.Drive, s.MixFloppy, s));
     }
+
+    /// <summary>Volume of a source (0 to 2): the disk drive is silent when its sound is off (menu Son).</summary>
+    public static float Volume(SoundSource source, int percent, AppSettings s) =>
+        source == SoundSource.Drive && !s.DriveSound ? 0f : percent / 100f;
 
     /// <summary>For the tests: moves a bar (0 Speaker ... 5 PlayCity).</summary>
     public void SetForTest(int row, int percent) => _sliders[row].Value = percent;

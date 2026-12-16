@@ -38,6 +38,7 @@ public partial class MainWindow : Window
         Screen.Smooth = _settings.Smooth;
         SmoothItem.IsChecked = _settings.Smooth;
         MuteItem.IsChecked = _settings.Muted;
+        DriveSoundItem.IsChecked = _settings.DriveSound;
         _runner.Muted = _settings.Muted;
 
         ModelsMenu.SubmenuOpened += (_, _) => BuildProfilesMenu();

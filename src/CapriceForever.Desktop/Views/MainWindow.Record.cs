@@ -24,6 +24,18 @@ public partial class MainWindow
         return _mixer;
     }
 
+    /// <summary>Son > Activer le son du lecteur de disquette.</summary>
+    void OnDriveSound(object sender, RoutedEventArgs e)
+    {
+        _settings.DriveSound = !_settings.DriveSound;
+        DriveSoundItem.IsChecked = _settings.DriveSound;
+        _runner.Post(m => MixerWindow.Apply(m, _settings));
+        Screen.Focus();
+    }
+
+    /// <summary>For the tests.</summary>
+    public void ToggleDriveSoundForTest() => OnDriveSound(null, null);
+
     async void OnRecordSound(object sender, RoutedEventArgs e)
     {
         if (_runner.Recorder != null) { await StopRecording(); return; }

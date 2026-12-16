@@ -179,7 +179,8 @@ de suite et gardée : Speaker (le PSG, donc aussi le DMA du CPC+ et les bips), L
 Cassette (le son du chargement), Speech (Techni-Musique), Digiblaster et PlayCity.
 L'amplification générale du menu Son s'applique en plus.
 
-Bruits du lecteur de disquette, sur toutes les machines qui en ont un (6128, 664, 464 avec DDI-1 / FD-1, CPC+) :
+Bruits du lecteur de disquette (case *Son > Activer le son du lecteur de disquette*, cochée par défaut et gardée ;
+décochée, le lecteur se tait sans perdre le volume choisi dans Mixage), sur toutes les machines qui en ont un (6128, 664, 464 avec DDI-1 / FD-1, CPC+) :
 le moteur (`SOUND_FDC_MOTOR_6128.wav`, 200 ms = un tour de disquette à 300 tr/min) tourne en boucle tant que le
 moteur est allumé (port &FA7E), avec une montée pendant les 300 ms du démarrage et une descente à l'arrêt ; la tête
 (`SOUND_FDC_HEAD_6128.wav`, 12 ms) claque à chaque changement de piste du FDC, à l'échantillon près : « brrrt » des

@@ -277,6 +277,17 @@ if (Environment.GetEnvironmentVariable("MEDIA") is string mediaStep)
     Console.WriteLine("Au démarrage : " + q.Result);
 }
 
+if (Environment.GetEnvironmentVariable("DRIVESOUND") == "1")
+{
+    for (int i = 0; i < 2; i++)
+    {
+        window.ToggleDriveSoundForTest();
+        Pump(300);
+        var q = window.Runner.InvokeAsync(m => m.GetVolume(CapriceForever.Core.Host.SoundSource.Drive)); while (!q.IsCompleted) Pump(5);
+        Console.WriteLine($"Son du lecteur : volume {q.Result}");
+    }
+}
+
 if (Environment.GetEnvironmentVariable("KEYMAP") is string keymapShot)
 {
     if (Environment.GetEnvironmentVariable("KEYMAP_LAYOUT") is string kl) CapriceForever.Desktop.Input.KeyboardMapper.Layout = int.Parse(kl);

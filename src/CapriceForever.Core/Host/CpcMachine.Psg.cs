@@ -9,7 +9,7 @@ public unsafe partial class CpcMachine
     // a table of levels at 0: a channel that reads it makes no sound (the PSG itself goes on normally)
     static readonly int* SilentLevels = (int*)NativeMemory.AllocZeroed(64 * sizeof(int));
     readonly bool[] _psgMuted = new bool[3];
-    int* _levelAL, _levelAR, _levelBL, _levelBR, _levelCL, _levelCR;
+    int* _levelAL, _levelAR, _levelBL, _levelBR, _levelCL, _levelCR;     // tables of the PSG (volume: Mixage)
 
     /// <summary>Channel A, B or C (0-2) muted in the sound output.</summary>
     public bool IsPsgChannelMuted(int channel) => _psgMuted[channel];

@@ -95,7 +95,7 @@ public sealed unsafe class EmulatorRunner : IDisposable
         uint err = m.Start();
         if (err != 0) throw new InvalidOperationException($"Le moteur n'a pas démarré (code 0x{err:X8})");
         m.AudioOutput = OnAudio;
-        m.AudioEnabled = _audio != null;
+        m.AudioEnabled = _audio != null || _recorder != null;
         _machine = m;
         try { MachineCreated?.Invoke(m); MachineStarted?.Invoke(m); }
         catch (Exception ex) { Error?.Invoke(ex); }
@@ -140,14 +140,47 @@ public sealed unsafe class EmulatorRunner : IDisposable
     bool _tapeMotorWasOn, _tapeTurboSuspended, _keysWerePressed, _wasFast;
     double _lastFastPublish;
 
+    WavRecorder _recorder;
+
+    /// <summary>WAV recording in progress (null: none). Read on any thread.</summary>
+    public WavRecorder Recorder => _recorder;
+
+    /// <summary>Starts recording the sound in a WAV file (on the emulation thread). Throws if the file cannot be created.</summary>
+    /// <param name="sampleRate">frequency of the file: 0 = that of the emulator (62500 Hz)</param>
+    public System.Threading.Tasks.Task<int> StartRecording(string path, int sampleRate = 0)
+    {
+        return InvokeAsync(m =>
+        {
+            _recorder?.Dispose();
+            _recorder = new WavRecorder(path, CpcMachine.AudioFrequency, sampleRate > 0 ? sampleRate : CpcMachine.AudioFrequency);
+            m.AudioEnabled = true;            // the CPC sound is computed even without a sound card
+            return 0;
+        });
+    }
+
+    /// <summary>Stops the recording and closes the file. Returns its duration.</summary>
+    public System.Threading.Tasks.Task<TimeSpan> StopRecording()
+    {
+        return InvokeAsync(m =>
+        {
+            var r = _recorder;
+            _recorder = null;
+            if (r == null) return TimeSpan.Zero;
+            var d = r.Duration;
+            r.Dispose();
+            m.AudioEnabled = _audio != null;
+            return d;
+        });
+    }
+
     void OnAudio(ReadOnlySpan<short> samples)
     {
-        if (_audio == null || FastMode) return;
+        if ((_audio == null && _recorder == null) || FastMode) return;
         if (_out.Length != samples.Length) _out = new short[samples.Length];
         // The PSG levels are always positive: remove the DC offset (first order high-pass
         // filter at ~10 Hz, like the capacitor of the CPC audio output), then amplify.
         const double R = 0.999;
-        double gain = Muted ? 0 : Gain;
+        double gain = Gain;
         for (int i = 0; i + 1 < samples.Length; i += 2)
         {
             double l = samples[i], r = samples[i + 1];
@@ -156,6 +189,11 @@ public sealed unsafe class EmulatorRunner : IDisposable
             _out[i] = Clip(_dcOutL * gain);
             _out[i + 1] = Clip(_dcOutR * gain);
         }
+        // the recording keeps the sound even when the loudspeakers are muted
+        try { _recorder?.Write(_out); }
+        catch (Exception ex) { _recorder?.Dispose(); _recorder = null; Error?.Invoke(ex); }
+        if (_audio == null) return;
+        if (Muted) Array.Clear(_out);
         _audio.Submit(_out);
     }
 
@@ -296,6 +334,8 @@ public sealed unsafe class EmulatorRunner : IDisposable
     {
         _stop = true;
         _thread?.Join(2000);
+        _recorder?.Dispose();         // the WAV file gets its final size
+        _recorder = null;
         _machine?.Dispose();
         _audio?.Dispose();
     }

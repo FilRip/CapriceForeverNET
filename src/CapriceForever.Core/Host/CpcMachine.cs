@@ -418,15 +418,17 @@ public sealed unsafe partial class CpcMachine : IDisposable
             else
             {
                 if (_mix.Length != speaker.Length) _mix = new short[speaker.Length];
+                float speech = _mixVolume[(int)SoundSource.Speech], playCity = _mixVolume[(int)SoundSource.PlayCity];
+                float digiblaster = _mixVolume[(int)SoundSource.Digiblaster];
                 short* v = (short*)tmpi->pbBufferStart;
                 short* c = (short*)city->pbSndBuffer;
                 byte* d = digi->pbBufferStart;
                 for (int i = 0; i < frames; i++)
                 {
                     int l = speaker[2 * i], r = speaker[2 * i + 1];
-                    if (i < voice) { int s = v[i] / 2; l += s; r += s; }
-                    if (i < cityFrames) { l += c[2 * i]; r += c[2 * i + 1]; }
-                    if (i < digiFrames) { l += (d[2 * i] - 128) * 128; r += (d[2 * i + 1] - 128) * 128; }
+                    if (i < voice) { int s = (int)(v[i] / 2 * speech); l += s; r += s; }
+                    if (i < cityFrames) { l += (int)(c[2 * i] * playCity); r += (int)(c[2 * i + 1] * playCity); }
+                    if (i < digiFrames) { l += (int)((d[2 * i] - 128) * 128 * digiblaster); r += (int)((d[2 * i + 1] - 128) * 128 * digiblaster); }
                     _mix[2 * i] = (short)Math.Clamp(l, short.MinValue, short.MaxValue);
                     _mix[2 * i + 1] = (short)Math.Clamp(r, short.MinValue, short.MaxValue);
                 }

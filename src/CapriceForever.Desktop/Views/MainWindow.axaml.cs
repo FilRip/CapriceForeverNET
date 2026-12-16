@@ -51,6 +51,7 @@ public partial class MainWindow : Window
         InitMouse();
         InitCheats();
         InitMenuScroll();
+        _runner.MachineStarted += m => MixerWindow.Apply(m, _settings);        // volumes of Son > Mixage
         _runner.FrameReady += OnFrameReady;
         _runner.Error += ex => Dispatcher.UIThread.Post(() => ShowMessage("Erreur", ex.Message));
 
@@ -78,6 +79,7 @@ public partial class MainWindow : Window
             // the tool windows go with the main window (their timers stop before the emulation)
             _debugger?.Close();
             _poke?.Close();
+            _mixer?.Close();
             _keyboardMapping?.Close();
             foreach (var w in _hardware.Values.ToList()) w.Close();
             _settings.Save();
@@ -254,6 +256,7 @@ public partial class MainWindow : Window
             (_runner.Paused ? "Pause" : _runner.Turbo ? $"Turbo {_runner.Speed * 100:F0} %"
                 : _runner.AutoTurboActive ? $"Chargement rapide {_runner.Speed * 100:F0} %" : $"{_runner.Speed * 100:F0} %");
         RefreshMediaStatus();
+        UpdateRecordStatus();
     }
 
     // ------------------------------------------------------------------ keyboard
@@ -502,7 +505,7 @@ public partial class MainWindow : Window
         "Vous pouvez aussi glisser-déposer un fichier .dsk, .sna, .cdt ou .wav sur la fenêtre.");
 
     void OnAbout(object sender, RoutedEventArgs e) => ShowMessage("À propos",
-        "Caprice Forever .NET\n\nPortage en C# de Caprice Forever, émulateur Amstrad CPC / CPC+\n" +
+        "Caprice Forever .NET\n\nPortage et lifting en C# de Caprice Forever, émulateur Amstrad CPC / CPC+\n" +
         "Code d'origine © Frédéric Coste - Licence GPL v3");
 
     void ShowMessage(string title, string text)

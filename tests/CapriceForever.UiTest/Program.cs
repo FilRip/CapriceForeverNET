@@ -138,6 +138,23 @@ if (Environment.GetEnvironmentVariable("CRTCADJ") is string adjShot)
     window.CaptureRenderedFrame()?.Save(adjShot.Replace(".png", "_ecran.png"));
 }
 
+if (Environment.GetEnvironmentVariable("RECORD") is string recordPath)
+{
+    if (Environment.GetEnvironmentVariable("MIX_SPEAKER") is string mix)
+    {
+        var mw = window.OpenMixer(); Pump(500);
+        mw.SetForTest(0, int.Parse(mix)); Pump(200);
+        mw.CaptureRenderedFrame()?.Save(recordPath.Replace(".wav", "_mixage.png"));
+    }
+    window.Runner.Muted = true;          // the recording keeps the sound even when muted
+    var t = window.StartRecording(recordPath, int.Parse(Environment.GetEnvironmentVariable("RECORD_RATE") ?? "0")); while (!t.IsCompleted) Pump(10);
+    window.Runner.Post(m => m.AutoType("sound 1,200,300,15\r"));
+    Pump(6000);
+    window.CaptureRenderedFrame()?.Save(recordPath.Replace(".wav", ".png"));
+    t = window.StopRecording(); while (!t.IsCompleted) Pump(10);
+    Console.WriteLine("Enregistrement : " + new System.IO.FileInfo(recordPath).Length + " octets");
+}
+
 if (Environment.GetEnvironmentVariable("KEYMAP") is string keymapShot)
 {
     if (Environment.GetEnvironmentVariable("KEYMAP_LAYOUT") is string kl) CapriceForever.Desktop.Input.KeyboardMapper.Layout = int.Parse(kl);

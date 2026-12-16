@@ -138,6 +138,18 @@ Choisir à nouveau le même rétablit la souris normale.
 Les pistolets « voient » les pixels clairs sous le viseur (pointeur en croix) ; pour les souris le pointeur
 est caché sur l'écran du CPC, le programme dessine le sien.
 
+Mixage (*Son > Mixage...*) : une barre de volume par source, de 0 à 200 % (100 % = niveau d'origine), appliquée tout
+de suite et gardée : Speaker (le PSG, donc aussi le DMA du CPC+ et les bips), Lecteur (bruits du lecteur de disquette,
+pas encore intégrés), Cassette (le son du chargement), Speech (Techni-Musique), Digiblaster et PlayCity.
+L'amplification générale du menu Son s'applique en plus.
+
+Enregistrement du son (*Son > Enregistrer le son dans un fichier WAV*) : tout ce que l'émulateur envoie à la carte
+son (PSG, DMA du CPC+, bips, Techni-Musique, PlayCity, Digiblaster), en WAV 16 bits stéréo, avec l'amplification
+choisie. La fréquence se choisit avant : celle d'origine du son de l'émulateur (62 500 Hz) ou 44 100 Hz (qualité CD,
+conversion par interpolation sinc à 32 points qui coupe proprement les aigus au-dessus de 20 kHz). Le son est enregistré même quand il est coupé (Ctrl+F12) ou sans
+carte son ; pas pendant la vitesse maximale (turbo). Pendant l'enregistrement, un bouton ■ REC dans la barre d'état
+(avec la durée) l'arrête à tout moment ; fermer l'application termine aussi le fichier proprement.
+
 Fichiers : disquettes `.dsk`, `.ipf` et `.raw` (lecteurs A et B, enregistrement des modifications), cassettes `.cdt`, `.tzx`,
 `.csw` et `.wav`, snapshots `.sna` (chargement et enregistrement). Un fichier glissé sur la fenêtre est
 chargé et lancé automatiquement (`RUN"` détecté sur la disquette, `|TAPE` + `RUN"` pour une cassette).

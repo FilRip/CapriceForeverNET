@@ -23,6 +23,13 @@ public sealed class AppSettings
     public bool Muted { get; set; }
     public double Volume { get; set; } = 1.0;
     public double Gain { get; set; } = 2.0;
+    /// <summary>Son > Mixage: volume of each source in % (100 = level of origin).</summary>
+    public int MixSpeaker { get; set; } = 100;
+    public int MixFloppy { get; set; } = 100;
+    public int MixTape { get; set; } = 100;
+    public int MixSpeech { get; set; } = 100;
+    public int MixDigiblaster { get; set; } = 100;
+    public int MixPlayCity { get; set; } = 100;
     public bool KeyboardJoystick { get; set; }
     public bool StartIsSpace { get; set; } = true;
     /// <summary>Base folder of the snapshots (quick saves); null = "Snap" next to the executable.</summary>

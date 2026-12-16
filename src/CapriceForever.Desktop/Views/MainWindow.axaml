@@ -116,6 +116,13 @@
       <MenuItem Header="_Son">
         <MenuItem x:Name="MuteItem" Header="_Couper le son" InputGesture="Ctrl+F12" Click="OnMute" ToggleType="CheckBox" />
         <MenuItem x:Name="GainMenu" Header="_Amplification" />
+        <MenuItem Header="_Mixage..." Click="OnMixer" />
+        <Separator />
+        <MenuItem x:Name="RecordItem" Header="_Enregistrer le son dans un fichier WAV">
+          <MenuItem Header="Fréquence d'origine du CPC : _62 500 Hz..." Tag="62500" Click="OnRecordSound" />
+          <MenuItem Header="Qualité CD : _44 100 Hz..." Tag="44100" Click="OnRecordSound" />
+        </MenuItem>
+        <MenuItem x:Name="RecordStopItem" Header="_Arrêter l'enregistrement du son" Click="OnStopRecording" IsVisible="False" />
       </MenuItem>
       <MenuItem Header="_Outils">
         <MenuItem Header="_Débogueur Z80..." InputGesture="F12" Click="OnDebugger" />
@@ -135,11 +142,18 @@
       </ScrollViewer>
     </DockPanel>
     <Border x:Name="StatusBar" DockPanel.Dock="Bottom" Background="#202020" Padding="8,3">
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
         <TextBlock x:Name="StatusModel" Foreground="#C0C0C0" FontSize="12" Margin="0,0,16,0" />
         <TextBlock x:Name="StatusMedia" Grid.Column="1" Foreground="#C0C0C0" FontSize="12" TextTrimming="CharacterEllipsis" />
         <TextBlock x:Name="StatusAudio" Grid.Column="2" Foreground="#C0C0C0" FontSize="12" Margin="16,0,16,0" />
         <TextBlock x:Name="StatusSpeed" Grid.Column="3" Foreground="#C0C0C0" FontSize="12" />
+        <Button x:Name="RecordStopButton" Grid.Column="4" IsVisible="False" Margin="12,0,0,0" Padding="6,0" MinHeight="0"
+                VerticalAlignment="Center" Click="OnStopRecording" ToolTip.Tip="Arrêter l'enregistrement du son">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <Border Width="9" Height="9" Background="#E04040" CornerRadius="1" VerticalAlignment="Center" />
+            <TextBlock x:Name="RecordTime" FontSize="12" Foreground="#E0E0E0" Text="REC 00:00" />
+          </StackPanel>
+        </Button>
       </Grid>
     </Border>
     <v:CpcScreen x:Name="Screen" />

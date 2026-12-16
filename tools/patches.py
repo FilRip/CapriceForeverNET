@@ -19,5 +19,14 @@ for channel, var in ((0, "instruction"), (1, "instruction_2"), (2, "instruction_
         count += 1
 if count != 3:
     sys.exit("patches.py: DMA writes to the PSG not found in Native_CPCExecute.g.cs")
+
+# - Disk drive noises: each step of the FDC head (one track) calls Native.FdcHeadStepSound
+#   (CpcMachine.DriveSound.cs), which places the "clac" of the head at that moment of the sound.
+old = "  public static void fdc_head_step(tFDC* FDC)\n  {\n    unchecked\n    {\n"
+new = old + "        FdcHeadStepSound(FDC);\n"
+if new not in text:
+    if old not in text:
+        sys.exit("patches.py: fdc_head_step not found in Native_CPCExecute.g.cs")
+    text = text.replace(old, new, 1)
 path.write_text(text, encoding="utf-8")
-print("patches.py: DMA hooks in place")
+print("patches.py: DMA and FDC head hooks in place")

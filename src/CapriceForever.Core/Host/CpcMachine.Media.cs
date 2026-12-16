@@ -30,7 +30,7 @@ public sealed unsafe partial class CpcMachine
 
     public bool IsDiskWriteProtected(DiskDrive d) => GetDrive(d)->write_protected != 0;
 
-    public void SetDiskWriteProtected(DiskDrive d, bool value)
+    void SetDiskWriteProtectedCore(DiskDrive d, bool value)
     {
         tDrive* drive = GetDrive(d);
         drive->write_protected = value ? ~0u : 0u;
@@ -38,7 +38,7 @@ public sealed unsafe partial class CpcMachine
     }
 
     /// <summary>TEmulator::EjectDisk</summary>
-    public void EjectDisk(DiskDrive d)
+    void EjectDiskCore(DiskDrive d)
     {
         tDiskOperation* op = DiskOperation;
         op->NativeCPC = NativeCPC;
@@ -63,7 +63,7 @@ public sealed unsafe partial class CpcMachine
         return ext == ".ipf" || ext == ".raw";
     }
 
-    public void InsertDisk(DiskDrive d, byte[] image, string name, bool writeProtected = false)
+    void InsertDiskCore(DiskDrive d, byte[] image, string name, bool writeProtected)
     {
         // IPF / RAW (TEmulator: TIPFContainer / TRAWContainer then BuildDSKStructure)
         if (Disk.FluxDiskImage.IsIpf(image)) image = Disk.FluxDiskImage.IpfToDsk(image, checkPlatform: false);
@@ -246,7 +246,7 @@ public sealed unsafe partial class CpcMachine
     public uint TapeDurationMs => Tape->total_duration_ms;
 
     /// <summary>TEmulator::EjectTape</summary>
-    public void EjectTape()
+    void EjectTapeCore()
     {
         tTape* t = Tape;
         t->tape_play_button = 0;
@@ -254,10 +254,11 @@ public sealed unsafe partial class CpcMachine
         if (t->pbPPIBuffer != null) { Rt.Free(t->pbPPIBuffer); t->pbPPIBuffer = null; }
         Native.Engine_TapeEject(t);
         _tapeName = null;
+        _tapeImage = null;
     }
 
     /// <summary>TEmulator::InsertTape: CDT/TZX, CSW or WAV image, chosen by the file extension.</summary>
-    public void InsertTape(byte[] image, string name)
+    void InsertTapeCore(byte[] image, string name)
     {
         string ext = Path.GetExtension(name).ToLowerInvariant();
         EjectTape();
@@ -284,6 +285,7 @@ public sealed unsafe partial class CpcMachine
             }
         }
         _tapeName = name;
+        _tapeImage = image;
         RewindTape();
     }
 
@@ -329,7 +331,7 @@ public sealed unsafe partial class CpcMachine
     }
 
     /// <summary>TEmulator::RewindTape</summary>
-    public void RewindTape()
+    void RewindTapeCore()
     {
         tTape* t = Tape;
         Native.Engine_TapeRewind(t);
@@ -339,7 +341,7 @@ public sealed unsafe partial class CpcMachine
     }
 
     /// <summary>TEmulator::PlayTape</summary>
-    public void PlayTape()
+    void PlayTapeCore()
     {
         Tape->tape_play_button = 1;
         Tape->bTapeLevel = (byte)Native.TAPE_LEVEL_LOW;
@@ -347,7 +349,7 @@ public sealed unsafe partial class CpcMachine
     }
 
     /// <summary>TEmulator::StopTape</summary>
-    public void StopTape()
+    void StopTapeCore()
     {
         Tape->tape_play_button = 0;
         Tape->tape_rec_button = 0;

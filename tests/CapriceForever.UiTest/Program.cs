@@ -138,6 +138,64 @@ if (Environment.GetEnvironmentVariable("CRTCADJ") is string adjShot)
     window.CaptureRenderedFrame()?.Save(adjShot.Replace(".png", "_ecran.png"));
 }
 
+if (Environment.GetEnvironmentVariable("SNRTEST") is string snrPath)
+{
+    // recording: a BASIC program typed then run, then the session is played again
+    var t = window.StartSnrRecording(snrPath); while (!t.IsCompleted) Pump(10);
+    window.Runner.Post(m => m.AutoType("10 MODE 1:FOR i=1 TO 200:PRINT i;:NEXT\rrun\r"));
+    Pump(9000);
+    window.CaptureRenderedFrame()?.Save(snrPath.Replace(".snr", "_rec.png"));
+    window.SetPaused(true); Pump(200);
+    var h1 = window.Runner.InvokeAsync(m => { var b = new byte[65536]; for (int i = 0; i < 65536; i++) b[i] = m.PeekZ80((ushort)i); return Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(b))[..12] + $" ({m.SnrFrames} images)"; });
+    while (!h1.IsCompleted) Pump(5);
+    var s1 = window.StopSnr(); while (!s1.IsCompleted) Pump(10);
+    Console.WriteLine("Enregistrement : " + h1.Result + ", fichier " + new System.IO.FileInfo(snrPath).Length + " octets");
+    window.SetPaused(false);
+    var p = window.PlaySnr(snrPath); while (!p.IsCompleted) Pump(10);
+    Console.WriteLine("Lecture lancée : " + p.Result);
+    string endHash = null;
+    var sub = window.Runner.InvokeAsync(m => { m.SnrPlaybackEnded += () => { var b = new byte[65536]; for (int i = 0; i < 65536; i++) b[i] = m.PeekZ80((ushort)i); endHash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(b))[..12] + $" ({m.SnrFrames} images)"; }; return 0; });
+    while (!sub.IsCompleted) Pump(5);
+    Pump(400);
+    window.CaptureRenderedFrame()?.Save(snrPath.Replace(".snr", "_play.png"));
+    // until the end of the session
+    for (int i = 0; i < 300; i++) { Pump(50); var q = window.Runner.InvokeAsync(m => m.IsPlayingSnr); while (!q.IsCompleted) Pump(5); if (!q.Result) break; }
+    window.SetPaused(true); Pump(100);
+    var h2 = window.Runner.InvokeAsync(m => { var b = new byte[65536]; for (int i = 0; i < 65536; i++) b[i] = m.PeekZ80((ushort)i); return Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(b))[..12] + $" ({m.SnrFrames} images)"; });
+    while (!h2.IsCompleted) Pump(5);
+    Console.WriteLine("Fin de la lecture : " + endHash);
+    window.CaptureRenderedFrame()?.Save(snrPath.Replace(".snr", "_fin.png"));
+}
+
+if (Environment.GetEnvironmentVariable("SNR2TEST") is string snr2Path)
+{
+    // recording: a BASIC program typed then run, then the session is played again
+    var t = window.StartSnr2Recording(snr2Path); while (!t.IsCompleted) Pump(10);
+    window.Runner.Post(m => m.AutoType("10 MODE 1:FOR i=1 TO 200:PRINT i;:NEXT\rrun\r"));
+    Pump(9000);
+    window.CaptureRenderedFrame()?.Save(snr2Path.Replace(".snr2", "_rec.png"));
+    window.SetPaused(true); Pump(200);
+    var h1 = window.Runner.InvokeAsync(m => { var b = new byte[65536]; for (int i = 0; i < 65536; i++) b[i] = m.PeekZ80((ushort)i); return Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(b))[..12] + $" ({m.SnrFrames} images)"; });
+    while (!h1.IsCompleted) Pump(5);
+    var s1 = window.StopSnr(); while (!s1.IsCompleted) Pump(10);
+    Console.WriteLine("Enregistrement : " + h1.Result + ", fichier " + new System.IO.FileInfo(snr2Path).Length + " octets");
+    window.SetPaused(false);
+    var p = window.PlaySnr2(snr2Path); while (!p.IsCompleted) Pump(10);
+    Console.WriteLine("Lecture lancée : " + p.Result);
+    string endHash = null;
+    var sub = window.Runner.InvokeAsync(m => { m.SnrPlaybackEnded += () => { var b = new byte[65536]; for (int i = 0; i < 65536; i++) b[i] = m.PeekZ80((ushort)i); endHash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(b))[..12] + $" ({m.SnrFrames} images)"; }; return 0; });
+    while (!sub.IsCompleted) Pump(5);
+    Pump(400);
+    window.CaptureRenderedFrame()?.Save(snr2Path.Replace(".snr2", "_play.png"));
+    // until the end of the session
+    for (int i = 0; i < 300; i++) { Pump(50); var q = window.Runner.InvokeAsync(m => m.IsPlayingSnr2); while (!q.IsCompleted) Pump(5); if (!q.Result) break; }
+    window.SetPaused(true); Pump(100);
+    var h2 = window.Runner.InvokeAsync(m => { var b = new byte[65536]; for (int i = 0; i < 65536; i++) b[i] = m.PeekZ80((ushort)i); return Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(b))[..12] + $" ({m.SnrFrames} images)"; });
+    while (!h2.IsCompleted) Pump(5);
+    Console.WriteLine("Fin de la lecture : " + endHash);
+    window.CaptureRenderedFrame()?.Save(snr2Path.Replace(".snr2", "_fin.png"));
+}
+
 if (Environment.GetEnvironmentVariable("RECORD") is string recordPath)
 {
     if (Environment.GetEnvironmentVariable("MIX_SPEAKER") is string mix)
@@ -153,6 +211,21 @@ if (Environment.GetEnvironmentVariable("RECORD") is string recordPath)
     window.CaptureRenderedFrame()?.Save(recordPath.Replace(".wav", ".png"));
     t = window.StopRecording(); while (!t.IsCompleted) Pump(10);
     Console.WriteLine("Enregistrement : " + new System.IO.FileInfo(recordPath).Length + " octets");
+}
+
+if (Environment.GetEnvironmentVariable("VIDEO") is string videoPath)
+{
+    // video: 4 s at normal speed with a sound, 3 s in turbo (images and sound in CPC time), 3 s normal
+    var t = window.StartVideo(videoPath); while (!t.IsCompleted) Pump(10);
+    window.Runner.Post(m => m.AutoType("sound 1,200,300,15:for i=1 to 400:print i;:next\r"));
+    Pump(4000);
+    window.Runner.Turbo = true; Pump(3000); window.Runner.Turbo = false;
+    Pump(3000);
+    window.CaptureRenderedFrame()?.Save(videoPath + ".png");
+    var v = window.Runner.Video;
+    Console.WriteLine($"Vidéo : {v?.Duration} enregistrées");
+    t = window.StopVideo(); while (!t.IsCompleted) Pump(10);
+    Console.WriteLine("Fichier : " + new System.IO.FileInfo(videoPath).Length + " octets, erreur : " + (v?.Error?.Message ?? "aucune"));
 }
 
 if (Environment.GetEnvironmentVariable("KEYMAP") is string keymapShot)
@@ -220,6 +293,44 @@ if (Environment.GetEnvironmentVariable("POKE") is string pokeShot)
     w.SetFields("&A000", "9");
     Pump(300);
     w.CaptureRenderedFrame()?.Save(pokeShot);
+}
+
+if (Environment.GetEnvironmentVariable("DISKVIEW") is string diskShot)
+{
+    // Outils > Disquette: Gunfright in A:, track 0 sector &C1 (catalogue), text input on the first name
+    var ins = window.Runner.InvokeAsync(m => { m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, System.IO.File.ReadAllBytes(Environment.GetEnvironmentVariable("DISKVIEW_DSK")), "gunfright.dsk"); return 0; });
+    while (!ins.IsCompleted) Pump(5);
+    var dw = window.OpenDiskViewer();
+    Pump(600);
+    dw.SelectSector(0, 0, 0);
+    Pump(600);
+    var sv = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dw).OfType<CapriceForever.Desktop.Views.SectorView>().First();
+    double cw = sv.DesiredSize.Width / (6 + 48 + 2 + 17), lh = (sv.DesiredSize.Height - 2) / 32.0;
+    var p = sv.TranslatePoint(new Point((6 + 48 + 2 + 1 + 0.5) * cw, 0.5 * lh), dw).Value;
+    dw.MouseDown(p, MouseButton.Left); dw.MouseUp(p, MouseButton.Left); dw.MouseDown(p, MouseButton.Left); dw.MouseUp(p, MouseButton.Left);
+    Pump(100);
+    dw.KeyTextInput("ZORRO");
+    Pump(600);
+    dw.CaptureRenderedFrame()?.Save(diskShot + "_edit.png");
+    dw.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+    var rd = window.Runner.InvokeAsync(m => (System.Text.Encoding.ASCII.GetString(m.ReadDiskSector(CapriceForever.Core.Host.DiskDrive.A, 0, 0, 0), 1, 11), m.IsDiskModified(CapriceForever.Core.Host.DiskDrive.A)));
+    while (!rd.IsCompleted) Pump(5);
+    Console.WriteLine($"Secteur &C1 après saisie : {rd.Result.Item1}, modifiée : {rd.Result.Item2}");
+    dw.SelectDrive(CapriceForever.Core.Host.DiskDrive.B);
+    Pump(600);
+    dw.CaptureRenderedFrame()?.Save(diskShot + "_b.png");
+    dw.SelectDrive(CapriceForever.Core.Host.DiskDrive.A);
+    dw.SelectSector(5, 0, 3);
+    Pump(600);
+    dw.CaptureRenderedFrame()?.Save(diskShot + "_t5.png");
+    foreach (var (q, hex, back) in new[] { ("gunfrig", false, false), ("gunfrig", false, false), ("gunfrig", false, true), ("CD ?? BB", true, false), ("ZZZQQ", false, false), ("C3 0G", true, false) })
+    {
+        dw.SetSearch(q, hex);
+        var st = dw.Search(back); while (!st.IsCompleted) Pump(5);
+        Pump(700);
+        Console.WriteLine($"Recherche {(hex ? "hexa" : "texte")} « {q} »{(back ? " (précédent)" : "")} : {dw.SearchStatus}");
+        if (q == "CD ?? BB") dw.CaptureRenderedFrame()?.Save(diskShot + "_search.png");
+    }
 }
 
 if (Environment.GetEnvironmentVariable("MOUSEDEV") is string mouseShot)

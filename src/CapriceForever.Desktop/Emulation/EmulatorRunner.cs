@@ -86,8 +86,16 @@ public sealed unsafe class EmulatorRunner : IDisposable
         }
     }
 
+    /// <summary>Called on the emulation thread just before the machine is replaced (session being recorded...).</summary>
+    public event Action<CpcMachine> MachineClosing;
+
     void CreateMachine(CpcSettings settings)
     {
+        if (_machine != null)
+        {
+            try { MachineClosing?.Invoke(_machine); }
+            catch (Exception ex) { Error?.Invoke(ex); }
+        }
         _machine?.Dispose();
         _machine = null;
         _audio?.Stop();
@@ -95,7 +103,7 @@ public sealed unsafe class EmulatorRunner : IDisposable
         uint err = m.Start();
         if (err != 0) throw new InvalidOperationException($"Le moteur n'a pas démarré (code 0x{err:X8})");
         m.AudioOutput = OnAudio;
-        m.AudioEnabled = _audio != null || _recorder != null;
+        m.AudioEnabled = _audio != null || _recorder != null || _video != null;
         _machine = m;
         try { MachineCreated?.Invoke(m); MachineStarted?.Invoke(m); }
         catch (Exception ex) { Error?.Invoke(ex); }
@@ -168,14 +176,70 @@ public sealed unsafe class EmulatorRunner : IDisposable
             if (r == null) return TimeSpan.Zero;
             var d = r.Duration;
             r.Dispose();
-            m.AudioEnabled = _audio != null;
+            m.AudioEnabled = _audio != null || _video != null;
             return d;
         });
     }
 
+    // ------------------------------------------------------------------ video
+    VideoRecorder _video;
+
+    /// <summary>Video recording in progress (null: none). Read on any thread.</summary>
+    public VideoRecorder Video => _video;
+
+    /// <summary>The video recording stopped by itself (writing error): raised on the emulation thread.</summary>
+    public event Action<VideoRecorder> VideoFailed;
+
+    /// <summary>Starts recording a video (.avi built in, .mp4 with ffmpeg). Throws if the file cannot be created.</summary>
+    public System.Threading.Tasks.Task<int> StartVideo(string path)
+    {
+        return InvokeAsync(m =>
+        {
+            _video?.Dispose();
+            _video = null;
+            _video = new VideoRecorder(path, CpcMachine.VisibleWidth, CpcMachine.VisibleHeight, CpcMachine.AudioFrequency);
+            m.AudioEnabled = true;            // the CPC sound is computed even without a sound card
+            return 0;
+        });
+    }
+
+    /// <summary>Stops the video: the images still being encoded are written, the file is completed
+    /// (for an MP4, ffmpeg puts the image and the sound together). Returns the recorder (Error set on failure).</summary>
+    public System.Threading.Tasks.Task<VideoRecorder> StopVideo()
+    {
+        return InvokeAsync(m =>
+        {
+            var r = _video;
+            _video = null;
+            if (r != null) m.AudioEnabled = _audio != null || _recorder != null;
+            return r;
+        }).ContinueWith(t =>
+        {
+            t.Result?.Dispose();            // can take a while (end of the encoding)
+            return t.Result;
+        }, System.Threading.Tasks.TaskScheduler.Default);
+    }
+
+    /// <summary>After a complete frame: its image goes to the video.</summary>
+    void CaptureVideoFrame()
+    {
+        var v = _video;
+        if (v == null || _machine.BreakpointHit) return;
+        v.AddFrame(_machine.ScreenBits + CpcMachine.VisibleY * CpcMachine.ScreenWidth, CpcMachine.ScreenWidth);
+        if (v.Error != null)
+        {
+            _video = null;
+            _machine.AudioEnabled = _audio != null || _recorder != null;
+            System.Threading.Tasks.Task.Run(v.Dispose);
+            VideoFailed?.Invoke(v);
+        }
+    }
+
     void OnAudio(ReadOnlySpan<short> samples)
     {
-        if ((_audio == null && _recorder == null) || FastMode) return;
+        bool fast = FastMode;
+        // the video keeps the sound at maximum speed too (it plays at the real speed of the CPC)
+        if ((_audio == null && _recorder == null && _video == null) || (fast && _video == null)) return;
         if (_out.Length != samples.Length) _out = new short[samples.Length];
         // The PSG levels are always positive: remove the DC offset (first order high-pass
         // filter at ~10 Hz, like the capacitor of the CPC audio output), then amplify.
@@ -189,7 +253,9 @@ public sealed unsafe class EmulatorRunner : IDisposable
             _out[i] = Clip(_dcOutL * gain);
             _out[i + 1] = Clip(_dcOutR * gain);
         }
-        // the recording keeps the sound even when the loudspeakers are muted
+        // the recordings keep the sound even when the loudspeakers are muted
+        _video?.AddAudio(_out);
+        if (fast) return;
         try { _recorder?.Write(_out); }
         catch (Exception ex) { _recorder?.Dispose(); _recorder = null; Error?.Invoke(ex); }
         if (_audio == null) return;
@@ -261,6 +327,7 @@ public sealed unsafe class EmulatorRunner : IDisposable
                 {
                     nextFrame = now;
                     _machine.RunFrame();
+                    CaptureVideoFrame();
                     if (_machine.BreakpointHit) { OnBreakpointHit(); continue; }
                     // screen refreshed 25 times per second at most: the interface stays responsive
                     if (now - _lastFastPublish >= 40) { _lastFastPublish = now; PublishFrame(); }
@@ -287,6 +354,7 @@ public sealed unsafe class EmulatorRunner : IDisposable
                 }
 
                 _machine.RunFrame();
+                CaptureVideoFrame();
                 if (_machine.BreakpointHit) { OnBreakpointHit(); continue; }
                 PublishFrame();
                 CountSpeed(speedClock, ref speedFrames);
@@ -336,6 +404,8 @@ public sealed unsafe class EmulatorRunner : IDisposable
         _thread?.Join(2000);
         _recorder?.Dispose();         // the WAV file gets its final size
         _recorder = null;
+        _video?.Dispose();            // the video is completed
+        _video = null;
         _machine?.Dispose();
         _audio?.Dispose();
     }

@@ -29,7 +29,7 @@ public unsafe partial class CpcMachine
     static uint RowMask(byte key) => (byte)~(1 << (key & 7));
 
     /// <summary>Connects the device driven by the mouse (None: the mouse is only a mouse).</summary>
-    public void SetMouseDevice(CpcMouseDevice device)
+    void SetMouseDeviceCore(CpcMouseDevice device)
     {
         Unplug();
         _mouseDevice = device;
@@ -109,7 +109,7 @@ public unsafe partial class CpcMachine
     /// Mouse moved. <paramref name="x"/> and <paramref name="y"/> go from 0 to 1 over the visible CPC screen
     /// (768 x 272 pixels of the screen buffer).
     /// </summary>
-    public void MouseMove(double x, double y)
+    void MouseMoveCore(double x, double y)
     {
         switch (_mouseDevice)
         {
@@ -138,14 +138,14 @@ public unsafe partial class CpcMachine
     }
 
     /// <summary>The mouse left the CPC screen: the mice start again from the next position.</summary>
-    public void MouseLeave()
+    void MouseLeaveCore()
     {
         if (_mouseDevice == CpcMouseDevice.Amx) NativeCPC->amx_mouse_reset = 1;
         else if (_mouseDevice == CpcMouseDevice.Symbiface) NativeCPC->symbiface_mouse_reset = 1;
         else if (_mouseDevice == CpcMouseDevice.Multiplay) NativeCPC->multiplay_mouse_reset = 1;
     }
 
-    public void MouseButtonChanged(CpcMouseButton button, bool pressed, double x, double y)
+    void MouseButtonChangedCore(CpcMouseButton button, bool pressed, double x, double y)
     {
         tNativeCPC* cpc = NativeCPC;
         switch (_mouseDevice)

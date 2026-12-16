@@ -138,10 +138,35 @@ Choisir à nouveau le même rétablit la souris normale.
 Les pistolets « voient » les pixels clairs sous le viseur (pointeur en croix) ; pour les souris le pointeur
 est caché sur l'écran du CPC, le programme dessine le sien.
 
+Sessions (*Fichier > Enregistrer une session (.snr)* / *Rejouer une session (.snr)*), format « CPC Sessions » de
+Caprice Forever : l'enregistrement prend un snapshot puis note, image par image, chaque touche et chaque mouvement de
+joystick (clavier, manettes, frappe automatique, Cheats Mode) ; la lecture remet la machine du snapshot, ses
+disquettes, et rejoue exactement la partie (le clavier est ignoré pendant la lecture). Les disquettes sont cherchées
+à leur place d'origine, sinon par leur nom dans le dossier de la session. Un bouton dans la barre d'état (● ou ▶ SNR
+avec la durée) arrête l'enregistrement ou la lecture. Non enregistrés : souris, pistolets et cassette.
+
+Sessions SNR 2 (*Fichier > Enregistrer / Rejouer une session SNR 2 (.snr2)*), format propre à Caprice Forever .NET,
+qui se rejoue seul sur n'importe quel PC : en plus de ce que contient un SNR, le fichier garde la machine (modèle,
+CRTC, mémoire, périphériques) avec toutes ses ROMs et sa cartouche, toute la RAM et l'état fin du Z80, du CRTC, du
+Gate Array, du PPI, du PSG et de l'ASIC, les disquettes telles qu'elles sont en mémoire (modifications non
+enregistrées comprises), la cassette avec sa position, la souris ou le pistolet branché ; puis, image par image, en
+plus du clavier : disquettes et cassettes insérées, éjectées, protégées, lecture / arrêt / rembobinage de la
+cassette, reset, bouton de la Multiface 2, souris et pistolets, et les changements faits avec les outils (Poke,
+registres du débogueur, assembleur, registres du CRTC, encres, couleurs de l'ASIC). Les écritures du CPC sur les
+disquettes se refont à l'identique pendant la lecture. Le fichier est compressé. Si la machine change pendant un
+enregistrement (modèle, snapshot...), la session est écrite avec ce qui a été enregistré.
+
 Mixage (*Son > Mixage...*) : une barre de volume par source, de 0 à 200 % (100 % = niveau d'origine), appliquée tout
-de suite et gardée : Speaker (le PSG, donc aussi le DMA du CPC+ et les bips), Lecteur (bruits du lecteur de disquette,
-pas encore intégrés), Cassette (le son du chargement), Speech (Techni-Musique), Digiblaster et PlayCity.
+de suite et gardée : Speaker (le PSG, donc aussi le DMA du CPC+ et les bips), Lecteur (bruits du lecteur de disquette),
+Cassette (le son du chargement), Speech (Techni-Musique), Digiblaster et PlayCity.
 L'amplification générale du menu Son s'applique en plus.
+
+Bruits du lecteur de disquette, sur toutes les machines qui en ont un (6128, 664, 464 avec DDI-1 / FD-1, CPC+) :
+le moteur (`SOUND_FDC_MOTOR_6128.wav`, 200 ms = un tour de disquette à 300 tr/min) tourne en boucle tant que le
+moteur est allumé (port &FA7E), avec une montée pendant les 300 ms du démarrage et une descente à l'arrêt ; la tête
+(`SOUND_FDC_HEAD_6128.wav`, 12 ms) claque à chaque changement de piste du FDC, à l'échantillon près : « brrrt » des
+déplacements sur plusieurs pistes, « tac... tac... » d'une lecture piste après piste. Rien n'est entendu en vitesse
+maximale (turbo, turbo automatique du lecteur), qui coupe tout le son.
 
 Enregistrement du son (*Son > Enregistrer le son dans un fichier WAV*) : tout ce que l'émulateur envoie à la carte
 son (PSG, DMA du CPC+, bips, Techni-Musique, PlayCity, Digiblaster), en WAV 16 bits stéréo, avec l'amplification
@@ -149,6 +174,19 @@ choisie. La fréquence se choisit avant : celle d'origine du son de l'émulateur
 conversion par interpolation sinc à 32 points qui coupe proprement les aigus au-dessus de 20 kHz). Le son est enregistré même quand il est coupé (Ctrl+F12) ou sans
 carte son ; pas pendant la vitesse maximale (turbo). Pendant l'enregistrement, un bouton ■ REC dans la barre d'état
 (avec la durée) l'arrête à tout moment ; fermer l'application termine aussi le fichier proprement.
+
+Enregistrement vidéo (*Fichier > Enregistrer une vidéo...*), image et son, sous Windows, Linux et macOS :
+- `.avi` : intégré, rien à installer. Images en Motion JPEG (qualité 90) et son PCM 16 bits stéréo à 48 000 Hz, dans
+  un AVI OpenDML (AVI 2.0, sans limite de taille : segments de 1 Go avec leurs index), lu par VLC, les lecteurs de
+  Windows, ffmpeg et les logiciels de montage. Environ 4 Mo par seconde ;
+- `.mp4` : H.264 + AAC, beaucoup plus compact, proposé quand ffmpeg est installé (dans le PATH, ou à côté de
+  l'émulateur). Les images vont à ffmpeg par un tube, le son dans un WAV temporaire, les deux sont réunis à l'arrêt.
+Une image par image du CPC (50 par seconde) avec le son qui lui correspond, quelle que soit la vitesse de
+l'émulateur : une vidéo enregistrée en turbo (ou avec le chargement rapide) se lit à la vitesse réelle du CPC, avec
+son son. Les lignes du CPC sont doublées (768 x 544, la forme de l'écran du moniteur). Le son est celui de
+l'émulateur avec l'amplification choisie, même coupé. Pause et points d'arrêt du débogueur : rien n'est enregistré
+pendant ce temps. Un bouton ■ VIDÉO dans la barre d'état (avec la durée) arrête l'enregistrement ; fermer
+l'application termine aussi la vidéo.
 
 Fichiers : disquettes `.dsk`, `.ipf` et `.raw` (lecteurs A et B, enregistrement des modifications), cassettes `.cdt`, `.tzx`,
 `.csw` et `.wav`, snapshots `.sna` (chargement et enregistrement). Un fichier glissé sur la fenêtre est
@@ -181,6 +219,24 @@ ou double-clic pendant l'exécution), continuer/pause (F5), attendre le prochain
 début de la synchro verticale du CRTC, l'écran montre l'image dessinée jusque-là). Les points d'arrêt sont
 conservés lors d'un changement de machine. Dans le désassemblage, les flèches haut/bas font défiler au-delà de la
 page, Page précédente/suivante affichent la page d'avant/d'après.
+
+Disquette (*Outils > Disquette*) : le contenu des disquettes, secteur par secteur. Boutons Lecteur A: et Lecteur B:,
+informations sur la disquette (fichier, DSK standard ou étendu, pistes et faces, format Data / Système / IBM ou non
+standard avec le nombre et la taille des secteurs, pistes irrégulières, protection, modifiée ou non), liste des pistes
+(avec la face et le nombre de secteurs), liste des secteurs de la piste dans leur ordre sur la piste (ID, position,
+taille), ID C H R N, ST1 et ST2 du secteur (CRC, données effacées, secteurs faibles), puis ses octets en lignes de 16
+avec leur texte. Comme pour la mémoire du débogueur, un double-clic sur un octet ou sur son texte passe en saisie
+(hexadécimal ou texte, Tab change de colonne, flèches, Page précédente/suivante, Entrée ou Échap termine) : la
+disquette devient modifiée comme si le CPC l'avait écrite (à enregistrer avec le menu du lecteur), et la
+modification est gardée dans une session SNR 2. La fenêtre est rafraîchie 4 fois par seconde : les écritures du CPC
+s'y voient tout de suite.
+Bouton Rechercher (en haut à droite, ou Ctrl+F) : texte ou octets en hexadécimal (`C3 00 BE`, `C300BE`, `&C3,&00`,
+`??` pour n'importe quel octet), en texte sans tenir compte des majuscules sauf si « Respecter la casse » est coché
+(le bit 7 est ignoré, comme dans l'affichage : les noms du catalogue sont trouvés même avec leurs attributs).
+Suivant / Précédent (Entrée, Maj+Entrée, F3, Maj+F3) parcourent toute la disquette dans l'ordre logique des données
+(piste par piste, face 0 puis 1, secteurs par ID croissant), ce qui trouve aussi un texte à cheval sur deux secteurs
+qui se suivent dans un fichier ; la recherche repart du début (ou de la fin) quand elle arrive au bout. Le résultat
+est sélectionné et surligné dans les octets.
 
 Composants (*Outils*) : une fenêtre par circuit, rafraîchie 5 fois par seconde, les valeurs qui viennent de
 changer en orange (pratique en pas à pas) :

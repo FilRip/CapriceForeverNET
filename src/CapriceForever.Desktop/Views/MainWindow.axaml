@@ -26,9 +26,17 @@
         <MenuItem x:Name="SlotsMenu" Header="Emplacement de sauvegarde rapide" />
         <MenuItem Header="Ouvrir le dossier des snapshots" Click="OnOpenSnapshotsFolder" />
         <Separator />
+        <MenuItem x:Name="SnrRecordItem" Header="Enregistrer une session (.snr)..." Click="OnSnrRecord" />
+        <MenuItem x:Name="SnrPlayItem" Header="Rejouer une session (.snr)..." Click="OnSnrPlay" />
+        <MenuItem x:Name="Snr2RecordItem" Header="Enregistrer une session SNR 2 (.snr2)..." Click="OnSnr2Record" />
+        <MenuItem x:Name="Snr2PlayItem" Header="Rejouer une session SNR 2 (.snr2)..." Click="OnSnr2Play" />
+        <MenuItem x:Name="SnrStopItem" Header="Arrêter la session" Click="OnSnrStop" IsVisible="False" />
+        <Separator />
         <MenuItem Header="_Préférences..." Click="OnPreferences" />
         <MenuItem Header="Dossier des _ROMs..." Click="OnChooseRoms" />
         <MenuItem Header="_Capture d'écran..." Click="OnScreenshot" />
+        <MenuItem x:Name="VideoItem" Header="Enregistrer une _vidéo..." Click="OnRecordVideo" />
+        <MenuItem x:Name="VideoStopItem" Header="Arrêter l'enregistrement _vidéo" Click="OnStopVideo" IsVisible="False" />
         <Separator />
         <MenuItem Header="_Quitter" Click="OnQuit" />
       </MenuItem>
@@ -126,6 +134,7 @@
       </MenuItem>
       <MenuItem Header="_Outils">
         <MenuItem Header="_Débogueur Z80..." InputGesture="F12" Click="OnDebugger" />
+        <MenuItem Header="Dis_quette..." Click="OnDiskViewer" />
         <Separator />
         <MenuItem Header="_CRTC 6845..." Tag="Crtc" Click="OnHardware" />
         <MenuItem Header="_Gate Array..." Tag="GateArray" Click="OnHardware" />
@@ -142,16 +151,32 @@
       </ScrollViewer>
     </DockPanel>
     <Border x:Name="StatusBar" DockPanel.Dock="Bottom" Background="#202020" Padding="8,3">
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto">
         <TextBlock x:Name="StatusModel" Foreground="#C0C0C0" FontSize="12" Margin="0,0,16,0" />
         <TextBlock x:Name="StatusMedia" Grid.Column="1" Foreground="#C0C0C0" FontSize="12" TextTrimming="CharacterEllipsis" />
         <TextBlock x:Name="StatusAudio" Grid.Column="2" Foreground="#C0C0C0" FontSize="12" Margin="16,0,16,0" />
         <TextBlock x:Name="StatusSpeed" Grid.Column="3" Foreground="#C0C0C0" FontSize="12" />
+        <Button x:Name="SnrStopButton" Grid.Column="5" IsVisible="False" Margin="8,0,0,0" Padding="6,0" MinHeight="0"
+                VerticalAlignment="Center" Click="OnSnrStop">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <Ellipse x:Name="SnrIconRecord" Width="9" Height="9" Fill="#E04040" VerticalAlignment="Center" />
+            <Path x:Name="SnrIconPlay" Data="M0,0 L8,4.5 L0,9 Z" Fill="#40C060" VerticalAlignment="Center" />
+            <TextBlock x:Name="SnrTime" FontSize="12" Foreground="#E0E0E0" Text="SNR 00:00" />
+            <Border Width="9" Height="9" Background="#C0C0C0" CornerRadius="1" VerticalAlignment="Center" Margin="2,0,0,0" />
+          </StackPanel>
+        </Button>
         <Button x:Name="RecordStopButton" Grid.Column="4" IsVisible="False" Margin="12,0,0,0" Padding="6,0" MinHeight="0"
                 VerticalAlignment="Center" Click="OnStopRecording" ToolTip.Tip="Arrêter l'enregistrement du son">
           <StackPanel Orientation="Horizontal" Spacing="5">
             <Border Width="9" Height="9" Background="#E04040" CornerRadius="1" VerticalAlignment="Center" />
             <TextBlock x:Name="RecordTime" FontSize="12" Foreground="#E0E0E0" Text="REC 00:00" />
+          </StackPanel>
+        </Button>
+        <Button x:Name="VideoStopButton" Grid.Column="6" IsVisible="False" Margin="8,0,0,0" Padding="6,0" MinHeight="0"
+                VerticalAlignment="Center" Click="OnStopVideo" ToolTip.Tip="Arrêter l'enregistrement vidéo">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <Border Width="9" Height="9" Background="#E04040" CornerRadius="1" VerticalAlignment="Center" />
+            <TextBlock x:Name="VideoTime" FontSize="12" Foreground="#E0E0E0" Text="VIDÉO 00:00" />
           </StackPanel>
         </Button>
       </Grid>

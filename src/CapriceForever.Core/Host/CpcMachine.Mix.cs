@@ -1,15 +1,15 @@
 // CapriceForever.Core - Volume of each sound source (Son > Mixage): speaker (PSG), tape (loading noise),
-// speech (Techni-Musique), Digiblaster, PlayCity. 1 = level of origin.
+// speech (Techni-Musique), Digiblaster, PlayCity, disk drive noises. 1 = level of origin.
 using System;
 using System.Runtime.InteropServices;
 
 namespace CapriceForever.Core.Host;
 
-public enum SoundSource { Speaker, Tape, Speech, Digiblaster, PlayCity }
+public enum SoundSource { Speaker, Tape, Speech, Digiblaster, PlayCity, Drive }
 
 public unsafe partial class CpcMachine
 {
-    readonly float[] _mixVolume = { 1, 1, 1, 1, 1 };
+    readonly float[] _mixVolume = { 1, 1, 1, 1, 1, 1 };
     int[] _speakerLevels;      // level tables of origin of the PSG (A L/R, B L/R, C L/R: 6 x 32)
     int _tapeLevel = -1;       // level of origin of the tape noise
 
@@ -44,6 +44,6 @@ public unsafe partial class CpcMachine
             if (_tapeLevel < 0) _tapeLevel = psg->LevelTape;
             psg->LevelTape = (int)Math.Round(_tapeLevel * _mixVolume[1]);
         }
-        // speech, Digiblaster and PlayCity: in FlushAudio
+        // speech, Digiblaster, PlayCity and disk drive: in FlushAudio
     }
 }

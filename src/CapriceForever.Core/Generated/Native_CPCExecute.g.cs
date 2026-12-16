@@ -72349,6 +72349,7 @@ public static unsafe partial class Native
   {
     unchecked
     {
+        FdcHeadStepSound(FDC);
         uint side = default;
         uint sector = default;
         uint bytes_from_index = default;
@@ -76763,7 +76764,7 @@ public static unsafe partial class Native
         if ((((int)(ASIC_DMA_execute(NativeCPC, dma_channel))) == (1)))
         {
           ushort instruction = (&NativeCPC->ASIC->dma_ch_0)[dma_channel].instruction;
-          audio_set_AY_Register(NativeCPC->PSG, ((uint)(((((int)instruction) >> (int)8)) & 15)), ((byte)((((int)instruction) & 255))));
+          AsicDmaWriteAY(NativeCPC, 0, ((uint)(((((int)instruction) >> (int)8)) & 15)), ((byte)((((int)instruction) & 255))));
         }
     }
   }

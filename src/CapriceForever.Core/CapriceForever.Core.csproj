@@ -19,5 +19,6 @@
   <ItemGroup>
     <!-- ROMs built into the emulator (resources of the original Caprice Forever) -->
     <EmbeddedResource Include="Resources\Roms\*.bin" LogicalName="Roms.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources\Sounds\*.wav" LogicalName="Sounds.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

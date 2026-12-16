@@ -68,7 +68,7 @@ public sealed class WavRecorder : IDisposable
     /// Change of frequency of a stereo stream: windowed sinc interpolation (32 points, Blackman window), with
     /// the cut below half the new frequency so that the high harmonics of the PSG do not fold back as noise.
     /// </summary>
-    sealed class Resampler
+    internal sealed class Resampler
     {
         const int Taps = 32, Phases = 512;
         readonly double _step;               // input samples per output sample

@@ -246,7 +246,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
     }
 
     /// <summary>Reset of the CPC (TEmulator::Reset): the Multiface 2 keeps its RAM, its ROM is restored.</summary>
-    public uint Reset()
+    uint ResetCore()
     {
         uint err = Native.Engine_CPCReset(NativeCPC);
         RestoreMultiface2Rom();
@@ -296,7 +296,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
     public bool HasMultiface2 => _mf2Memory != null;
 
     /// <summary>Red STOP button of the Multiface 2 (TEmulator::StopMultiFace2): NMI at the next instruction.</summary>
-    public void StopMultiface2()
+    void StopMultiface2Core()
     {
         if (_mf2Memory != null) NativeCPC->mf2_stop_pressed = 1;
     }
@@ -322,12 +322,18 @@ public sealed unsafe partial class CpcMachine : IDisposable
     public ushort* KeyboardMap { get; private set; }
 
     /// <summary>PRESS_KEY macro (Native_CPC.h).</summary>
-    public void PressMatrixKey(ushort key) =>
+    public void PressMatrixKey(ushort key)
+    {
+        if (InputLocked) return;               // a session is played: the keyboard is that of the session
         NativeCPC->keyboard_matrix[(byte)key >> 4] &= (byte)~(1 << ((byte)key & 7));
+    }
 
     /// <summary>RELEASE_KEY macro (Native_CPC.h).</summary>
-    public void ReleaseMatrixKey(ushort key) =>
+    public void ReleaseMatrixKey(ushort key)
+    {
+        if (InputLocked) return;
         NativeCPC->keyboard_matrix[(byte)key >> 4] |= (byte)(1 << ((byte)key & 7));
+    }
 
     /// <summary>Presses the CPC key (CPC_KEY_xxx index) with SHIFT/CTRL as required by the layout.</summary>
     public void CpcKeyDown(int cpcKeyIndex)
@@ -413,7 +419,8 @@ public sealed unsafe partial class CpcMachine : IDisposable
             int voice = tmpi->enabled != 0 ? (int)(tmpi->FilledBufferSize / 2) : 0;
             int cityFrames = city->enabled != 0 ? (int)(city->FilledBufferSize / 4) : 0;
             int digiFrames = digi->enabled != 0 ? (int)(digi->FilledBufferSize / 2) : 0;
-            if (voice == 0 && cityFrames == 0 && digiFrames == 0)
+            bool drive = DriveSoundActive;
+            if (voice == 0 && cityFrames == 0 && digiFrames == 0 && !drive)
                 AudioOutput(speaker);
             else
             {
@@ -429,12 +436,15 @@ public sealed unsafe partial class CpcMachine : IDisposable
                     if (i < voice) { int s = (int)(v[i] / 2 * speech); l += s; r += s; }
                     if (i < cityFrames) { l += (int)(c[2 * i] * playCity); r += (int)(c[2 * i + 1] * playCity); }
                     if (i < digiFrames) { l += (int)((d[2 * i] - 128) * 128 * digiblaster); r += (int)((d[2 * i + 1] - 128) * 128 * digiblaster); }
+                    if (drive) { int s = DriveSoundSample(i); l += s; r += s; }
                     _mix[2 * i] = (short)Math.Clamp(l, short.MinValue, short.MaxValue);
                     _mix[2 * i + 1] = (short)Math.Clamp(r, short.MinValue, short.MaxValue);
                 }
+                if (drive) EndDriveSound(frames);
                 AudioOutput(_mix);
             }
         }
+        _headSteps.Clear();
         psg->FilledBufferSize = 0;
         tmpi->FilledBufferSize = 0;
         tmpi->bufferptr = (short*)tmpi->pbBufferStart;
@@ -450,7 +460,11 @@ public sealed unsafe partial class CpcMachine : IDisposable
         uint code;
         int guard = 0;
         BreakpointHit = false;
+        _running = this;           // the hooks of the engine (head steps of the FDC) go to this machine
+        UpdateDriveMotor();
         HandleAutoType();
+        RecordSnrFrame();
+        RecordSnr2Keys();
         do
         {
             code = Native.Engine_CPCExecute(NativeCPC);
@@ -466,6 +480,8 @@ public sealed unsafe partial class CpcMachine : IDisposable
         while ((code & Native.EC_FRAME_COMPLETE) == 0 && ++guard < 100000);
         FrameCount++;
         TickCheatMode();
+        TickSnr();
+        TickSnr2();
         return code;
     }
 

@@ -41,7 +41,7 @@ public sealed unsafe partial class CpcMachine
     }
 
     /// <summary>Writes a byte where the Z80 would write it (RAM under the ROMs).</summary>
-    public void PokeZ80(ushort address, byte value)
+    void PokeZ80Core(ushort address, byte value)
     {
         byte* bank = (&NativeCPC->membank_write_0)[address >> 14];
         if (bank != null) bank[address & 0x3FFF] = value;
@@ -71,7 +71,7 @@ public sealed unsafe partial class CpcMachine
     }
 
     /// <summary>Changes a 16 bits register by name (AF, BC, DE, HL, IX, IY, SP, PC, AF', BC', DE', HL').</summary>
-    public bool SetRegister(string name, ushort value)
+    bool SetRegisterCore(string name, ushort value)
     {
         tZ80Regs* r = &NativeCPC->Z80->Regs;
         tLittleEndianRegister* reg = name.ToUpperInvariant() switch

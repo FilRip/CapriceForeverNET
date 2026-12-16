@@ -1,4 +1,4 @@
-// CapriceForever.Core - Hooks of the debugging tools called by the generated engine (put there by tools/patches.py).
+// CapriceForever.Core - Hooks called by the generated engine (put there by tools/patches.py): debugging tools, drive noises.
 using CapriceForever.Core.Host;
 
 namespace CapriceForever.Core;
@@ -16,4 +16,10 @@ public static unsafe partial class Native
         if (AsicTools.DmaMuted[channel] && register is >= 8 and <= 10) value = 0;
         audio_set_AY_Register(NativeCPC->PSG, register, value);
     }
+}
+
+public static unsafe partial class Native
+{
+    /// <summary>Step of the FDC head by one track (hook put at the start of fdc_head_step by tools/patches.py).</summary>
+    public static void FdcHeadStepSound(tFDC* FDC) => CpcMachine.OnFdcHeadStep();
 }

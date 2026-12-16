@@ -52,6 +52,8 @@ public partial class MainWindow : Window
         InitCheats();
         InitMenuScroll();
         _runner.MachineStarted += m => MixerWindow.Apply(m, _settings);        // volumes of Son > Mixage
+        _runner.MachineClosing += OnMachineClosing;
+        _runner.VideoFailed += OnVideoFailed;                              // session being recorded
         _runner.FrameReady += OnFrameReady;
         _runner.Error += ex => Dispatcher.UIThread.Post(() => ShowMessage("Erreur", ex.Message));
 
@@ -71,6 +73,10 @@ public partial class MainWindow : Window
                 e.Cancel = true;
                 if (await ConfirmSaveDisk(DiskDrive.A) && await ConfirmSaveDisk(DiskDrive.B))
                 {
+                    // a session being recorded is written before quitting
+                    if (_snrState == SnrState.Recording) await StopSnr();
+                    // and a video being recorded is completed
+                    await StopVideo(showMessage: false);
                     _closeConfirmed = true;
                     Close();
                 }
@@ -81,6 +87,7 @@ public partial class MainWindow : Window
             _poke?.Close();
             _mixer?.Close();
             _keyboardMapping?.Close();
+            _diskWindow?.Close();
             foreach (var w in _hardware.Values.ToList()) w.Close();
             _settings.Save();
             _runner.Dispose();
@@ -257,6 +264,8 @@ public partial class MainWindow : Window
                 : _runner.AutoTurboActive ? $"Chargement rapide {_runner.Speed * 100:F0} %" : $"{_runner.Speed * 100:F0} %");
         RefreshMediaStatus();
         UpdateRecordStatus();
+        UpdateVideoStatus();
+        if (_snrState != SnrState.None) UpdateSnrStatus();
     }
 
     // ------------------------------------------------------------------ keyboard

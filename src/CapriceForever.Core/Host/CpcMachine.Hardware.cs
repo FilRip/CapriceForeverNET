@@ -108,7 +108,7 @@ public unsafe partial class CpcMachine
     /// Adds <paramref name="delta"/> to a CRTC register (R0-R15), as an OUT &amp;BDxx would do, without changing
     /// the register selected by the program. Returns the new value.
     /// </summary>
-    public uint AdjustCrtcRegister(int register, int delta)
+    uint AdjustCrtcRegisterCore(int register, int delta)
     {
         if (register < 0 || register > 15) return 0;
         tNativeCPC* cpc = NativeCPC;
@@ -190,7 +190,7 @@ public unsafe partial class CpcMachine
     /// Gives a hardware colour (0-31) to a pen (0-15, 16 = border) at once, as OUT &amp;7Fxx would do,
     /// without changing the pen selected by the program. On the CPC+ the ASIC palette follows.
     /// </summary>
-    public void SetInk(int pen, int hardwareColor)
+    void SetInkCore(int pen, int hardwareColor)
     {
         if (pen < 0 || pen > 16) return;
         tNativeCPC* cpc = NativeCPC;

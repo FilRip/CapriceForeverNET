@@ -20,7 +20,7 @@ public sealed class MixerWindow : Window
     (SoundSource? Source, string Name, string Detail, Func<int> Get, Action<int> Set)[] Rows => new (SoundSource?, string, string, Func<int>, Action<int>)[]
     {
         (SoundSource.Speaker, "Speaker", "Le PSG AY-3-8912 : musique, bruitages, bips (et le DMA du CPC+)", () => _settings.MixSpeaker, v => _settings.MixSpeaker = v),
-        (null, "Lecteur", "Bruits du lecteur de disquette (pas encore intégrés)", () => _settings.MixFloppy, v => _settings.MixFloppy = v),
+        (SoundSource.Drive, "Lecteur", "Bruits du lecteur de disquette : moteur et tête (6128, 664, 464 + DDI-1)", () => _settings.MixFloppy, v => _settings.MixFloppy = v),
         (SoundSource.Tape, "Cassette", "Le son du chargement des cassettes", () => _settings.MixTape, v => _settings.MixTape = v),
         (SoundSource.Speech, "Speech", "Synthèse vocale Techni-Musique", () => _settings.MixSpeech, v => _settings.MixSpeech = v),
         (SoundSource.Digiblaster, "Digiblaster", "Échantillons sur le port imprimante", () => _settings.MixDigiblaster, v => _settings.MixDigiblaster = v),
@@ -101,6 +101,7 @@ public sealed class MixerWindow : Window
         m.SetVolume(SoundSource.Speech, s.MixSpeech / 100f);
         m.SetVolume(SoundSource.Digiblaster, s.MixDigiblaster / 100f);
         m.SetVolume(SoundSource.PlayCity, s.MixPlayCity / 100f);
+        m.SetVolume(SoundSource.Drive, s.MixFloppy / 100f);
     }
 
     /// <summary>For the tests: moves a bar (0 Speaker ... 5 PlayCity).</summary>

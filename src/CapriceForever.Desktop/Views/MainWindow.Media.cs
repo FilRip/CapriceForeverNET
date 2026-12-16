@@ -350,19 +350,26 @@ public partial class MainWindow
         path = await ResolveArchive(path, MediaKind.Snapshot);
         if (path == null) return;
         byte[] data;
-        SnapshotInfo info;
-        try
-        {
-            data = await Task.Run(() => MediaArchive.Read(path));
-            info = SnapshotInfo.Read(data);
-        }
+        try { data = await Task.Run(() => MediaArchive.Read(path)); }
         catch (Exception ex) { ShowMessage("Snapshot", ex.Message); return; }
+        await LoadSnapshotData(data, path);
+    }
+
+    /// <summary>
+    /// Puts the machine of a snapshot and loads it; <paramref name="after"/> runs on the emulation thread just after
+    /// (SNR session: disks, start of the playing). Returns false if nothing was done.
+    /// </summary>
+    async Task<bool> LoadSnapshotData(byte[] data, string path, Action<CpcMachine> after = null, Action beforeRestart = null)
+    {
+        SnapshotInfo info;
+        try { info = SnapshotInfo.Read(data); }
+        catch (Exception ex) { ShowMessage("Snapshot", ex.Message); return false; }
         if (info.CpcModel == 3 || info.CpcModel > 5)
         {
             ShowMessage("Snapshot", info.CpcModel == 6
                 ? "Ce snapshot a été pris sur une GX4000 : chargez la cartouche du jeu sur un 464 Plus."
                 : $"Modèle de CPC inconnu dans le snapshot ({info.CpcModel}).");
-            return;
+            return false;
         }
         // Same machine as the snapshot, in the language of the current machine
         // (a CPC+ snapshot keeps the current cartridge: the game must be the same)
@@ -410,26 +417,29 @@ public partial class MainWindow
         }
         profile.CRTCType = info.Version >= 3 ? info.CrtcType : profile.CRTCType;
         profile.Memory64k = info.RamSizeKB > 64;
-        if (!await ConfirmSaveDisk(DiskDrive.A) || !await ConfirmSaveDisk(DiskDrive.B)) return;
+        if (!await ConfirmSaveDisk(DiskDrive.A) || !await ConfirmSaveDisk(DiskDrive.B)) return false;
         CpcSettings settings;
         try
         {
             settings = profile.CreateSettings(_settings.RomsDirectory, new List<string>());
         }
-        catch (Exception ex) { ShowMessage("Snapshot", ex.Message); return; }
+        catch (Exception ex) { ShowMessage("Snapshot", ex.Message); return false; }
         _profile = profile;
         _settings.Profile = profile;
         ReleaseAllKeys();
         _diskPaths[0] = _diskPaths[1] = null;
         _tapePath = null;
         _lastSnapshotPath = path;
+        beforeRestart?.Invoke();
         _runner.Restart(settings, m =>
         {
             m.RunFrame();
             m.RunFrame();
             m.LoadSnapshot(data);
+            after?.Invoke(m);
         });
         UpdateStatus();
+        return true;
     }
 
     async void OnLoadSnapshot(object s, RoutedEventArgs e) { var p = await PickFile("Charger un snapshot", WithZip(SnapshotFiles)); if (p != null) await LoadSnapshot(p); }

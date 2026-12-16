@@ -24,7 +24,7 @@ public unsafe partial class CpcMachine
     bool HasAsic => IsPlus && NativeCPC->ASIC != null && NativeCPC->ASIC->RegisterPage != null;
 
     /// <summary>Writes an ASIC register (&amp;4000-&amp;7FFF of the register page) as the Z80 would, page connected or not.</summary>
-    public void WriteAsic(ushort address, byte value)
+    void WriteAsicCore(ushort address, byte value)
     {
         if (!HasAsic || address < 0x4000 || address > 0x7FFF) return;
         NativeCPC->ASIC->RegisterPage[address - 0x4000] = value;
@@ -42,7 +42,7 @@ public unsafe partial class CpcMachine
     }
 
     /// <summary>Changes a colour of the ASIC palette at once, as the program would by writing &amp;6400-&amp;643F.</summary>
-    public void SetAsicColour(int index, int r, int g, int b)
+    void SetAsicColourCore(int index, int r, int g, int b)
     {
         if (!HasAsic || index < 0 || index > 31) return;
         byte lo = (byte)((r & 15) << 4 | (b & 15)), hi = (byte)(g & 15);

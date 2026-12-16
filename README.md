@@ -82,7 +82,10 @@ l'application puis dans ses dossiers parents, sinon : *Fichier > Dossier des ROM
 Réglages : dans le dossier `CapriceForever.NET` de l'utilisateur (`C:\Users\<nom>\CapriceForever.NET` sous
 Windows, `~/CapriceForever.NET` sous Linux et macOS) : `settings.json` (réglages, mixage, position et taille des
 fenêtres) et `keyboard.json` (touches redéfinies). Les fichiers des premières versions (`%AppData%\CapriceForever`)
-y sont recopiés au premier démarrage. Chaque fenêtre (principale, débogueur, composants, Disquette, Poke, Mixage,
+y sont recopiés au premier démarrage. Les disquettes (A et B) et la cassette insérées à la fermeture sont remises au
+démarrage suivant : seul leur chemin est gardé (`DiskA`, `DiskB`, `Tape`, avec `archive.zip|fichier` pour une
+archive), les images sont relues dans leurs fichiers ; un fichier qui n'est plus là (déplacé, clé USB retirée) est
+signalé et laissé de côté. Chaque fenêtre (principale, débogueur, composants, Disquette, Poke, Mixage,
 clavier, test des manettes, configuration, préférences) revient à sa position et à sa taille ; une fenêtre fermée
 agrandie se rouvre agrandie, avec sa taille normale gardée ; une position hors des écrans du moment (écran
 débranché) n'est pas reprise, la fenêtre est alors centrée sur l'écran principal.
@@ -113,6 +116,13 @@ la 1re est le joystick 1 du CPC, la 2e le joystick 2. Croix/stick gauche = direc
 feu 1, B/Y/gâchette gauche = feu 2, START = ESPACE (désactivable). F8 : clavier comme joystick (flèches,
 Ctrl gauche = feu 1, Alt gauche = feu 2). F9 : vitesse maximale. Son : *Son > Amplification* (x2 par défaut ;
 le signal est centré comme à la sortie d'un vrai CPC).
+
+Vitesse (*Machine > Vitesse*) : 50 %, 100 % (vitesse normale), 150 %, 200 %, ou *Choisir la vitesse...* pour une
+valeur de 5 % à 1000 %. Le son suit la vitesse, plus grave ou plus aigu, comme une cassette qui tournerait à une autre
+vitesse (rééchantillonnage, envoyé à la carte son par blocs de 20 ms quelle que soit la vitesse). Les enregistrements
+WAV et vidéo gardent le son et le rythme du vrai CPC. La vitesse choisie est gardée et rappelée dans la barre d'état
+(« Vitesse 150 % : 149 % », vitesse demandée puis mesurée). *Vitesse maximale* (F9) reste à part : aussi vite que
+possible, quelle que soit la vitesse choisie.
 
 Clavier (*Entrées > Redéfinir les touches du clavier*) : un clavier complet de CPC 6128 avec le joystick 0 ;
 cliquer une touche du CPC, appuyer sur la touche du PC voulue, *Affecter*. Sous chaque touche du CPC sont

@@ -43,6 +43,14 @@
       <MenuItem Header="_Machine">
         <MenuItem Header="_Réinitialiser" InputGesture="F5" Click="OnReset" />
         <MenuItem x:Name="PauseItem" Header="_Pause" InputGesture="Pause" Click="OnPause" ToggleType="CheckBox" />
+        <MenuItem x:Name="SpeedMenu" Header="Vi_tesse">
+          <MenuItem Header="50 %" Tag="50" Click="OnSpeed" ToggleType="Radio" GroupName="Speed" />
+          <MenuItem Header="100 % (vitesse normale)" Tag="100" Click="OnSpeed" ToggleType="Radio" GroupName="Speed" />
+          <MenuItem Header="150 %" Tag="150" Click="OnSpeed" ToggleType="Radio" GroupName="Speed" />
+          <MenuItem Header="200 %" Tag="200" Click="OnSpeed" ToggleType="Radio" GroupName="Speed" />
+          <Separator />
+          <MenuItem x:Name="SpeedCustomItem" Header="_Choisir la vitesse..." Click="OnSpeedCustom" ToggleType="Radio" GroupName="Speed" />
+        </MenuItem>
         <MenuItem x:Name="TurboItem" Header="_Vitesse maximale" InputGesture="F9" Click="OnTurbo" ToggleType="CheckBox" />
         <Separator />
         <MenuItem x:Name="ModelsMenu" Header="_Modèle / profil">

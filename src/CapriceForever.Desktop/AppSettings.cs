@@ -41,6 +41,13 @@ public sealed class AppSettings
     public bool AutoTurboDisk { get; set; }
     /// <summary>Maximum speed while a tape is loading.</summary>
     public bool AutoTurboTape { get; set; }
+    /// <summary>Media in the drives when the emulator was closed (paths only, "archive.zip|entry" for an archive),
+    /// inserted again at the next start.</summary>
+    public string DiskA { get; set; }
+    public string DiskB { get; set; }
+    public string Tape { get; set; }
+    /// <summary>Machine > Vitesse: speed of the emulation in % (100 = the real CPC).</summary>
+    public int SpeedPercent { get; set; } = 100;
 
     /// <summary>Position and size of each window (Views/WindowPlacement.cs), by name.</summary>
     public System.Collections.Generic.Dictionary<string, Views.WindowBounds> Windows { get; set; } = new();

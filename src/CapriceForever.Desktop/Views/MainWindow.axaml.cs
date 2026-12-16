@@ -47,6 +47,7 @@ public partial class MainWindow : Window
         InitDisplay();
         _runner.AutoTurboDisk = _settings.AutoTurboDisk;
         _runner.AutoTurboTape = _settings.AutoTurboTape;
+        InitSpeed();
         InitInput();
         KeyboardMapper.Load();
         InitMouse();
@@ -90,6 +91,10 @@ public partial class MainWindow : Window
             _keyboardMapping?.Close();
             _diskWindow?.Close();
             foreach (var w in _hardware.Values.ToList()) w.Close();
+            // the media in the drives (their paths) are inserted again at the next start
+            _settings.DiskA = _diskPaths[0];
+            _settings.DiskB = _diskPaths[1];
+            _settings.Tape = _tapePath;
             _settings.Save();
             _runner.Dispose();
         };
@@ -109,7 +114,7 @@ public partial class MainWindow : Window
             var warnings = new List<string>();
             var settings = profile.CreateSettings(roms, warnings);
             _profile = profile;
-            _runner.Start(settings);
+            _runner.Start(settings, RestoreMedia());
             if (warnings.Count > 0) ShowMessage("ROMs", string.Join("\n", warnings));
         }
         catch (Exception ex)
@@ -263,7 +268,9 @@ public partial class MainWindow : Window
             (_mouseDevice != CpcMouseDevice.None ? $"Souris : {MouseDeviceName(_mouseDevice)}   " : "") +
             (_cheatMode != CheatMode.None ? CheatStatus() + "   " : "") +
             (_runner.Paused ? "Pause" : _runner.Turbo ? $"Turbo {_runner.Speed * 100:F0} %"
-                : _runner.AutoTurboActive ? $"Chargement rapide {_runner.Speed * 100:F0} %" : $"{_runner.Speed * 100:F0} %");
+                : _runner.AutoTurboActive ? $"Chargement rapide {_runner.Speed * 100:F0} %"
+                : _settings.SpeedPercent != 100 ? $"Vitesse {_settings.SpeedPercent} % : {_runner.Speed * 100:F0} %"
+                : $"{_runner.Speed * 100:F0} %");
         RefreshMediaStatus();
         UpdateRecordStatus();
         UpdateVideoStatus();

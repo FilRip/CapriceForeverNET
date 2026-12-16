@@ -249,6 +249,34 @@ if (Environment.GetEnvironmentVariable("PLACEMENT") is string placement)
     }
 }
 
+if (Environment.GetEnvironmentVariable("SPEED") == "1")
+{
+    foreach (int pct in new[] { 50, 150, 200, 375, 100 })
+    {
+        window.SetSpeed(pct);
+        Pump(3500);
+        Console.WriteLine($"Vitesse {pct} % : mesurée {window.Runner.Speed * 100:F0} %");
+    }
+}
+
+if (Environment.GetEnvironmentVariable("MEDIA") is string mediaStep)
+{
+    // 1: a disk in A and a tape inserted, then the emulator is closed; 2: they are back at the start
+    if (mediaStep == "1")
+    {
+        var t = window.OpenAndRun(Environment.GetEnvironmentVariable("MEDIA_DSK")); while (!t.IsCompleted) Pump(10);
+        t = window.OpenAndRun(Environment.GetEnvironmentVariable("MEDIA_CDT")); while (!t.IsCompleted) Pump(10);
+        Pump(500);
+        window.Close();
+        Pump(1500);
+        return;
+    }
+    Pump(1500);
+    var q = window.Runner.InvokeAsync(m => $"A: {m.GetDiskName(CapriceForever.Core.Host.DiskDrive.A)}, B: {m.GetDiskName(CapriceForever.Core.Host.DiskDrive.B)}, cassette : {m.IsTapeInserted}");
+    while (!q.IsCompleted) Pump(5);
+    Console.WriteLine("Au démarrage : " + q.Result);
+}
+
 if (Environment.GetEnvironmentVariable("KEYMAP") is string keymapShot)
 {
     if (Environment.GetEnvironmentVariable("KEYMAP_LAYOUT") is string kl) CapriceForever.Desktop.Input.KeyboardMapper.Layout = int.Parse(kl);

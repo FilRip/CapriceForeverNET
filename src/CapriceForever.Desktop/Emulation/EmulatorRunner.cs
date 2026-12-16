@@ -34,8 +34,9 @@ public sealed unsafe class EmulatorRunner : IDisposable
     /// <summary>Raised (on the emulation thread) when the machine could not start.</summary>
     public event Action<Exception> Error;
 
-    public void Start(CpcSettings settings)
+    public void Start(CpcSettings settings, Action<CpcMachine> then = null)
     {
+        _pendingThen = then;
         _audio = OpenALAudioOutput.TryCreate(CpcMachine.AudioFrequency);
         _pendingSettings = settings;
         _thread = new Thread(Run) { IsBackground = true, Name = "CPC emulation" };
@@ -133,6 +134,45 @@ public sealed unsafe class EmulatorRunner : IDisposable
 
     /// <summary>Amplification of the CPC sound (1 = level of the original Caprice Forever).</summary>
     public double Gain { get; set; } = 2.0;
+
+    // ------------------------------------------------------------------ speed
+    public const double MinSpeed = 0.05, MaxSpeed = 10.0;
+    double _speedFactor = 1.0;
+
+    /// <summary>
+    /// Speed of the emulation (1 = the real CPC, 0.5 = half, 2 = twice). The sound follows: played faster or slower,
+    /// so higher or lower, as a tape turning at another speed. The recordings (WAV, video) keep the CPC sound.
+    /// </summary>
+    public double SpeedFactor
+    {
+        get => _speedFactor;
+        set => _speedFactor = Math.Clamp(value, MinSpeed, MaxSpeed);
+    }
+
+    WavRecorder.Resampler _speedResampler;
+    double _speedResamplerFactor = 1.0;
+    readonly System.Collections.Generic.List<short> _speedAudio = new();
+
+    /// <summary>Sound for the sound card at the chosen speed: resampled (pitch), sent by blocks of about 20 ms.</summary>
+    void SubmitAtSpeed(ReadOnlySpan<short> samples)
+    {
+        double f = _speedFactor;
+        if (Math.Abs(f - 1.0) < 1e-6)
+        {
+            if (_speedAudio.Count > 0) { _audio.Submit(_speedAudio.ToArray()); _speedAudio.Clear(); }
+            _audio.Submit(samples);
+            return;
+        }
+        if (_speedResampler == null || _speedResamplerFactor != f)
+        {
+            _speedResampler = new WavRecorder.Resampler(CpcMachine.AudioFrequency, Math.Max(1000, (int)Math.Round(CpcMachine.AudioFrequency / f)));
+            _speedResamplerFactor = f;
+        }
+        foreach (var v in _speedResampler.Process(samples)) _speedAudio.Add(v);
+        // the card queue is counted in blocks: blocks of one frame of real time (20 ms) whatever the speed
+        int block = CpcMachine.AudioFrequency / FrameRate * 2;
+        if (_speedAudio.Count >= block) { _audio.Submit(_speedAudio.ToArray()); _speedAudio.Clear(); }
+    }
 
     /// <summary>Maximum speed (no waiting for the clock or the sound card, sound off).</summary>
     public bool Turbo { get; set; }
@@ -260,7 +300,7 @@ public sealed unsafe class EmulatorRunner : IDisposable
         catch (Exception ex) { _recorder?.Dispose(); _recorder = null; Error?.Invoke(ex); }
         if (_audio == null) return;
         if (Muted) Array.Clear(_out);
-        _audio.Submit(_out);
+        SubmitAtSpeed(_out);
     }
 
     static short Clip(double v) => v > 32767 ? (short)32767 : v < -32768 ? (short)-32768 : (short)v;
@@ -340,7 +380,7 @@ public sealed unsafe class EmulatorRunner : IDisposable
                     Thread.Sleep(Math.Max(0, (int)(nextFrame - now) - 1));
                     while (clock.Elapsed.TotalMilliseconds < nextFrame) Thread.SpinWait(50);
                 }
-                nextFrame = Math.Max(nextFrame + 1000.0 / FrameRate, clock.Elapsed.TotalMilliseconds - 100);
+                nextFrame = Math.Max(nextFrame + 1000.0 / (FrameRate * _speedFactor), clock.Elapsed.TotalMilliseconds - 100);
                 // ... and the sound card: keep 2 to 4 frames of sound in advance
                 if (_audio != null)
                 {

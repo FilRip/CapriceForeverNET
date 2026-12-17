@@ -129,7 +129,9 @@ public partial class MainWindow : Window
             var warnings = new List<string>();
             var settings = profile.CreateSettings(roms, warnings);
             _profile = profile;
-            _runner.Start(settings, RestoreMedia());
+            // a file given on the command line: a new machine, then the file (instead of the media of the last session)
+            string startup = TakeStartupFile();
+            _runner.Start(settings, startup != null ? m => Dispatcher.UIThread.Post(async () => await OpenStartupFile(startup)) : RestoreMedia());
             if (warnings.Count > 0) ShowMessage("ROMs", string.Join("\n", warnings));
         }
         catch (Exception ex)
@@ -546,8 +548,19 @@ public partial class MainWindow : Window
         "Vous pouvez aussi glisser-déposer un fichier .dsk, .sna, .cdt ou .wav sur la fenêtre.");
 
     void OnAbout(object sender, RoutedEventArgs e) => ShowMessage("À propos",
-        "Caprice Forever .NET\n\nPortage et lifting en C# de Caprice Forever, émulateur Amstrad CPC / CPC+\n" +
+        $"Caprice Forever .NET v{AppVersion}\nMoteur CapriceForever.Core v{CoreVersion}\n\n" +
+        "Portage et lifting en C# de Caprice Forever, émulateur Amstrad CPC / CPC+\n" +
         "Code d'origine © Frédéric Coste - Licence GPL v3");
+
+    /// <summary>Version of the application (InformationalVersion of the exe: &lt;Version&gt; of its project).</summary>
+    public static string AppVersion => VersionOf(typeof(MainWindow).Assembly);
+
+    /// <summary>Version of the engine (CapriceForever.Core.dll, its own &lt;Version&gt;).</summary>
+    public static string CoreVersion => VersionOf(typeof(CpcMachine).Assembly);
+
+    static string VersionOf(System.Reflection.Assembly a) =>
+        (System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(a)?.InformationalVersion
+         ?? a.GetName().Version?.ToString(2) ?? "?").Split('+')[0];
 
     void ShowMessage(string title, string text)
     {

@@ -48,6 +48,30 @@ Si les dossiers `Options` et `Patches` sont retrouvés, il suffira d'ajuster `de
 dotnet run -c Release --project src/CapriceForever.Desktop
 ```
 
+Ligne de commande : un fichier (ou un dossier) en argument est chargé dans une machine neuve (les disquettes et la
+cassette de la session précédente ne sont alors pas remises) :
+```
+CapriceForever jeu.dsk        (aussi .ipf, .raw : dans le lecteur A)
+CapriceForever jeu.cdt        (aussi .tzx, .csw, .wav : dans le lecteur de cassette)
+CapriceForever partie.sna     (le snapshot ; .cpr : la cartouche ; .zip : le fichier choisi dans l'archive)
+CapriceForever programme.bin  (aussi .bas ou un fichier sans extension : exécuté comme depuis une disquette)
+CapriceForever MonDossier     (tous les fichiers du dossier sur une disquette, lancée)
+```
+Un `.bin`, un `.bas` ou un fichier sans extension est copié sur une disquette DATA neuve (nom AMSDOS tiré du nom du
+fichier : 8 lettres ou chiffres, en majuscules ; extension BIN, BAS ou aucune), enregistrée dans le dossier
+temporaire (`CapriceForever\NOM.dsk`) et mise dans le lecteur A ; la machine est réinitialisée puis `RUN"NOM.BIN`
+est tapé. Avec un en-tête AMSDOS (binaire, BASIC), il est chargé à ses adresses ; sans en-tête, AMSDOS le lit
+comme un fichier ASCII (programme BASIC enregistré avec `,A`). Pour un dossier, tous ses fichiers (pas ses
+sous-dossiers) vont sur la disquette (noms AMSDOS tirés de leurs noms, un chiffre au bout en cas de doublon), lancée
+comme une disquette ordinaire (le programme trouvé par le démarrage automatique de l'original, sinon CAT) ; s'ils
+dépassent 178 Ko ou 64 entrées (une disquette DATA), rien n'est fait (un message le dit). Il faut une machine avec
+lecteur de disquette.
+
+Versions : celle de l'application (propriétés de `CapriceForever.exe`, `<Version>` de
+`src/CapriceForever.Desktop/CapriceForever.Desktop.csproj`) et celle du moteur (propriétés de
+`CapriceForever.Core.dll`, `<Version>` de `src/CapriceForever.Core/CapriceForever.Core.csproj`), indépendantes, toutes
+deux en 1.0 ; *Aide > À propos* affiche les deux.
+
 Les ROMs standard sont **intégrées** à l'application, comme dans l'original (ressources `ROMCPC464_FR`,
 `ROMCPC6128_SP`, `ROMAMSDOS`… copiées de `CapriceForEveryone\Resources\Amstrad ROMs`) : « Default OS »,
 « Default BASIC », « Default AMSDOS » et « Default Silicon Disc 1.3 » ne demandent aucun fichier.

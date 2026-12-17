@@ -47,6 +47,10 @@ if (Environment.GetEnvironmentVariable("MEMVIEW") is string mvShot)
     return;
 }
 
+// command line of the emulator (CMDLINE_ARG): given to Program.Args before the window is made
+if (Environment.GetEnvironmentVariable("CMDLINE_ARG") is string cmdArg)
+    typeof(MainWindow).Assembly.GetType("CapriceForever.Desktop.Program").GetProperty("Args")
+        .GetSetMethod(true).Invoke(null, new object[] { new[] { cmdArg } });
 var window = new MainWindow();
 window.Show();
 
@@ -804,6 +808,98 @@ if (Environment.GetEnvironmentVariable("CONVERT") is string convDir)
     var tb = window.Runner.InvokeAsync(m => m.CurrentTapeBlock); W3(tb);
     Console.WriteLine($"RUN depuis le CDT converti du WAV : bloc lu {tb.Result + 1}");
     window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(convDir, "load.png"));
+}
+
+if (Environment.GetEnvironmentVariable("CMDLINE") is string cmdDir)
+{
+    void W4(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }
+    System.IO.Directory.CreateDirectory(cmdDir);
+    var p6128c = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
+    var apc = window.ApplyProfile(p6128c); while (!apc.IsCompleted) Pump(10);
+    Pump(1500);
+    // a binary with its AMSDOS header: writes &42 at &9000 then prints "BIN OK"
+    // (it loops at the end: a program started by RUN" resets the CPC when it returns)
+    byte[] code = { 0x3E, 0x42, 0x32, 0x00, 0x90, 0x21, 0x14, 0x40, 0x7E, 0xB7, 0x28, 0x06, 0xCD, 0x5A, 0xBB, 0x23, 0x18, 0xF6, 0x18, 0xFE };
+    var prog = code.Concat(System.Text.Encoding.ASCII.GetBytes("BIN OK")).Concat(new byte[] { 0 }).ToArray();
+    var bin = CapriceForever.Core.Disk.AmsdosHeader.CreateBinary("X", "BIN", prog.Length, 0x4000, 0x4000).Concat(prog).ToArray();
+    string binPath = System.IO.Path.Combine(cmdDir, "mon prog_1.bin");
+    System.IO.File.WriteAllBytes(binPath, bin);
+    W4(window.OpenStartupFile(binPath));
+    Pump(12000);
+    var r1 = window.Runner.InvokeAsync(m => m.PeekRam(0x9000)); W4(r1);
+    Console.WriteLine($"BIN avec en-tete : &9000 = &{r1.Result:X2} | {window.StatusMediaForTest}");
+    var cat = window.Runner.InvokeAsync(m => { var fs = m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.A); return fs == null ? "pas de FS" : string.Join(",", fs.Files.Select(f => f.FullName + " " + f.Records)) + " fmt " + fs.Format; }); W4(cat);
+    Console.WriteLine("Catalogue : " + cat.Result);
+    window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(cmdDir, "bin.png"));
+    // without a header: an ASCII BASIC program
+    string ascii = System.IO.Path.Combine(cmdDir, "basic.bin");
+    System.IO.File.WriteAllText(ascii, "10 PRINT \"ASCII OK\":POKE &9001,7\r\n");
+    W4(window.OpenStartupFile(ascii));
+    Pump(12000);
+    var r2 = window.Runner.InvokeAsync(m => m.PeekRam(0x9001)); W4(r2);
+    Console.WriteLine($"BIN sans en-tete : &9001 = {r2.Result}");
+    window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(cmdDir, "ascii.png"));
+    // no extension, and .bas: as a .bin
+    string noExt = System.IO.Path.Combine(cmdDir, "sansext");
+    System.IO.File.WriteAllText(noExt, "10 POKE &9002,9\r\n");
+    W4(window.OpenStartupFile(noExt));
+    Pump(12000);
+    var r3 = window.Runner.InvokeAsync(m => m.PeekRam(0x9002)); W4(r3);
+    Console.WriteLine($"Sans extension : &9002 = {r3.Result} | {window.StatusMediaForTest}");
+    string bas = System.IO.Path.Combine(cmdDir, "prog.bas");
+    System.IO.File.WriteAllText(bas, "10 POKE &9003,11\r\n");
+    W4(window.OpenStartupFile(bas));
+    Pump(12000);
+    var r4 = window.Runner.InvokeAsync(m => m.PeekRam(0x9003)); W4(r4);
+    Console.WriteLine($".bas : &9003 = {r4.Result} | {window.StatusMediaForTest}");
+    // a folder: its files on a disk, started (the auto-start finds DISC.BAS)
+    string folder = System.IO.Path.Combine(cmdDir, "Mon dossier");
+    if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+    System.IO.Directory.CreateDirectory(folder);
+    System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "disc.bas"), "10 RUN\"SUITE\"\r\n");
+    System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "suite.bas"), "10 POKE &9005,17\r\n");
+    System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder, "data.bin"), new byte[5000]);
+    System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder, "data.b_n"), new byte[100]);
+    W4(window.OpenStartupFile(folder));
+    Pump(16000);
+    var r5 = window.Runner.InvokeAsync(m => (0, m.PeekRam(0x9005),
+        string.Join(",", m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.A).Files.Select(f => $"{f.FullName}:{f.SizeKB}")))); W4(r5);
+    Console.WriteLine($"Dossier (DISC.BAS lance SUITE.BAS) : &9005 = {r5.Result.Item2}, fichiers {r5.Result.Item3} | {window.StatusMediaForTest}");
+    window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(cmdDir, "dossier.png"));
+    // too big: nothing done
+    string big = System.IO.Path.Combine(cmdDir, "Gros");
+    System.IO.Directory.CreateDirectory(big);
+    for (int i = 0; i < 4; i++) System.IO.File.WriteAllBytes(System.IO.Path.Combine(big, $"f{i}.bin"), new byte[50 * 1024]);
+    W4(window.OpenStartupFile(big));
+    Pump(300);
+    Console.WriteLine($"Dossier trop gros : message {window.OwnedWindows.Count > 0}, lecteur A {window.StatusMediaForTest}");
+    foreach (var w in window.OwnedWindows.ToList()) w.Close();
+    Pump(200);
+    // a disk: inserted in A
+    W4(window.OpenStartupFile(Environment.GetEnvironmentVariable("FILES_DSK")));
+    Pump(800);
+    Console.WriteLine($"DSK : {window.StatusMediaForTest}");
+    // an unknown file
+    W4(window.OpenStartupFile(System.IO.Path.Combine(cmdDir, "absent.dsk")));
+    Pump(300);
+    Console.WriteLine("Fichier absent : message affiche = " + (window.OwnedWindows.Count > 0));
+    foreach (var w in window.OwnedWindows.ToList()) w.Close();
+}
+
+if (Environment.GetEnvironmentVariable("CMDLINE_ARG") is string startArg)
+{
+    Pump(14000);
+    Console.WriteLine($"Ligne de commande [{System.IO.Path.GetFileName(startArg)}] : {window.StatusMediaForTest}");
+    window.CaptureRenderedFrame()?.Save(Environment.GetEnvironmentVariable("CMDLINE_SHOT") ?? "/tmp/cmdline.png");
+}
+
+if (Environment.GetEnvironmentVariable("ABOUT") is string aboutShot)
+{
+    typeof(MainWindow).GetMethod("OnAbout", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+        .Invoke(window, new object[] { null, null });
+    Pump(500);
+    Console.WriteLine($"Versions : application {MainWindow.AppVersion}, moteur {MainWindow.CoreVersion}");
+    window.OwnedWindows.Last().CaptureRenderedFrame()?.Save(aboutShot);
 }
 
 if (Environment.GetEnvironmentVariable("PAUSEBTN") is string pauseShot)

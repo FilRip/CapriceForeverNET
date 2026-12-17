@@ -19,6 +19,11 @@ public sealed unsafe class CpcScreen : Control
 
     public static readonly StyledProperty<bool> SmoothProperty =
         AvaloniaProperty.Register<CpcScreen, bool>(nameof(Smooth), true);
+    /// <summary>Keeps the proportions of the CPC screen (black bars); false = the image fills the whole area.</summary>
+    public static readonly StyledProperty<bool> KeepAspectProperty =
+        AvaloniaProperty.Register<CpcScreen, bool>(nameof(KeepAspect), true);
+    public bool KeepAspect { get => GetValue(KeepAspectProperty); set => SetValue(KeepAspectProperty, value); }
+
     public static readonly StyledProperty<bool> IntegerScaleProperty =
         AvaloniaProperty.Register<CpcScreen, bool>(nameof(IntegerScale));
     public static readonly StyledProperty<double> ScanlinesProperty =
@@ -35,7 +40,7 @@ public sealed unsafe class CpcScreen : Control
     public const double AspectRatio = CpcMachineAspect;
     const double CpcMachineAspect = 768.0 / 544.0;
 
-    static CpcScreen() => AffectsRender<CpcScreen>(SmoothProperty, IntegerScaleProperty, ScanlinesProperty);
+    static CpcScreen() => AffectsRender<CpcScreen>(SmoothProperty, IntegerScaleProperty, ScanlinesProperty, KeepAspectProperty);
 
     public CpcScreen()
     {
@@ -68,7 +73,13 @@ public sealed unsafe class CpcScreen : Control
             var b = Bounds;
             double w = b.Width, h = w / CpcMachineAspect;
             if (h > b.Height) { h = b.Height; w = h * CpcMachineAspect; }
-            if (IntegerScale)
+            if (!KeepAspect)
+            {
+                // stretched over the whole window (or screen): the zoom in whole pixels does not apply
+                w = b.Width;
+                h = b.Height;
+            }
+            else if (IntegerScale)
             {
                 // whole number of physical pixels per CPC pixel (half a zoom step when the window is small)
                 double s = Scaling;

@@ -1,6 +1,7 @@
 // User settings of the desktop application, stored as JSON in the folder CapriceForever.NET of the user
 // (C:\Users\<name>\CapriceForever.NET on Windows, ~/CapriceForever.NET on Linux and macOS).
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 
@@ -12,6 +13,10 @@ public sealed class AppSettings
     /// <summary>Current machine profile (built-in or .ini).</summary>
     public Core.Host.MachineProfile Profile { get; set; }
     public string RomsDirectory { get; set; }
+    /// <summary>Tool windows open when the emulator was closed (keys of WindowPlacement), opened again at the start.</summary>
+    public List<string> OpenWindows { get; set; }
+    /// <summary>Audio output (Son > Mixage); null = default output of the system.</summary>
+    public string AudioDevice { get; set; }
     public bool Smooth { get; set; } = true;
     /// <summary>0 = colour monitor, 1 = green monitor, 2 = night mode (red).</summary>
     public int Monitor { get; set; }
@@ -21,6 +26,8 @@ public sealed class AppSettings
     public int Scanlines { get; set; }
     /// <summary>Integer zoom only (all the CPC pixels have the same size).</summary>
     public bool IntegerScale { get; set; }
+    /// <summary>Affichage > Garder aspect ratio (false: the image fills the window or the screen).</summary>
+    public bool KeepAspect { get; set; } = true;
     public bool Muted { get; set; }
     public double Volume { get; set; } = 1.0;
     public double Gain { get; set; } = 2.0;

@@ -64,7 +64,7 @@ public sealed class KeyboardMappingWindow : Window
     // keys of the emulator (shortcuts): not given to the CPC
     static readonly HashSet<PhysicalKey> Reserved = new()
     {
-        PhysicalKey.F2, PhysicalKey.F3, PhysicalKey.F4, PhysicalKey.F5, PhysicalKey.F6, PhysicalKey.F7, PhysicalKey.F8,
+        PhysicalKey.F1, PhysicalKey.F2, PhysicalKey.F3, PhysicalKey.F4, PhysicalKey.F5, PhysicalKey.F6, PhysicalKey.F7, PhysicalKey.F8,
         PhysicalKey.F9, PhysicalKey.F10, PhysicalKey.F11, PhysicalKey.F12, PhysicalKey.Pause,
     };
 

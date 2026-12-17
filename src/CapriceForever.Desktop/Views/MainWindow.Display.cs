@@ -24,6 +24,9 @@ public partial class MainWindow
     {
         Screen.IntegerScale = _settings.IntegerScale;
         IntegerScaleItem.IsChecked = _settings.IntegerScale;
+        Screen.KeepAspect = _settings.KeepAspect;
+        KeepAspectItem.IsChecked = _settings.KeepAspect;
+        IntegerScaleItem.IsEnabled = _settings.KeepAspect;     // the zoom in whole pixels keeps the proportions
         Screen.Scanlines = _settings.Scanlines / 100.0;
         // applied to each new machine (start, model change, snapshot)
         _runner.MachineCreated = m => m.SetDisplay((CpcMachine.Monitor)_settings.Monitor, _settings.Brightness);
@@ -59,6 +62,14 @@ public partial class MainWindow
             item.Click += (_, _) => { _settings.Scanlines = value; Screen.Scanlines = value / 100.0; BuildDisplayMenus(); };
             ScanlinesMenu.Items.Add(item);
         }
+    }
+
+    void OnKeepAspect(object sender, RoutedEventArgs e)
+    {
+        _settings.KeepAspect = !_settings.KeepAspect;
+        Screen.KeepAspect = _settings.KeepAspect;
+        KeepAspectItem.IsChecked = _settings.KeepAspect;
+        IntegerScaleItem.IsEnabled = _settings.KeepAspect;
     }
 
     void OnIntegerScale(object sender, RoutedEventArgs e)

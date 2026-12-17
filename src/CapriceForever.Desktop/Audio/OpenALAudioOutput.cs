@@ -30,24 +30,78 @@ public sealed unsafe class OpenALAudioOutput : IDisposable
         for (int i = 0; i < BufferCount; i++) { _buffers[i] = _al.GenBuffer(); _free.Enqueue(_buffers[i]); }
     }
 
-    /// <summary>Opens the default audio device; returns null when no audio is available.</summary>
-    public static OpenALAudioOutput TryCreate(int frequency)
+    /// <summary>
+    /// Opens the audio device named <paramref name="deviceName"/> (a name given by <see cref="ListDevices"/>), the default
+    /// device of the system when null or not found; returns null when no audio is available.
+    /// </summary>
+    public static OpenALAudioOutput TryCreate(int frequency, string deviceName = null)
     {
         try
         {
             var alc = ALContext.GetApi(true);
             var al = AL.GetApi(true);
-            Device* device = alc.OpenDevice("");
+            Device* device = null;
+            if (!string.IsNullOrEmpty(deviceName)) device = alc.OpenDevice(deviceName);
+            if (device == null) device = alc.OpenDevice("");
             if (device == null) return null;
             Context* context = alc.CreateContext(device, null);
             if (context == null) { alc.CloseDevice(device); return null; }
             alc.MakeContextCurrent(context);
-            return new OpenALAudioOutput(alc, al, device, context, frequency);
+            var output = new OpenALAudioOutput(alc, al, device, context, frequency);
+            string name = GetString(alc, device, AllDevicesSpecifier);
+            output.DeviceName = string.IsNullOrEmpty(name) ? GetString(alc, device, DeviceSpecifier) : name;
+            return output;
         }
         catch (Exception)
         {
             return null;
         }
+    }
+
+    /// <summary>Name of the open device.</summary>
+    public string DeviceName { get; private set; }
+
+    // ALC_ENUMERATE_ALL_EXT (OpenAL Soft): every output, with its full name
+    const int DefaultAllDevicesSpecifier = 0x1012, AllDevicesSpecifier = 0x1013;
+    const int DefaultDeviceSpecifier = 0x1004, DeviceSpecifier = 0x1005;
+
+    /// <summary>
+    /// The audio outputs of the system and the default one (alcGetString, ALC_ALL_DEVICES_SPECIFIER). Empty when
+    /// OpenAL is missing.
+    /// </summary>
+    public static (List<string> Devices, string Default) ListDevices()
+    {
+        var list = new List<string>();
+        string def = null;
+        try
+        {
+            var alc = ALContext.GetApi(true);
+            var getString = (delegate* unmanaged[Cdecl]<Device*, int, byte*>)alc.Context.GetProcAddress("alcGetString");
+            if (getString == null) return (list, null);
+            byte* p = getString(null, AllDevicesSpecifier);
+            int defKey = DefaultAllDevicesSpecifier;
+            if (p == null || *p == 0) { p = getString(null, DeviceSpecifier); defKey = DefaultDeviceSpecifier; }
+            // a list of strings ended by two zeros
+            while (p != null && *p != 0)
+            {
+                int n = 0;
+                while (p[n] != 0) n++;
+                list.Add(System.Text.Encoding.UTF8.GetString(p, n));
+                p += n + 1;
+            }
+            byte* d = getString(null, defKey);
+            if (d != null) def = System.Runtime.InteropServices.Marshal.PtrToStringUTF8((IntPtr)d);
+        }
+        catch (Exception) { }
+        return (list, def);
+    }
+
+    static string GetString(ALContext alc, Device* device, int key)
+    {
+        var getString = (delegate* unmanaged[Cdecl]<Device*, int, byte*>)alc.Context.GetProcAddress("alcGetString");
+        if (getString == null) return null;
+        byte* p = getString(device, key);
+        return p == null ? null : System.Runtime.InteropServices.Marshal.PtrToStringUTF8((IntPtr)p);
     }
 
     /// <summary>Number of buffers waiting to be played.</summary>

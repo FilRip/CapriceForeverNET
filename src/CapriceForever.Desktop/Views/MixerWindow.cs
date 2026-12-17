@@ -15,6 +15,11 @@ public sealed class MixerWindow : Window
     readonly EmulatorRunner _runner;
     readonly AppSettings _settings;
     readonly Slider[] _sliders = new Slider[6];
+    ComboBox _output;
+
+    /// <summary>For the tests: the choices of the audio output.</summary>
+    public System.Collections.Generic.IReadOnlyList<string> OutputsForTest => (System.Collections.Generic.IReadOnlyList<string>)_output.ItemsSource;
+    public int OutputIndexForTest { get => _output.SelectedIndex; set => _output.SelectedIndex = value; }
 
     // source, name, explanation, setting (get / set)
     (SoundSource? Source, string Name, string Detail, Func<int> Get, Action<int> Set)[] Rows => new (SoundSource?, string, string, Func<int>, Action<int>)[]
@@ -74,6 +79,35 @@ public sealed class MixerWindow : Window
             grid.Children.Add(info);
         }
 
+        // audio output: the devices of the system (OpenAL Soft), the one in use selected
+        var (devices, systemDefault) = CapriceForever.Desktop.Audio.OpenALAudioOutput.ListDevices();
+        string defaultLabel = "Sortie par défaut du système" + (string.IsNullOrEmpty(systemDefault) ? "" : $" ({systemDefault})");
+        var items = new System.Collections.Generic.List<string> { defaultLabel };
+        items.AddRange(devices);
+        string chosen = _settings.AudioDevice;
+        if (!string.IsNullOrEmpty(chosen) && !devices.Contains(chosen)) items.Add(chosen + " (absent)");
+        var output = new ComboBox { ItemsSource = items, HorizontalAlignment = HorizontalAlignment.Stretch, MaxWidth = 520 };
+        output.SelectedIndex = string.IsNullOrEmpty(chosen) ? 0 : Math.Max(0, items.FindIndex(i => i == chosen || i == chosen + " (absent)"));
+        output.IsEnabled = devices.Count > 0;
+        output.SelectionChanged += (_, _) =>
+        {
+            int i = output.SelectedIndex;
+            if (i < 0) return;
+            string device = i == 0 ? null : items[i].EndsWith(" (absent)") ? chosen : items[i];
+            if (device == _settings.AudioDevice) return;
+            _settings.AudioDevice = device;
+            _runner.SetAudioDevice(device);
+        };
+        var outputRow = new DockPanel
+        {
+            Children =
+            {
+                Dock(new TextBlock { Text = "Sortie audio", FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) }),
+                output,
+            },
+        };
+        _output = output;
+
         var reset = new Button { Content = "Tout à 100 %" };
         reset.Click += (_, _) => { foreach (var s in _sliders) s.Value = 100; };
         var close = new Button { Content = "Fermer", IsDefault = true };
@@ -84,6 +118,7 @@ public sealed class MixerWindow : Window
             Margin = new Thickness(16), Spacing = 12,
             Children =
             {
+                outputRow,
                 grid,
                 new TextBlock { Text = "L'amplification générale (menu Son) s'applique en plus.", FontSize = 11, Opacity = 0.65 },
                 new DockPanel { Children = { Dock(reset), new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, Children = { close } } } },

@@ -96,7 +96,7 @@ CapriceForever /NewDiskData /ImportFile=monprog.bin /Command="RUN""MONPROG.BIN"
 | `/Minimized`, `/Fullscreen`, `/Windowed` | fenêtre réduite, plein écran ou fenêtrée |
 | `/Quiet` | aucun message en fenêtre : ils vont dans la barre d'état |
 | `/NoSettingsUpdate` | les réglages ne sont pas enregistrés à la fermeture |
-| `/HideAll` | accepté, sans effet (les fenêtres d'outils ne sont jamais rouvertes au démarrage) |
+| `/HideAll` | démarre sans rouvrir les fenêtres d'outils de la session précédente (leur liste est gardée pour le démarrage suivant) |
 
 L'ordre est celui de l'original : cartouche, disquette A (ou `/NewDiskData`), disquette B, fichier importé,
 cassette, snapshot, commande, script, puis manette, turbo et fenêtre. Avec `/Command`, la disquette A et la
@@ -126,6 +126,17 @@ clavier, test des manettes, configuration, préférences) revient à sa position
 agrandie se rouvre agrandie, avec sa taille normale gardée ; une position hors des écrans du moment (écran
 débranché) n'est pas reprise, la fenêtre est alors centrée sur l'écran principal.
 
+Les fenêtres d'outils ouvertes au moment de quitter sont rouvertes au démarrage suivant, chacune à sa place, une
+fois la machine lancée. La liste est gardée dans `OpenWindows` de `settings.json`. Elle comprend :
+- le débogueur et les fenêtres des composants ;
+- Disquette, Fichiers, Explorateur graphique, Éditeur d'entrées/sorties, Opérations Albireo ;
+- la sortie de l'imprimante, Mixage, Poke, Action Replay, Scripts, Contenu de la cassette ;
+- Redéfinir les touches.
+
+Les boîtes de dialogue (réglages, préférences, vitesse, conversion de cassette, test des manettes) ne sont pas
+rouvertes. Le clavier reste à la fenêtre principale. Avec `/HideAll` sur la ligne de commande, l'émulateur démarre
+sans elles, et elles reviendront au démarrage suivant.
+
 Machines : *Machine > Modèle / profil* propose les modèles intégrés et les profils `.ini` de Caprice Forever
 trouvés dans le dossier `Settings` voisin du dossier `Roms` (464/664/6128 UK, FR, SP, avec ou sans DDI-1 et
 64 Ko). *Machine > Réglages de la machine* (F4) : modèle, marque (Amstrad, Schneider, Orion…), type de CRTC
@@ -154,7 +165,7 @@ Les snapshots CPC+ (bloc `CPC+`) se chargent et s'enregistrent ; ils gardent la 
 Clavier : les touches du PC correspondent aux touches du CPC **par position** ; le CPC français se
 comporte donc en AZERTY et l'anglais en QWERTY, comme les vraies machines. Entrée = RETURN,
 Entrée du pavé = ENTER, Retour arrière = DEL, Suppr = CLR, Alt gauche = COPY, pavé numérique = f0 à f9.
-Raccourcis : F2 ouvrir et lancer, F3 sauvegarde rapide, Maj+F3 chargement rapide, F4 réglages de la machine, F10 STOP du Multiface 2, F5 réinitialiser, F6/F7 lecture/stop cassette, Pause, F11 plein écran,
+Raccourcis : F1 voir ou cacher le menu (*Affichage > Voir le menu* ; en plein écran, avec la barre d'état), F2 ouvrir et lancer, F3 sauvegarde rapide, Maj+F3 chargement rapide, F4 réglages de la machine, F10 STOP du Multiface 2, F5 réinitialiser, F6/F7 lecture/stop cassette, Pause, F11 plein écran,
 Fenêtre trop étroite pour tous les menus : boutons ◀ ▶ à droite de la barre de menus (ou molette sur la barre)
 pour faire défiler les titres.
 F12 débogueur Z80, Ctrl+F12 couper le son. Fermer la fenêtre principale quitte l'application (avec les fenêtres d'outils).
@@ -282,6 +293,16 @@ de suite et gardée : Speaker (le PSG, donc aussi le DMA du CPC+ et les bips), L
 Cassette (le son du chargement), Speech (Techni-Musique), Digiblaster et PlayCity.
 L'amplification générale du menu Son s'applique en plus.
 
+En haut de la fenêtre Mixage, la liste *Sortie audio* propose les sorties du système : haut-parleurs, casque,
+écran HDMI…
+- **D'où vient la liste** : c'est OpenAL Soft qui la fournit (`alcGetString`, `ALC_ALL_DEVICES_SPECIFIER`). Sous
+  Linux, ce sont les sorties de PulseAudio ou de PipeWire, ou les cartes ALSA.
+- **Sélection** : la sortie en service est choisie à l'ouverture. *Sortie par défaut du système* suit le réglage du
+  système.
+- **Changement** : il est immédiat, l'émulation et le volume continuent.
+- **Mémorisation** : le choix est gardé (`AudioDevice` dans `settings.json`). Une sortie qui n'existe plus au
+  démarrage (casque débranché) est remplacée par celle par défaut et marquée « (absent) » dans la liste.
+
 Bruits du lecteur de disquette (case *Son > Activer le son du lecteur de disquette*, cochée par défaut et gardée ;
 décochée, le lecteur se tait sans perdre le volume choisi dans Mixage), sur toutes les machines qui en ont un (6128, 664, 464 avec DDI-1 / FD-1, CPC+) :
 le moteur (`SOUND_FDC_MOTOR_6128.wav`, 200 ms = un tour de disquette à 300 tr/min) tourne en boucle tant que le
@@ -381,9 +402,9 @@ particuliers et erreurs de CRC conservés. L'image d'origine n'est jamais rééc
 `tests/tools/mkipf.py` et `mkraw.py` fabriquent des images de test à partir d'un DSK.
 
 Périphériques (*Machine > Réglages de la machine*, F4, et profils `.ini`) :
-- **Multiface 2** : bouton STOP rouge = F10 (*Machine > Bouton STOP du Multiface 2*). ROM intégrée
+- **Multiface 2** : bouton STOP rouge = F10 (*Entrées > Bouton STOP du Multiface 2*). ROM intégrée
   (identique à `multface.rom`) ou fichier au choix ; la RAM du Multiface est conservée au reset.
-  Bouton RESET (*Machine > Bouton RESET du Multiface 2*, absent de l'original) : réinitialise le CPC en gardant
+  Bouton RESET (*Entrées > Bouton RESET du Multiface 2*, absent de l'original) : réinitialise le CPC en gardant
   la mémoire du Multiface, qui revient à son état de mise sous tension.
 - **Techni-Musique** (synthétiseur vocal TMPI, MEA 8000) : la voix est mélangée au son du CPC, échantillon par
   échantillon. Test : disquette de démonstration, `RUN"DEMO"` (horloge parlante toutes les 10 secondes).
@@ -563,6 +584,9 @@ Le désassemblage s'élargit avec la fenêtre.
 
 Affichage : moniteur couleur (CTM644), vert (GT65) ou mode nuit (rouge), luminosité de 60 à 150 %, scanlines
 (25, 50 ou 75 %), lissage, zoom en pixels entiers (tous les pixels du CPC de la même taille).
+*Garder aspect ratio* (coché par défaut) garde les proportions de l'écran du CPC, avec des bandes noires si besoin.
+Décochée, l'image est étirée sur toute la fenêtre, ou sur tout l'écran en plein écran. Le zoom en pixels entiers,
+qui garde forcément les proportions, est alors grisé.
 
 Sauvegarde rapide : F3 enregistre l'état complet de la machine, Maj+F3 le recharge (emplacements 1 à 9 dans
 *Fichier > Emplacement de sauvegarde rapide*). Les fichiers vont dans `<dossier des snapshots>\<nom du jeu>\

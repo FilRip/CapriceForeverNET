@@ -965,6 +965,91 @@ if (Environment.GetEnvironmentVariable("PASTE_SHOT") is string pasteShot)
     window.CaptureRenderedFrame()?.Save(pasteShot);
 }
 
+if (Environment.GetEnvironmentVariable("MIXER_OUTPUT_SHOT") is string mixShot)
+{
+    // Son > Mixage > Sortie audio
+    Pump(2000);
+    Console.WriteLine($"Sortie au démarrage : [{window.Runner.AudioDeviceName}] son {(window.Runner.AudioAvailable ? "actif" : "absent")}");
+    var mixer = window.OpenMixer();
+    Pump(500);
+    Console.WriteLine("Choix : " + string.Join(" | ", mixer.OutputsForTest) + $"   (sélection {mixer.OutputIndexForTest})");
+    mixer.CaptureRenderedFrame()?.Save(mixShot);
+    int pick = int.Parse(Environment.GetEnvironmentVariable("MIXER_OUTPUT_PICK") ?? "-1");
+    if (pick >= 0)
+    {
+        mixer.OutputIndexForTest = pick;
+        Pump(1500);
+        Console.WriteLine($"Après le choix {pick} : {window.Runner.AudioDeviceName}  son {(window.Runner.AudioAvailable ? "actif" : "absent")}");
+    }
+    mixer.Close();
+    Pump(300);
+}
+
+if (Environment.GetEnvironmentVariable("ASPECT_SHOT") is string aspectShot)
+{
+    // Affichage > Garder aspect ratio, in a wide window
+    window.Width = int.Parse(Environment.GetEnvironmentVariable("ASPECT_W") ?? "1200");
+    window.Height = int.Parse(Environment.GetEnvironmentVariable("ASPECT_H") ?? "560");
+    Pump(2500);
+    if (Environment.GetEnvironmentVariable("ASPECT_TYPE") is string aspectType)
+    {
+        window.Runner.Post(m => m.AutoType(aspectType.Replace("\\n", "\n")));
+        Pump(4000);
+    }
+    var screen = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<CapriceForever.Desktop.Views.CpcScreen>().First();
+    Console.WriteLine($"Garder : {screen.KeepAspect}  image {screen.ImageRect}");
+    window.CaptureRenderedFrame()?.Save(aspectShot.Replace(".png", "_garde.png"));
+    screen.KeepAspect = false;
+    screen.IntegerScale = Environment.GetEnvironmentVariable("ASPECT_INTEGER") != null;
+    Pump(500);
+    Console.WriteLine($"Étirée : image {screen.ImageRect}  zone {screen.Bounds.Size}");
+    window.CaptureRenderedFrame()?.Save(aspectShot.Replace(".png", "_etiree.png"));
+    screen.KeepAspect = true;
+}
+
+if (Environment.GetEnvironmentVariable("SHOWMENU_SHOT") is string showMenuShot)
+{
+    // Affichage > Voir le menu (F1), in full screen
+    Pump(2000);
+    var menuBar = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.DockPanel>().First(d => d.Name == "MenuBar");
+    window.KeyPressQwerty(Avalonia.Input.PhysicalKey.F11, Avalonia.Input.RawInputModifiers.None);
+    Pump(500);
+    Console.WriteLine($"Plein écran : {window.WindowState}  menu {menuBar.IsVisible}");
+    window.CaptureRenderedFrame()?.Save(showMenuShot.Replace(".png", "_sans.png"));
+    window.KeyPressQwerty(Avalonia.Input.PhysicalKey.F1, Avalonia.Input.RawInputModifiers.None);
+    Pump(500);
+    Console.WriteLine($"Après F1 : menu {menuBar.IsVisible}");
+    window.CaptureRenderedFrame()?.Save(showMenuShot.Replace(".png", "_avec.png"));
+    window.KeyPressQwerty(Avalonia.Input.PhysicalKey.F1, Avalonia.Input.RawInputModifiers.None);
+    Pump(300);
+    Console.WriteLine($"Après F1 encore : menu {menuBar.IsVisible}");
+    window.KeyPressQwerty(Avalonia.Input.PhysicalKey.F11, Avalonia.Input.RawInputModifiers.None);
+    Pump(300);
+    Console.WriteLine($"Fenêtre : {window.WindowState}  menu {menuBar.IsVisible}");
+}
+
+if (Environment.GetEnvironmentVariable("TOOLWIN") is string toolwin)
+{
+    // tool windows kept from one start to the next
+    Pump(2500);
+    string Open() => string.Join(", ", CapriceForever.Desktop.Views.WindowPlacement.OpenKeys.Where(k => k != "Principale"));
+    Console.WriteLine($"Au démarrage : [{Open()}]");
+    if (toolwin == "ouvrir")
+    {
+        window.OpenDebugger();
+        window.OpenHardware(CapriceForever.Core.Host.HardwareComponent.Crtc);
+        window.OpenMixer();
+        window.OpenDiskViewer();
+        Pump(800);
+        Console.WriteLine($"Ouvertes : [{Open()}]");
+        window.Close();
+        Pump(1500);
+        var json = System.IO.File.ReadAllText(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "CapriceForever.NET", "settings.json"));
+        int at = json.IndexOf("\"OpenWindows\"");
+        Console.WriteLine("settings.json : " + (at < 0 ? "(absent)" : System.Text.RegularExpressions.Regex.Replace(json.Substring(at, Math.Min(160, json.Length - at)), "\\s+", " ")));
+    }
+}
+
 if (Environment.GetEnvironmentVariable("CMDSPLIT") != null)
 {
     var parts = CapriceForever.Desktop.CommandLine.Split("C:\\Jeux\\Caprice.exe /DriveA=\"C:\\Mes jeux\\jeu.dsk\" /Command=\"RUN\"\"DISC.BIN\" /Turbo");

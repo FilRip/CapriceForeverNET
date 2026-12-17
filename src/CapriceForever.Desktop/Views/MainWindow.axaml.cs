@@ -90,7 +90,9 @@ public partial class MainWindow : Window
                 }
                 return;
             }
-            // the tool windows go with the main window (their timers stop before the emulation)
+            // the tool windows go with the main window (their timers stop before the emulation); the list of those
+            // open is kept for the next start
+            RememberToolWindows();
             _debugger?.Close();
             _poke?.Close();
             _actionReplay?.Close();
@@ -123,6 +125,7 @@ public partial class MainWindow : Window
         // command line (the first start only): /Settings, /Quiet... are taken before the machine is made
         var commandLine = TakeCommandLine();
         if (commandLine != null) ApplyEarlyOptions(commandLine);
+        _hideAll = commandLine?.HideAll == true;
         string roms = _settings.RomsDirectory;
         if (string.IsNullOrEmpty(roms) || !Directory.Exists(roms))
             roms = CpcModel.FindRomsDirectory(AppContext.BaseDirectory) ?? CpcModel.FindRomsDirectory(Environment.CurrentDirectory);
@@ -134,6 +137,7 @@ public partial class MainWindow : Window
             var warnings = new List<string>();
             var settings = profile.CreateSettings(roms, warnings);
             _profile = profile;
+            _runner.AudioDevice = _settings.AudioDevice;           // Son > Mixage > Sortie audio
             _runner.Start(settings, MarkStarted(StartupAction(commandLine)));
             if (warnings.Count > 0) ShowMessage("ROMs", string.Join("\n", warnings));
         }
@@ -322,6 +326,7 @@ public partial class MainWindow : Window
         }
         switch (e.Key)
         {
+            case Key.F1: OnShowMenu(null, null); e.Handled = true; return;
             case Key.F2: OnOpenAndRun(null, null); e.Handled = true; return;
             case Key.F3:
                 if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)) OnQuickLoad(null, null);
@@ -497,6 +502,20 @@ public partial class MainWindow : Window
         WindowState = full ? WindowState.FullScreen : WindowState.Normal;
         MenuBar.IsVisible = !full;
         StatusBar.IsVisible = !full;
+        ShowMenuItem.IsChecked = MenuBar.IsVisible;
+    }
+
+    /// <summary>
+    /// Affichage > Voir le menu (F1): shows or hides the menu bar (and, in full screen, the status bar), so that the
+    /// menus can be reached in full screen.
+    /// </summary>
+    void OnShowMenu(object sender, RoutedEventArgs e)
+    {
+        bool show = !MenuBar.IsVisible;
+        MenuBar.IsVisible = show;
+        if (WindowState == WindowState.FullScreen) StatusBar.IsVisible = show;
+        ShowMenuItem.IsChecked = show;
+        Screen.Focus();
     }
 
     void OnMute(object sender, RoutedEventArgs e)

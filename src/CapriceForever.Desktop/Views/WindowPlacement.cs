@@ -22,6 +22,11 @@ public sealed class WindowBounds
 
 public static class WindowPlacement
 {
+    static readonly List<string> s_open = new();
+
+    /// <summary>Keys of the windows open now, in the order of their opening.</summary>
+    public static IReadOnlyList<string> OpenKeys => s_open;
+
     /// <summary>
     /// Gives <paramref name="window"/> its saved placement (to call before showing it), and saves it again when
     /// it closes (in the settings, written to disk at once).
@@ -29,6 +34,8 @@ public static class WindowPlacement
     public static void Attach(Window window, string key, AppSettings settings)
     {
         settings.Windows ??= new Dictionary<string, WindowBounds>();
+        window.Opened += (_, _) => { if (!s_open.Contains(key)) s_open.Add(key); };
+        window.Closed += (_, _) => s_open.Remove(key);
         bool sizeFromContent = window.SizeToContent != SizeToContent.Manual;
         PixelPoint? position = null;
         Size? size = null;

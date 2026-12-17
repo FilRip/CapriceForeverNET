@@ -48,13 +48,36 @@ public sealed unsafe class EmulatorRunner : IDisposable
     public void Start(CpcSettings settings, Action<CpcMachine> then = null)
     {
         _pendingThen = then;
-        _audio = OpenALAudioOutput.TryCreate(CpcMachine.AudioFrequency);
+        _audio = OpenALAudioOutput.TryCreate(CpcMachine.AudioFrequency, AudioDevice);
         _pendingSettings = settings;
         _thread = new Thread(Run) { IsBackground = true, Name = "CPC emulation" };
         _thread.Start();
     }
 
     CpcSettings _pendingSettings;
+
+    /// <summary>Audio output chosen (name given by OpenALAudioOutput.ListDevices); null = default output of the system.</summary>
+    public string AudioDevice { get; set; }
+
+    /// <summary>Name of the audio output in use (null without sound).</summary>
+    public string AudioDeviceName => _audio?.DeviceName;
+
+    /// <summary>
+    /// Changes the audio output (null = default of the system): the sound goes on through the new output, with the
+    /// same volume. Done on the emulation thread, between two frames.
+    /// </summary>
+    public void SetAudioDevice(string name)
+    {
+        AudioDevice = name;
+        _commands.Enqueue(m =>
+        {
+            float volume = _audio?.Volume ?? 1f;
+            _audio?.Dispose();
+            _audio = OpenALAudioOutput.TryCreate(CpcMachine.AudioFrequency, name);
+            if (_audio != null) _audio.Volume = volume;
+            if (m != null) m.AudioEnabled = _audio != null || _recorder != null || _video != null;
+        });
+    }
 
     /// <summary>Executes an action on the emulation thread, between two frames.</summary>
     public void Post(Action<CpcMachine> action) => _commands.Enqueue(action);

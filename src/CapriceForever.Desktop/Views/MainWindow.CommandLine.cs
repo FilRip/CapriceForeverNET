@@ -195,6 +195,7 @@ public partial class MainWindow
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
             _machineStarted = true;
+            RestoreToolWindows();
             var files = _systemFiles.ToList();
             _systemFiles.Clear();
             OpenFromSystem(files);

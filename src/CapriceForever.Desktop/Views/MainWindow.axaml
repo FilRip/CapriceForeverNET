@@ -56,8 +56,6 @@
           <MenuItem Header="..." />
         </MenuItem>
         <MenuItem Header="Réglages de la _machine..." InputGesture="F4" Click="OnMachineSettings" />
-        <MenuItem x:Name="Multiface2Item" Header="Bouton _STOP du Multiface 2" InputGesture="F10" Click="OnMultiface2Stop" />
-        <MenuItem x:Name="Multiface2ResetItem" Header="Bouton RESE_T du Multiface 2" Click="OnMultiface2Reset" />
       </MenuItem>
       <MenuItem x:Name="DisksMenu" Header="_Disquettes">
         <MenuItem Header="_Création d'une disquette..." Click="OnNewDisk" />
@@ -122,6 +120,9 @@
         <Separator />
         <MenuItem Header="_Redéfinir les touches du clavier..." Click="OnKeyboardMapping" />
         <Separator />
+        <MenuItem x:Name="Multiface2Item" Header="Bouton STO_P du Multiface 2" InputGesture="F10" Click="OnMultiface2Stop" />
+        <MenuItem x:Name="Multiface2ResetItem" Header="Bouton RESET du Multi_face 2" Click="OnMultiface2Reset" />
+        <Separator />
         <MenuItem x:Name="MouseSymbifaceItem" Header="Souris comme souris _Symbiface" InputGesture="Shift+F7" Tag="Symbiface" Click="OnMouseDevice" ToggleType="CheckBox" />
         <MenuItem x:Name="MouseAmxItem" Header="Souris comme souris A_MX" InputGesture="Shift+F8" Tag="Amx" Click="OnMouseDevice" ToggleType="CheckBox" />
         <MenuItem x:Name="MouseMultiplayItem" Header="Souris comme souris M_ultiplay (port A)" Tag="Multiplay" Click="OnMouseDevice" ToggleType="CheckBox" />
@@ -150,9 +151,11 @@
         <MenuItem x:Name="BrightnessMenu" Header="_Luminosité" />
         <MenuItem x:Name="ScanlinesMenu" Header="_Scanlines (lignes de balayage)" />
         <Separator />
+        <MenuItem x:Name="KeepAspectItem" Header="Garder _aspect ratio" Click="OnKeepAspect" ToggleType="CheckBox" IsChecked="True" />
         <MenuItem x:Name="SmoothItem" Header="Lissage de l'_image" Click="OnSmooth" ToggleType="CheckBox" />
         <MenuItem x:Name="IntegerScaleItem" Header="Zoom en pi_xels entiers" Click="OnIntegerScale" ToggleType="CheckBox" />
         <MenuItem Header="_Plein écran" InputGesture="F11" Click="OnFullScreen" />
+        <MenuItem x:Name="ShowMenuItem" Header="_Voir le menu" InputGesture="F1" Click="OnShowMenu" ToggleType="CheckBox" IsChecked="True" />
       </MenuItem>
       <MenuItem Header="_Son">
         <MenuItem x:Name="MuteItem" Header="_Couper le son" InputGesture="Ctrl+F12" Click="OnMute" ToggleType="CheckBox" />

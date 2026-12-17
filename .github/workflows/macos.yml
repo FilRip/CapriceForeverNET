@@ -15,7 +15,7 @@ permissions:
 jobs:
   build:
     name: Build (${{ matrix.rid }})
-    runs-on: macos-14      # Apple Silicon; the Intel version is published from it too
+    runs-on: macos-15      # Apple Silicon (macos-14 was retired by GitHub on 2026-11-02); the Intel version is published from it too
     strategy:
       fail-fast: false
       matrix:

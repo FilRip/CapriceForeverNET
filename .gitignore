@@ -427,3 +427,6 @@ FodyWeavers.xsd
 
 # Linux version (packaging/linux/build.cmd, build.sh)
 dist/
+
+# Source folder of the engine (debugger: CapriceForever.Core.Debug), not a build output: kept despite [Dd]ebug/ above
+!src/CapriceForever.Core/Debug/

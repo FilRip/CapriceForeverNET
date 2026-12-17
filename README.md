@@ -159,6 +159,19 @@ Fenêtre trop étroite pour tous les menus : boutons ◀ ▶ à droite de la bar
 pour faire défiler les titres.
 F12 débogueur Z80, Ctrl+F12 couper le son. Fermer la fenêtre principale quitte l'application (avec les fenêtres d'outils).
 
+*Entrées > Saisir le contenu du presse-papiers* (Ctrl+Maj+V ; Ctrl+V seul reste une combinaison du CPC) : le texte
+du presse-papiers est tapé au clavier du CPC, touche après touche, par exemple un listing BASIC copié d'une page web.
+- **Retours à la ligne** : chaque ligne finit par RETURN, suivi d'une courte pause pour que le CPC ait le temps de
+  prendre la ligne ou d'afficher ce qu'elle produit.
+- **Caractères adaptés au clavier de la machine** :
+  - les guillemets et apostrophes typographiques (’ “ ” « »), les tirets, les points de suspension et les espaces
+    insécables sont remplacés par leurs équivalents simples ;
+  - les accents sont tapés sur un CPC français, et deviennent la lettre simple sur un CPC anglais ou espagnol ;
+  - les caractères sans touche (€…) sont ignorés, et leur nombre est indiqué.
+- **Vitesse** : un texte de plus de 40 caractères est tapé en vitesse maximale, qui revient à la normale à la fin.
+  La barre d'état indique les caractères restants.
+- **Arrêter** : pendant la saisie, la même entrée du menu devient *Arrêter la saisie du presse-papiers*.
+
 Manettes : les manettes USB/Bluetooth (Xbox, PlayStation…) sont reconnues via SDL2, branchées à chaud ;
 la 1re est le joystick 1 du CPC, la 2e le joystick 2. Croix/stick gauche = directions, A/X/gâchette droite =
 feu 1, B/Y/gâchette gauche = feu 2, START = ESPACE (désactivable). F8 : clavier comme joystick (flèches,

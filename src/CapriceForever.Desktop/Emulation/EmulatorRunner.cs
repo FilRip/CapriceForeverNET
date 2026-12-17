@@ -36,6 +36,9 @@ public sealed unsafe class EmulatorRunner : IDisposable
     public bool HasAlbireo => _machine?.HasAlbireo == true;
     /// <summary>X-Mass: 0 idle, 1 reading, 2 writing.</summary>
     public int XMassActivity => _machine?.XMassActivity ?? 0;
+    /// <summary>Auto-type in progress (text of the clipboard, command line) and characters left.</summary>
+    public bool IsAutoTyping => _machine?.IsAutoTyping == true;
+    public int AutoTypeRemaining => _machine?.AutoTypeRemaining ?? 0;
 
     /// <summary>Raised (on the emulation thread) when a new image is available.</summary>
     public event Action FrameReady;

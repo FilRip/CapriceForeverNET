@@ -160,8 +160,71 @@ public sealed unsafe partial class CpcMachine
 
     public bool IsAutoTyping => _autoTypeState != 0;
 
+    /// <summary>Characters still to type.</summary>
+    public int AutoTypeRemaining => _autoType.Count;
+
+    /// <summary>Stops the typing in progress (the keys are released).</summary>
+    public void CancelAutoType()
+    {
+        if (_autoTypeState == 0) return;
+        if (_autoTypeState == 2)
+        {
+            if (_autoTypeChar == AutoTypeF1) ReleaseMatrixKey(0x15);
+            else AsciiKeyUp(_autoTypeChar);
+        }
+        _autoType.Clear();
+        ReleaseMatrixKey(Native.CPC_KBD_SHIFT);
+        ReleaseMatrixKey(Native.CPC_KBD_CTRL);
+        _autoTypeState = 0;
+    }
+
+    /// <summary>
+    /// A text of the PC made typeable on the keyboard of this CPC (its language): line ends as RETURN followed by
+    /// a short pause (the time for the CPC to take the line in, or to show what it prints), typographic signs
+    /// replaced (’ “ ” « » – … and non-breaking space), accents taken away when the CPC has no key for them
+    /// (é -> e on an English CPC); <paramref name="skipped"/> counts the characters left out.
+    /// </summary>
+    public string TextForKeyboard(string text, out int skipped)
+    {
+        skipped = 0;
+        var sb = new System.Text.StringBuilder(text.Length);
+        text = text.Replace("\r\n", "\n").Replace('\r', '\n');
+        foreach (char raw in text)
+        {
+            string c = raw switch
+            {
+                '\u2018' or '\u2019' or '\u201A' or '\u2032' => "'",
+                '\u201C' or '\u201D' or '\u201E' or '\u00AB' or '\u00BB' or '\u2033' => "\"",
+                '\u2013' or '\u2014' or '\u2212' => "-",
+                '\u2026' => "...",
+                '\u00A0' or '\u202F' or '\u2009' => " ",
+                '\u0153' => "oe", '\u0152' => "OE", '\u00E6' => "ae", '\u00C6' => "AE",
+                _ => raw.ToString(),
+            };
+            foreach (char ch in c)
+            {
+                if (ch == '\n') { sb.Append('\n').Append(AutoTypeShortPause); continue; }
+                if (Typeable(ch)) { sb.Append(ch); continue; }
+                // é -> e when the CPC (keyboard other than French) has no such key
+                string plain = ch.ToString().Normalize(System.Text.NormalizationForm.FormD);
+                if (plain.Length > 1 && Typeable(plain[0])) sb.Append(plain[0]);
+                else skipped++;
+            }
+        }
+        return sb.ToString();
+
+        bool Typeable(char ch)
+        {
+            if (ch >= 256) return false;
+            byte index = Native.ascii_to_cpc_keyindex[ch];
+            return index != Native.CPC_KEY_INVALID && KeyboardMap[index] != 0xFF;
+        }
+    }
+
     /// <summary>Auto-type: one second pause.</summary>
     public const char AutoTypePause = '\uE000';
+    /// <summary>Auto-type: short pause (0.3 s), after each line of a pasted text.</summary>
+    public const char AutoTypeShortPause = '\uE002';
     /// <summary>Auto-type: key f1 (on the CPC+ start menu, f1 = BASIC).</summary>
     public const char AutoTypeF1 = '\uE001';
     /// <summary>Prefix that leaves the CPC+ start menu for BASIC (empty on a classic CPC).</summary>
@@ -182,6 +245,7 @@ public sealed unsafe partial class CpcMachine
                 }
                 _autoTypeChar = _autoType.Dequeue();
                 if (_autoTypeChar == AutoTypePause) { _autoTypeDelay = 50; return; }
+                if (_autoTypeChar == AutoTypeShortPause) { _autoTypeDelay = 15; return; }
                 if (_autoTypeChar == AutoTypeF1) PressMatrixKey(0x15);
                 else AsciiKeyDown(_autoTypeChar);
                 _autoTypeDelay = AutoTypePressFrames;

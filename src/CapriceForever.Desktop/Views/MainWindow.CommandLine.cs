@@ -382,4 +382,5 @@ public partial class MainWindow
 
     /// <summary>For the tests: the media text of the status bar.</summary>
     public string StatusMediaForTest => StatusMedia.Text;
+    public string StatusSpeedForTest => StatusSpeed.Text;
 }

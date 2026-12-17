@@ -288,7 +288,7 @@ public partial class MainWindow : Window
             + (_runner.HasAlbireo ? "  Albireo" : "");
         Multiface2Item.IsEnabled = Multiface2ResetItem.IsEnabled = _profile?.Multiface2 == true;
         StatusAudio.Text = !_runner.AudioAvailable ? "Son : indisponible" : _runner.Muted ? "Son : coupé" : "Son : actif";
-        StatusSpeed.Text = (_settings.KeyboardJoystick ? "Clavier-joystick   " : "") +
+        StatusSpeed.Text = PasteStatus() + (_settings.KeyboardJoystick ? "Clavier-joystick   " : "") +
             (_mouseDevice != CpcMouseDevice.None ? $"Souris : {MouseDeviceName(_mouseDevice)}   " : "") +
             (_cheatMode != CheatMode.None ? CheatStatus() + "   " : "") +
             (_runner.Paused ? "Pause" : _runner.Turbo ? $"Turbo {_runner.Speed * 100:F0} %"
@@ -310,6 +310,13 @@ public partial class MainWindow : Window
         if (e.KeyModifiers == KeyModifiers.Shift && MouseDeviceForKey(e.Key) is { } device)
         {
             ToggleMouseDevice(device);
+            e.Handled = true;
+            return;
+        }
+        // Ctrl+Maj+V: the clipboard typed on the CPC (Ctrl+V alone is a key combination of the CPC)
+        if (e.Key == Key.V && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
+        {
+            OnPasteClipboard(null, null);
             e.Handled = true;
             return;
         }

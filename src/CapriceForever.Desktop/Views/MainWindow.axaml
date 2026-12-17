@@ -118,6 +118,8 @@
         <MenuItem x:Name="KeyboardJoystickItem" Header="_Clavier comme joystick" InputGesture="F8" Click="OnKeyboardJoystick" ToggleType="CheckBox" />
         <MenuItem x:Name="StartSpaceItem" Header="Bouton START = touche _ESPACE" Click="OnStartSpace" ToggleType="CheckBox" />
         <Separator />
+        <MenuItem x:Name="PasteItem" Header="_Saisir le contenu du presse-papiers" InputGesture="Ctrl+Shift+V" Click="OnPasteClipboard" />
+        <Separator />
         <MenuItem Header="_Redéfinir les touches du clavier..." Click="OnKeyboardMapping" />
         <Separator />
         <MenuItem x:Name="MouseSymbifaceItem" Header="Souris comme souris _Symbiface" InputGesture="Shift+F7" Tag="Symbiface" Click="OnMouseDevice" ToggleType="CheckBox" />

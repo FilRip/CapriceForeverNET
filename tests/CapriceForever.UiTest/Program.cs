@@ -948,6 +948,23 @@ if (Environment.GetEnvironmentVariable("CMDLINE_ARGS") is string allArgs)
     }
 }
 
+if (Environment.GetEnvironmentVariable("PASTE_SHOT") is string pasteShot)
+{
+    // Entrées > Saisir le contenu du presse-papiers
+    Pump(3000);
+    string pasteText = "10 PRINT \u201CBonjour, c\u2019est coll\u00E9 !\u201D\r\n20 FOR I=1 TO 3:PRINT I;:NEXT\r\n30 PRINT \"\u00E0 \u00E9 \u00E8 \u00E7 \u00F9 \u20AC\"\r\nLIST\r\nRUN\r\n";
+    var setText = window.Clipboard.SetTextAsync(pasteText);
+    while (!setText.IsCompleted) Pump(5);
+    var paste = window.PasteClipboard();
+    while (!paste.IsCompleted) Pump(5);
+    Pump(1500);
+    Console.WriteLine($"Saisie : {window.StatusSpeedForTest}  turbo {window.Runner.Turbo}");
+    for (int i = 0; i < 600 && window.Runner.IsAutoTyping; i++) Pump(100);
+    Pump(2000);
+    Console.WriteLine($"Fin : turbo {window.Runner.Turbo}  [{window.StatusSpeedForTest}]");
+    window.CaptureRenderedFrame()?.Save(pasteShot);
+}
+
 if (Environment.GetEnvironmentVariable("CMDSPLIT") != null)
 {
     var parts = CapriceForever.Desktop.CommandLine.Split("C:\\Jeux\\Caprice.exe /DriveA=\"C:\\Mes jeux\\jeu.dsk\" /Command=\"RUN\"\"DISC.BIN\" /Turbo");

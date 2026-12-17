@@ -482,6 +482,8 @@ public partial class MainWindow : Window
 
     async void OnScreenshot(object sender, RoutedEventArgs e)
     {
+        // the image of the moment of the click: the CPC goes on while the file is chosen
+        var image = CaptureScreen();
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = "Capture d'écran",
@@ -491,11 +493,12 @@ public partial class MainWindow : Window
         });
         var path = file?.TryGetLocalPath();
         if (path == null) return;
-        SaveScreenshot(path);
+        try { SaveScreenshot(path, image); }
+        catch (Exception ex) { ShowMessage("Capture d'écran", $"Impossible d'écrire l'image :\n{ex.Message}"); }
     }
 
-    /// <summary>Saves the current image (768 x 544, each line doubled) as PNG.</summary>
-    public unsafe void SaveScreenshot(string path)
+    /// <summary>The current image of the CPC (768 x 544, each line doubled), 0x00RRGGBB.</summary>
+    public unsafe uint[] CaptureScreen()
     {
         int w = CpcMachine.VisibleWidth, h = CpcMachine.VisibleHeight;
         var img = new uint[w * h * 2];
@@ -504,8 +507,18 @@ public partial class MainWindow : Window
             _runner.CopyScreen(p, w * 8); // even lines
             for (int y = 0; y < h; y++)
                 Buffer.MemoryCopy(p + 2 * y * w, p + (2 * y + 1) * w, w * 4, w * 4);
-            PngWriter.Save(path, p, w, h * 2, w * 4);
         }
+        return img;
+    }
+
+    /// <summary>Saves the current image (768 x 544, each line doubled) as PNG.</summary>
+    public void SaveScreenshot(string path) => SaveScreenshot(path, CaptureScreen());
+
+    /// <summary>Saves an image taken by CaptureScreen as PNG.</summary>
+    public unsafe void SaveScreenshot(string path, uint[] image)
+    {
+        int w = CpcMachine.VisibleWidth, h = CpcMachine.VisibleHeight;
+        fixed (uint* p = image) PngWriter.Save(path, p, w, h * 2, w * 4);
     }
 
     void OnQuit(object sender, RoutedEventArgs e) => Close();

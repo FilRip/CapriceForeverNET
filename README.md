@@ -190,6 +190,14 @@ enregistrées par l'original), à chaque arrêt du moteur. La barre d'état affi
 Stop ou Rembobiner terminent l'enregistrement : la cassette redevient une cassette ordinaire, au début, que LOAD
 relit ; Éjecter, un changement de machine ou la fermeture de l'émulateur écrivent aussi le fichier.
 
+Enregistrer sur une cassette qui a déjà des données (*Cassette > Enregistrer (REC) à la position actuelle*), comme
+sur une vraie cassette : l'enregistrement part de la position de la cassette, efface ce qui est dessous et garde ce
+qui suit. *Aller à la fin (après les données)* (sous Rembobiner) place la cassette juste après ses dernières données
+(une demi-seconde après), et *Enregistrer à la suite (REC à la fin)* fait les deux d'un coup, pour ajouter des
+programmes. Une cassette WAV est enregistrée dans son fichier ; une CDT, une CSW ou une cassette d'archive dans un
+nouveau fichier WAV (demandé), la cassette d'origine étant d'abord convertie en échantillons (comme
+`ConvertCDTToPPI` de l'original).
+
 Relais de la cassette (`SOUND_K7_RELAY_464.wav`, 7 ms) : le « clac » du relais du moteur quand le CPC lance la
 cassette, en lecture comme en écriture (bit 4 du port C du PPI), sur toutes les machines ; au volume de
 *Son > Mixage > Cassette*.

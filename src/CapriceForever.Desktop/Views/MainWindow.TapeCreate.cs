@@ -2,6 +2,9 @@
 // inserted at once with REC pressed. What the CPC saves on it (SAVE) is written to the file each time the motor
 // stops, and when the recording ends: Stop, Play or Rewind (the tape then becomes an ordinary tape, rewound,
 // that LOAD reads back), Eject, another machine, closing the emulator.
+// Cassette > Enregistrer: REC on the tape inserted, at its position (what is under is erased, what follows is
+// kept, as on a real tape) or after its last data (to add programs). A CDT, CSW or a tape in an archive is
+// recorded into a new WAV file (asked), a WAV tape into its own file.
 using System;
 using System.IO;
 using System.Threading.Tasks;
@@ -42,6 +45,63 @@ public partial class MainWindow
         UpdateStatus();
         Screen.Focus();
         return path;
+    }
+
+    /// <summary>Cassette > Aller à la fin: after the last data of the tape (a recording in progress ends first).</summary>
+    async void OnTapeWindToEnd(object sender, RoutedEventArgs e)
+    {
+        await FinishTapeRecording(reinsert: true);
+        _runner.Post(m => { if (m.IsTapeInserted) m.WindTapeToEnd(); });
+        UpdateStatus();
+        Screen.Focus();
+    }
+
+    async void OnTapeRecordHere(object sender, RoutedEventArgs e) => await RecordOnTape(append: false);
+    async void OnTapeRecordAfter(object sender, RoutedEventArgs e) => await RecordOnTape(append: true);
+
+    /// <summary>REC on the tape inserted: at its position, or after its last data (<paramref name="append"/>).</summary>
+    public async Task<bool> RecordOnTape(bool append, string target = null)
+    {
+        if (_tapeRecording) { ShowMessage("Cassette", "La cassette est déjà en enregistrement (● REC)."); return false; }
+        if (_tapePath == null || !await _runner.InvokeAsync(m => m.IsTapeInserted))
+        {
+            ShowMessage("Cassette", "Aucune cassette insérée : insérez-en une, ou créez une cassette vierge (Cassette > Créer une cassette).");
+            return false;
+        }
+        // a WAV tape is recorded into its own file; a CDT, a CSW or a tape in an archive into a new WAV
+        string path = _tapePath;
+        if (target == null && (MediaArchive.IsInArchive(path) || !path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)))
+        {
+            target = await PickSaveFile("Enregistrer sur la cassette : fichier WAV",
+                Path.ChangeExtension(MediaArchive.DisplayName(path), ".wav"), WavTapeFiles, MediaArchive.Folder(path));
+            if (target == null) return false;
+            if (!target.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)) target += ".wav";
+        }
+        target ??= path;
+        string name = Path.GetFileName(target);
+        string error = await _runner.InvokeAsync(m =>
+        {
+            try
+            {
+                var samples = m.GetTapeSamples();
+                if (samples == null) return "Cette cassette ne peut pas être relue pour enregistrer dessus.";
+                long position = append ? CpcMachine.EndOfTapeData(samples) : m.TapePositionSamples;
+                m.StopTape();
+                m.StartTapeRecordingAt(samples, position, name);
+                return null;
+            }
+            catch (Exception ex) { return ex.Message; }
+        });
+        if (error != null) { ShowMessage("Cassette", error); return false; }
+        var wav = await _runner.InvokeAsync(m => m.GetRecordedTapeWav());
+        try { await File.WriteAllBytesAsync(target, wav); }
+        catch (Exception ex) { ShowMessage("Cassette", $"Impossible d'écrire la cassette :\n{ex.Message}"); }
+        _tapePath = target;
+        _tapeRecording = true;
+        _tapeSavedSamples = await _runner.InvokeAsync(m => m.TapeRecordedSamples);
+        UpdateStatus();
+        Screen.Focus();
+        return true;
     }
 
     /// <summary>Every half second: what the CPC recorded is written when the motor has stopped.</summary>

@@ -431,6 +431,15 @@ if (Environment.GetEnvironmentVariable("NEWTAPE") is string newTape)
     Console.WriteLine($"Fichier pendant l'enregistrement : {new System.IO.FileInfo(newTape).Length} octets");
     var stop = typeof(CapriceForever.Desktop.Views.MainWindow).GetMethod("OnTapeStop", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
     stop.Invoke(window, new object[] { null, null }); Pump(1000);
+    // a second program after the first one (Enregistrer à la suite)
+    var ra = window.RecordOnTape(append: true); while (!ra.IsCompleted) Pump(10);
+    window.Runner.Post(m => m.AutoType("new\r10 poke &9001,88\rsave\"two\"\r"));
+    WaitTyping();
+    window.Runner.Post(m => m.AutoType(" "));
+    for (int i = 0; i < 80; i++) { Pump(500); var q = window.Runner.InvokeAsync(m => m.IsTapeMotorOn); while (!q.IsCompleted) Pump(5); if (i > 4 && !q.Result) break; }
+    Pump(1000);
+    stop.Invoke(window, new object[] { null, null }); Pump(1000);
+    Console.WriteLine($"Après « à la suite » : {new System.IO.FileInfo(newTape).Length} octets");
     window.Runner.Post(m => { m.Reset(); });
     Pump(2500);
     window.Runner.Post(m => m.AutoType("load\"\"\r"));
@@ -443,6 +452,13 @@ if (Environment.GetEnvironmentVariable("NEWTAPE") is string newTape)
     Pump(1500);
     var r = window.Runner.InvokeAsync(m => m.PeekZ80(0x9000)); while (!r.IsCompleted) Pump(5);
     Console.WriteLine($"Après LOAD et RUN : &9000 = {r.Result} (attendu 77)");
+    // then the second one, after the first on the tape
+    window.Runner.Post(m => m.AutoType("run\"two\"\r"));
+    WaitTyping();
+    window.Runner.Post(m => m.AutoType(" "));
+    for (int i = 0; i < 120; i++) { Pump(500); var q = window.Runner.InvokeAsync(m => m.PeekZ80(0x9001)); while (!q.IsCompleted) Pump(5); if (q.Result != 0) break; }
+    var r2 = window.Runner.InvokeAsync(m => m.PeekZ80(0x9001)); while (!r2.IsCompleted) Pump(5);
+    Console.WriteLine($"RUN\"TWO\" : &9001 = {r2.Result} (attendu 88)");
 }
 
 if (Environment.GetEnvironmentVariable("KEYMAP") is string keymapShot)

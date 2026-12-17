@@ -89,6 +89,9 @@
         <MenuItem Header="Lecture (_PLAY)" InputGesture="F6" Click="OnTapePlay" />
         <MenuItem Header="_Stop" InputGesture="F7" Click="OnTapeStop" />
         <MenuItem Header="_Rembobiner" Click="OnTapeRewind" />
+        <MenuItem Header="Aller à la _fin (après les données)" Click="OnTapeWindToEnd" />
+        <MenuItem Header="Enregistrer (RE_C) à la position actuelle" Click="OnTapeRecordHere" />
+        <MenuItem Header="Enregistrer à la _suite (REC à la fin)" Click="OnTapeRecordAfter" />
         <MenuItem Header="É_jecter" Click="OnTapeEject" />
       </MenuItem>
       <MenuItem Header="Ca_rtouche">

@@ -172,6 +172,7 @@
       </MenuItem>
       <MenuItem Header="_Outils">
         <MenuItem Header="_Débogueur Z80..." InputGesture="F12" Click="OnDebugger" />
+        <MenuItem Header="Débogueur _BASIC..." Click="OnBasicDebugger" />
         <MenuItem Header="Dis_quette..." Click="OnDiskViewer" />
         <MenuItem Header="_Fichiers..." Click="OnFiles" />
         <MenuItem Header="Explorateur _graphique..." Click="OnGraphicsExplorer" />

@@ -863,6 +863,71 @@ if (Environment.GetEnvironmentVariable("CONVERT") is string convDir)
     window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(convDir, "load.png"));
 }
 
+if (Environment.GetEnvironmentVariable("BASFOLLOW") is string followShot)
+{
+    void W8(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }
+    Pump(1500);
+    var prog = new System.Text.StringBuilder("1 a=65:c%=66:d%=300:e=7.5\r");
+    for (int n = 2; n <= 45; n++) prog.Append(n).Append("'\r");
+    prog.Append("99 GOTO 99\rrun\r");
+    window.Runner.Post(m => m.AutoType(prog.ToString()));
+    Pump(300);
+    while (window.Runner.IsAutoTyping) Pump(200);
+    Pump(1000);
+    var fw = window.OpenBasicDebugger();
+    Pump(800);
+    W8(fw.RefreshForTest());
+    Console.WriteLine(fw.VariablesForTest);
+    fw.SelectedTab = 2;
+    Pump(800);
+    W8(fw.RefreshForTest());
+    Pump(500);
+    Console.WriteLine($"Défilement du code : {fw.CodeScrollForTest}");
+    fw.CaptureRenderedFrame()?.Save(followShot);
+}
+
+if (Environment.GetEnvironmentVariable("BASDEBUG") is string basShot)
+{
+    void W7(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }
+    Pump(1500);
+    window.Runner.Post(m => m.AutoType("10 a=1.5:b%=-2:nom$=\"caf{\":DIM t(3),u%(2,1),v$(2):u%(1,1)=7:v$(1)=\"zz\"\r20 DEF FNd(x)=x*2\r30 FOR i=1 TO 1000:t(1)=i/3:NEXT:GOTO 30\rrun\r"));
+    Pump(300);
+    while (window.Runner.IsAutoTyping) Pump(100);
+    Pump(1000);
+    var bw = window.OpenBasicDebugger();
+    Pump(800);
+    W7(bw.RefreshForTest());
+    Pump(200);
+    Console.WriteLine(bw.LineForTest);
+    Console.WriteLine(bw.InfoForTest);
+    Console.WriteLine(bw.VariablesForTest);
+    Console.WriteLine(bw.ArraysForTest);
+    Console.WriteLine(bw.CodeForTest);
+    bw.CaptureRenderedFrame()?.Save(basShot.Replace(".png", "_0.png"));
+    bw.SelectedTab = 1; Pump(300); bw.CaptureRenderedFrame()?.Save(basShot.Replace(".png", "_1.png"));
+    bw.SelectedTab = 2; Pump(500); bw.CaptureRenderedFrame()?.Save(basShot.Replace(".png", "_2.png"));
+    bw.SelectedTab = 0;
+    bw.AutoRefresh = true;
+    string first = bw.VariablesForTest;
+    Pump(1500);
+    Console.WriteLine("Rafraîchi en permanence : " + (bw.VariablesForTest != first));
+    bw.AutoRefresh = false;
+    if (Environment.GetEnvironmentVariable("BASDEBUG_DSK") is string bdsk)
+    {
+        W7(window.Runner.InvokeAsync(m => m.Reset()));
+        Pump(2500);
+        var dskBytes = System.IO.File.ReadAllBytes(bdsk);
+        W7(window.Runner.InvokeAsync(m => { m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, dskBytes, "b.dsk"); return 0; }));
+        var lf = window.Runner.InvokeAsync(m => string.Join(",", m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.A)?.Files.Select(f => f.FullName) ?? new string[0]));
+        W7(lf); Console.WriteLine("Fichiers : " + lf.Result);
+        var r = window.Runner.InvokeAsync(m => m.LoadBasicFromDisk(CapriceForever.Core.Host.DiskDrive.A, Environment.GetEnvironmentVariable("BASDEBUG_FILE")));
+        W7(r);
+        Console.WriteLine("Chargement : " + (r.Result ?? "ok"));
+        W7(bw.RefreshForTest());
+        Console.WriteLine(bw.CodeForTest);
+    }
+}
+
 if (Environment.GetEnvironmentVariable("SPEECHTEST") is string speechShot)
 {
     void W6(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }

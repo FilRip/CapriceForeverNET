@@ -105,6 +105,7 @@ public partial class MainWindow : Window
             _cdtViewer?.Close();
             _convertTape?.Close();
             _tapeToDisk?.Close();
+            _basicDebugger?.Close();
             _scriptsWindow?.Close();
             StopPrinter();
             _printerWindow?.Close();

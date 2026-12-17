@@ -18,6 +18,7 @@ public partial class MainWindow
     Dictionary<string, Action> ToolWindowOpeners() => new()
     {
         ["Debogueur"] = () => OpenDebugger(),
+        ["DebogueurBasic"] = () => OpenBasicDebugger(),
         ["Disquette"] = () => OpenDiskViewer(),
         ["Fichiers"] = () => OpenFiles(),
         ["ExplorateurGraphique"] = () => OpenGraphicsExplorer(),

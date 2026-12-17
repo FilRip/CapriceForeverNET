@@ -5,7 +5,10 @@ using System;
 
 namespace CapriceForever.Core.Host;
 
-/// <summary>Memory explored: banks read by the Z80, banks written by the Z80, or the whole RAM (extensions included).</summary>
+/// <summary>
+/// Memory explored: banks read by the Z80, banks written by the Z80, or the RAM itself (one block of 64 KB, chosen
+/// by its number: 0 = the first 64 KB, 1 = 64-128 KB of a 6128 or of an extension...).
+/// </summary>
 public enum GraphicsMemory { Z80Read, Z80Write, Ram }
 
 /// <summary>
@@ -151,10 +154,10 @@ public sealed unsafe partial class CpcMachine
     /// Tile n is at <paramref name="firstTile"/> + n × TileBytes.
     /// </summary>
     public GraphicsMap ReadGraphicsMap(GraphicsMemory memory, GraphicsLayout layout, int firstTile, int tiles, int start,
-        bool reverseX, bool reverseY, MapIndexing indexing)
+        bool reverseX, bool reverseY, MapIndexing indexing, int block = 0)
     {
-        int max = GraphicsMemoryMax(memory);
-        var (index, addresses) = MapDecoder.Decode(a => ReadGraphics(memory, a), max, Math.Clamp(start, 0, max),
+        int max = GraphicsMemoryMax(memory, block);
+        var (index, addresses) = MapDecoder.Decode(a => ReadGraphics(memory, a, block), max, Math.Clamp(start, 0, Math.Max(0, max)),
             layout.Cols, layout.Rows, reverseX, reverseY, tiles, indexing);
         var data = new short[layout.PageSize];
         int i = 0;
@@ -165,31 +168,43 @@ public sealed unsafe partial class CpcMachine
                 for (int x = 0; x < layout.TileX; x++)
                 {
                     int a = tile < 0 ? -1 : layout.ByteAddress(tile, x, y);
-                    data[i++] = a >= 0 && a <= max ? ReadGraphics(memory, a) : (short)-1;
+                    data[i++] = a >= 0 && a <= max ? ReadGraphics(memory, a, block) : (short)-1;
                 }
         }
         return new GraphicsMap(index, addresses, data);
     }
 
-    /// <summary>Highest address of a memory (64 KB for the Z80 views, the size of the RAM otherwise).</summary>
-    public int GraphicsMemoryMax(GraphicsMemory memory) =>
-        memory == GraphicsMemory.Ram ? (int)NativeCPC->ram_size * 1024 - 1 : 0xFFFF;
+    /// <summary>Number of blocks of 64 KB of the RAM (1 for a 464, 2 for a 6128, more with an extension).</summary>
+    public int RamBlocks => Math.Max(1, ((int)NativeCPC->ram_size + 63) / 64);
 
-    public byte ReadGraphics(GraphicsMemory memory, int address) => memory switch
+    /// <summary>
+    /// Highest address of a memory: &amp;FFFF, or less for the last block of the RAM when its size is not a
+    /// multiple of 64 KB (-1 for a block beyond the RAM).
+    /// </summary>
+    public int GraphicsMemoryMax(GraphicsMemory memory, int block = 0)
+    {
+        if (memory != GraphicsMemory.Ram) return 0xFFFF;
+        int left = (int)NativeCPC->ram_size * 1024 - block * 0x10000;
+        return Math.Min(0xFFFF, left - 1);
+    }
+
+    public byte ReadGraphics(GraphicsMemory memory, int address, int block = 0) => memory switch
     {
         GraphicsMemory.Z80Read => Native.Engine_ReadBankedRead(NativeCPC, (uint)address & 0xFFFF),
         GraphicsMemory.Z80Write => Native.Engine_ReadBankedWrite(NativeCPC, (uint)address & 0xFFFF),
-        _ => Native.Engine_ReadRAM(NativeCPC, (uint)Math.Clamp(address, 0, GraphicsMemoryMax(memory))),
+        _ => address >= 0 && address <= GraphicsMemoryMax(memory, block)
+            ? Native.Engine_ReadRAM(NativeCPC, (uint)(block * 0x10000 + address)) : (byte)0xFF,
     };
 
-    public void WriteGraphics(GraphicsMemory memory, int address, byte value)
+    public void WriteGraphics(GraphicsMemory memory, int address, byte value, int block = 0)
     {
         switch (memory)
         {
             case GraphicsMemory.Z80Read: Native.Engine_WriteBankedRead(NativeCPC, (uint)address & 0xFFFF, value); break;
             case GraphicsMemory.Z80Write: Native.Engine_WriteBankedWrite(NativeCPC, (uint)address & 0xFFFF, value); break;
             default:
-                if (address >= 0 && address <= GraphicsMemoryMax(memory)) Native.Engine_WriteRAM(NativeCPC, (uint)address, value);
+                if (address >= 0 && address <= GraphicsMemoryMax(memory, block))
+                    Native.Engine_WriteRAM(NativeCPC, (uint)(block * 0x10000 + address), value);
                 break;
         }
     }
@@ -222,9 +237,9 @@ public sealed unsafe partial class CpcMachine
     /// Bytes of all the tiles of the grid, tile after tile (row after row of the grid, then line after line in the
     /// tile): index ((row × Cols + col) × TileY + y) × TileX + x. -1 for an address beyond the memory.
     /// </summary>
-    public short[] ReadGraphicsTiles(GraphicsMemory memory, GraphicsLayout layout, int topLeft)
+    public short[] ReadGraphicsTiles(GraphicsMemory memory, GraphicsLayout layout, int topLeft, int block = 0)
     {
-        int max = GraphicsMemoryMax(memory);
+        int max = GraphicsMemoryMax(memory, block);
         var data = new short[layout.PageSize];
         int i = 0;
         for (int row = 0; row < layout.Rows; row++)
@@ -235,7 +250,7 @@ public sealed unsafe partial class CpcMachine
                     for (int x = 0; x < layout.TileX; x++)
                     {
                         int a = layout.ByteAddress(tile, x, y);
-                        data[i++] = tile <= max && a <= max ? ReadGraphics(memory, a) : (short)-1;
+                        data[i++] = tile <= max && a <= max ? ReadGraphics(memory, a, block) : (short)-1;
                     }
             }
         return data;

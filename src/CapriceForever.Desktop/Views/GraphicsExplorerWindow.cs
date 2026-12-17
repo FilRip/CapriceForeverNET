@@ -11,6 +11,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -38,7 +39,11 @@ public sealed class GraphicsExplorerWindow : Window
     readonly EmulatorRunner _runner;
     readonly ComboBox _mode = new() { ItemsSource = new[] { "Mode de l'écran", "Mode 0", "Mode 1", "Mode 2" }, SelectedIndex = 0, MinWidth = 150 };
     readonly ComboBox _addressing = new() { ItemsSource = new[] { "Linéaire", "Écran" }, SelectedIndex = 0, MinWidth = 110 };
-    readonly ComboBox _memory = new() { ItemsSource = new[] { "Lue par le Z80", "Écrite par le Z80", "RAM complète" }, SelectedIndex = 0, MinWidth = 160 };
+    readonly ComboBox _memory = new() { ItemsSource = new[] { "Lue par le Z80", "Écrite par le Z80", "RAM directe" }, SelectedIndex = 0, MinWidth = 160 };
+    // block of 64 KB of the RAM (top right): 0 - 64, 64 - 128 (6128)... the Z80 sees only the first one
+    readonly ComboBox _blockBox = new() { ItemsSource = new[] { "0 - 64" }, SelectedIndex = 0, MinWidth = 120 };
+    int _block, _blocks = 1;
+    bool _fillingBlocks;
     readonly NumericUpDown _zoom = Number(1, 8, 2);
     readonly NumericUpDown _tileX = Number(1, 64, 2);
     readonly NumericUpDown _tileY = Number(1, 128, 8);
@@ -113,6 +118,16 @@ public sealed class GraphicsExplorerWindow : Window
 
         _mode.SelectionChanged += (_, _) => Changed();
         _memory.SelectionChanged += (_, _) => Changed();
+        ToolTip.SetTip(_memory, "Lue / écrite par le Z80 : la mémoire telle que le Z80 la voit (ROM et banques de RAM du moment) ; "
+                                + "RAM directe : la RAM elle-même, dans le bloc de 64 Ko choisi à droite");
+        ToolTip.SetTip(_blockBox, "Bloc de 64 Ko de la RAM : 0 - 64 sur un 464, 0 - 64 et 64 - 128 sur un 6128, plus avec une extension. "
+                                  + "Au-delà de 64 Ko, la RAM est lue directement");
+        _blockBox.SelectionChanged += (_, _) =>
+        {
+            if (_fillingBlocks) return;
+            SetBlock(Math.Max(0, _blockBox.SelectedIndex));
+            Changed();
+        };
         _addressing.SelectionChanged += (_, _) =>
         {
             if (_filling) return;
@@ -191,7 +206,7 @@ public sealed class GraphicsExplorerWindow : Window
         void Add(string label, Control c) => options.Children.Add(Labeled(label, c));
         Add("Mode :", _mode);
         Add("Adressage :", _addressing);
-        Add("Mémoire :", _memory);
+        Add("Accès :", _memory);
         Add("Zoom :", _zoom);
         Add("Tuile :", Row(_tileX, Text("octets ×"), _tileY, Text("lignes")));
         options.Children.Add(new Border { Margin = new Thickness(0, 0, 16, 6), VerticalAlignment = VerticalAlignment.Center, Child = _lines });
@@ -264,7 +279,16 @@ public sealed class GraphicsExplorerWindow : Window
         _previewButton.Click += (_, _) => SetPreview(_previewButton.IsChecked == true);
         ShowMapFields();
 
-        var header = new StackPanel { Children = { options, _tabs } };
+        var blockPanel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(16, 0, 0, 6), VerticalAlignment = VerticalAlignment.Top,
+            Children = { new TextBlock { Text = "Mémoire :", VerticalAlignment = VerticalAlignment.Center }, _blockBox },
+        };
+        var firstRow = new DockPanel();
+        DockPanel.SetDock(blockPanel, Dock.Right);
+        firstRow.Children.Add(blockPanel);
+        firstRow.Children.Add(options);
+        var header = new StackPanel { Children = { firstRow, _tabs } };
 
         var info = new StackPanel
         {
@@ -339,6 +363,8 @@ public sealed class GraphicsExplorerWindow : Window
         _nbTiles.Value = tiles;
     }
     public void SetPreviewForTest(bool on) => SetPreview(on);
+    public void SetBlockForTest(int block) => _blockBox.SelectedIndex = block;
+    public (int Block, string[] Items, bool AccessEnabled, int Access) BlockStateForTest => (_block, (string[])_blockBox.ItemsSource, _memory.IsEnabled, _memory.SelectedIndex);
     public void SelectCellForTest(int c, int r) => SelectCell(c, r);
     public int[] MapTilesForTest => _mapTiles;
     public (int First, int Last, int Start, int Tiles) MapFieldsForTest => (_first, _last, _mapStart, Value(_nbTiles));
@@ -369,18 +395,22 @@ public sealed class GraphicsExplorerWindow : Window
         int first = _first, tiles = Math.Max(1, Value(_nbTiles)), start = _mapStart;
         bool revX = _reverseX.IsChecked == true, revY = _reverseY.IsChecked == true;
         var indexing = (MapIndexing)Math.Max(0, _indexing.SelectedIndex);
+        int block = _block;
         _runner.InvokeAsync(m =>
         {
-            int max = m.GraphicsMemoryMax(memory);
+            int b = block < m.RamBlocks ? block : 0;
+            int max = Math.Max(0, m.GraphicsMemoryMax(memory, b));
             int top = Math.Clamp(topLeft, 0, max);
-            var map = preview ? m.ReadGraphicsMap(memory, layout, first, tiles, start, revX, revY, indexing) : null;
-            return (Data: map?.Data ?? m.ReadGraphicsTiles(memory, layout, top), Map: map, Pens: m.GetPenColours(), Mode: m.ScreenMode, Max: max, Top: top);
+            var map = preview ? m.ReadGraphicsMap(memory, layout, first, tiles, start, revX, revY, indexing, b) : null;
+            return (Data: map?.Data ?? m.ReadGraphicsTiles(memory, layout, top, b), Map: map, Pens: m.GetPenColours(), Mode: m.ScreenMode,
+                    Max: max, Top: top, Blocks: m.RamBlocks);
         }).ContinueWith(t => Dispatcher.UIThread.Post(() =>
         {
             _busy = false;
             if (t.IsCompletedSuccessfully && t.Result.Data != null)
             {
                 var r = t.Result;
+                UpdateBlocks(r.Blocks);
                 _data = r.Data;
                 _pens = r.Pens;
                 _max = r.Max;
@@ -525,6 +555,31 @@ public sealed class GraphicsExplorerWindow : Window
         ShowSelection();
     }
 
+    // ------------------------------------------------------------------ blocks of 64 KB
+    /// <summary>Block of 64 KB chosen; beyond the first one the RAM is read directly (the Z80 does not see it).</summary>
+    void SetBlock(int block)
+    {
+        _block = block;
+        _fillingBlocks = true;
+        _blockBox.SelectedIndex = block;
+        if (block > 0) _memory.SelectedIndex = 2;
+        _memory.IsEnabled = block == 0;
+        _fillingBlocks = false;
+    }
+
+    /// <summary>The list follows the RAM of the machine (464: 0 - 64; 6128: 0 - 64, 64 - 128; extensions: more).</summary>
+    void UpdateBlocks(int blocks)
+    {
+        if (blocks == _blocks) return;
+        _blocks = blocks;
+        _fillingBlocks = true;
+        _blockBox.ItemsSource = Enumerable.Range(0, blocks).Select(i => $"{i * 64} - {i * 64 + 64}").ToArray();
+        _fillingBlocks = false;
+        bool lost = _block >= blocks;
+        SetBlock(lost ? 0 : _block);
+        if (lost) Refresh();
+    }
+
     // ------------------------------------------------------------------ mapper
     int TileBytes => Math.Max(1, Value(_tileX) * Value(_tileY));
 
@@ -625,13 +680,13 @@ public sealed class GraphicsExplorerWindow : Window
             if (_selectedCell < 0 || _selectedCell >= _mapAddresses.Length || _mapAddresses[_selectedCell] < 0) { _status.Text = "Sélectionnez d'abord une case."; return; }
             int m = _mapAddresses[_selectedCell];
             if (m > 0xFFFF) { _status.Text = $"{Format(m)} est au-delà des 64 Ko : le débogueur montre la mémoire vue par le Z80."; return; }
-            await _main.OpenDebugger().ShowMemory((ushort)m, "la case de la carte");
+            await _main.OpenDebugger().ShowMemory((ushort)m, "la case de la carte", _block);
             return;
         }
         if (_selectedTile is not int a) { _status.Text = "Sélectionnez d'abord une tuile."; return; }
         if (a > 0xFFFF) { _status.Text = $"{Format(a)} est au-delà des 64 Ko : le débogueur montre la mémoire vue par le Z80."; return; }
         var debugger = _main.OpenDebugger();
-        await debugger.ShowMemory((ushort)a, "la tuile");
+        await debugger.ShowMemory((ushort)a, "la tuile", _block);
     }
 
     /// <summary>For the tests: the editor of the tile selected, opened (not modal) and the way to finish it.</summary>
@@ -656,15 +711,16 @@ public sealed class GraphicsExplorerWindow : Window
         if (_selectedTile is not int tile) { _status.Text = "Sélectionnez d'abord une tuile."; return; }
         var layout = _layout;
         var memory = Memory;
+        int block = _block;
         var r = await _runner.InvokeAsync(m =>
         {
-            int max = m.GraphicsMemoryMax(memory);
+            int max = m.GraphicsMemoryMax(memory, block);
             var bytes = new byte[layout.TileBytes];
             for (int y = 0; y < layout.TileY; y++)
                 for (int x = 0; x < layout.TileX; x++)
                 {
                     int a = layout.ByteAddress(tile, x, y);
-                    bytes[y * layout.TileX + x] = a <= max ? m.ReadGraphics(memory, a) : (byte)0;
+                    bytes[y * layout.TileX + x] = a <= max ? m.ReadGraphics(memory, a, block) : (byte)0;
                 }
             return (Bytes: bytes, Pens: m.GetPenColours(), Hw: m.GetPenHardwareColours());
         });
@@ -675,12 +731,12 @@ public sealed class GraphicsExplorerWindow : Window
             if (result == null) return;
             await _runner.InvokeAsync(m =>
             {
-                int max = m.GraphicsMemoryMax(memory);
+                int max = m.GraphicsMemoryMax(memory, block);
                 for (int y = 0; y < layout.TileY; y++)
                     for (int x = 0; x < layout.TileX; x++)
                     {
                         int a = layout.ByteAddress(tile, x, y);
-                        if (a <= max) m.WriteGraphics(memory, a, result[y * layout.TileX + x]);
+                        if (a <= max) m.WriteGraphics(memory, a, result[y * layout.TileX + x], block);
                     }
                 return 0;
             });

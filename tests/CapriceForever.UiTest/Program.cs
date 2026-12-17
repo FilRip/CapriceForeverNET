@@ -527,6 +527,58 @@ if (Environment.GetEnvironmentVariable("MAPPER") is string mapShot)
     gm.CaptureRenderedFrame()?.Save(mapShot.Replace(".png", "_tuiles.png"));
 }
 
+if (Environment.GetEnvironmentVariable("BLOCKS") is string blockShot)
+{
+    var p6128 = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
+    var apb = window.ApplyProfile(p6128); while (!apb.IsCompleted) Pump(10);
+    Pump(2000);
+    // a pattern at &4000 of the second block of 64 KB (bank 5 of the 6128), not seen by the Z80
+    var wr = window.Runner.InvokeAsync(m =>
+    {
+        for (int i = 0; i < 0x800; i++) m.WriteGraphics(CapriceForever.Core.Host.GraphicsMemory.Ram, 0x4000 + i, (byte)(i % 3 == 0 ? 0xFF : i % 3 == 1 ? 0xF0 : 0x0F), 1);
+        return (m.RamBlocks, m.PeekZ80(0x4000), m.ReadGraphics(CapriceForever.Core.Host.GraphicsMemory.Ram, 0x4000, 1));
+    });
+    while (!wr.IsCompleted) Pump(5);
+    Console.WriteLine($"6128 : blocs {wr.Result.Item1}, Z80 &4000 = &{wr.Result.Item2:X2}, bloc 1 &4000 = &{wr.Result.Item3:X2}");
+    var gb = window.OpenGraphicsExplorer();
+    Pump(800);
+    gb.SetOptionsForTest(2, 0, 0);
+    gb.SetSizesForTest(2, 2, 8, 16, 6);
+    gb.SetTopLeftForTest(0x4000);
+    Pump(500);
+    Console.WriteLine($"Explorateur avant : {string.Join(",", gb.BlockStateForTest.Items)} bloc {gb.BlockStateForTest.Block}, octet0 &{gb.DataForTest[0]:X2}");
+    gb.SetBlockForTest(1);
+    Pump(700);
+    var st = gb.BlockStateForTest;
+    Console.WriteLine($"Explorateur bloc 1 : acces {st.Access} actif {st.AccessEnabled}, octets &{gb.DataForTest[0]:X2} &{gb.DataForTest[1]:X2} &{gb.DataForTest[2]:X2}");
+    gb.CaptureRenderedFrame()?.Save(blockShot);
+
+    // debugger: paused, block 1, assemble at &4000 of block 1
+    window.SetPaused(true);
+    Pump(300);
+    var dbg = window.OpenDebugger();
+    Pump(800);
+    var setb = dbg.SetBlockForTest(1); while (!setb.IsCompleted) Pump(5);
+    Pump(300);
+    Console.WriteLine($"Debogueur en pause : {dbg.BlockStateForTest.Block}/{dbg.BlockStateForTest.Blocks} [{string.Join(",", dbg.BlockStateForTest.Items)}] actif {dbg.BlockStateForTest.Enabled} | {dbg.MemoryLabelForTest}");
+    var asm = dbg.AssembleForTest(0x4000, "ld a,#2a"); while (!asm.IsCompleted) Pump(5);
+    Pump(300);
+    var chk = window.Runner.InvokeAsync(m => (m.ReadGraphics(CapriceForever.Core.Host.GraphicsMemory.Ram, 0x4000, 1), m.ReadGraphics(CapriceForever.Core.Host.GraphicsMemory.Ram, 0x4001, 1), m.PeekZ80(0x4000)));
+    while (!chk.IsCompleted) Pump(5);
+    Console.WriteLine($"Assemble dans le bloc 1 : {asm.Result} | RAM bloc 1 &{chk.Result.Item1:X2} &{chk.Result.Item2:X2}, Z80 &{chk.Result.Item3:X2} | 1re ligne {dbg.LinesForTest[0].Address:X4} {dbg.LinesForTest[0].Text}");
+    dbg.CaptureRenderedFrame()?.Save(blockShot.Replace(".png", "_debogueur.png"));
+    window.SetPaused(false);
+    Pump(900);
+    Console.WriteLine($"Debogueur en marche : bloc {dbg.BlockStateForTest.Block} actif {dbg.BlockStateForTest.Enabled} | {dbg.MemoryLabelForTest}");
+    // 464: a single block
+    var p464b = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 464 UK")).Clone();
+    var ap4 = window.ApplyProfile(p464b); while (!ap4.IsCompleted) Pump(10);
+    Pump(1500);
+    gb.SetTopLeftForTest(0x4010);
+    Pump(800);
+    Console.WriteLine($"464 : explorateur [{string.Join(",", gb.BlockStateForTest.Items)}] bloc {gb.BlockStateForTest.Block}, debogueur [{string.Join(",", dbg.BlockStateForTest.Items)}]");
+}
+
 if (Environment.GetEnvironmentVariable("PAUSEBTN") is string pauseShot)
 {
     var btn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.Button>().First(x => x.Name == "PauseButton");

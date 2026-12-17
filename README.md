@@ -270,6 +270,11 @@ ou double-clic pendant l'exécution), continuer/pause (F5), attendre le prochain
 début de la synchro verticale du CRTC, l'écran montre l'image dessinée jusque-là). Les points d'arrêt sont
 conservés lors d'un changement de machine. Dans le désassemblage, les flèches haut/bas font défiler au-delà de la
 page, Page précédente/suivante affichent la page d'avant/d'après.
+Liste « Mémoire : » en haut à droite : les blocs de 64 Ko de la RAM (« 0 - 64 » sur un 464, « 0 - 64 » et
+« 64 - 128 » sur un 6128, plus avec une extension de RAM). « 0 - 64 » est la mémoire vue par le Z80 ; les autres
+blocs montrent la RAM elle-même (désassemblage, mémoire, écriture d'octets et assembleur), au choix seulement en
+pause : la liste revient à « 0 - 64 » dès que le Z80 tourne (continuer, pas à pas...), puisqu'il ne peut pas
+exécuter de code dans les autres blocs. Pas de PC ni de points d'arrêt dans les autres blocs.
 
 Disquette (*Outils > Disquette*) : le contenu des disquettes, secteur par secteur. Boutons Lecteur A: et Lecteur B:,
 informations sur la disquette (fichier, DSK standard ou étendu, pistes et faces, format Data / Système / IBM ou non
@@ -311,7 +316,9 @@ sprites, polices et décors d'un jeu (onglet « Tiles » de l'original). Réglag
   des stylos (palette de l'ASIC sur CPC+, moniteur choisi) ;
 - Adressage : linéaire (les octets d'une tuile se suivent ligne après ligne, les tuiles se suivent colonne après
   colonne) ou écran (lignes d'une tuile espacées de &800, comme l'écran du CPC : 40 × 25 tuiles depuis &C000) ;
-- Mémoire : lue par le Z80, écrite par le Z80, ou RAM complète (extensions comprises) ;
+- Accès : lue par le Z80, écrite par le Z80 (ROM et banques de RAM du moment), ou RAM directe ;
+- Mémoire (en haut à droite) : le bloc de 64 Ko de la RAM, comme dans le débogueur (« 0 - 64 », « 64 - 128 »
+  sur un 6128, plus avec une extension) ; au-delà du premier bloc, l'accès est forcément la RAM directe ;
 - Zoom, taille d'une tuile (octets × lignes), taille de la grille ou « Ajuster » pour remplir la fenêtre ;
 - Quadrillage : les lignes de délimitation autour de chaque tuile (décoché : les tuiles se touchent).
 La barre de défilement, la molette, Page préc./suiv., les boutons −1 / +1 (un octet), les boutons du pas (nombre

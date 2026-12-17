@@ -40,6 +40,25 @@ public sealed unsafe partial class CpcMachine
         return bank == null ? (byte)0xFF : bank[address & 0x3FFF];
     }
 
+    /// <summary>
+    /// Byte of the memory shown by the debugger: block 0 is what the Z80 reads (<see cref="PeekZ80"/>), block n the
+    /// RAM from n × 64 KB (6128, extensions; &amp;FF beyond the RAM).
+    /// </summary>
+    public byte PeekBlock(int block, ushort address)
+    {
+        if (block <= 0) return PeekZ80(address);
+        long a = (long)block * 0x10000 + address;
+        return a < (long)NativeCPC->ram_size * 1024 ? NativeCPC->pbRAM[a] : (byte)0xFF;
+    }
+
+    /// <summary>Writes in the memory shown by the debugger (block 0: where the Z80 would write, as <see cref="PokeZ80"/>).</summary>
+    public void PokeBlock(int block, ushort address, byte value)
+    {
+        if (block <= 0) { PokeZ80(address, value); return; }
+        long a = (long)block * 0x10000 + address;
+        if (a < (long)NativeCPC->ram_size * 1024) NativeCPC->pbRAM[a] = value;
+    }
+
     /// <summary>Writes a byte where the Z80 would write it (RAM under the ROMs).</summary>
     void PokeZ80Core(ushort address, byte value)
     {
@@ -88,9 +107,17 @@ public sealed unsafe partial class CpcMachine
     }
 
     // ------------------------------------------------------------------ disassembly
+    /// <summary>Block of 64 KB disassembled (0: what the Z80 reads), for <see cref="DasmRead"/>.</summary>
+    [ThreadStatic] static int t_dasmBlock;
+
     static byte DasmRead(tNativeCPC* cpc, uint address)
     {
         address &= 0xFFFF;
+        if (t_dasmBlock > 0)
+        {
+            long a = (long)t_dasmBlock * 0x10000 + address;
+            return a < (long)cpc->ram_size * 1024 ? cpc->pbRAM[a] : (byte)0xFF;
+        }
         byte* bank = (&cpc->membank_read_0)[address >> 14];
         return bank == null ? (byte)0xFF : bank[address & 0x3FFF];
     }
@@ -111,6 +138,28 @@ public sealed unsafe partial class CpcMachine
         return new DasmLine(address, length,
             Marshal.PtrToStringAnsi((nint)p.MachineCode)?.Trim() ?? "",
             Marshal.PtrToStringAnsi((nint)p.Instruction)?.Trim() ?? "");
+    }
+
+    /// <summary>Disassembles in a block of 64 KB of the RAM (0: what the Z80 reads).</summary>
+    public List<DasmLine> Disassemble(ushort address, int count, int block)
+    {
+        t_dasmBlock = block;
+        try { return Disassemble(address, count); }
+        finally { t_dasmBlock = 0; }
+    }
+
+    public ushort DisassemblyStartBefore(ushort target, int lines, int block)
+    {
+        t_dasmBlock = block;
+        try { return DisassemblyStartBefore(target, lines); }
+        finally { t_dasmBlock = 0; }
+    }
+
+    public DasmLine DisassembleLine(ushort address, int block)
+    {
+        t_dasmBlock = block;
+        try { return Disassemble(address); }
+        finally { t_dasmBlock = 0; }
     }
 
     /// <summary>Disassembles <paramref name="count"/> instructions from an address.</summary>

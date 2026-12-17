@@ -41,6 +41,11 @@ public sealed class DebuggerWindow : Window
     readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
     readonly Button _runButton = new();
     readonly TextBox _dasmAddress = new() { Width = 80, Watermark = "&0000" };
+    // block of 64 KB shown (0: what the Z80 sees; 1: the RAM from 64 KB...), only while paused
+    readonly ComboBox _blockBox = new() { MinWidth = 120, ItemsSource = new[] { "0 - 64" }, SelectedIndex = 0, VerticalAlignment = VerticalAlignment.Center };
+    readonly TextBlock _memLabel = Label("Mémoire (vue du Z80)");
+    int _block;
+    int _blocks = 1;
     readonly CheckBox _followPc = new() { Content = "Suivre PC", IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
     readonly TextBox _memAddress = new() { Width = 80, Text = "&0000" };
     readonly TextBox _pokeAddress = new() { Width = 80, Watermark = "adresse" };
@@ -116,9 +121,10 @@ public sealed class DebuggerWindow : Window
         _regName.SelectionChanged += (_, _) => ShowSelectedRegister();
         _runButton.Click += async (_, _) => await ToggleRun();
         ToolTip.SetTip(_runButton, "F5");
-        var toolbar = new StackPanel
+        // wraps when the window is narrow (the status goes under the buttons)
+        var toolbar = new WrapPanel
         {
-            Orientation = Orientation.Horizontal,
+            LineSpacing = 4,
             Margin = new Thickness(8),
             Children =
             {
@@ -199,13 +205,13 @@ public sealed class DebuggerWindow : Window
             await RefreshAsync();
         };
         // a byte typed in the dump: written in the order of typing (Post keeps the order)
-        _memory.WriteByte += (address, value) => _runner.Post(m => m.PokeZ80(address, value));
+        _memory.WriteByte += (address, value) => { int block = _block; _runner.Post(m => m.PokeBlock(block, address, value)); };
         var memPanel = new StackPanel
         {
             Spacing = 4,
             Children =
             {
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Label("Mémoire (vue du Z80)"), _memAddress, memGo, _pokeAddress, _pokeValue, poke } },
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _memLabel, _memAddress, memGo, _pokeAddress, _pokeValue, poke } },
                 new TextBlock
                 {
                     Text = "Double-clic sur un octet : saisie en hexadécimal ; dans le texte : saisie de texte (Tab : changer, Entrée/Échap : terminer). Clic droit sur un registre : mémoire à son adresse.",
@@ -258,7 +264,27 @@ public sealed class DebuggerWindow : Window
             DasmLines = lines;
             await RefreshAsync();
         };
-        return new DockPanel { Children = { Dock(toolbar, Avalonia.Controls.Dock.Top), grid } };
+        // top right: the block of 64 KB of the RAM shown (6128, extensions)
+        ToolTip.SetTip(_blockBox, "Bloc de 64 Ko montré par le désassemblage et la mémoire. 0 - 64 : la mémoire vue par le Z80 ; "
+                                  + "les autres : la RAM elle-même (6128, extensions). Au choix seulement en pause.");
+        _blockBox.SelectionChanged += async (_, _) =>
+        {
+            if (_fillingBlocks) return;
+            int b = Math.Max(0, _blockBox.SelectedIndex);
+            if (b != 0 && !_runner.Paused) { SetBlock(0); _status.Text = "Mettez la machine en pause (F5) pour voir une autre partie de la RAM"; return; }
+            if (b == _block) return;
+            SetBlock(b);
+            _followPc.IsChecked = b == 0 && _followPc.IsChecked == true;
+            _status.Text = b == 0 ? "Mémoire vue par le Z80" : $"RAM de {b * 64} à {b * 64 + 64} Ko";
+            await RefreshAsync(centerOnPc: b == 0);
+        };
+        var blockPanel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(4, 8, 8, 8), VerticalAlignment = VerticalAlignment.Top,
+            Children = { new TextBlock { Text = "Mémoire :", VerticalAlignment = VerticalAlignment.Center }, _blockBox },
+        };
+        var top = new DockPanel { Children = { Dock(blockPanel, Avalonia.Controls.Dock.Right), toolbar } };
+        return new DockPanel { Children = { Dock(top, Avalonia.Controls.Dock.Top), grid } };
     }
 
     // ------------------------------------------------------------------ inline assembler
@@ -358,12 +384,13 @@ public sealed class DebuggerWindow : Window
         try
         {
             ushort at = (ushort)address;
+            int block = _block;
             var (bytes, error, next) = await _runner.InvokeAsync(m =>
             {
                 try
                 {
                     var b = Z80Assembler.Assemble(text, at);
-                    for (int i = 0; i < b.Length; i++) m.PokeZ80((ushort)(at + i), b[i]);
+                    for (int i = 0; i < b.Length; i++) m.PokeBlock(block, (ushort)(at + i), b[i]);
                     ushort n = (ushort)(at + b.Length);
                     return (b, (string)null, n);
                 }
@@ -389,7 +416,7 @@ public sealed class DebuggerWindow : Window
             if (index < 0 || index > _lines.Count - 3)
             {
                 // not visible (or no longer an instruction boundary in the list): show it a few lines from the top
-                _dasmStart = await _runner.InvokeAsync(m => m.DisassemblyStartBefore(next, 6));
+                _dasmStart = await _runner.InvokeAsync(m => m.DisassemblyStartBefore(next, 6, block));
                 _asmAddress = next;
                 await RefreshAsync();
                 index = _lines.FindIndex(l => l.Address == next);
@@ -479,6 +506,7 @@ public sealed class DebuggerWindow : Window
     {
         if (_runner.Paused)
         {
+            ResetBlock();
             _main.SetPaused(false);
             _status.Text = "En cours d'exécution";
         }
@@ -494,6 +522,7 @@ public sealed class DebuggerWindow : Window
     async Task StepInto()
     {
         if (!_runner.Paused) { await ToggleRun(); return; }
+        ResetBlock();
         await _runner.InvokeAsync(m => { m.StepInstruction(); _runner.PublishNow(); return 0; });
         await RefreshAsync(centerOnPc: true, reason: "Pas à pas");
     }
@@ -501,6 +530,7 @@ public sealed class DebuggerWindow : Window
     async Task StepOver()
     {
         if (!_runner.Paused) { await ToggleRun(); return; }
+        ResetBlock();
         bool run = await _runner.InvokeAsync(m =>
         {
             if (m.PrepareStepOver()) return true;
@@ -515,6 +545,7 @@ public sealed class DebuggerWindow : Window
     async Task RunToCursor()
     {
         if (_dasm.SelectedIndex < 0 || _dasm.SelectedIndex >= _lines.Count) return;
+        if (_block != 0) { _status.Text = "Le Z80 n'exécute que la mémoire 0 - 64"; return; }
         ushort target = _lines[_dasm.SelectedIndex].Address;
         await _runner.InvokeAsync(m => { m.PrepareRunTo(target); return 0; });
         _main.SetPaused(false);
@@ -525,6 +556,7 @@ public sealed class DebuggerWindow : Window
     async Task RunToVbl()
     {
         if (!_runner.Paused) { _main.SetPaused(true); UpdateRunButton(); }
+        ResetBlock();
         _status.Text = "Exécution jusqu'au prochain VBL...";
         var result = await _runner.InvokeAsync(m => { var r = m.RunToVsync(); _runner.PublishNow(); return r; });
         _followPc.IsChecked = true;
@@ -601,6 +633,7 @@ public sealed class DebuggerWindow : Window
     async Task ToggleBreakpointAtCursor()
     {
         if (_dasm.SelectedIndex < 0 || _dasm.SelectedIndex >= _lines.Count) return;
+        if (_block != 0) { _status.Text = "Les points d'arrêt sont dans la mémoire vue par le Z80 (0 - 64)"; return; }
         ushort address = _lines[_dasm.SelectedIndex].Address;
         int index = _dasm.SelectedIndex;
         var existing = _breakpoints.FirstOrDefault(b => b.Kind == BreakpointKind.Execute && b.Address == address);
@@ -654,7 +687,8 @@ public sealed class DebuggerWindow : Window
     {
         if (!TryParseAddress(_pokeAddress.Text, out ushort a) || !TryParseAddress(_pokeValue.Text, out ushort v) || v > 0xFF)
         { _status.Text = "Adresse ou octet invalide"; return; }
-        await _runner.InvokeAsync(m => { m.PokeZ80(a, (byte)v); return 0; });
+        int pokeBlock = _block;
+        await _runner.InvokeAsync(m => { m.PokeBlock(pokeBlock, a, (byte)v); return 0; });
         await RefreshAsync();
     }
 
@@ -669,24 +703,64 @@ public sealed class DebuggerWindow : Window
     async Task ScrollDasm(int lines)
     {
         ushort start = _dasmStart;
+        int block = _block;
         _dasmStart = await _runner.InvokeAsync(m =>
         {
             if (lines > 0)
             {
                 ushort a = start;
-                for (int i = 0; i < lines; i++) a = (ushort)(a + m.Disassemble(a).Length);
+                for (int i = 0; i < lines; i++) a = (ushort)(a + m.DisassembleLine(a, block).Length);
                 return a;
             }
-            return m.DisassemblyStartBefore(start, -lines);
+            return m.DisassemblyStartBefore(start, -lines, block);
         });
         await RefreshAsync();
     }
 
-    void UpdateRunButton() => _runButton.Content = _runner.Paused ? "Continuer (F5)" : "Pause (F5)";
+    bool _fillingBlocks;
+
+    /// <summary>Shows a block of 64 KB (0: the memory seen by the Z80).</summary>
+    void SetBlock(int block)
+    {
+        _block = block;
+        _fillingBlocks = true;
+        _blockBox.SelectedIndex = block;
+        _fillingBlocks = false;
+        _memLabel.Text = block == 0 ? "Mémoire (vue du Z80)" : $"Mémoire (RAM {block * 64} - {block * 64 + 64} Ko)";
+    }
+
+    /// <summary>The list of the blocks follows the RAM of the machine (464: 1, 6128: 2, extensions: more).</summary>
+    void UpdateBlocks(int blocks)
+    {
+        if (blocks == _blocks && _blockBox.ItemCount == blocks) return;
+        _blocks = blocks;
+        _fillingBlocks = true;
+        _blockBox.ItemsSource = Enumerable.Range(0, blocks).Select(i => $"{i * 64} - {i * 64 + 64}").ToArray();
+        _fillingBlocks = false;
+        SetBlock(_block < blocks ? _block : 0);
+    }
+
+    /// <summary>The Z80 runs: back to the memory it sees (it cannot run code in the other blocks).</summary>
+    void ResetBlock()
+    {
+        if (_block != 0) SetBlock(0);
+    }
+
+    /// <summary>For the tests.</summary>
+    public async Task SetBlockForTest(int block) { _blockBox.SelectedIndex = block; await RefreshAsync(); while (_refreshing) await Task.Delay(10); }
+    public (int Block, int Blocks, string[] Items, bool Enabled) BlockStateForTest => (_block, _blocks, (string[])_blockBox.ItemsSource, _blockBox.IsEnabled);
+    public List<CpcMachine.DasmLine> LinesForTest => _lines;
+    public string MemoryLabelForTest => _memLabel.Text;
+
+    void UpdateRunButton()
+    {
+        _runButton.Content = _runner.Paused ? "Continuer (F5)" : "Pause (F5)";
+        _blockBox.IsEnabled = _runner.Paused;
+    }
 
     // ------------------------------------------------------------------ refresh
     sealed record Snapshot(Z80State Regs, string Mapping, List<CpcMachine.DasmLine> Lines, ushort DasmStart,
-                           string Stack, byte[] Memory, List<DebugBreakpoint> Breakpoints);
+                           string Stack, byte[] Memory, List<DebugBreakpoint> Breakpoints, int Blocks);
 
     // a refresh asked while another one runs is done right after it (never lost: breakpoint, step...)
     bool _pendingRefresh, _pendingCenter;
@@ -731,7 +805,10 @@ public sealed class DebuggerWindow : Window
     async Task DoRefreshAsync(bool centerOnPc, string reason)
     {
         {
-            bool follow = _followPc.IsChecked == true;
+            if (!_runner.Paused) ResetBlock();          // the Z80 runs: the memory it sees
+            int block = _block;
+            bool follow = _followPc.IsChecked == true && block == 0;
+            centerOnPc &= block == 0;
             ushort dasmStart = _dasmStart, memStart = _memStart;
             var snap = await _runner.InvokeAsync(m =>
             {
@@ -751,19 +828,22 @@ public sealed class DebuggerWindow : Window
                     ushort w = (ushort)(m.PeekZ80(a) | m.PeekZ80((ushort)(a + 1)) << 8);
                     sb.AppendLine($"{a:X4}  {w:X4}{(i == 0 ? "  <- SP" : "")}");
                 }
-                return new Snapshot(r, m.MappingAt(r.PC), m.Disassemble(start, DasmLines), start, sb.ToString(),
-                                    ReadMemory(m, memStart), m.Breakpoints.ToList());
+                return new Snapshot(r, m.MappingAt(r.PC), m.Disassemble(start, DasmLines, block), start, sb.ToString(),
+                                    ReadMemory(m, memStart, block), m.Breakpoints.ToList(), m.RamBlocks);
             });
             if (snap == null) return;
+            UpdateBlocks(snap.Blocks);
+            if (block != _block) { _pendingRefresh = true; return; }    // block changed meanwhile: again
             _dasmStart = snap.DasmStart;
             _lines = snap.Lines;
-            var bpSet = snap.Breakpoints.Where(b => b.Kind == BreakpointKind.Execute).Select(b => b.Address).ToHashSet();
+            var bpSet = block != 0 ? new HashSet<ushort>()     // breakpoints and PC: in the memory of the Z80 only
+                : snap.Breakpoints.Where(b => b.Kind == BreakpointKind.Execute).Select(b => b.Address).ToHashSet();
             int selected = _dasm.SelectedIndex;
             // new lines = new containers: the focused line disappears, the focus must stay in the list
             bool hadFocus = _dasm.IsKeyboardFocusWithin;
             _dasm.ItemsSource = snap.Lines.Select(l =>
-                $"{(bpSet.Contains(l.Address) ? "●" : " ")}{(l.Address == snap.Regs.PC ? "▶" : " ")} {l.Address:X4}  {l.Bytes,-12} {l.Text}").ToList();
-            int pcIndex = snap.Lines.FindIndex(l => l.Address == snap.Regs.PC);
+                $"{(bpSet.Contains(l.Address) ? "●" : " ")}{(block == 0 && l.Address == snap.Regs.PC ? "▶" : " ")} {l.Address:X4}  {l.Bytes,-12} {l.Text}").ToList();
+            int pcIndex = block != 0 ? -1 : snap.Lines.FindIndex(l => l.Address == snap.Regs.PC);
             _dasm.SelectedIndex = centerOnPc && pcIndex >= 0 ? pcIndex : Math.Min(selected, snap.Lines.Count - 1);
             if (hadFocus && !_asmInput.IsFocused) FocusDasmLine();
             if (_asmAddress is int editing)
@@ -782,10 +862,10 @@ public sealed class DebuggerWindow : Window
         }
     }
 
-    static byte[] ReadMemory(CpcMachine m, ushort start)
+    static byte[] ReadMemory(CpcMachine m, ushort start, int block)
     {
         var bytes = new byte[MemoryView.Lines * 16];
-        for (int i = 0; i < bytes.Length; i++) bytes[i] = m.PeekZ80((ushort)(start + i));
+        for (int i = 0; i < bytes.Length; i++) bytes[i] = m.PeekBlock(block, (ushort)(start + i));
         return bytes;
     }
 
@@ -820,6 +900,7 @@ public sealed class DebuggerWindow : Window
                     if (name is "Flags" or "R") return;
                     ushort value = name == "I" ? (ushort)(_lastRegs.I << 8) : RegisterValue(_lastRegs, name);
                     e.Handled = true;
+                    ResetBlock();
                     await ShowMemoryAt(value, name);
                 };
                 Grid.SetRow(cell, row);
@@ -831,7 +912,16 @@ public sealed class DebuggerWindow : Window
     }
 
     /// <summary>Shows the memory at an address (from another window: "Voir en mémoire").</summary>
-    public Task ShowMemory(ushort address, string from) => ShowMemoryAt(address, from);
+    public async Task ShowMemory(ushort address, string from, int block = 0)
+    {
+        if (block != 0 && !_runner.Paused)
+        {
+            _status.Text = $"Mettez la machine en pause (F5) pour voir la RAM {block * 64} - {block * 64 + 64} Ko";
+            block = 0;
+        }
+        if (block != _block) SetBlock(block);
+        await ShowMemoryAt(address, from);
+    }
 
     async Task ShowMemoryAt(ushort address, string from)
     {

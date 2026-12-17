@@ -702,6 +702,40 @@ if (Environment.GetEnvironmentVariable("IOEDIT") is string ioShot)
     window.SetPaused(false);
 }
 
+if (Environment.GetEnvironmentVariable("CDTVIEW") is string cdtShot)
+{
+    void W2(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }
+    var cdt = System.IO.File.ReadAllBytes(Environment.GetEnvironmentVariable("CDTVIEW_FILE"));
+    W2(window.Runner.InvokeAsync(m => { m.InsertTape(cdt, "1942.cdt"); return 0; }));
+    var cv = window.OpenCdtViewer();
+    Pump(1200);
+    var tape = cv.TapeForTest;
+    Console.WriteLine($"Cassette : {tape.Name}, CDT {tape.IsCdt}, {tape.Blocks.Count} blocs, {tape.TotalMs} ms, bloc lu {tape.CurrentBlock}");
+    foreach (var b in tape.Blocks.Take(8)) Console.WriteLine($"  {b.Index + 1}: &{b.Id:X2} {b.Label} ({b.Length} octets, {b.OffsetMs} ms)");
+    int withHeader = tape.Blocks.FindIndex(b => b.Label.Contains("Fichier"));
+    cv.SelectForTest(withHeader);
+    Pump(600);
+    var det = cv.DetailForTest;
+    Console.WriteLine($"Bloc {withHeader + 1} : {det.FullLabel}, donnees {det.Data?.Length}, en-tete {det.Header != null}, parametres {det.Params?.Length}");
+    Console.WriteLine("Infos : " + cv.InfoTextForTest.Replace(Environment.NewLine, " | "));
+    Console.WriteLine("En-tete : " + cv.HeaderTextForTest.Replace(Environment.NewLine, " | "));
+    Console.WriteLine("Donnees : " + cv.DataTextForTest.Split(Environment.NewLine)[0]);
+    cv.CaptureRenderedFrame()?.Save(cdtShot);
+    cv.ShowTabForTest(2);
+    Pump(300);
+    cv.CaptureRenderedFrame()?.Save(cdtShot.Replace(".png", "_entete.png"));
+    cv.ShowTabForTest(1);
+    Pump(300);
+    cv.CaptureRenderedFrame()?.Save(cdtShot.Replace(".png", "_donnees.png"));
+    // the selected block becomes the next one played
+    W2(cv.PlayFromSelectedForTest());
+    var cur = window.Runner.InvokeAsync(m => m.CurrentTapeBlock); W2(cur);
+    Console.WriteLine($"Lire a partir du bloc {withHeader + 1} : bloc lu = {cur.Result + 1} | {cv.StatusForTest}");
+    // timings of the turbo block
+    var ap = cv.ApplyParamsForTest(new[] { 1000, 400, 400, 500, 1000, 4096 }); W2(ap);
+    Console.WriteLine($"Parametres : {ap.Result} -> {cv.InfoTextForTest.Split(Environment.NewLine)[4]}");
+}
+
 if (Environment.GetEnvironmentVariable("PAUSEBTN") is string pauseShot)
 {
     var btn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.Button>().First(x => x.Name == "PauseButton");

@@ -99,6 +99,7 @@ public partial class MainWindow : Window
             _filesWindow?.Close();
             _graphicsExplorer?.Close();
             _ioEditor?.Close();
+            _cdtViewer?.Close();
             _scriptsWindow?.Close();
             StopPrinter();
             _printerWindow?.Close();

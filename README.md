@@ -226,6 +226,16 @@ enregistrées par l'original), à chaque arrêt du moteur. La barre d'état affi
 Stop ou Rembobiner terminent l'enregistrement : la cassette redevient une cassette ordinaire, au début, que LOAD
 relit ; Éjecter, un changement de machine ou la fermeture de l'émulateur écrivent aussi le fichier.
 
+Contenu de la cassette (*Cassette > Voir le contenu...*, « Tape CDT viewer » de l'original) : les blocs de la
+cassette CDT / TZX insérée, une couleur par type (données standard ou turbo avec le nom du fichier AMSDOS et le
+numéro de bloc, ton pur, impulsions, enregistrement direct, pause, groupe, texte, message, infos d'archive,
+matériel...), le bloc en cours de lecture marqué ▶ et suivi pendant la lecture ; nombre de blocs et durée totale.
+À droite, le détail du bloc choisi : *Infos* (position, durée et champs du bloc), *Données* (hexadécimal et texte),
+*En-tête* (l'en-tête AMSDOS de l'enregistrement : nom, type, longueur, adresses, CRC) et *Paramètres* (les durées
+des impulsions des blocs &11, &12 et &15, modifiables dans la cassette en mémoire, « Appliquer »). *Bloc lu*
+sélectionne le bloc en cours, *Aller au bloc* un autre, *Lire à partir de ce bloc* en fait le prochain bloc lu.
+Une cassette WAV ou CSW n'a pas de blocs : la fenêtre le dit.
+
 Enregistrer sur une cassette qui a déjà des données (*Cassette > Enregistrer (REC) à la position actuelle*), comme
 sur une vraie cassette : l'enregistrement part de la position de la cassette, efface ce qui est dessous et garde ce
 qui suit. *Aller à la fin (après les données)* (sous Rembobiner) place la cassette juste après ses dernières données

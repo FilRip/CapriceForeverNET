@@ -835,6 +835,52 @@ if (Environment.GetEnvironmentVariable("CONVERT") is string convDir)
     window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(convDir, "load.png"));
 }
 
+if (Environment.GetEnvironmentVariable("T2D") is string t2dDir)
+{
+    void W5(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }
+    System.IO.Directory.CreateDirectory(t2dDir);
+    string src = Environment.GetEnvironmentVariable("T2D_FILE");
+    Pump(1500);
+    // a WAV and a CDT in direct recording made from the tape
+    var srcBytes = System.IO.File.ReadAllBytes(src);
+    var pulses = window.Runner.InvokeAsync(m => m.CdtToPulses(srcBytes)); W5(pulses);
+    string wav = System.IO.Path.Combine(t2dDir, "1942.wav"), direct = System.IO.Path.Combine(t2dDir, "1942_direct.cdt");
+    System.IO.File.WriteAllBytes(wav, CapriceForever.Core.Host.TapeConverter.ToWav(pulses.Result, 44100));
+    System.IO.File.WriteAllBytes(direct, CapriceForever.Core.Host.TapeConverter.ToCdt(pulses.Result, CapriceForever.Core.Host.CdtMethod.DirectRecording).File);
+    var w = window.OpenTapeToDisk();
+    Pump(500);
+    void One(string from, string to, bool system, bool insert, bool run)
+    {
+        w.SetForTest(from, to, system, insert, run);
+        W5(w.ReadForTest());
+        if (Environment.GetEnvironmentVariable("T2D_UNCHECK") is string unchecks)
+            foreach (var u in unchecks.Split(',')) if (int.Parse(u) < w.FileCountForTest) w.CheckForTest(int.Parse(u), false);
+        Pump(200);
+        W5(w.ConvertForTest());
+        Console.WriteLine($"{System.IO.Path.GetFileName(from)} -> {System.IO.Path.GetFileName(to)} : {w.StatusForTest}");
+        Console.WriteLine(w.ListForTest);
+    }
+    One(wav, System.IO.Path.Combine(t2dDir, "wav.dsk"), false, false, false);
+    One(direct, System.IO.Path.Combine(t2dDir, "direct.dsk"), true, false, false);
+    bool typeIt = Environment.GetEnvironmentVariable("T2D_TYPE") is not null;
+    One(src, System.IO.Path.Combine(t2dDir, "1942.dsk"), false, true, !typeIt);
+    Pump(300);
+    if (Environment.GetEnvironmentVariable("T2D_DISK") is string otherDisk)
+    { var ins = window.Runner.InvokeAsync(m => { m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, System.IO.File.ReadAllBytes(otherDisk), "x.dsk"); return 0; }); W5(ins); }
+    if (typeIt) { Pump(2000); window.Runner.Post(m => m.AutoType(Environment.GetEnvironmentVariable("T2D_TYPE").Replace("~", "\"").Replace("/", "\r").Replace("#", "\uE002"))); }
+    w.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(t2dDir, "fenetre.png"));
+    if (Environment.GetEnvironmentVariable("T2D_PLAY") != null)
+    { Pump(3000); window.Runner.Post(m => m.AutoType(" ")); W5(window.Runner.InvokeAsync(m => { m.PlayTape(); return 0; })); }
+    window.Runner.Turbo = !typeIt || Environment.GetEnvironmentVariable("T2D_TURBO") != null;
+    Pump(int.Parse(Environment.GetEnvironmentVariable("T2D_WAIT") ?? "15000"));
+    window.Runner.Turbo = false;
+    Pump(500);
+    window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(t2dDir, "run.png"));
+    Console.WriteLine("media : " + window.StatusMediaForTest);
+    if (Environment.GetEnvironmentVariable("T2D_SAVEDISK") is string saveDisk)
+    { var g = window.Runner.InvokeAsync(m => m.GetDiskImage(CapriceForever.Core.Host.DiskDrive.A)); W5(g); System.IO.File.WriteAllBytes(saveDisk, g.Result); }
+}
+
 if (Environment.GetEnvironmentVariable("CMDLINE") is string cmdDir)
 {
     void W4(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }

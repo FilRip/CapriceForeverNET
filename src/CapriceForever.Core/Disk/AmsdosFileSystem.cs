@@ -78,13 +78,17 @@ public sealed record AmsdosHeader(string Name, byte Type, int Load, int Length, 
     }
 
     /// <summary>A binary header (type 2) for <paramref name="length"/> bytes.</summary>
-    public static byte[] CreateBinary(string name, string ext, int length, int load, int entry, int user = 0)
+    public static byte[] CreateBinary(string name, string ext, int length, int load, int entry, int user = 0) =>
+        Create(name, ext, 2, length, load, entry, user);
+
+    /// <summary>A header of any type (that of a tape header: 0 BASIC, 1 protected, 2 binary...) for <paramref name="length"/> bytes.</summary>
+    public static byte[] Create(string name, string ext, byte type, int length, int load, int entry, int user = 0)
     {
         var h = new byte[128];
         h[0] = (byte)user;
         Encoding.ASCII.GetBytes(name.PadRight(8)[..8]).CopyTo(h, 1);
         Encoding.ASCII.GetBytes(ext.PadRight(3)[..3]).CopyTo(h, 9);
-        h[18] = 2;                                       // binary
+        h[18] = type;
         h[21] = (byte)load; h[22] = (byte)(load >> 8);
         h[23] = 0xFF;                                    // first block
         h[24] = (byte)length; h[25] = (byte)(length >> 8);

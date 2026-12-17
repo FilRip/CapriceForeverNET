@@ -104,6 +104,7 @@ public partial class MainWindow : Window
             _ioEditor?.Close();
             _cdtViewer?.Close();
             _convertTape?.Close();
+            _tapeToDisk?.Close();
             _scriptsWindow?.Close();
             StopPrinter();
             _printerWindow?.Close();
@@ -126,6 +127,12 @@ public partial class MainWindow : Window
         var commandLine = TakeCommandLine();
         if (commandLine != null) ApplyEarlyOptions(commandLine);
         _hideAll = commandLine?.HideAll == true;
+        if (commandLine?.HideMenu == true)
+        {
+            // /HideMenu: no menu bar at the start (Affichage > Voir le menu, F1, shows it)
+            MenuBar.IsVisible = false;
+            ShowMenuItem.IsChecked = false;
+        }
         string roms = _settings.RomsDirectory;
         if (string.IsNullOrEmpty(roms) || !Directory.Exists(roms))
             roms = CpcModel.FindRomsDirectory(AppContext.BaseDirectory) ?? CpcModel.FindRomsDirectory(Environment.CurrentDirectory);

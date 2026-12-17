@@ -1,7 +1,7 @@
 // Parameters of the command line, as those of the original Caprice Forever (TFormMain):
 //   CapriceForever /DriveA="fichier" /DriveB="fichier" /Tape="fichier" /SNA="fichier" /Settings="fichier"
 //                  /Cartridge="fichier" /Script="fichier" /Command="commande BASIC" /Minimized /Fullscreen /Windowed
-//                  /KeyboardAsJoystick /Turbo /Quiet /HideAll /NoSettingsUpdate /NewDiskData
+//                  /KeyboardAsJoystick /Turbo /Quiet /HideAll /HideMenu /NoSettingsUpdate /NewDiskData
 //                  /ImportFile="fichier" /ImportFileNoHeader="fichier"  [fichiers...]
 // The names are not case sensitive; "-Turbo" and "--Turbo" are taken as "/Turbo" (the usual forms on Linux, where a path
 // also starts with "/": an argument that is an existing file or folder is always a file). On Windows the command line is cut as the original does (GetCommandParamList):
@@ -16,6 +16,8 @@ public sealed class CommandLine
 {
     public string DriveA, DriveB, Tape, Snapshot, Settings, Cartridge, Script, Command, ImportFile;
     public bool Minimized, Fullscreen, Windowed, KeyboardAsJoystick, Turbo, Quiet, HideAll, NoSettingsUpdate, NewDiskData;
+    /// <summary>/HideMenu (not in the original): the menu bar hidden at the start (F1 shows it).</summary>
+    public bool HideMenu;
     public bool ImportKeepHeader = true;
     /// <summary>Arguments that are not parameters: files (or a folder).</summary>
     public List<string> Files { get; } = new();
@@ -25,14 +27,14 @@ public sealed class CommandLine
     /// <summary>At least one parameter (or file).</summary>
     public bool Any => Files.Count > 0 || DriveA != null || DriveB != null || Tape != null || Snapshot != null || Settings != null
                        || Cartridge != null || Script != null || Command != null || ImportFile != null || Minimized || Fullscreen
-                       || Windowed || KeyboardAsJoystick || Turbo || Quiet || HideAll || NoSettingsUpdate || NewDiskData;
+                       || Windowed || KeyboardAsJoystick || Turbo || Quiet || HideAll || HideMenu || NoSettingsUpdate || NewDiskData;
 
     /// <summary>Only one file: the simple case (CapriceForever jeu.dsk), the file is loaded without being started.</summary>
     public bool SingleFile => Files.Count == 1 && !HasOptions;
 
     public bool HasOptions => DriveA != null || DriveB != null || Tape != null || Snapshot != null || Settings != null
                               || Cartridge != null || Script != null || Command != null || ImportFile != null || Minimized
-                              || Fullscreen || Windowed || KeyboardAsJoystick || Turbo || Quiet || HideAll || NoSettingsUpdate || NewDiskData;
+                              || Fullscreen || Windowed || KeyboardAsJoystick || Turbo || Quiet || HideAll || HideMenu || NoSettingsUpdate || NewDiskData;
 
     /// <summary>The command line of the process (without the executable).</summary>
     public static CommandLine FromProcess(string[] args)
@@ -103,6 +105,7 @@ public sealed class CommandLine
             else if (Is("/turbo")) c.Turbo = true;
             else if (Is("/quiet")) c.Quiet = true;
             else if (Is("/hideall")) c.HideAll = true;
+            else if (Is("/hidemenu")) c.HideMenu = true;
             else if (Is("/nosettingsupdate")) c.NoSettingsUpdate = true;
             else if (Is("/newdiskdata")) c.NewDiskData = true;
             else if (lower.StartsWith('/') && lower.Length > 1 && char.IsLetter(lower[1]) && !System.IO.File.Exists(a) && !System.IO.Directory.Exists(a)

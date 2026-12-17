@@ -97,6 +97,7 @@ CapriceForever /NewDiskData /ImportFile=monprog.bin /Command="RUN""MONPROG.BIN"
 | `/Quiet` | aucun message en fenêtre : ils vont dans la barre d'état |
 | `/NoSettingsUpdate` | les réglages ne sont pas enregistrés à la fermeture |
 | `/HideAll` | démarre sans rouvrir les fenêtres d'outils de la session précédente (leur liste est gardée pour le démarrage suivant) |
+| `/HideMenu` | démarre sans la barre de menus ; F1 (*Affichage > Voir le menu*) l'affiche (absent de l'original) |
 
 L'ordre est celui de l'original : cartouche, disquette A (ou `/NewDiskData`), disquette B, fichier importé,
 cassette, snapshot, commande, script, puis manette, turbo et fenêtre. Avec `/Command`, la disquette A et la
@@ -355,6 +356,25 @@ cassette du lecteur n'est pas touchée), puis écrite :
 - CSW 1.01 (RLE).
 Essai avec la cassette originale de 1942 : CDT → WAV (33 Mo) → CDT redonne les 60 blocs de données identiques
 octet pour octet (67 Ko), et le jeu se charge depuis ce CDT.
+
+Convertir une cassette en disquette (*Cassette > Convertir en disquette...*) : les fichiers d'une cassette (CDT / TZX,
+WAV ou CSW ; la cassette insérée est proposée) sont copiés sur une nouvelle disquette DSK, au format *DATA* (178 Ko)
+ou *SYSTEM* (169 Ko, 2 pistes réservées à CP/M). La fenêtre liste les fichiers trouvés (nom sur la cassette, type,
+adresse de chargement et d'exécution, taille, nom sur la disquette, état), chacun avec une case à cocher : tous sont
+cochés au départ (*Tout cocher*, *Tout décocher*) et seuls les fichiers cochés sont copiés ; un fichier illisible
+n'est pas cochable. *Convertir* écrit la disquette (le nom de
+la cassette avec l'extension .dsk par défaut) et peut l'insérer dans le lecteur A, et lancer le programme.
+- Les fichiers sont lus dans les blocs au format standard du firmware (enregistrement d'en-tête &2C et de données
+  &16, segments de 256 octets vérifiés par leur CRC), regroupés par leurs numéros de bloc ; une WAV, une CSW ou une
+  CDT en enregistrement direct est d'abord décodée. Les chargeurs spéciaux (turbo, protections) ne sont pas lus.
+- Noms AMSDOS : celui de la cassette (lettres et chiffres, 8 + 3), extension BAS (BASIC, ASCII) ou BIN par défaut,
+  un chiffre ajouté aux noms en double, SANSNOM pour un fichier sans nom. En-tête AMSDOS avec le type, l'adresse,
+  la longueur et l'exécution de la cassette ; pas d'en-tête pour un fichier ASCII. Un programme BASIC protégé est
+  chiffré comme le BASIC le fait sur disquette (il ne l'est pas sur cassette).
+- Un fichier illisible (CRC), incomplet ou qui ne tient plus sur la disquette est signalé, les autres sont écrits.
+- Un chargeur BASIC qui charge ses fichiers par leur nom marche en général aussi depuis la disquette (AMSDOS ignore
+  le « ! » des noms et cherche NOM, NOM.BAS puis NOM.BIN). Mais l'AMSDOS se réserve de la mémoire : un programme qui
+  l'occupe aussi (1942, chargé de &0258 à &A668) donne « Memory full », comme depuis la cassette sur un CPC 6128.
 
 Enregistrer sur une cassette qui a déjà des données (*Cassette > Enregistrer (REC) à la position actuelle*), comme
 sur une vraie cassette : l'enregistrement part de la position de la cassette, efface ce qui est dessous et garde ce

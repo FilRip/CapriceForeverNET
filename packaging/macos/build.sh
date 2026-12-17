@@ -32,11 +32,13 @@ for rid in "$@"; do
 
     archive="$root/dist/CapriceForever-$version-$rid"
     if command -v codesign >/dev/null 2>&1 && command -v hdiutil >/dev/null 2>&1; then
-        # ad hoc signature (needed by the Macs with Apple Silicon): the libraries, then the program, then the bundle
-        find "$app/Contents/MacOS" -name "*.dylib" -exec codesign --force --sign - {} \;
+        # ad hoc signature (needed by the Macs with Apple Silicon). Every file of Contents/MacOS is taken by codesign
+        # for code, the .dll of .NET too (their signature goes in extended attributes): each one is signed, the
+        # program last, then the bundle (as in the guide of Avalonia for macOS)
+        find "$app/Contents/MacOS" -type f ! -name CapriceForever -print0 | xargs -0 -n 50 codesign --force --sign -
         codesign --force --sign - "$app/Contents/MacOS/CapriceForever"
-        codesign --force --deep --sign - "$app"
-        codesign --verify --verbose "$app" || echo "Attention : la vérification de la signature a échoué"
+        codesign --force --sign - "$app"
+        codesign --verify --verbose=2 "$app"
         # the disk image: the application, a link to /Applications (installation by drag and drop), the notes
         ln -s /Applications "$stage/Applications"
         cp "$root/packaging/macos/LISEZMOI.txt" "$stage/"

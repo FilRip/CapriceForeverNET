@@ -60,6 +60,8 @@
         <MenuItem x:Name="Multiface2Item" Header="Bouton _STOP du Multiface 2" InputGesture="F10" Click="OnMultiface2Stop" />
       </MenuItem>
       <MenuItem Header="_Disquettes">
+        <MenuItem Header="_Création d'une disquette..." Click="OnNewDisk" />
+        <Separator />
         <MenuItem Header="Lecteur _A">
           <MenuItem Header="_Insérer..." Click="OnInsertDiskA" />
           <MenuItem Header="Insérer et _lancer..." Click="OnInsertDiskAndRun" />
@@ -162,7 +164,15 @@
     <Border x:Name="StatusBar" DockPanel.Dock="Bottom" Background="#202020" Padding="8,3">
       <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto">
         <TextBlock x:Name="StatusModel" Foreground="#C0C0C0" FontSize="12" Margin="0,0,16,0" />
-        <TextBlock x:Name="StatusMedia" Grid.Column="1" Foreground="#C0C0C0" FontSize="12" TextTrimming="CharacterEllipsis" />
+        <DockPanel Grid.Column="1">
+          <!-- drive light: shown while the CPC reads (or writes) a disk -->
+          <StackPanel x:Name="DiskLedPanel" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="3" Margin="8,0,0,0" IsVisible="False">
+            <Image Source="avares://CapriceForever/Assets/DiskLed.png" Height="16" VerticalAlignment="Center"
+                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+            <TextBlock x:Name="DiskLedDrive" FontSize="12" Foreground="#E0E0E0" VerticalAlignment="Center" Text="A" />
+          </StackPanel>
+          <TextBlock x:Name="StatusMedia" Foreground="#C0C0C0" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        </DockPanel>
         <TextBlock x:Name="StatusAudio" Grid.Column="2" Foreground="#C0C0C0" FontSize="12" Margin="16,0,16,0" />
         <TextBlock x:Name="StatusSpeed" Grid.Column="3" Foreground="#C0C0C0" FontSize="12" />
         <Button x:Name="SnrStopButton" Grid.Column="5" IsVisible="False" Margin="8,0,0,0" Padding="6,0" MinHeight="0"

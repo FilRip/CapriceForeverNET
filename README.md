@@ -187,6 +187,17 @@ moteur est allumé (port &FA7E), avec une montée pendant les 300 ms du démarra
 déplacements sur plusieurs pistes, « tac... tac... » d'une lecture piste après piste. Rien n'est entendu en vitesse
 maximale (turbo, turbo automatique du lecteur), qui coupe tout le son.
 
+Création d'une disquette (*Disquettes > Création d'une disquette...*) : l'emplacement du fichier, puis le format
+(deux questions à la suite), d'après la table des formats de l'original (`Common/disk_format.h`) : DATA (178 Ko,
+secteurs &C1 à &C9) ou SYSTEM (« Vendor », 169 Ko, secteurs &41 à &49, 2 pistes gardées pour CP/M), 40 pistes,
+1 face, 9 secteurs de 512 octets entrelacés, remplis de &E5 (catalogue vide). Dans la même question : case
+« Insérer » (cochée) et boutons Lecteur A / Lecteur B (le premier lecteur vide est proposé) pour mettre la nouvelle
+disquette tout de suite dans le lecteur choisi (celle qui y était est d'abord enregistrée si le CPC l'a modifiée).
+
+Voyant du lecteur de disquette : dans la barre d'état, l'icône du lecteur avec sa lettre (A ou B) tant que le CPC lit
+la disquette (lettre en rouge quand il écrit), gardée 120 ms après chaque accès pour qu'un accès court se voie ;
+une info-bulle précise lecture ou écriture.
+
 Relais de la cassette (`SOUND_K7_RELAY_464.wav`, 7 ms) : le « clac » du relais du moteur quand le CPC lance la
 cassette, en lecture comme en écriture (bit 4 du port C du PPI), sur toutes les machines ; au volume de
 *Son > Mixage > Cassette*.

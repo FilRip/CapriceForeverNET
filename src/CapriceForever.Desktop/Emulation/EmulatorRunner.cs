@@ -23,6 +23,8 @@ public sealed unsafe class EmulatorRunner : IDisposable
     OpenALAudioOutput _audio;
 
     public bool Paused { get; set; }
+    /// <summary>Drive light of the running machine (CpcMachine.DiskLed): 0 off, 1 A, 2 B, +4 writing.</summary>
+    public int DiskLed => _machine?.DiskLed ?? 0;
     public bool AudioAvailable => _audio != null;
     public bool Muted { get; set; }
     public double Speed { get; private set; }

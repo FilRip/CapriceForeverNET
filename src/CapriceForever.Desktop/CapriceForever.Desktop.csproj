@@ -28,6 +28,7 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\CapriceForever.ico" />
+    <AvaloniaResource Include="Assets\DiskLed.png" />
   </ItemGroup>
 
   <ItemGroup>

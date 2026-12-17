@@ -288,6 +288,33 @@ if (Environment.GetEnvironmentVariable("DRIVESOUND") == "1")
     }
 }
 
+if (Environment.GetEnvironmentVariable("DISKLED") is string ledShot)
+{
+    // Gunfright: the status bar while the disk is read
+    var t = window.OpenAndRun(Environment.GetEnvironmentVariable("DISKLED_DSK")); while (!t.IsCompleted) Pump(10);
+    for (int i = 0; i < 400; i++)
+    {
+        Pump(25);
+        if (window.Runner.DiskLed != 0) { Pump(100); window.CaptureRenderedFrame()?.Save(ledShot); Console.WriteLine("Voyant : " + window.Runner.DiskLed); break; }
+    }
+}
+
+if (Environment.GetEnvironmentVariable("NEWDISK") is string newDisk)
+{
+    // a new SYSTEM disk, put into the first empty drive
+    var e1 = window.Runner.InvokeAsync(m => { m.EjectDisk(CapriceForever.Core.Host.DiskDrive.A); m.EjectDisk(CapriceForever.Core.Host.DiskDrive.B); return 0; }); while (!e1.IsCompleted) Pump(5);
+    var t = window.NewDisk(newDisk, CapriceForever.Core.Disk.BlankDiskFormat.System, CapriceForever.Core.Host.DiskDrive.A); while (!t.IsCompleted) Pump(10);
+    var q = window.Runner.InvokeAsync(m => $"{m.GetDiskName(CapriceForever.Core.Host.DiskDrive.A)} : {m.GetDiskInfo(CapriceForever.Core.Host.DiskDrive.A)?.Format}"); while (!q.IsCompleted) Pump(5);
+    Console.WriteLine($"Nouvelle disquette ({new System.IO.FileInfo(newDisk).Length} octets) dans A: {q.Result}");
+    // the popup of the format, for a look
+    var ask = typeof(CapriceForever.Desktop.Views.MainWindow).GetMethod("AskNewDiskFormat", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+    ask.Invoke(window, new object[] { CapriceForever.Core.Host.DiskDrive.B });
+    Pump(500);
+    var popup = window.OwnedWindows.Last();
+    popup.CaptureRenderedFrame()?.Save(newDisk + ".png");
+    popup.Close(); Pump(100);
+}
+
 if (Environment.GetEnvironmentVariable("KEYMAP") is string keymapShot)
 {
     if (Environment.GetEnvironmentVariable("KEYMAP_LAYOUT") is string kl) CapriceForever.Desktop.Input.KeyboardMapper.Layout = int.Parse(kl);

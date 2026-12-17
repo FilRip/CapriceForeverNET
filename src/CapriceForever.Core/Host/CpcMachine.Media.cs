@@ -242,6 +242,34 @@ public sealed unsafe partial class CpcMachine
         _diskMotorWasOn = motor;
         return motor && _diskHoldFrames > 0;
     }
+    // ------------------------------------------------------------------ disk drive light (status bar)
+    uint _ledSignature;
+    int _ledHold;
+
+    /// <summary>
+    /// Drive light: the FDC is reading or writing data, or moving the head (shown a few frames after, so that a
+    /// short access is seen). 0 = off, 1 = drive A, 2 = drive B; +4 when it writes.
+    /// </summary>
+    public int DiskLed { get; private set; }
+
+    /// <summary>Called after each frame.</summary>
+    void UpdateDiskLed()
+    {
+        tFDC* fdc = NativeCPC->FDC;
+        uint sig = fdc->byte_count * 0x9E3779B1u ^ fdc->sector_read_count * 0x85EBCA6Bu ^ fdc->cmd_index * 0xC2B2AE35u
+                   ^ fdc->DriveA->current_track * 31u ^ fdc->DriveB->current_track * 131u ^ fdc->phase * 0x27D4EB2Fu;
+        bool busy = fdc->phase == Native.EXEC_PHASE || sig != _ledSignature;
+        _ledSignature = sig;
+        if (busy && fdc->active_drive != null)
+        {
+            int cmd = (int)(fdc->command[0] & 0x1F);
+            bool write = cmd is 0x05 or 0x09 or 0x0D;
+            DiskLed = (fdc->active_drive == fdc->DriveB ? 2 : 1) | (write ? 4 : 0);
+            _ledHold = 6;                                 // 120 ms
+        }
+        else if (_ledHold > 0 && --_ledHold == 0) DiskLed = 0;
+    }
+
     public uint TapePositionMs => Tape->timer_from_play_ms;
     public uint TapeDurationMs => Tape->total_duration_ms;
 

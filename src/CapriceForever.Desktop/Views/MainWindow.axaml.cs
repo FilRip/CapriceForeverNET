@@ -54,6 +54,7 @@ public partial class MainWindow : Window
         InitMouse();
         InitCheats();
         InitMenuScroll();
+        InitDiskLed();
         _runner.MachineStarted += m => MixerWindow.Apply(m, _settings);        // volumes of Son > Mixage
         _runner.MachineClosing += OnMachineClosing;
         _runner.VideoFailed += OnVideoFailed;                              // session being recorded

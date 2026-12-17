@@ -104,7 +104,13 @@
       </MenuItem>
       <MenuItem Header="Ca_rtouche">
         <MenuItem Header="_Insérer une cartouche (.cpr)..." Click="OnInsertCartridge" />
-        <MenuItem Header="Cartouche _système du CPC+ (CPC__PLUS.CPR)" Click="OnSystemCartridge" />
+        <MenuItem Header="Cartouche _système du CPC+">
+          <MenuItem Header="_Français (intégrée)" Tag="Default CPC+ FR" Click="OnSystemCartridge" />
+          <MenuItem Header="_Anglais (intégrée)" Tag="Default CPC+ UK" Click="OnSystemCartridge" />
+          <MenuItem Header="_Espagnol (intégrée)" Tag="Default CPC+ SP" Click="OnSystemCartridge" />
+          <Separator />
+          <MenuItem Header="CPC__PLUS.CPR du _dossier des ROMs" Tag="CPC_PLUS.CPR" Click="OnSystemCartridge" />
+        </MenuItem>
       </MenuItem>
       <MenuItem x:Name="JoystickMenu" Header="_Entrées">
         <MenuItem x:Name="ControllersItem" Header="Aucune manette détectée" IsEnabled="False" />

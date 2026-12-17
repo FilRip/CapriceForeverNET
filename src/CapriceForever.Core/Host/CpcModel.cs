@@ -41,13 +41,7 @@ public sealed class CpcModel
 
     static byte[] ReadRom(string dir, string name)
     {
-        string path = Path.Combine(dir, name);
-        if (!File.Exists(path))
-        {
-            // case insensitive search (Linux)
-            foreach (var f in Directory.EnumerateFiles(dir))
-                if (string.Equals(Path.GetFileName(f), name, StringComparison.OrdinalIgnoreCase)) { path = f; break; }
-        }
+        string path = PathCase.FindFile(dir, name) ?? Path.Combine(dir, name);       // case insensitive search (Linux)
         if (!File.Exists(path)) throw new FileNotFoundException("ROM introuvable : " + name, path);
         return File.ReadAllBytes(path);
     }

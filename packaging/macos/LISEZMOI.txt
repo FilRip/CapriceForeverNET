@@ -1,0 +1,32 @@
+Caprice Forever .NET - version macOS
+====================================
+
+Émulateur Amstrad CPC / CPC+ / GX4000, portage .NET de Caprice Forever (Frédéric Coste), licence GPL v3.
+Aucun .NET à installer : tout est dans l'application.
+
+Deux versions existent :
+  - osx-arm64 : Mac avec puce Apple (M1, M2, M3, M4...) ;
+  - osx-x64   : Mac avec processeur Intel.
+macOS 12 (Monterey) ou plus récent.
+
+Installer
+    Ouvrir le .dmg et glisser « Caprice Forever .NET » sur le dossier Applications.
+
+Premier lancement
+    L'application n'est pas signée par un développeur Apple identifié : macOS refuse de l'ouvrir la
+    première fois (« impossible de vérifier le développeur » ou « l'application est endommagée »).
+    Au choix :
+      - Réglages Système > Confidentialité et sécurité > en bas : « Ouvrir quand même » ;
+      - ou, dans le Terminal :
+            xattr -cr "/Applications/Caprice Forever .NET.app"
+    Ensuite elle s'ouvre normalement.
+
+Les fichiers .dsk, .cdt, .sna, .cpr... s'ouvrent par double-clic (ou en les déposant sur l'icône du Dock).
+Réglages : ~/CapriceForever.NET (settings.json, keyboard.json).
+ROMs d'extension : Fichier > Préférences > Dossier des ROMs.
+Les ROMs standard (464, 664, 6128, AMSDOS...) sont intégrées.
+Enregistrement vidéo en MP4 : ffmpeg (par exemple « brew install ffmpeg »), sinon AVI.
+
+Ligne de commande (Terminal)
+    "/Applications/Caprice Forever .NET.app/Contents/MacOS/CapriceForever" jeu.dsk
+    "/Applications/Caprice Forever .NET.app/Contents/MacOS/CapriceForever" --DriveA=jeu.dsk --Turbo

@@ -60,7 +60,7 @@ public partial class MainWindow
         if (source == null && _profile?.IsPlus == true)
         {
             string cart = _runner.CartridgePath;
-            if (cart != null && !MediaArchive.DisplayName(cart).Equals(Cartridge.SystemCartridge, StringComparison.OrdinalIgnoreCase))
+            if (cart != null && !Cartridge.IsSystem(cart))
                 source = cart;
         }
         source ??= _lastSnapshotPath;

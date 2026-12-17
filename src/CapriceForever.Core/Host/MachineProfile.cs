@@ -106,7 +106,7 @@ public sealed class MachineProfile
         FloppyDrive = disc,
         LowerROM = EmptyRom,
         UpperROMs = Enumerable.Repeat(EmptyRom, Native.NB_UPPER_ROMS).ToArray(),
-        CartridgeFilename = Cartridge.SystemCartridge,
+        CartridgeFilename = Cartridge.BuiltInFor(device),
     };
 
     static MachineProfile Make(string name, int device, bool mem64k, bool disc) => new()
@@ -267,15 +267,31 @@ public sealed class MachineProfile
         if (IsPlus)
         {
             // CPC+: the system ROMs are in the cartridge (TEmulator::LoadCartridge)
-            cartridgePath = Cartridge.Find(CartridgeFilename, romsDirectory);
-            if (cartridgePath == null)
+            if (Cartridge.IsBuiltIn(CartridgeFilename))
             {
-                if (!string.IsNullOrWhiteSpace(CartridgeFilename) && !CartridgeFilename.Equals("None", StringComparison.OrdinalIgnoreCase))
-                    warnings.Add($"Cartouche introuvable : {CartridgeFilename} (cartouche système {Cartridge.SystemCartridge} utilisée).");
-                cartridgePath = Cartridge.Find(Cartridge.SystemCartridge, romsDirectory)
-                    ?? throw new FileNotFoundException($"La cartouche système {Cartridge.SystemCartridge} est introuvable dans le dossier des ROMs.");
+                cartridgePath = CartridgeFilename.Trim();
+                cartridge = Cartridge.Read(Cartridge.ReadBuiltIn(cartridgePath));
             }
-            cartridge = Cartridge.Read(MediaArchive.Read(cartridgePath));
+            else
+            {
+                cartridgePath = Cartridge.Find(CartridgeFilename, romsDirectory);
+                if (cartridgePath == null)
+                {
+                    // CPC_PLUS.CPR of the original if it is there, otherwise the built-in cartridge of the language
+                    bool system = string.IsNullOrWhiteSpace(CartridgeFilename) || CartridgeFilename.Equals("None", StringComparison.OrdinalIgnoreCase)
+                                  || Path.GetFileName(PathCase.Normalize(CartridgeFilename)).Equals(Cartridge.SystemCartridge, StringComparison.OrdinalIgnoreCase);
+                    if (system) cartridgePath = Cartridge.Find(Cartridge.SystemCartridge, romsDirectory);
+                    if (cartridgePath == null)
+                    {
+                        string builtIn = Cartridge.BuiltInFor(Device);
+                        if (!system) warnings.Add($"Cartouche introuvable : {CartridgeFilename} ({Cartridge.BuiltInLabel(builtIn)} utilisée).");
+                        cartridgePath = builtIn;
+                    }
+                }
+                cartridge = Cartridge.IsBuiltIn(cartridgePath)
+                    ? Cartridge.Read(Cartridge.ReadBuiltIn(cartridgePath))
+                    : Cartridge.Read(MediaArchive.Read(cartridgePath));
+            }
             byte[] Page(int n) => n < cartridge.Length ? cartridge[n] : new byte[Native.ROM_SIZE];
             sys = new byte[2 * Native.ROM_SIZE];
             Page(0).CopyTo(sys, 0);
@@ -348,12 +364,12 @@ public sealed class MachineProfile
 
     static byte[] ReadMultiface2Rom(string romsDirectory, string name)
     {
-        string path = Path.IsPathRooted(name) && File.Exists(name) ? name : null;
+        string path = PathCase.FindFile(null, name);
         if (path == null && romsDirectory != null)
         {
             // "Roms\Multiface 2\file" of the .ini profiles is relative to the Caprice Forever folder
             var parent = Directory.GetParent(Path.TrimEndingDirectorySeparator(romsDirectory));
-            string rel = name.Replace('\\', Path.DirectorySeparatorChar);
+            string rel = PathCase.Normalize(name);
             foreach (var dir in new[] { parent?.FullName, romsDirectory })
             {
                 if (dir == null) continue;
@@ -369,7 +385,10 @@ public sealed class MachineProfile
 
     public static byte[] ReadRom(string dir, string name)
     {
-        string path = Path.IsPathRooted(name) ? (File.Exists(name) ? name : null) : FindFile(dir, name);
+        string path = FindFile(dir, name);
+        // a whole path of Windows (C:\...) or a folder that is not there: the file alone, in the ROMs folder
+        if (path == null && (PathCase.IsWindowsRooted(name) || Path.IsPathRooted(PathCase.Normalize(name))))
+            path = FindFile(dir, Path.GetFileName(PathCase.Normalize(name)));
         if (path == null) throw new FileNotFoundException("ROM introuvable : " + name, name);
         var data = File.ReadAllBytes(path);
         // AMSDOS header (128 bytes) in front of some ROM files
@@ -378,14 +397,5 @@ public sealed class MachineProfile
         return data;
     }
 
-    static string FindFile(string dir, string name)
-    {
-        if (string.IsNullOrEmpty(dir)) return null;
-        string path = Path.Combine(dir, name);
-        if (File.Exists(path)) return path;
-        string folder = Path.GetDirectoryName(path);
-        if (!Directory.Exists(folder)) return null;
-        string file = Path.GetFileName(path);
-        return Directory.EnumerateFiles(folder).FirstOrDefault(f => string.Equals(Path.GetFileName(f), file, StringComparison.OrdinalIgnoreCase));
-    }
+    static string FindFile(string dir, string name) => PathCase.FindFile(dir, name);
 }

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Description of "Caprice Forever .NET.app" (packaging/macos/build.sh fills in the version). -->
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>                 <string>Caprice Forever .NET</string>
+    <key>CFBundleDisplayName</key>          <string>Caprice Forever .NET</string>
+    <key>CFBundleIdentifier</key>           <string>net.capriceforever.dotnet</string>
+    <key>CFBundleExecutable</key>           <string>CapriceForever</string>
+    <key>CFBundleIconFile</key>             <string>CapriceForever</string>
+    <key>CFBundlePackageType</key>          <string>APPL</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleShortVersionString</key>   <string>@VERSION@</string>
+    <key>CFBundleVersion</key>              <string>@VERSION@</string>
+    <key>CFBundleDevelopmentRegion</key>    <string>fr</string>
+    <key>NSHumanReadableCopyright</key>     <string>Code d'origine © Frédéric Coste - Licence GPL v3</string>
+    <key>LSMinimumSystemVersion</key>       <string>12.0</string>
+    <key>LSApplicationCategoryType</key>    <string>public.app-category.games</string>
+    <key>NSHighResolutionCapable</key>      <true/>
+    <key>NSRequiresAquaSystemAppearance</key><false/>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>       <string>Image de disquette Amstrad CPC</string>
+            <key>CFBundleTypeExtensions</key> <array><string>dsk</string><string>ipf</string></array>
+            <key>CFBundleTypeIconFile</key>   <string>CapriceForever</string>
+            <key>CFBundleTypeRole</key>       <string>Viewer</string>
+            <key>LSHandlerRank</key>          <string>Owner</string>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key>       <string>Image de cassette Amstrad CPC</string>
+            <key>CFBundleTypeExtensions</key> <array><string>cdt</string><string>tzx</string><string>csw</string></array>
+            <key>CFBundleTypeIconFile</key>   <string>CapriceForever</string>
+            <key>CFBundleTypeRole</key>       <string>Viewer</string>
+            <key>LSHandlerRank</key>          <string>Owner</string>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key>       <string>Snapshot Amstrad CPC</string>
+            <key>CFBundleTypeExtensions</key> <array><string>sna</string></array>
+            <key>CFBundleTypeIconFile</key>   <string>CapriceForever</string>
+            <key>CFBundleTypeRole</key>       <string>Viewer</string>
+            <key>LSHandlerRank</key>          <string>Owner</string>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key>       <string>Cartouche Amstrad CPC+ / GX4000</string>
+            <key>CFBundleTypeExtensions</key> <array><string>cpr</string></array>
+            <key>CFBundleTypeIconFile</key>   <string>CapriceForever</string>
+            <key>CFBundleTypeRole</key>       <string>Viewer</string>
+            <key>LSHandlerRank</key>          <string>Owner</string>
+        </dict>
+        <dict>
+            <!-- other files the emulator opens, without taking them from their usual application -->
+            <key>CFBundleTypeName</key>       <string>Fichier pour Amstrad CPC</string>
+            <key>CFBundleTypeExtensions</key> <array><string>wav</string><string>zip</string><string>bin</string><string>bas</string></array>
+            <key>CFBundleTypeRole</key>       <string>Viewer</string>
+            <key>LSHandlerRank</key>          <string>Alternate</string>
+        </dict>
+    </array>
+</dict>
+</plist>

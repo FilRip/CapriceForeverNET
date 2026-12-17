@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- File types of the Amstrad CPC (double-click: opened by Caprice Forever .NET). The globs are not case sensitive. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-amstrad-dsk">
+    <comment>Amstrad CPC disk image</comment>
+    <comment xml:lang="fr">Image de disquette Amstrad CPC</comment>
+    <magic priority="60">
+      <match type="string" offset="0" value="MV - CPC"/>
+      <match type="string" offset="0" value="EXTENDED CPC DSK"/>
+    </magic>
+    <glob pattern="*.dsk"/>
+  </mime-type>
+  <mime-type type="application/x-amstrad-cdt">
+    <comment>Amstrad CPC tape image</comment>
+    <comment xml:lang="fr">Image de cassette Amstrad CPC</comment>
+    <glob pattern="*.cdt"/>
+  </mime-type>
+  <mime-type type="application/x-amstrad-sna">
+    <comment>Amstrad CPC snapshot</comment>
+    <comment xml:lang="fr">Snapshot Amstrad CPC</comment>
+    <magic priority="60">
+      <match type="string" offset="0" value="MV - SNA"/>
+    </magic>
+    <glob pattern="*.sna"/>
+  </mime-type>
+  <mime-type type="application/x-amstrad-cpr">
+    <comment>Amstrad CPC+ / GX4000 cartridge</comment>
+    <comment xml:lang="fr">Cartouche Amstrad CPC+ / GX4000</comment>
+    <glob pattern="*.cpr"/>
+  </mime-type>
+</mime-info>

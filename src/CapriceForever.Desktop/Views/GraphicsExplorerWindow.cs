@@ -772,6 +772,8 @@ public sealed class GraphicsExplorerWindow : Window
     /// Puts an image in the clipboard; returns the message to show. On Windows the image goes as a DIB (and PNG),
     /// the format of Paint and the other programs; elsewhere through Avalonia (PNG).
     /// </summary>
+    static Bitmap s_clipboardImage;
+
     internal static async Task<string> CopyToClipboard(TopLevel window, uint[] pixels, int w, int h)
     {
         try
@@ -788,9 +790,14 @@ public sealed class GraphicsExplorerWindow : Window
             else
             {
                 if (window.Clipboard == null) return "Presse-papiers indisponible";
+                // Linux (X11): the image is read when another program asks for it, so it is kept (not disposed)
+                // until the next copy
                 using var stream = new MemoryStream(png);
-                using var image = new Bitmap(stream);
+                var image = new Bitmap(stream);
                 await window.Clipboard.SetBitmapAsync(image);
+                var previous = s_clipboardImage;
+                s_clipboardImage = image;
+                previous?.Dispose();
             }
             return $"Image {w} × {h} copiée dans le presse-papiers";
         }

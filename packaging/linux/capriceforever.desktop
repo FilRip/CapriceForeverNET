@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Caprice Forever .NET
+GenericName=Émulateur Amstrad CPC
+GenericName[en]=Amstrad CPC emulator
+Comment=Émulateur Amstrad CPC / CPC+ (portage .NET de Caprice Forever)
+Comment[en]=Amstrad CPC / CPC+ emulator (.NET port of Caprice Forever)
+Exec=@EXEC@ %f
+TryExec=@EXEC@
+Icon=capriceforever
+Terminal=false
+StartupWMClass=CapriceForever
+Categories=Game;Emulator;
+Keywords=Amstrad;CPC;GX4000;émulateur;emulator;
+MimeType=application/x-amstrad-dsk;application/x-amstrad-cdt;application/x-amstrad-sna;application/x-amstrad-cpr;

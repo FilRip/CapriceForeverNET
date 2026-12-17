@@ -150,7 +150,7 @@ public sealed class ConvertTapeWindow : Window
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Cassette à convertir",
-            FileTypeFilter = new[] { new FilePickerFileType("Cassettes (CDT, TZX, WAV, CSW)") { Patterns = new[] { "*.cdt", "*.tzx", "*.wav", "*.csw" } } },
+            FileTypeFilter = new[] { new FilePickerFileType("Cassettes (CDT, TZX, WAV, CSW)") { Patterns = new[] { "*.cdt", "*.tzx", "*.wav", "*.csw", "*.CDT", "*.TZX", "*.WAV", "*.CSW" } } },
         });
         string path = files.Count > 0 ? files[0].TryGetLocalPath() : null;
         if (path != null) _source.Text = path;

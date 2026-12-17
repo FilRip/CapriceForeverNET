@@ -11,8 +11,60 @@ public static class Cartridge
     const int CPR_HEADER_SIZE = 12;
     const int CPR_CHUNK_HEADER_SIZE = 8;
 
-    /// <summary>System cartridge of the CPC+ (BASIC, AMSDOS and Burnin' Rubber), searched in the ROMs folder.</summary>
+    /// <summary>System cartridge of the CPC+ (BASIC, AMSDOS and Burnin' Rubber) of the original, searched in the ROMs folder.</summary>
     public const string SystemCartridge = "CPC_PLUS.CPR";
+
+    // System cartridges built into the emulator (like "Default BASIC" for the ROMs), one per language
+    public const string BuiltInUK = "Default CPC+ UK";
+    public const string BuiltInFR = "Default CPC+ FR";
+    public const string BuiltInSP = "Default CPC+ SP";
+    public static readonly string[] BuiltInNames = { BuiltInFR, BuiltInUK, BuiltInSP };
+
+    /// <summary>Name of a built-in cartridge, as shown ("Système CPC+ français (intégrée)").</summary>
+    public static string BuiltInLabel(string name) => BuiltInResource(name) switch
+    {
+        "CPC_PLUS_FR" => "Système CPC+ français (intégrée)",
+        "CPC_PLUS_SP" => "Système CPC+ espagnol (intégrée)",
+        "CPC_PLUS_UK" => "Système CPC+ anglais (intégrée)",
+        _ => null,
+    };
+
+    /// <summary>A cartridge built into the emulator ("Default CPC+ FR"...).</summary>
+    public static bool IsBuiltIn(string name) => BuiltInResource(name) != null;
+
+    static string BuiltInResource(string name)
+    {
+        name = name?.Trim();
+        if (string.Equals(name, BuiltInUK, StringComparison.OrdinalIgnoreCase)) return "CPC_PLUS_UK";
+        if (string.Equals(name, BuiltInFR, StringComparison.OrdinalIgnoreCase)) return "CPC_PLUS_FR";
+        if (string.Equals(name, BuiltInSP, StringComparison.OrdinalIgnoreCase)) return "CPC_PLUS_SP";
+        return null;
+    }
+
+    /// <summary>The file of a built-in cartridge (.cpr).</summary>
+    public static byte[] ReadBuiltIn(string name)
+    {
+        string resource = BuiltInResource(name) ?? throw new ArgumentException("Cartouche interne inconnue : " + name);
+        using var st = typeof(Cartridge).Assembly.GetManifestResourceStream("Roms." + resource + ".cpr")
+            ?? throw new FileNotFoundException("Cartouche interne absente : " + resource);
+        var data = new byte[st.Length];
+        st.ReadExactly(data);
+        return data;
+    }
+
+    /// <summary>The built-in system cartridge of the language of a machine (French, Spanish, English otherwise).</summary>
+    public static string BuiltInFor(int device) => device switch
+    {
+        Native.PLUS_MODEL_464_FR or Native.PLUS_MODEL_6128_FR
+            or Native.CPC_MODEL_464_FR or Native.CPC_MODEL_664_FR or Native.CPC_MODEL_6128_FR => BuiltInFR,
+        Native.PLUS_MODEL_464_SP or Native.PLUS_MODEL_6128_SP
+            or Native.CPC_MODEL_464_SP or Native.CPC_MODEL_6128_SP => BuiltInSP,
+        _ => BuiltInUK,
+    };
+
+    /// <summary>A system cartridge (built-in, or CPC_PLUS.CPR of the original): not a game.</summary>
+    public static bool IsSystem(string name) =>
+        IsBuiltIn(name) || (name != null && MediaArchive.DisplayName(name).Equals(SystemCartridge, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Reads the 16 Ko pages of a cartridge: RIFF "AMS!" file with "cbNN" chunks, otherwise a raw binary
@@ -65,8 +117,9 @@ public static class Cartridge
     {
         if (string.IsNullOrWhiteSpace(name) || name.Equals("None", StringComparison.OrdinalIgnoreCase)) return null;
         if (MediaArchive.IsInArchive(name)) return MediaArchive.Exists(name) ? name : null;
-        name = name.Replace('\\', Path.DirectorySeparatorChar);
-        if (Path.IsPathRooted(name)) return File.Exists(name) ? name : null;
+        name = PathCase.Normalize(name);
+        if (Path.IsPathRooted(name) && !PathCase.IsWindowsRooted(name)) return PathCase.FindFile(null, name);
+        if (PathCase.IsWindowsRooted(name)) name = Path.GetFileName(name.Replace('\\', '/'));   // C:\... (Windows) on Linux: the file alone
         var dirs = new List<string>();
         if (!string.IsNullOrEmpty(romsDirectory))
         {
@@ -78,16 +131,9 @@ public static class Cartridge
         dirs.Add(AppContext.BaseDirectory);
         foreach (var dir in dirs)
         {
-            foreach (var candidate in new[] { Path.Combine(dir, name), Path.Combine(dir, Path.GetFileName(name)) })
-            {
-                if (File.Exists(candidate)) return candidate;
-                // case-insensitive search (Linux)
-                string folder = Path.GetDirectoryName(candidate);
-                if (!Directory.Exists(folder)) continue;
-                string file = Path.GetFileName(candidate);
-                var found = Directory.EnumerateFiles(folder).FirstOrDefault(f => string.Equals(Path.GetFileName(f), file, StringComparison.OrdinalIgnoreCase));
-                if (found != null) return found;
-            }
+            // case-insensitive search (Linux)
+            string found = PathCase.FindFile(dir, name) ?? PathCase.FindFile(dir, Path.GetFileName(name));
+            if (found != null) return found;
         }
         return null;
     }

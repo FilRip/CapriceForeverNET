@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Makes the .tar.gz of the Linux version (packaging/linux/build.sh, build.cmd): the files of "dotnet publish" with the
+       rights of Linux (programs executable), which the tools of Windows can not give. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+
+</Project>

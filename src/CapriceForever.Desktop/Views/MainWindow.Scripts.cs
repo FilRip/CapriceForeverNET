@@ -61,8 +61,8 @@ public partial class MainWindow : IScriptHost
     // ------------------------------------------------------------------ IScriptHost (emulation thread)
     string IScriptHost.ResolvePath(string name)
     {
-        name = name.Trim().Trim('"');
-        if (Path.IsPathRooted(name)) return name;
+        name = PathCase.Normalize(name.Trim().Trim('"'));          // "disques\jeu.dsk" of a script written on Windows
+        if (Path.IsPathRooted(name) && !PathCase.IsWindowsRooted(name)) return PathCase.FindFile(null, name) ?? name;
         var bases = new System.Collections.Generic.List<string>();
         if (_scriptFolder != null) bases.Add(_scriptFolder);
         if (_diskPaths[0] != null) bases.Add(MediaArchive.Folder(_diskPaths[0]));
@@ -72,8 +72,8 @@ public partial class MainWindow : IScriptHost
         foreach (var b in bases)
         {
             if (string.IsNullOrEmpty(b)) continue;
-            string p = Path.Combine(b, name);
-            if (File.Exists(p)) return p;
+            string p = PathCase.FindFile(b, name);
+            if (p != null) return p;
         }
         return Path.Combine(bases.Find(b => !string.IsNullOrEmpty(b)) ?? Environment.CurrentDirectory, name);
     }

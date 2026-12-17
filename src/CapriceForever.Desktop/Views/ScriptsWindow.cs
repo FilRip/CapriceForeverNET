@@ -19,7 +19,7 @@ public sealed class ScriptsWindow : Window
     static readonly FontFamily Mono = new("Cascadia Mono, Consolas, DejaVu Sans Mono, Liberation Mono, monospace");
     static readonly IBrush Dim = new SolidColorBrush(Color.FromRgb(0xA0, 0xA0, 0xA0));
     static readonly IBrush Warning = new SolidColorBrush(Color.FromRgb(0xFF, 0xB0, 0x40));
-    static readonly FilePickerFileType ScriptFiles = new("Scripts (*.txt, *.script)") { Patterns = new[] { "*.txt", "*.script", "*.TXT" } };
+    static readonly FilePickerFileType ScriptFiles = new("Scripts (*.txt, *.script)") { Patterns = new[] { "*.txt", "*.script", "*.TXT", "*.SCRIPT" } };
 
     readonly MainWindow _main;
     readonly AppSettings _settings;

@@ -77,10 +77,21 @@ if (Environment.GetEnvironmentVariable("SWITCH_MODEL") is string sm)
 
 if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
 {
-    var dlg = new SettingsWindow(CapriceForever.Core.Host.MachineProfile.BuiltIn[4], null);
+    var dlg = new SettingsWindow(CapriceForever.Core.Host.MachineProfile.BuiltIn[int.Parse(Environment.GetEnvironmentVariable("SETTINGS_INDEX") ?? "4")], null);
     dlg.Show();
     Pump(500);
     dlg.CaptureRenderedFrame()?.Save(shot);
+    // the row of the cartridge (CPC+), its list of built-in cartridges open
+    var builtIn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.Button>().FirstOrDefault(b => (b.Content as string)?.StartsWith("Intégrée") == true);
+    if (builtIn != null)
+    {
+        Avalonia.Controls.ControlExtensions.BringIntoView(builtIn);
+        Pump(300);
+        builtIn.Flyout?.ShowAt(builtIn);
+        Pump(400);
+        dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_cartouche.png"));
+        builtIn.Flyout?.Hide();
+    }
     // bottom of the list: the upper ROMs up to 31
     var sv = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.ScrollViewer>().First();
     sv.ScrollToEnd();

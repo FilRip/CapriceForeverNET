@@ -1,7 +1,9 @@
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform.Storage;
 using CapriceForever.Desktop.Views;
 
 namespace CapriceForever.Desktop;
@@ -16,7 +18,16 @@ public partial class App : Application
         {
             // closing the main window quits, even with the debugger or chip windows still open
             desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
-            desktop.MainWindow = new MainWindow();
+            var window = new MainWindow();
+            desktop.MainWindow = window;
+            // macOS: the files opened from the Finder (double-click, dropped on the icon of the Dock) come by an
+            // event, not by the command line
+            if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)
+                activatable.Activated += (_, e) =>
+                {
+                    if (e is FileActivatedEventArgs files)
+                        window.OpenFromSystem(files.Files.Select(f => f.TryGetLocalPath()).Where(f => f != null).ToList());
+                };
         }
         base.OnFrameworkInitializationCompleted();
     }

@@ -132,7 +132,7 @@ public partial class MainWindow : Window
             var warnings = new List<string>();
             var settings = profile.CreateSettings(roms, warnings);
             _profile = profile;
-            _runner.Start(settings, StartupAction(commandLine));
+            _runner.Start(settings, MarkStarted(StartupAction(commandLine)));
             if (warnings.Count > 0) ShowMessage("ROMs", string.Join("\n", warnings));
         }
         catch (Exception ex)
@@ -237,7 +237,7 @@ public partial class MainWindow : Window
         var open = new MenuItem { Header = "Ouvrir un profil .ini..." };
         open.Click += async (_, _) =>
         {
-            var p = await PickFile("Profil de machine", new Avalonia.Platform.Storage.FilePickerFileType("Profils (*.ini)") { Patterns = new[] { "*.ini" } });
+            var p = await PickFile("Profil de machine", new Avalonia.Platform.Storage.FilePickerFileType("Profils (*.ini)") { Patterns = new[] { "*.ini", "*.INI" } });
             if (p == null) return;
             try { await ApplyProfile(MachineProfile.Load(p)); }
             catch (Exception ex) { ShowMessage("Profil", ex.Message); }
@@ -247,7 +247,7 @@ public partial class MainWindow : Window
         {
             if (_profile == null) return;
             var path = await PickSaveFile("Enregistrer le profil", (_profile.Name.TrimEnd(' ', '*')) + ".ini",
-                new Avalonia.Platform.Storage.FilePickerFileType("Profils (*.ini)") { Patterns = new[] { "*.ini" } });
+                new Avalonia.Platform.Storage.FilePickerFileType("Profils (*.ini)") { Patterns = new[] { "*.ini", "*.INI" } });
             if (path == null) return;
             try { _profile.Save(path); _settings.Profile = _profile; }
             catch (Exception ex) { ShowMessage("Profil", ex.Message); }

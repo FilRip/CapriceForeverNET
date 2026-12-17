@@ -1,0 +1,31 @@
+Caprice Forever .NET - version Linux
+====================================
+
+Émulateur Amstrad CPC / CPC+ / GX4000, portage .NET de Caprice Forever (Frédéric Coste), licence GPL v3.
+Aucun .NET à installer : tout est dans le dossier « app ».
+
+Lancer sans installer
+    ./capriceforever
+    ./capriceforever jeu.dsk
+    ./capriceforever /DriveA=jeu.dsk /Turbo        (aussi -DriveA=..., --Turbo)
+
+Installer (menu des applications, icône, double-clic sur les .dsk, .cdt, .sna, .cpr)
+    ./install.sh                  pour soi seul (~/.local, sans droits d'administrateur)
+    sudo ./install.sh --system    pour tous les utilisateurs (/opt/capriceforever)
+Désinstaller
+    ./uninstall.sh   (ou sudo ./uninstall.sh --system)
+
+Réglages : ~/CapriceForever.NET (settings.json, keyboard.json).
+ROMs d'extension : un dossier « Roms » à côté du programme, ou Fichier > Préférences > Dossier des ROMs.
+Les ROMs standard (464, 664, 6128, AMSDOS...) sont intégrées.
+
+Ce qu'il faut sur le système
+  - un bureau X11 (GNOME, KDE, Xfce...). Sous Wayland, le programme passe par XWayland, présent
+    par défaut ;
+  - le son : PulseAudio, PipeWire ou ALSA (le son est coupé s'il n'y en a pas) ;
+  - les boîtes d'ouverture de fichiers : GTK 3 ou le portail xdg-desktop-portal (présents sur les bureaux
+    habituels) ;
+  - pour l'enregistrement vidéo en MP4 : ffmpeg (sinon AVI).
+
+Dans une commande du shell, une commande BASIC avec des guillemets se met entre apostrophes :
+    ./capriceforever /DriveA=jeu.dsk '/Command=RUN"DISC'

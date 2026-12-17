@@ -12,6 +12,7 @@ internal static class Program
     public static void Main(string[] args)
     {
         Args = args ?? Array.Empty<string>();
+        LinuxX11.PrepareClipboard();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 

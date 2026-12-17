@@ -1,0 +1,5 @@
+#!/bin/sh
+# Caprice Forever .NET: starts the emulator of this folder (without installing it).
+#   ./capriceforever [fichier.dsk | /DriveA=... /Turbo ...]
+here=$(dirname "$(readlink -f "$0")")
+exec "$here/app/CapriceForever" "$@"

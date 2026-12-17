@@ -519,6 +519,7 @@ public partial class MainWindow
         p.Device = plus;
         p.Name = MachineProfile.DeviceLabels[plus];
         p.FloppyDrive = p.Memory64k = !is464;
+        if (Cartridge.IsBuiltIn(p.CartridgeFilename)) p.CartridgeFilename = Cartridge.BuiltInFor(plus);
         return p;
     }
 
@@ -542,10 +543,26 @@ public partial class MainWindow
         if (p != null) await InsertCartridge(p);
     }
 
+    /// <summary>Cartouche > Cartouche système du CPC+: a built-in one (Tag "Default CPC+ FR"...) or CPC_PLUS.CPR.</summary>
     async void OnSystemCartridge(object s, RoutedEventArgs e)
     {
+        string name = (s as MenuItem)?.Tag as string ?? Cartridge.BuiltInFor(_profile?.Device ?? 0);
+        if (!Cartridge.IsBuiltIn(name) && Cartridge.Find(name, _settings.RomsDirectory) == null)
+        {
+            ShowMessage("Cartouche", $"{name} est introuvable dans le dossier des ROMs.");
+            return;
+        }
         var p = PlusProfileFor(_profile);
-        p.CartridgeFilename = Cartridge.SystemCartridge;
+        p.CartridgeFilename = name;
+        if (Cartridge.IsBuiltIn(name) && Cartridge.BuiltInFor(p.Device) != name)
+        {
+            // the system of another language: a CPC+ of that language (keyboard)
+            bool is464 = p.Device <= Core.Native.PLUS_MODEL_464_SP;
+            int lang = name == Cartridge.BuiltInFR ? 1 : name == Cartridge.BuiltInSP ? 2 : 0;
+            p.Device = (is464 ? Core.Native.PLUS_MODEL_464_UK : Core.Native.PLUS_MODEL_6128_UK) + lang;
+            p.Name = MachineProfile.DeviceLabels[p.Device];
+            p.FilePath = null;
+        }
         await ApplyProfile(p);
     }
 
@@ -560,7 +577,8 @@ public partial class MainWindow
         if (_profile?.IsPlus == true)
         {
             string cart = _runner.CartridgePath;
-            parts.Add(("Cartouche : " + (cart != null ? Path.GetFileNameWithoutExtension(MediaArchive.DisplayName(cart)) : "?"), cart));
+            string label = cart == null ? "?" : Cartridge.BuiltInLabel(cart) ?? Path.GetFileNameWithoutExtension(MediaArchive.DisplayName(cart));
+            parts.Add(("Cartouche : " + label, Cartridge.IsBuiltIn(cart) ? null : cart));
         }
         if (_diskPaths[0] != null) parts.Add(("A: " + MediaArchive.DisplayName(_diskPaths[0]), _diskPaths[0]));
         if (_diskPaths[1] != null) parts.Add(("B: " + MediaArchive.DisplayName(_diskPaths[1]), _diskPaths[1]));

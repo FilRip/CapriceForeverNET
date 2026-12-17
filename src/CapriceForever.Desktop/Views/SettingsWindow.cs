@@ -78,8 +78,15 @@ public sealed class SettingsWindow : Window
         AddRow(machine, 1, "Marque (écran de démarrage)", _brand);
         AddRow(machine, 2, "Type de CRTC", _crtc);
 
-        var cart = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto") };
-        AddRomRow(cart, 0, "Cartouche", _cartridge, Cartridge.SystemCartridge, cartridge: true);
+        var cart = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto,Auto") };
+        AddRomRow(cart, 0, "Cartouche", _cartridge, Cartridge.BuiltInUK, cartridge: true,
+            defaultFor: () => Cartridge.BuiltInFor(Math.Max(0, _device.SelectedIndex)));
+        // another model: its built-in system cartridge (when one was chosen, not a game)
+        _device.SelectionChanged += (_, _) =>
+        {
+            if (Cartridge.IsBuiltIn(_cartridge.Text) && _device.SelectedIndex >= Core.Native.PLUS_MODEL_464_UK)
+                _cartridge.Text = Cartridge.BuiltInFor(_device.SelectedIndex);
+        };
 
         var mf2 = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto") };
         AddRomRow(mf2, 0, "ROM du Multiface 2", _mf2Rom, MachineProfile.DefaultMultiface2);
@@ -125,7 +132,7 @@ public sealed class SettingsWindow : Window
                             Section("CPC+ (464 Plus, 6128 Plus)"),
                             new TextBlock
                             {
-                                Text = "Sur un CPC+, le système (OS, BASIC, AMSDOS) est dans la cartouche ; « Défaut » = cartouche système CPC_PLUS.CPR du dossier des ROMs. Choisissez le CRTC 3 (ASIC).",
+                                Text = "Sur un CPC+, le système (OS, BASIC, AMSDOS) est dans la cartouche. « Défaut » = cartouche système intégrée de la langue du modèle ; « Intégrée » = choix parmi les cartouches système intégrées (français, anglais, espagnol). Choisissez le CRTC 3 (ASIC).",
                                 TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.8,
                             },
                             cart,
@@ -158,7 +165,7 @@ public sealed class SettingsWindow : Window
         g.Children.Add(c);
     }
 
-    void AddRomRow(Grid g, int row, string label, TextBox box, string defaultName, bool cartridge = false)
+    void AddRomRow(Grid g, int row, string label, TextBox box, string defaultName, bool cartridge = false, Func<string> defaultFor = null)
     {
         g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         var t = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
@@ -171,7 +178,22 @@ public sealed class SettingsWindow : Window
             if (name != null) box.Text = name;
         };
         empty.Click += (_, _) => box.Text = cartridge ? "None" : MachineProfile.EmptyRom;
-        def.Click += (_, _) => box.Text = defaultName;
+        def.Click += (_, _) => box.Text = defaultFor?.Invoke() ?? defaultName;
+        if (cartridge)
+        {
+            // the system cartridges built into the emulator
+            var flyout = new MenuFlyout();
+            foreach (var name in Cartridge.BuiltInNames)
+            {
+                var item = new MenuItem { Header = $"{Cartridge.BuiltInLabel(name)}  —  {name}" };
+                item.Click += (_, _) => box.Text = name;
+                flyout.Items.Add(item);
+            }
+            var builtIn = new Button { Content = "Intégrée ▾", Margin = new Thickness(4, 2, 0, 2), Flyout = flyout };
+            Grid.SetRow(builtIn, row);
+            Grid.SetColumn(builtIn, 5);
+            g.Children.Add(builtIn);
+        }
         box.Margin = new Thickness(0, 2);
         Grid.SetRow(t, row); Grid.SetRow(box, row); Grid.SetRow(browse, row); Grid.SetRow(empty, row); Grid.SetRow(def, row);
         Grid.SetColumn(box, 1); Grid.SetColumn(browse, 2); Grid.SetColumn(empty, 3); Grid.SetColumn(def, 4);
@@ -219,7 +241,7 @@ public sealed class SettingsWindow : Window
         _p.Digiblaster = _digiblaster.IsChecked == true;
         _p.LowerROM = Clean(_lower.Text, MachineProfile.DefaultOS);
         _p.CartridgeFilename = Clean(_cartridge.Text, "None");
-        if (_p.IsPlus && _p.CartridgeFilename == "None") _p.CartridgeFilename = Cartridge.SystemCartridge;
+        if (_p.IsPlus && _p.CartridgeFilename == "None") _p.CartridgeFilename = Cartridge.BuiltInFor(_p.Device);
         if (_p.UpperROMs == null || _p.UpperROMs.Length < _upper.Length)
         {
             var all = Enumerable.Repeat(MachineProfile.EmptyRom, _upper.Length).ToArray();

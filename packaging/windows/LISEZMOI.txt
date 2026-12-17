@@ -1,0 +1,27 @@
+Caprice Forever .NET - version Windows
+======================================
+
+Émulateur Amstrad CPC / CPC+ / GX4000, portage .NET de Caprice Forever (Frédéric Coste), licence GPL v3.
+Aucun .NET à installer : tout est dans ce dossier. Il suffit de lancer CapriceForever.exe.
+
+Deux versions existent :
+  - win-x64   : PC Intel / AMD 64 bits (Windows 10 et 11) ;
+  - win-arm64 : PC ARM (Snapdragon, Surface Pro X...) sous Windows 11.
+
+Installer
+    Décompresser le .zip où l'on veut (par exemple dans C:\Programmes\CapriceForever), puis lancer
+    CapriceForever.exe. Pour ouvrir les .dsk, .cdt, .sna... par double-clic : clic droit sur un fichier >
+    Ouvrir avec > Choisir une autre application > CapriceForever.exe, « Toujours ».
+    Au premier lancement, Windows SmartScreen peut afficher « Windows a protégé votre ordinateur »
+    (programme non signé) : Informations complémentaires > Exécuter quand même.
+Désinstaller
+    Supprimer le dossier. Les réglages sont dans C:\Users\<nom>\CapriceForever.NET.
+
+Ligne de commande
+    CapriceForever.exe jeu.dsk
+    CapriceForever.exe /DriveA="C:\Jeux\jeu.dsk" /Turbo
+    CapriceForever.exe /NewDiskData /ImportFile=prog.bin /Command="RUN""PROG.BIN"
+
+ROMs d'extension : un dossier « Roms » à côté du programme, ou Fichier > Préférences > Dossier des ROMs.
+Les ROMs standard (464, 664, 6128, AMSDOS...) sont intégrées.
+Enregistrement vidéo en MP4 : ffmpeg.exe dans le PATH ou à côté du programme (sinon AVI).

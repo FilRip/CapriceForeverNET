@@ -3,7 +3,8 @@
 //                  /Cartridge="fichier" /Script="fichier" /Command="commande BASIC" /Minimized /Fullscreen /Windowed
 //                  /KeyboardAsJoystick /Turbo /Quiet /HideAll /NoSettingsUpdate /NewDiskData
 //                  /ImportFile="fichier" /ImportFileNoHeader="fichier"  [fichiers...]
-// The names are not case sensitive. On Windows the command line is cut as the original does (GetCommandParamList):
+// The names are not case sensitive; "-Turbo" and "--Turbo" are taken as "/Turbo" (the usual forms on Linux, where a path
+// also starts with "/": an argument that is an existing file or folder is always a file). On Windows the command line is cut as the original does (GetCommandParamList):
 // spaces separate the parameters out of quotes, two quotes inside quotes give one ( /Command="RUN""DISC.BIN" ).
 using System;
 using System.Collections.Generic;
@@ -78,8 +79,13 @@ public sealed class CommandLine
             string a = raw?.Trim();
             if (string.IsNullOrEmpty(a)) continue;
             string lower = a.ToLowerInvariant();
+            if (lower.StartsWith("--")) lower = "/" + lower[2..];
+            else if (lower.StartsWith('-')) lower = "/" + lower[1..];
+            if (lower.StartsWith('/') && !OperatingSystem.IsWindows() && (System.IO.File.Exists(a) || System.IO.Directory.Exists(a)))
+                lower = "";                                         // a path of Linux, not a parameter
             string Value() => a[(a.IndexOf('=') + 1)..].Trim().Trim('"');
-            bool Is(string name) => lower.StartsWith(name, StringComparison.Ordinal);
+            // "/DriveA=..." (a value) or "/Turbo" (alone)
+            bool Is(string name) => name.EndsWith('=') ? lower.StartsWith(name, StringComparison.Ordinal) : lower == name;
             if (Is("/drivea=")) c.DriveA = Value();
             else if (Is("/driveb=")) c.DriveB = Value();
             else if (Is("/tape=")) c.Tape = Value();
@@ -99,7 +105,8 @@ public sealed class CommandLine
             else if (Is("/hideall")) c.HideAll = true;
             else if (Is("/nosettingsupdate")) c.NoSettingsUpdate = true;
             else if (Is("/newdiskdata")) c.NewDiskData = true;
-            else if (a.StartsWith('/') && a.Length > 1 && char.IsLetter(a[1]) && !System.IO.File.Exists(a) && !System.IO.Directory.Exists(a))
+            else if (lower.StartsWith('/') && lower.Length > 1 && char.IsLetter(lower[1]) && !System.IO.File.Exists(a) && !System.IO.Directory.Exists(a)
+                     && (OperatingSystem.IsWindows() || lower.IndexOf('/', 1) < 0))
                 c.Unknown.Add(a);                                   // a parameter of another version (/Symbols...)
             else c.Files.Add(a.Trim('"'));
         }

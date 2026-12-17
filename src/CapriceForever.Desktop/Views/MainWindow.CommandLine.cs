@@ -184,6 +184,37 @@ public partial class MainWindow
         _ => null,
     };
 
+    // ------------------------------------------------------------------ files opened by the system (macOS)
+    readonly List<string> _systemFiles = new();
+    bool _machineStarted;
+
+    /// <summary>The machine started for the first time: the files given by the system meanwhile are opened.</summary>
+    Action<CpcMachine> MarkStarted(Action<CpcMachine> then) => m =>
+    {
+        then?.Invoke(m);
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            _machineStarted = true;
+            var files = _systemFiles.ToList();
+            _systemFiles.Clear();
+            OpenFromSystem(files);
+        });
+    };
+
+    /// <summary>
+    /// Files opened from the Finder of macOS (double-click on a .dsk, dropped on the icon of the Dock): loaded as a
+    /// file of the command line, after the start of the machine.
+    /// </summary>
+    public void OpenFromSystem(IReadOnlyList<string> paths)
+    {
+        if (paths == null || paths.Count == 0) return;
+        if (!_machineStarted) { _systemFiles.AddRange(paths); return; }
+        Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
+        {
+            foreach (var p in paths) await OpenStartupFile(p);
+        });
+    }
+
     /// <summary>Loads the file (or the folder) of the command line into the machine just started.</summary>
     public async Task OpenStartupFile(string path)
     {

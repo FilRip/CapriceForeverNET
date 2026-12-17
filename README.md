@@ -115,6 +115,13 @@ sont nommées comme sur un clavier AZERTY. Le choix est gardé.
 La disposition est enregistrée dans `keyboard.json` (à côté de `settings.json`, dans le dossier
 `CapriceForever.NET` de l'utilisateur) et rechargée au démarrage. F2 à F12 et Pause restent réservées aux raccourcis de l'émulateur.
 
+Imprimante (*Imprimante > Rediriger la sortie...*, case à cocher) : tout ce que le CPC envoie à l'imprimante (port
+Centronics &EFxx : `PRINT #8,"Hello world!"`, `LIST #8`, les programmes qui impriment) est écrit dans un fichier
+texte choisi au moment de cocher (créé, ou remplacé). Les caractères arrivent tels que le CPC les envoie (7 bits,
+lignes terminées par CR LF) et le fichier est vidé à chaque image : on peut le lire pendant que le CPC imprime.
+Un nouveau clic décoche et ferme le fichier ; le chemin est rappelé dans le menu. La redirection suit les
+changements de machine. Sans redirection, l'imprimante ne retient rien et ne bloque pas les programmes.
+
 Cheats Mode (aide pour les jeux où il faut secouer le joystick très vite, comme dans Caprice Forever) :
 - mode Decathlon : le joystick 1 va à gauche puis à droite en alternance ;
 - mode Combat School : le joystick 1 tourne (gauche, haut, droite, bas).

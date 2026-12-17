@@ -94,6 +94,10 @@
         <MenuItem Header="Enregistrer à la _suite (REC à la fin)" Click="OnTapeRecordAfter" />
         <MenuItem Header="É_jecter" Click="OnTapeEject" />
       </MenuItem>
+      <MenuItem Header="_Imprimante">
+        <MenuItem x:Name="PrinterRedirectItem" Header="_Rediriger la sortie..." ToggleType="CheckBox" Click="OnPrinterRedirect" />
+        <MenuItem x:Name="PrinterFileItem" IsEnabled="False" IsVisible="False" />
+      </MenuItem>
       <MenuItem Header="Ca_rtouche">
         <MenuItem Header="_Insérer une cartouche (.cpr)..." Click="OnInsertCartridge" />
         <MenuItem Header="Cartouche _système du CPC+ (CPC__PLUS.CPR)" Click="OnSystemCartridge" />

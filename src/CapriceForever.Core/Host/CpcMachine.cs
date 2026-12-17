@@ -485,6 +485,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         TickCheatMode();
         TickSnr();
         TickSnr2();
+        TickPrinter();
         return code;
     }
 

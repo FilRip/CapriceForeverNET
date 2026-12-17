@@ -56,6 +56,7 @@ public partial class MainWindow : Window
         InitCheats();
         InitMenuScroll();
         InitDiskLed();
+        InitPrinter();
         _runner.MachineStarted += m => MixerWindow.Apply(m, _settings);        // volumes of Son > Mixage
         _runner.MachineClosing += OnMachineClosing;
         _runner.VideoFailed += OnVideoFailed;                              // session being recorded
@@ -98,6 +99,7 @@ public partial class MainWindow : Window
             _filesWindow?.Close();
             _graphicsExplorer?.Close();
             _scriptsWindow?.Close();
+            StopPrinter();
             StopScript();
             foreach (var w in _hardware.Values.ToList()) w.Close();
             // the media in the drives (their paths) are inserted again at the next start

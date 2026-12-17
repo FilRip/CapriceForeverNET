@@ -625,6 +625,34 @@ if (Environment.GetEnvironmentVariable("ACTIONREPLAY") is string arShot)
     ar.CaptureRenderedFrame()?.Save(arShot);
 }
 
+if (Environment.GetEnvironmentVariable("PRINTER") is string printFile)
+{
+    var ppr = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
+    var appr = window.ApplyProfile(ppr); while (!appr.IsCompleted) Pump(10);
+    Pump(2000);
+    void TypeP(string t)
+    {
+        window.Runner.Post(m => m.AutoType(t));
+        for (int i = 0; i < 200; i++) { Pump(150); var q = window.Runner.InvokeAsync(m => m.IsAutoTyping); while (!q.IsCompleted) Pump(5); if (!q.Result) break; }
+    }
+    // not redirected: printing does not block
+    TypeP("print #8,\"perdu\":print \"ok1\"\r");
+    Pump(1500);
+    Console.WriteLine($"Redirection : {window.StartPrinter(printFile)}");
+    Pump(300);
+    TypeP("print #8,\"Hello world!\"\rfor i=1 to 3:print #8,\"Ligne\";i:next\r");
+    Pump(4000);
+    var menu = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(window).OfType<Avalonia.Controls.MenuItem>().First(x => x.Name == "PrinterRedirectItem");
+    Console.WriteLine($"Coche : {menu.IsChecked}, octets {window.PrinterBytesForTest}");
+    window.StopPrinter();
+    Pump(500);
+    TypeP("print #8,\"apres\":print \"ok2\"\r");
+    Pump(1500);
+    Console.WriteLine($"Coche apres : {menu.IsChecked}");
+    Console.WriteLine("Fichier : [" + System.IO.File.ReadAllText(printFile).Replace("\r", "\\r").Replace("\n", "\\n") + "]");
+    window.CaptureRenderedFrame()?.Save(printFile + ".png");
+}
+
 if (Environment.GetEnvironmentVariable("PAUSEBTN") is string pauseShot)
 {
     var btn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.Button>().First(x => x.Name == "PauseButton");

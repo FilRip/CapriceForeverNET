@@ -381,6 +381,20 @@ if (Environment.GetEnvironmentVariable("FILES") is string filesShot)
     fw.CaptureRenderedFrame()?.Save(filesShot.Replace(".png", "_piste5.png"));
 }
 
+if (Environment.GetEnvironmentVariable("PAUSEBTN") is string pauseShot)
+{
+    var btn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.Button>().First(x => x.Name == "PauseButton");
+    Pump(300);
+    window.CaptureRenderedFrame()?.Save(pauseShot + "_run.png");
+    for (int i = 0; i < 2; i++)
+    {
+        btn.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        Pump(600);
+        Console.WriteLine($"Clic {i + 1} : pause {window.Runner.Paused}");
+        if (i == 0) window.CaptureRenderedFrame()?.Save(pauseShot + "_pause.png");
+    }
+}
+
 if (Environment.GetEnvironmentVariable("KEYMAP") is string keymapShot)
 {
     if (Environment.GetEnvironmentVariable("KEYMAP_LAYOUT") is string kl) CapriceForever.Desktop.Input.KeyboardMapper.Layout = int.Parse(kl);

@@ -3,16 +3,6 @@
 Portage en C# (.NET 8) de **Caprice Forever**, l'émulateur Amstrad CPC 464/664/6128 et CPC+ de Frédéric Coste.
 Le code d'origine est sous licence GPL v3, ce portage aussi (voir `LICENSE.txt`).
 
-## État d'avancement
-
-| Étape | Contenu | État |
-|---|---|---|
-| 1 | Moteur d'émulation portable (`CapriceForever.Core`) + tests | fait : le moteur complet démarre (CPC 6128 UK et FR jusqu'à `Ready`, BASIC et clavier) |
-| 2 | Application de bureau Avalonia (Windows, Linux) : écran, clavier, son | fait : première version utilisable |
-| 3 | Disquettes, cassettes, snapshots, réglages, CPC+ | faits : DSK, CDT/TZX/CSW/WAV, SNA, profils `.ini`, ROMs d'extension, 464/6128 Plus et cartouches `.cpr` |
-| 4 | Outils : débogueur, éditeurs, visualiseurs, scripts | à faire |
-| 5 | Android, puis iOS | plus tard |
-
 ## Organisation
 
 ```
@@ -32,21 +22,6 @@ tests/CapriceForever.BootTest/    Test de démarrage, de saisie clavier et ZEXDO
 tests/CapriceForever.UiTest/      Test de l'interface sans écran (capture de la fenêtre)
 tools/                            Traducteur C -> C# et scripts de régénération
 ```
-
-## Comment le moteur a été converti
-
-Le moteur C (dossiers `Engine` et `Common` de la v26.10, environ 1,5 Mo de code) est traduit par
-`tools/c2cs.py`, un traducteur basé sur Clang écrit pour ce projet :
-
-- Clang analyse le C comme le compilateur d'origine (`long` sur 32 bits comme sous C++ Builder),
-  avec les options de compilation de `tools/defines.txt` ;
-- chaque `struct`/`union` devient une structure C# à disposition mémoire explicite, chaque fonction
-  une méthode statique de la classe `Native`, avec **les mêmes noms qu'en C** ;
-- le code reste en C# `unsafe` (pointeurs) pour être fidèle et rapide ; les macros sont développées ;
-- chaque méthode générée indique le fichier et la ligne C d'origine (`// Engine/Native_CPCExecute.c:4521`).
-
-Les fichiers `Generated/*.g.cs` ne doivent pas être modifiés à la main : on corrige le traducteur
-(ou on ajoute du code dans un fichier partiel à côté), puis on régénère.
 
 ### Options de compilation (important)
 
@@ -77,7 +52,7 @@ Les ROMs standard sont **intégrées** à l'application, comme dans l'original (
 `ROMCPC6128_SP`, `ROMAMSDOS`… copiées de `CapriceForEveryone\Resources\Amstrad ROMs`) : « Default OS »,
 « Default BASIC », « Default AMSDOS » et « Default Silicon Disc 1.3 » ne demandent aucun fichier.
 Le dossier `Roms` sert aux ROMs d'extension (Utopia, Protext, ParaDOS…) ; il est cherché à côté de
-l'application puis dans ses dossiers parents, sinon : *Fichier > Dossier des ROMs*.
+l'application puis dans ses dossiers parents, sinon : *Fichier > Préférences...* (Dossier des ROMs).
 
 Réglages : dans le dossier `CapriceForever.NET` de l'utilisateur (`C:\Users\<nom>\CapriceForever.NET` sous
 Windows, `~/CapriceForever.NET` sous Linux et macOS) : `settings.json` (réglages, mixage, position et taille des
@@ -116,6 +91,9 @@ la 1re est le joystick 1 du CPC, la 2e le joystick 2. Croix/stick gauche = direc
 feu 1, B/Y/gâchette gauche = feu 2, START = ESPACE (désactivable). F8 : clavier comme joystick (flèches,
 Ctrl gauche = feu 1, Alt gauche = feu 2). F9 : vitesse maximale. Son : *Son > Amplification* (x2 par défaut ;
 le signal est centré comme à la sortie d'un vrai CPC).
+
+Pause : bouton à gauche de la barre d'état (deux barres ; pendant la pause, un triangle vert pour remettre la machine
+en route), comme *Machine > Pause* et la touche Pause.
 
 Vitesse (*Machine > Vitesse*) : 50 %, 100 % (vitesse normale), 150 %, 200 %, ou *Choisir la vitesse...* pour une
 valeur de 5 % à 1000 %. Le son suit la vitesse, plus grave ou plus aigu, comme une cassette qui tournerait à une autre
@@ -358,5 +336,3 @@ Prérequis : Python 3 et `pip install libclang==18.1.1`.
 tools\regenerate.cmd            (Windows)
 sh tools/regenerate.sh          (Linux)
 ```
-
-Par défaut, les sources C sont lues dans `..\v26.10` (le dossier voisin de `.NET`).

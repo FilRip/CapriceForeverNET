@@ -33,7 +33,6 @@
         <MenuItem x:Name="SnrStopItem" Header="Arrêter la session" Click="OnSnrStop" IsVisible="False" />
         <Separator />
         <MenuItem Header="_Préférences..." Click="OnPreferences" />
-        <MenuItem Header="Dossier des _ROMs..." Click="OnChooseRoms" />
         <MenuItem Header="_Capture d'écran..." Click="OnScreenshot" />
         <MenuItem x:Name="VideoItem" Header="Enregistrer une _vidéo..." Click="OnRecordVideo" />
         <MenuItem x:Name="VideoStopItem" Header="Arrêter l'enregistrement _vidéo" Click="OnStopVideo" IsVisible="False" />
@@ -164,6 +163,15 @@
       </ScrollViewer>
     </DockPanel>
     <Border x:Name="StatusBar" DockPanel.Dock="Bottom" Background="#202020" Padding="8,3">
+      <DockPanel>
+      <!-- Pause / Play: the icon shows what a click does -->
+      <Button x:Name="PauseButton" DockPanel.Dock="Left" Padding="6,2" MinHeight="0" Margin="0,0,10,0" VerticalAlignment="Center"
+              Click="OnPause" ToolTip.Tip="Mettre la machine en pause (Pause)">
+        <Panel Width="12" Height="12">
+          <Path x:Name="PauseIcon" Data="M1,0 H4.5 V12 H1 Z M7.5,0 H11 V12 H7.5 Z" Fill="#E0E0E0" />
+          <Path x:Name="PlayIcon" Data="M1.5,0 L11.5,6 L1.5,12 Z" Fill="#40C060" IsVisible="False" />
+        </Panel>
+      </Button>
       <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto">
         <TextBlock x:Name="StatusModel" Foreground="#C0C0C0" FontSize="12" Margin="0,0,16,0" />
         <DockPanel Grid.Column="1">
@@ -201,6 +209,7 @@
           </StackPanel>
         </Button>
       </Grid>
+      </DockPanel>
     </Border>
     <v:CpcScreen x:Name="Screen" />
   </DockPanel>

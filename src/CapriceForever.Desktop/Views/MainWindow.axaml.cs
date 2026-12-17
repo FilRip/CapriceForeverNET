@@ -278,6 +278,7 @@ public partial class MainWindow : Window
         RefreshMediaStatus();
         UpdateRecordStatus();
         UpdateVideoStatus();
+        UpdatePauseButton();
         if (_snrState != SnrState.None) UpdateSnrStatus();
     }
 
@@ -427,6 +428,17 @@ public partial class MainWindow : Window
         _runner.Paused = !_runner.Paused;
         PauseItem.IsChecked = _runner.Paused;
         UpdateStatus();
+        Screen.Focus();
+    }
+
+    /// <summary>The button of the status bar: Pause while the machine runs, Play while it is paused.</summary>
+    void UpdatePauseButton()
+    {
+        bool paused = _runner.Paused;
+        PauseIcon.IsVisible = !paused;
+        PlayIcon.IsVisible = paused;
+        ToolTip.SetTip(PauseButton, paused ? "Remettre la machine en route (Pause)" : "Mettre la machine en pause (Pause)");
+        PauseItem.IsChecked = paused;
     }
 
     void OnSmooth(object sender, RoutedEventArgs e)
@@ -450,16 +462,6 @@ public partial class MainWindow : Window
         _runner.Muted = _settings.Muted;
         MuteItem.IsChecked = _settings.Muted;
         UpdateStatus();
-    }
-
-    async void OnChooseRoms(object sender, RoutedEventArgs e)
-    {
-        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Dossier des ROMs" });
-        var path = folders.FirstOrDefault()?.TryGetLocalPath();
-        if (path == null) return;
-        _settings.RomsDirectory = path;
-        if (_profile == null) StartEmulation();
-        else ChangeModel(_profile);
     }
 
     async void OnScreenshot(object sender, RoutedEventArgs e)

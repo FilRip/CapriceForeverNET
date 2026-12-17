@@ -1,4 +1,4 @@
-// Disquettes > Création d'une disquette: where to save it, then its format (Data or System) with, in the same
+// Disquettes > Inverser les disquettes (A <-> B), and Disquettes > Création d'une disquette: where to save it, then its format (Data or System) with, in the same
 // popup, "Insérer" and the drive (A or B) where the new disk goes at once.
 using System;
 using System.IO;
@@ -15,6 +15,23 @@ namespace CapriceForever.Desktop.Views;
 public partial class MainWindow
 {
     async void OnNewDisk(object sender, RoutedEventArgs e) => await NewDisk();
+
+    async void OnSwapDisks(object sender, RoutedEventArgs e) => await SwapDisks();
+
+    /// <summary>Disquettes > Inverser les disquettes: A goes into B and B into A (an empty drive too).</summary>
+    public async Task SwapDisks()
+    {
+        string error = await _runner.InvokeAsync(m =>
+        {
+            try { m.SwapDisks(); return null; }
+            catch (Exception ex) { return ex.Message; }
+        });
+        if (error != null) { ShowMessage("Inverser les disquettes", error); return; }
+        (_diskPaths[0], _diskPaths[1]) = (_diskPaths[1], _diskPaths[0]);
+        (WriteProtectAItem.IsChecked, WriteProtectBItem.IsChecked) = (WriteProtectBItem.IsChecked, WriteProtectAItem.IsChecked);
+        UpdateStatus();
+        Screen.Focus();
+    }
 
     /// <summary>
     /// Creates a formatted disk (asks for its file, then its format and the drive). Returns its path, or null.

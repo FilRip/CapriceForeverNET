@@ -299,11 +299,30 @@ public partial class MainWindow
     void OnWriteProtectA(object s, RoutedEventArgs e) => ToggleWriteProtect(DiskDrive.A, WriteProtectAItem);
     void OnWriteProtectB(object s, RoutedEventArgs e) => ToggleWriteProtect(DiskDrive.B, WriteProtectBItem);
 
-    void ToggleWriteProtect(DiskDrive drive, MenuItem item)
+    /// <summary>The write protection boxes show the state of the drives (snapshot, session, restart...).</summary>
+    async void RefreshWriteProtectItems()
     {
-        bool value = item.IsChecked != true;
+        var (a, b, ia, ib) = await _runner.InvokeAsync(m => (m.IsDiskWriteProtected(DiskDrive.A), m.IsDiskWriteProtected(DiskDrive.B),
+                                                         m.IsDiskInserted(DiskDrive.A), m.IsDiskInserted(DiskDrive.B)));
+        WriteProtectAItem.IsChecked = ia && a;
+        WriteProtectBItem.IsChecked = ib && b;
+    }
+
+    /// <summary>
+    /// The protection of the drive is reversed, then the box shows it. The state is taken from the emulator, not
+    /// from the box: a checkbox menu item already reverses its own mark when clicked (Avalonia 11), reversing it
+    /// again here left the mark unchanged and the protection never set.
+    /// </summary>
+    async void ToggleWriteProtect(DiskDrive drive, MenuItem item)
+    {
+        bool value = await _runner.InvokeAsync(m =>
+        {
+            bool v = !m.IsDiskWriteProtected(drive);
+            m.SetDiskWriteProtected(drive, v);
+            return v;
+        });
         item.IsChecked = value;
-        _runner.Post(m => m.SetDiskWriteProtected(drive, value));
+        Screen.Focus();
     }
 
     // ------------------------------------------------------------------ tapes

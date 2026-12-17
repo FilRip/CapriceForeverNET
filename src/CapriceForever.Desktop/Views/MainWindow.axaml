@@ -59,8 +59,9 @@
         <MenuItem Header="Réglages de la _machine..." InputGesture="F4" Click="OnMachineSettings" />
         <MenuItem x:Name="Multiface2Item" Header="Bouton _STOP du Multiface 2" InputGesture="F10" Click="OnMultiface2Stop" />
       </MenuItem>
-      <MenuItem Header="_Disquettes">
+      <MenuItem x:Name="DisksMenu" Header="_Disquettes">
         <MenuItem Header="_Création d'une disquette..." Click="OnNewDisk" />
+        <MenuItem Header="_Inverser les disquettes (A ↔ B)" Click="OnSwapDisks" />
         <Separator />
         <MenuItem Header="Lecteur _A">
           <MenuItem Header="_Insérer..." Click="OnInsertDiskA" />

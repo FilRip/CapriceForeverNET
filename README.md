@@ -194,6 +194,10 @@ secteurs &C1 à &C9) ou SYSTEM (« Vendor », 169 Ko, secteurs &41 à &49, 2 pis
 « Insérer » (cochée) et boutons Lecteur A / Lecteur B (le premier lecteur vide est proposé) pour mettre la nouvelle
 disquette tout de suite dans le lecteur choisi (celle qui y était est d'abord enregistrée si le CPC l'a modifiée).
 
+Inverser les disquettes (*Disquettes > Inverser les disquettes (A ↔ B)*) : la disquette de A passe dans B et celle
+de B dans A ; un lecteur vide passe vide de l'autre côté. Les modifications non enregistrées, le nom, le chemin et la
+protection en écriture suivent la disquette (elle reste « modifiée », l'enregistrement sera toujours proposé).
+
 Voyant du lecteur de disquette : dans la barre d'état, l'icône du lecteur avec sa lettre (A ou B) tant que le CPC lit
 la disquette (lettre en rouge quand il écrit), gardée 120 ms après chaque accès pour qu'un accès court se voie ;
 une info-bulle précise lecture ou écriture.

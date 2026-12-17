@@ -188,3 +188,34 @@ public sealed unsafe partial class CpcMachine
         return null;
     }
 }
+
+public sealed unsafe partial class CpcMachine
+{
+    /// <summary>
+    /// Disquettes > Inverser les disquettes: the disk of A goes into B and the one of B into A (an empty drive
+    /// stays empty on the other side). The changes not saved, the name and the write protection follow the disk.
+    /// </summary>
+    public void SwapDisks()
+    {
+        var a = TakeDisk(DiskDrive.A);
+        var b = TakeDisk(DiskDrive.B);
+        if (a.Image != null) EjectDisk(DiskDrive.A);
+        if (b.Image != null) EjectDisk(DiskDrive.B);
+        PutDisk(DiskDrive.A, b);
+        PutDisk(DiskDrive.B, a);
+    }
+
+    (byte[] Image, string Name, bool WriteProtected, bool Modified) TakeDisk(DiskDrive d)
+    {
+        if (!IsDiskInserted(d)) return default;
+        bool modified = IsDiskModified(d);
+        return (GetDiskImage(d), GetDiskName(d), IsDiskWriteProtected(d), modified);
+    }
+
+    void PutDisk(DiskDrive d, (byte[] Image, string Name, bool WriteProtected, bool Modified) disk)
+    {
+        if (disk.Image == null) return;
+        InsertDisk(d, disk.Image, disk.Name, disk.WriteProtected);
+        if (disk.Modified) GetDrive(d)->altered = 1;      // still to be saved
+    }
+}

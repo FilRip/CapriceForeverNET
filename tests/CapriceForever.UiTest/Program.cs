@@ -315,6 +315,51 @@ if (Environment.GetEnvironmentVariable("NEWDISK") is string newDisk)
     popup.Close(); Pump(100);
 }
 
+if (Environment.GetEnvironmentVariable("SWAP") is string swapDsk)
+{
+    // Gunfright in A, B empty, a byte changed (disk modified); swap, then swap again
+    var t = window.OpenAndRun(swapDsk); while (!t.IsCompleted) Pump(10);
+    var e = window.Runner.InvokeAsync(m => { m.EjectDisk(CapriceForever.Core.Host.DiskDrive.B); m.WriteDiskSectorByte(CapriceForever.Core.Host.DiskDrive.A, 0, 0, 0, 1, (byte)'Z'); return 0; }); while (!e.IsCompleted) Pump(5);
+    string State() { var q = window.Runner.InvokeAsync(m => $"A=[{m.GetDiskName(CapriceForever.Core.Host.DiskDrive.A)} modifiée {m.IsDiskModified(CapriceForever.Core.Host.DiskDrive.A)}] B=[{m.GetDiskName(CapriceForever.Core.Host.DiskDrive.B)} modifiée {m.IsDiskModified(CapriceForever.Core.Host.DiskDrive.B)} octet {(m.IsDiskInserted(CapriceForever.Core.Host.DiskDrive.B) ? (char)m.ReadDiskSector(CapriceForever.Core.Host.DiskDrive.B, 0, 0, 0)[1] : '-')}]"); while (!q.IsCompleted) Pump(5); return q.Result; }
+    Console.WriteLine("Avant : " + State());
+    var s1 = window.SwapDisks(); while (!s1.IsCompleted) Pump(10);
+    Console.WriteLine("Inversées : " + State());
+    s1 = window.SwapDisks(); while (!s1.IsCompleted) Pump(10);
+    Console.WriteLine("Encore : " + State());
+}
+
+if (Environment.GetEnvironmentVariable("DISKMENU") is string diskMenuShot)
+{
+    var e = window.Runner.InvokeAsync(m => { m.SetDiskWriteProtected(CapriceForever.Core.Host.DiskDrive.A, true); return 0; }); while (!e.IsCompleted) Pump(5);
+    var menu = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.MenuItem>().First(x => x.Name == "DisksMenu");
+    menu.Open();
+    Pump(600);
+    window.CaptureRenderedFrame()?.Save(diskMenuShot);
+    menu.Close();
+}
+
+if (Environment.GetEnvironmentVariable("WPCLICK") is string wpDsk)
+{
+    // a real click on Disquettes > Lecteur A > Protégée en écriture (RaiseClick of the menu item, with its own toggling)
+    var t = window.OpenAndRun(wpDsk); while (!t.IsCompleted) Pump(10);
+    var disks = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.MenuItem>().First(x => x.Name == "DisksMenu");
+    disks.Open(); Pump(300);
+    var driveA = disks.Items.OfType<Avalonia.Controls.MenuItem>().First(x => (x.Header as string) == "Lecteur _A");
+    driveA.Open(); Pump(300);
+    var item = driveA.Items.OfType<Avalonia.Controls.MenuItem>().First(x => x.Name == "WriteProtectAItem");
+    for (int i = 0; i < 2; i++)
+    {
+        if (i > 0) { disks.Open(); Pump(200); driveA.Open(); Pump(300); }
+        typeof(Avalonia.Controls.MenuItem).GetInterfaceMap(typeof(Avalonia.Controls.MenuItem).GetInterfaces().First(x => x.Name == "IMenuItem"))
+            .TargetMethods.First(x => x.Name.EndsWith("RaiseClick")).Invoke(item, null);
+        Pump(300);
+        var q = window.Runner.InvokeAsync(m => m.IsDiskWriteProtected(CapriceForever.Core.Host.DiskDrive.A)); while (!q.IsCompleted) Pump(5);
+        Console.WriteLine($"Clic {i + 1} : protégée {q.Result}, case {item.IsChecked}");
+    }
+    disks.Open(); Pump(200); driveA.Open(); Pump(300);
+    window.CaptureRenderedFrame()?.Save("/tmp/wp.png");
+}
+
 if (Environment.GetEnvironmentVariable("KEYMAP") is string keymapShot)
 {
     if (Environment.GetEnvironmentVariable("KEYMAP_LAYOUT") is string kl) CapriceForever.Desktop.Input.KeyboardMapper.Layout = int.Parse(kl);
@@ -571,7 +616,7 @@ if (Environment.GetEnvironmentVariable("DASMNAV") is string navShot)
     D(Key.PageDown); S("PageDown");
     D(Key.PageDown); S("PageDown");
     D(Key.PageUp); S("PageUp");
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < 2; i++)
     {
         K(Key.F6);
         Console.WriteLine("F6 : " + Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dbg).OfType<Avalonia.Controls.TextBlock>()

@@ -42,6 +42,7 @@ public partial class MainWindow : Window
         _runner.Muted = _settings.Muted;
 
         ModelsMenu.SubmenuOpened += (_, _) => BuildProfilesMenu();
+        DisksMenu.SubmenuOpened += (_, _) => RefreshWriteProtectItems();
 
         InitMedia();
         InitQuickSave();

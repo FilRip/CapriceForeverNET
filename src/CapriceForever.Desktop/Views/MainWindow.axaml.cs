@@ -95,6 +95,7 @@ public partial class MainWindow : Window
             _keyboardMapping?.Close();
             _diskWindow?.Close();
             _filesWindow?.Close();
+            _graphicsExplorer?.Close();
             _scriptsWindow?.Close();
             StopScript();
             foreach (var w in _hardware.Values.ToList()) w.Close();

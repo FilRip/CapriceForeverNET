@@ -830,6 +830,9 @@ public sealed class DebuggerWindow : Window
         }
     }
 
+    /// <summary>Shows the memory at an address (from another window: "Voir en mémoire").</summary>
+    public Task ShowMemory(ushort address, string from) => ShowMemoryAt(address, from);
+
     async Task ShowMemoryAt(ushort address, string from)
     {
         _memory.StopEditing();

@@ -1,0 +1,772 @@
+// Outils > Explorateur graphique (TFormGraphicsExplorer of the original, "Tiles" tab): the memory drawn as tiles,
+// to find the sprites, fonts and tiles of a game.
+// - Mode: that of the screen now, or mode 0, 1, 2 (2, 4 or 8 pixels per byte); colours of the pens of the CPC.
+// - Adressage: linear (the bytes of a tile follow each other, the tiles column after column) or screen (lines of a
+//   tile &800 bytes apart, as the CPC screen: 40 × 25 tiles from &C000).
+// - Mémoire: the banks read by the Z80, the banks written by the Z80, or the whole RAM (extensions included).
+// - Zoom, size of a tile (bytes × lines), size of the grid (or "Ajuster" to fill the window).
+// The scroll bar, the wheel, the buttons -1 / +1 and the address field move the address of the top-left tile.
+// A click selects a tile (drawn in negative); "Tuile en haut à gauche" makes it the first tile; "Voir en mémoire"
+// shows its bytes in the debugger. "Surveiller" refreshes the tiles at each frame.
+using System;
+using System.Globalization;
+using System.IO;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using CapriceForever.Core.Host;
+using CapriceForever.Desktop.Emulation;
+using SkiaSharp;
+
+namespace CapriceForever.Desktop.Views;
+
+public sealed class GraphicsExplorerWindow : Window
+{
+    static readonly FontFamily Mono = new("Cascadia Mono, Consolas, DejaVu Sans Mono, Liberation Mono, monospace");
+    static readonly IBrush Dim = new SolidColorBrush(Color.FromRgb(0xA0, 0xA0, 0xA0));
+
+    readonly MainWindow _main;
+    readonly EmulatorRunner _runner;
+    readonly ComboBox _mode = new() { ItemsSource = new[] { "Mode de l'écran", "Mode 0", "Mode 1", "Mode 2" }, SelectedIndex = 0, MinWidth = 150 };
+    readonly ComboBox _addressing = new() { ItemsSource = new[] { "Linéaire", "Écran" }, SelectedIndex = 0, MinWidth = 110 };
+    readonly ComboBox _memory = new() { ItemsSource = new[] { "Lue par le Z80", "Écrite par le Z80", "RAM complète" }, SelectedIndex = 0, MinWidth = 160 };
+    readonly NumericUpDown _zoom = Number(1, 8, 2);
+    readonly NumericUpDown _tileX = Number(1, 64, 2);
+    readonly NumericUpDown _tileY = Number(1, 128, 8);
+    readonly NumericUpDown _gridX = Number(1, 256, 16);
+    readonly NumericUpDown _gridY = Number(1, 256, 8);
+    readonly TextBox _address = new() { FontFamily = Mono, Width = 100 };
+    readonly CheckBox _hex = new() { Content = "Hexadécimal", IsChecked = true };
+    readonly CheckBox _lines = new() { Content = "Quadrillage", IsChecked = true };
+    readonly NumericUpDown _step = Number(1, 0xFFFFF, 16);
+    readonly Button _stepMinus = new();
+    readonly Button _stepPlus = new();
+    readonly CheckBox _monitor = new() { Content = "Surveiller (à chaque image)" };
+    readonly ScrollBar _scroll = new() { Orientation = Orientation.Vertical, Minimum = 0, Maximum = 0xFFFF, AllowAutoHide = false };
+    readonly TileGridView _grid = new();
+    readonly ScrollViewer _viewer;
+    readonly TextBlock _cursor = new() { FontFamily = Mono, MinWidth = 260, Margin = new Thickness(0, 0, 16, 0) };
+    readonly TextBlock _tile = new() { FontFamily = Mono, MinWidth = 300, Margin = new Thickness(0, 0, 16, 0) };
+    readonly TextBlock _screenMode = new() { Foreground = Dim };
+    readonly TextBlock _status = new() { Foreground = Dim, TextWrapping = TextWrapping.Wrap };
+    readonly DispatcherTimer _timer;
+    readonly TextBlock _addressLabel = new() { Text = "Haut-gauche :", VerticalAlignment = VerticalAlignment.Center };
+    readonly TabControl _tabs = new();
+    readonly Button _topButton = new() { Content = "Tuile en haut à gauche" };
+
+    // Mapper (map preview)
+    readonly TextBox _firstBox = new() { FontFamily = Mono, Width = 100 };
+    readonly TextBox _lastBox = new() { FontFamily = Mono, Width = 100 };
+    readonly TextBox _startBox = new() { FontFamily = Mono, Width = 100 };
+    readonly NumericUpDown _nbTiles = Number(1, 65536, 1);
+    readonly NumericUpDown _mapX = Number(1, 256, 32);
+    readonly NumericUpDown _mapY = Number(1, 256, 8);
+    readonly CheckBox _reverseX = new() { Content = "De droite à gauche" };
+    readonly CheckBox _reverseY = new() { Content = "De bas en haut" };
+    readonly ComboBox _indexing = new()
+    {
+        ItemsSource = new[] { "Octets linéaires", "Compression RL0", "Mots big endian", "Compression et linéaire" },
+        SelectedIndex = 0, MinWidth = 200,
+    };
+    readonly ToggleButton _previewButton = new() { Content = "Aperçu de la carte" };
+    int _first, _last, _mapStart;
+    bool _preview;
+    int _selectedCell = -1;
+    int[] _mapTiles = Array.Empty<int>(), _mapAddresses = Array.Empty<int>();
+
+    int _topLeft = 0xC000;
+    int _max = 0xFFFF;
+    int? _selectedTile;                  // address of the tile selected
+    short[] _data = Array.Empty<short>();
+    int[] _pens = new int[16];
+    int _drawMode = 1;
+    GraphicsLayout _layout;
+    bool _busy, _again, _filling;
+
+    public GraphicsExplorerWindow(MainWindow main, EmulatorRunner runner)
+    {
+        _main = main;
+        _runner = runner;
+        Title = "Explorateur graphique";
+        Icon = main.Icon;
+        Width = 1000;
+        Height = 700;
+        MinWidth = 640;
+        MinHeight = 400;
+
+        _viewer = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Background = new SolidColorBrush(Color.FromRgb(0x1E, 0x1E, 0x1E)),
+            Content = new Border { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Child = _grid },
+        };
+
+        _mode.SelectionChanged += (_, _) => Changed();
+        _memory.SelectionChanged += (_, _) => Changed();
+        _addressing.SelectionChanged += (_, _) =>
+        {
+            if (_filling) return;
+            if (_addressing.SelectedIndex == 1)
+            {
+                // the CPC screen: 40 × 25 characters of 2 bytes × 8 lines (mode 1) from &C000
+                _filling = true;
+                _gridX.Value = 40; _gridY.Value = 25; _tileX.Value = 2; _tileY.Value = 8;
+                _filling = false;
+                _topLeft = 0xC000;
+            }
+            Changed();
+        };
+        foreach (var n in new[] { _zoom, _tileX, _tileY, _gridX, _gridY }) n.ValueChanged += (_, _) => Changed();
+        foreach (var n in new[] { _tileX, _tileY }) n.ValueChanged += (_, _) => { if (!_filling) SetLast(_last); };   // number of tiles
+        _hex.IsCheckedChanged += (_, _) => { ShowAddress(); ShowSelection(); ShowStep(); ShowMapFields(); };
+        _scroll.Scroll += (_, _) => { if (!_filling) SetTopLeft((int)_scroll.Value); };
+        _address.KeyDown += (_, e) => { if (e.Key == Key.Enter) { ApplyAddress(); e.Handled = true; } };
+        _address.LostFocus += (_, _) => ApplyAddress();
+        _monitor.IsCheckedChanged += (_, _) => { if (_monitor.IsChecked == true) _timer.Start(); else _timer.Stop(); };
+
+        _grid.PointerOverByte += ShowCursor;
+        _grid.TileClicked += (c, r) => SelectCell(c, r);
+        _grid.KeyDown += OnGridKey;
+        _grid.TileDoubleClicked += async (c, r) =>
+        {
+            SelectCell(c, r);
+            await EditTile();
+        };
+        _viewer.AddHandler(PointerWheelChangedEvent, OnWheel, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+
+        var minus = new Button { Content = "−1" };
+        var plus = new Button { Content = "+1" };
+        minus.Click += (_, _) => SetTopLeft(ScrollAddress - 1);
+        plus.Click += (_, _) => SetTopLeft(ScrollAddress + 1);
+        ToolTip.SetTip(minus, "Adresse - 1 octet");
+        ToolTip.SetTip(plus, "Adresse + 1 octet");
+        _stepMinus.Click += (_, _) => SetTopLeft(ScrollAddress - Value(_step));
+        _stepPlus.Click += (_, _) => SetTopLeft(ScrollAddress + Value(_step));
+        _step.ValueChanged += (_, _) => ShowStep();
+        ShowStep();
+        _lines.IsCheckedChanged += (_, _) => _grid.ShowLines = _lines.IsChecked == true;
+        ToolTip.SetTip(_lines, "Lignes de délimitation autour de chaque tuile");
+        var fit = new Button { Content = "Ajuster" };
+        fit.Click += (_, _) => AutoSize();
+        ToolTip.SetTip(fit, "Autant de tuiles que la fenêtre peut en montrer");
+        var refresh = new Button { Content = "Rafraîchir" };
+        refresh.Click += (_, _) => Refresh();
+        var top = _topButton;
+        top.Click += (_, _) => { if (_selectedTile is int a && !_preview) SetTopLeft(a); };
+        ToolTip.SetTip(top, "La tuile sélectionnée devient la première de la grille");
+        var memoryButton = new Button { Content = "Voir en mémoire" };
+        memoryButton.Click += async (_, _) => await ShowInDebugger();
+        ToolTip.SetTip(memoryButton, "Les octets de la tuile sélectionnée dans le débogueur");
+        var edit = new Button { Content = "Modifier la tuile..." };
+        edit.Click += async (_, _) => await EditTile();
+        ToolTip.SetTip(edit, "Éditeur de la tuile sélectionnée (ou double-clic sur une tuile)");
+        var save = new Button { Content = "Enregistrer l'image..." };
+        save.Click += async (_, _) => await SaveImage();
+        var copy = new Button { Content = "Copier l'image" };
+        copy.Click += async (_, _) => await CopyImage();
+
+        var options = new WrapPanel { Margin = new Thickness(0, 0, 0, 2) };
+        StackPanel Labeled(string label, Control c, double margin = 16) => new()
+        {
+            Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, margin, 6),
+            Children = { new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center }, c },
+        };
+        StackPanel Row(params Control[] c)
+        {
+            var p = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+            foreach (var x in c) p.Children.Add(x);
+            return p;
+        }
+        TextBlock Text(string t) => new() { Text = t, VerticalAlignment = VerticalAlignment.Center };
+        void Add(string label, Control c) => options.Children.Add(Labeled(label, c));
+        Add("Mode :", _mode);
+        Add("Adressage :", _addressing);
+        Add("Mémoire :", _memory);
+        Add("Zoom :", _zoom);
+        Add("Tuile :", Row(_tileX, Text("octets ×"), _tileY, Text("lignes")));
+        options.Children.Add(new Border { Margin = new Thickness(0, 0, 16, 6), VerticalAlignment = VerticalAlignment.Center, Child = _lines });
+        options.Children.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 16, 6),
+            Children = { _addressLabel, Row(_address, minus, plus, _hex) },
+        });
+        Add("Pas :", Row(_step, Text("octets"), _stepMinus, _stepPlus));
+
+        // tab "Tuiles": the size of the grid
+        var tilesTab = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+        tilesTab.Children.Add(Labeled("Grille :", Row(_gridX, Text("×"), _gridY, fit)));
+
+        // tab "Carte" (Mapper): the tiles of the map, its data and its size
+        var setFirst = new Button { Content = "= tuile choisie" };
+        var setLast = new Button { Content = "= tuile choisie" };
+        var setStart = new Button { Content = "= tuile choisie" };
+        setFirst.Click += (_, _) => { if (_selectedTile is int a && !_preview) SetFirst(a); };
+        setLast.Click += (_, _) => { if (_selectedTile is int a && !_preview) SetLast(a); };
+        setStart.Click += (_, _) => { if (_selectedTile is int a && !_preview) SetMapStart(a); };
+        ToolTip.SetTip(setFirst, "La tuile sélectionnée est la tuile n° 0 de la carte");
+        ToolTip.SetTip(setLast, "La tuile sélectionnée est la dernière tuile de la carte");
+        ToolTip.SetTip(setStart, "Les données de la carte commencent à l'adresse de la tuile sélectionnée");
+        var mapTab = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+        mapTab.Children.Add(Labeled("Première tuile :", Row(_firstBox, setFirst)));
+        mapTab.Children.Add(Labeled("Dernière tuile :", Row(_lastBox, setLast)));
+        mapTab.Children.Add(Labeled("Nombre de tuiles :", _nbTiles));
+        mapTab.Children.Add(Labeled("Début de la carte :", Row(_startBox, setStart)));
+        mapTab.Children.Add(Labeled("Taille :", Row(_mapX, Text("×"), _mapY, Text("cases"))));
+        mapTab.Children.Add(Labeled("Remplissage :", Row(_reverseX, _reverseY)));
+        mapTab.Children.Add(Labeled("Indexation :", _indexing));
+        mapTab.Children.Add(new Border { Margin = new Thickness(0, 0, 16, 6), Child = _previewButton });
+        ToolTip.SetTip(_previewButton, "Montre la carte : chaque case est la tuile dont le numéro est lu dans les données de la carte");
+
+        // the headers look like the buttons (grey background, as in the original)
+        TabItem Tab(string header, Control content)
+        {
+            var face = new Border
+            {
+                CornerRadius = new CornerRadius(4), Padding = new Thickness(14, 5),
+                Child = new TextBlock { Text = header, FontSize = 14 },
+            };
+            face.Bind(Border.BackgroundProperty, face.GetResourceObservable("ButtonBackground"));
+            return new TabItem { Header = face, Content = content, Padding = new Thickness(0, 0, 8, 0), MinHeight = 0 };
+        }
+        _tabs.ItemsSource = null;
+        _tabs.Items.Add(Tab("Tuiles", tilesTab));
+        _tabs.Items.Add(Tab("Carte", mapTab));
+        _tabs.Margin = new Thickness(0, 0, 0, 6);
+        _tabs.SelectionChanged += (_, e) =>
+        {
+            if (e.Source != _tabs) return;
+            if (_tabs.SelectedIndex == 0 && _preview) SetPreview(false);
+        };
+
+        _firstBox.KeyDown += (_, e) => { if (e.Key == Key.Enter) { ApplyMapField(_firstBox); e.Handled = true; } };
+        _lastBox.KeyDown += (_, e) => { if (e.Key == Key.Enter) { ApplyMapField(_lastBox); e.Handled = true; } };
+        _startBox.KeyDown += (_, e) => { if (e.Key == Key.Enter) { ApplyMapField(_startBox); e.Handled = true; } };
+        foreach (var b in new[] { _firstBox, _lastBox, _startBox }) { var box = b; box.LostFocus += (_, _) => ApplyMapField(box); }
+        _nbTiles.ValueChanged += (_, _) =>
+        {
+            if (_filling) return;
+            SetLast(_first + (Value(_nbTiles) - 1) * TileBytes);
+        };
+        foreach (var n in new[] { _mapX, _mapY }) n.ValueChanged += (_, _) => { if (_preview) { _selectedCell = -1; Changed(); } };
+        _reverseX.IsCheckedChanged += (_, _) => { if (_preview) Changed(); };
+        _reverseY.IsCheckedChanged += (_, _) => { if (_preview) Changed(); };
+        _indexing.SelectionChanged += (_, _) => { if (_preview) Changed(); };
+        _previewButton.Click += (_, _) => SetPreview(_previewButton.IsChecked == true);
+        ShowMapFields();
+
+        var header = new StackPanel { Children = { options, _tabs } };
+
+        var info = new StackPanel
+        {
+            Margin = new Thickness(0, 6, 0, 0),
+            Spacing = 6,
+            Children =
+            {
+                new WrapPanel { Children = { _cursor, _tile, _screenMode } },
+                new WrapPanel { Children = { refresh, _monitor, top, memoryButton, edit, save, copy } },
+                _status,
+            },
+        };
+        foreach (var b in new Control[] { refresh, _monitor, top, memoryButton, edit, save, copy }) b.Margin = new Thickness(0, 0, 8, 0);
+
+        var root = new DockPanel { Margin = new Thickness(10) };
+        DockPanel.SetDock(header, Dock.Top);
+        DockPanel.SetDock(info, Dock.Bottom);
+        DockPanel.SetDock(_scroll, Dock.Right);
+        root.Children.Add(header);
+        root.Children.Add(info);
+        root.Children.Add(_scroll);
+        root.Children.Add(_viewer);
+        Content = root;
+
+        _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(20), DispatcherPriority.Background, (_, _) => Refresh());
+        Opened += (_, _) => Dispatcher.UIThread.Post(() => { AutoSize(); Refresh(); }, DispatcherPriority.Loaded);
+        Closed += (_, _) => _timer.Stop();
+        ShowAddress();
+    }
+
+    /// <summary>The buttons of the step show it ("−16", "+16") in the base chosen.</summary>
+    void ShowStep()
+    {
+        int n = Value(_step);
+        string text = _hex.IsChecked == true ? $"&{n:X}" : n.ToString(CultureInfo.InvariantCulture);
+        _stepMinus.Content = "−" + text;
+        _stepPlus.Content = "+" + text;
+        ToolTip.SetTip(_stepMinus, $"Adresse de la première tuile - {n} octets");
+        ToolTip.SetTip(_stepPlus, $"Adresse de la première tuile + {n} octets");
+    }
+
+    static NumericUpDown Number(int min, int max, int value) => new()
+    {
+        Minimum = min, Maximum = max, Value = value, Increment = 1, FormatString = "0", Width = 118,
+    };
+
+    static int Value(NumericUpDown n) => n.Value is decimal v ? (int)v : (int)n.Minimum;
+
+    GraphicsLayout CurrentLayout() => new(_addressing.SelectedIndex == 1, Value(_tileX), Value(_tileY), Value(_gridX), Value(_gridY));
+
+    GraphicsMemory Memory => (GraphicsMemory)Math.Max(0, _memory.SelectedIndex);
+
+    // ------------------------------------------------------------------ test helpers
+    public int TopLeftForTest => _topLeft;
+    public int? SelectedTileForTest => _selectedTile;
+    public GraphicsLayout LayoutForTest => _layout;
+    public short[] DataForTest => _data;
+    public void SetOptionsForTest(int mode, int addressing, int memory) { _mode.SelectedIndex = mode; _addressing.SelectedIndex = addressing; _memory.SelectedIndex = memory; }
+    public void SetSizesForTest(int zoom, int tileX, int tileY, int gridX, int gridY)
+    { _filling = true; _zoom.Value = zoom; _tileX.Value = tileX; _tileY.Value = tileY; _gridX.Value = gridX; _gridY.Value = gridY; _filling = false; Changed(); }
+    public void ClickTileForTest(int col, int row) => SelectCell(col, row);
+    public void SetTopLeftForTest(int address) => SetTopLeft(address);
+    public void SetLinesForTest(bool on) => _lines.IsChecked = on;
+    public void SetMapForTest(int first, int tiles, int start, int mapX, int mapY, MapIndexing indexing, bool revX, bool revY)
+    {
+        _filling = true;
+        _mapX.Value = mapX; _mapY.Value = mapY; _indexing.SelectedIndex = (int)indexing;
+        _reverseX.IsChecked = revX; _reverseY.IsChecked = revY;
+        _filling = false;
+        _first = first; _mapStart = start;
+        ShowMapFields();
+        _nbTiles.Value = tiles;
+    }
+    public void SetPreviewForTest(bool on) => SetPreview(on);
+    public void SelectCellForTest(int c, int r) => SelectCell(c, r);
+    public int[] MapTilesForTest => _mapTiles;
+    public (int First, int Last, int Start, int Tiles) MapFieldsForTest => (_first, _last, _mapStart, Value(_nbTiles));
+    public void StepForTest(int step, bool forward) { _step.Value = step; (forward ? _stepPlus : _stepMinus).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); }
+    public void ShowCursorForTest(int c, int r, int x, int y) => ShowCursor(c, r, x, y);
+    public string InfoForTest => $"{_cursor.Text} | {_tile.Text} | {_screenMode.Text} | {_status.Text}";
+    public Task WaitIdleForTest() => Task.Run(async () => { while (_busy) await Task.Delay(10); });
+    public (uint[] Pixels, int Width, int Height) ImageForTest() => TileGridView.RenderImage(_layout, _drawMode, _data, _pens);
+
+    // ------------------------------------------------------------------ refresh
+    void Changed()
+    {
+        if (_filling) return;
+        Refresh();
+    }
+
+    /// <summary>Reads the tiles on the emulation thread and draws them (again at once if asked meanwhile).</summary>
+    void Refresh()
+    {
+        if (_busy) { _again = true; return; }
+        _busy = true;
+        var layout = CurrentLayout();
+        var memory = Memory;
+        int choice = _mode.SelectedIndex;
+        int topLeft = _topLeft;
+        bool preview = _preview;
+        if (preview) layout = layout with { Cols = Value(_mapX), Rows = Value(_mapY) };
+        int first = _first, tiles = Math.Max(1, Value(_nbTiles)), start = _mapStart;
+        bool revX = _reverseX.IsChecked == true, revY = _reverseY.IsChecked == true;
+        var indexing = (MapIndexing)Math.Max(0, _indexing.SelectedIndex);
+        _runner.InvokeAsync(m =>
+        {
+            int max = m.GraphicsMemoryMax(memory);
+            int top = Math.Clamp(topLeft, 0, max);
+            var map = preview ? m.ReadGraphicsMap(memory, layout, first, tiles, start, revX, revY, indexing) : null;
+            return (Data: map?.Data ?? m.ReadGraphicsTiles(memory, layout, top), Map: map, Pens: m.GetPenColours(), Mode: m.ScreenMode, Max: max, Top: top);
+        }).ContinueWith(t => Dispatcher.UIThread.Post(() =>
+        {
+            _busy = false;
+            if (t.IsCompletedSuccessfully && t.Result.Data != null)
+            {
+                var r = t.Result;
+                _data = r.Data;
+                _pens = r.Pens;
+                _max = r.Max;
+                if (_topLeft == topLeft) _topLeft = r.Top;
+                if (preview != _preview) { _busy = false; Refresh(); return; }       // mode changed meanwhile
+                _mapTiles = r.Map?.Tiles ?? Array.Empty<int>();
+                _mapAddresses = r.Map?.Addresses ?? Array.Empty<int>();
+                _layout = layout;
+                _drawMode = choice <= 0 ? r.Mode : choice - 1;
+                _screenMode.Text = $"Mode de l'écran : {r.Mode}";
+                _grid.SetContent(layout, Value(_zoom), _drawMode, _data, _pens, SelectedIndex());
+                UpdateScroll();
+                ShowAddress();
+                ShowSelection();
+            }
+            else _status.Text = "Pas de machine en marche.";
+            if (_again) { _again = false; Refresh(); }
+        }));
+    }
+
+    /// <summary>Index in the grid of the tile selected, -1 if it is not shown.</summary>
+    int SelectedIndex()
+    {
+        if (_preview) return _selectedCell < _layout.Cols * _layout.Rows ? _selectedCell : -1;
+        if (_selectedTile is not int a) return -1;
+        for (int r = 0; r < _layout.Rows; r++)
+            for (int c = 0; c < _layout.Cols; c++)
+                if (_layout.TileAddress(_topLeft, c, r) == a) return r * _layout.Cols + c;
+        return -1;
+    }
+
+    void UpdateScroll()
+    {
+        _filling = true;
+        _scroll.Maximum = _max;
+        int page = _preview ? _layout.Cols * _layout.Rows : _layout.PageSize;
+        _scroll.ViewportSize = Math.Max(1, page);
+        _scroll.SmallChange = Math.Max(1, _preview ? _layout.Cols : _layout.SmallChange);
+        _scroll.LargeChange = Math.Max(1, page);
+        _scroll.Value = Math.Clamp(ScrollAddress, 0, _max);
+        _filling = false;
+    }
+
+    /// <summary>Address moved by the scroll bar and the buttons: top-left tile, or start of the map in preview.</summary>
+    int ScrollAddress => _preview ? _mapStart : _topLeft;
+
+    void SetTopLeft(int address)
+    {
+        address = Math.Clamp(address, 0, _max);
+        if (address == ScrollAddress) return;
+        if (_preview) { _mapStart = address; ShowMapFields(); }
+        else _topLeft = address;
+        ShowAddress();
+        Refresh();
+    }
+
+    /// <summary>As many tiles as the window can show (PanelButtonGridAutoSizeClick).</summary>
+    void AutoSize()
+    {
+        var size = _viewer.Bounds.Size;
+        if (size.Width <= 0 || size.Height <= 0) return;
+        int border = _lines.IsChecked == true ? 2 : 0;
+        int cw = 8 * Value(_zoom) * Value(_tileX) + border, ch = 2 * Value(_zoom) * Value(_tileY) + border;
+        _filling = true;
+        _gridX.Value = Math.Clamp((int)(size.Width / cw), 1, 256);
+        _gridY.Value = Math.Clamp((int)(size.Height / ch), 1, 256);
+        _filling = false;
+        Refresh();
+    }
+
+    // ------------------------------------------------------------------ addresses
+    string Format(int value) => _hex.IsChecked == true ? (_max > 0xFFFF ? $"&{value:X5}" : $"&{value:X4}") : value.ToString(CultureInfo.InvariantCulture);
+
+    void ShowAddress()
+    {
+        if (!_address.IsFocused) _address.Text = Format(ScrollAddress);
+    }
+
+    void ApplyAddress()
+    {
+        if (TryParse(_address.Text, out int a)) SetTopLeft(a);
+        else _status.Text = "Adresse invalide";
+        _address.Text = Format(ScrollAddress);
+    }
+
+    bool TryParse(string text, out int value)
+    {
+        value = 0;
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        string t = text.Trim();
+        bool hex = _hex.IsChecked == true;
+        if (t.StartsWith('&') || t.StartsWith('#') || t.StartsWith('$')) { t = t[1..]; hex = true; }
+        else if (t.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) { t = t[2..]; hex = true; }
+        return int.TryParse(t, hex ? NumberStyles.HexNumber : NumberStyles.Integer, CultureInfo.InvariantCulture, out value)
+               && value >= 0 && value <= _max;
+    }
+
+    void ShowCursor(int col, int row, int x, int y)
+    {
+        if (col < 0 || x < 0 || col >= _layout.Cols || row >= _layout.Rows) { _cursor.Text = ""; return; }
+        int cell = row * _layout.Cols + col;
+        int tile = _preview ? (cell < _mapTiles.Length && _mapTiles[cell] >= 0 ? _first + _mapTiles[cell] * _layout.TileBytes : -1)
+                            : _layout.TileAddress(_topLeft, col, row);
+        if (tile < 0) { _cursor.Text = ""; return; }
+        int address = _layout.ByteAddress(tile, x, y);
+        int i = ((row * _layout.Cols + col) * _layout.TileY + y) * _layout.TileX + x;
+        short d = i < _data.Length ? _data[i] : (short)-1;
+        _cursor.Text = d < 0 ? $"Curseur : {Format(address)}" : $"Curseur : {Format(address)} = {Format8(d)}";
+    }
+
+    string Format8(int value) => _hex.IsChecked == true ? $"&{value:X2} ({value})" : $"{value} (&{value:X2})";
+
+    void ShowSelection()
+    {
+        if (_preview)
+        {
+            int c = _selectedCell;
+            if (c < 0 || c >= _mapTiles.Length) { _tile.Text = "Case : (cliquer sur une case)"; return; }
+            int cols = Math.Max(1, _layout.Cols);
+            _tile.Text = _mapTiles[c] < 0
+                ? $"Case {c % cols}, {c / cols} : vide"
+                : $"Case {c % cols}, {c / cols} : tuile n° {_mapTiles[c]} ({Format(_first + _mapTiles[c] * _layout.TileBytes)}), donnée à {Format(_mapAddresses[c])}";
+            return;
+        }
+        if (_selectedTile is not int a) { _tile.Text = "Tuile : (cliquer sur une tuile)"; return; }
+        // number from the first tile of the map (TFormGraphicsExplorer::SetTileAddress)
+        int index = TileBytes > 0 && a >= _first ? (a - _first) / TileBytes : -1;
+        _tile.Text = index >= 0 ? $"Tuile : {Format(a)}, n° {index}" : $"Tuile : {Format(a)}";
+    }
+
+    /// <summary>Selects a cell of the grid: a tile, or in preview a cell of the map (and the tile it shows).</summary>
+    void SelectCell(int c, int r)
+    {
+        int cell = r * _layout.Cols + c;
+        if (_preview)
+        {
+            _selectedCell = cell;
+            _selectedTile = cell < _mapTiles.Length && _mapTiles[cell] >= 0 ? _first + _mapTiles[cell] * _layout.TileBytes : null;
+        }
+        else _selectedTile = _layout.TileAddress(_topLeft, c, r);
+        _grid.Selected = cell;
+        ShowSelection();
+    }
+
+    // ------------------------------------------------------------------ mapper
+    int TileBytes => Math.Max(1, Value(_tileX) * Value(_tileY));
+
+    void ShowMapFields()
+    {
+        _filling = true;
+        if (!_firstBox.IsFocused) _firstBox.Text = Format(_first);
+        if (!_lastBox.IsFocused) _lastBox.Text = Format(_last);
+        if (!_startBox.IsFocused) _startBox.Text = Format(_mapStart);
+        _nbTiles.Value = _last >= _first ? 1 + (_last - _first) / TileBytes : 1;
+        _filling = false;
+    }
+
+    void SetFirst(int address) { _first = Math.Clamp(address, 0, _max); MapChanged(); }
+    void SetLast(int address) { _last = Math.Clamp(address, 0, _max); MapChanged(); }
+
+    void SetMapStart(int address)
+    {
+        _mapStart = Math.Clamp(address, 0, _max);
+        if (_preview) ShowAddress();
+        MapChanged();
+    }
+
+    void MapChanged()
+    {
+        ShowMapFields();
+        ShowSelection();
+        if (_preview) Refresh();
+    }
+
+    void ApplyMapField(TextBox box)
+    {
+        int current = box == _firstBox ? _first : box == _lastBox ? _last : _mapStart;
+        if (!TryParse(box.Text, out int a)) { if (box.Text != Format(current)) _status.Text = "Adresse invalide"; box.Text = Format(current); return; }
+        if (a == current) return;
+        if (box == _firstBox) SetFirst(a);
+        else if (box == _lastBox) SetLast(a);
+        else SetMapStart(a);
+    }
+
+    /// <summary>Map preview on or off (PanelButtonMapPreviewClick): the grid shows the map, the scroll bar moves its start.</summary>
+    void SetPreview(bool on)
+    {
+        _preview = on;
+        _previewButton.IsChecked = on;
+        if (on) _tabs.SelectedIndex = 1;
+        _selectedCell = -1;
+        if (on) _selectedTile = null;
+        _grid.Selected = -1;
+        _addressLabel.Text = on ? "Début de la carte :" : "Haut-gauche :";
+        _topButton.IsEnabled = !on;
+        Title = on ? "Explorateur graphique - Aperçu de la carte" : "Explorateur graphique";
+        ShowAddress();
+        ShowSelection();
+        Refresh();
+    }
+
+    // ------------------------------------------------------------------ keyboard and wheel
+    void OnWheel(object sender, PointerWheelEventArgs e)
+    {
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.Delta.Y == 0) return;
+        int step = Math.Max(1, _layout.SmallChange) * (e.Delta.Y > 0 ? -1 : 1);
+        SetTopLeft(ScrollAddress + step);
+        e.Handled = true;
+    }
+
+    void OnGridKey(object sender, KeyEventArgs e)
+    {
+        int page = Math.Max(1, _preview ? _layout.Cols * _layout.Rows : _layout.PageSize);
+        switch (e.Key)
+        {
+            case Key.PageUp: SetTopLeft(ScrollAddress - page); break;
+            case Key.PageDown: SetTopLeft(ScrollAddress + page); break;
+            case Key.Left: case Key.Right: case Key.Up: case Key.Down:
+            {
+                int i = Math.Max(0, SelectedIndex());
+                int c = i % Math.Max(1, _layout.Cols), r = i / Math.Max(1, _layout.Cols);
+                if (e.Key == Key.Left) c--;
+                if (e.Key == Key.Right) c++;
+                if (e.Key == Key.Up) r--;
+                if (e.Key == Key.Down) r++;
+                c = Math.Clamp(c, 0, _layout.Cols - 1);
+                r = Math.Clamp(r, 0, _layout.Rows - 1);
+                SelectCell(c, r);
+                break;
+            }
+            default: return;
+        }
+        e.Handled = true;
+    }
+
+    // ------------------------------------------------------------------ actions
+    async Task ShowInDebugger()
+    {
+        if (_preview)
+        {
+            // as the original: the data of the cell in the map
+            if (_selectedCell < 0 || _selectedCell >= _mapAddresses.Length || _mapAddresses[_selectedCell] < 0) { _status.Text = "Sélectionnez d'abord une case."; return; }
+            int m = _mapAddresses[_selectedCell];
+            if (m > 0xFFFF) { _status.Text = $"{Format(m)} est au-delà des 64 Ko : le débogueur montre la mémoire vue par le Z80."; return; }
+            await _main.OpenDebugger().ShowMemory((ushort)m, "la case de la carte");
+            return;
+        }
+        if (_selectedTile is not int a) { _status.Text = "Sélectionnez d'abord une tuile."; return; }
+        if (a > 0xFFFF) { _status.Text = $"{Format(a)} est au-delà des 64 Ko : le débogueur montre la mémoire vue par le Z80."; return; }
+        var debugger = _main.OpenDebugger();
+        await debugger.ShowMemory((ushort)a, "la tuile");
+    }
+
+    /// <summary>For the tests: the editor of the tile selected, opened (not modal) and the way to finish it.</summary>
+    public TileEditorWindow OpenEditorForTest(out Func<byte[], Task> apply)
+    {
+        TileEditorWindow editor = null;
+        Func<byte[], Task> a = null;
+        _editorForTest = (w, ap) => { editor = w; a = ap; };
+        _ = EditTile();
+        while (editor == null) Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        apply = a;
+        return editor;
+    }
+    Action<TileEditorWindow, Func<byte[], Task>> _editorForTest;
+
+    /// <summary>
+    /// Opens the editor of the tile selected (TFormGraphicsExplorer::EditTile): its bytes are read, edited, and
+    /// written in the same memory with "Appliquer" (bytes beyond the memory left as they are).
+    /// </summary>
+    async Task EditTile()
+    {
+        if (_selectedTile is not int tile) { _status.Text = "Sélectionnez d'abord une tuile."; return; }
+        var layout = _layout;
+        var memory = Memory;
+        var r = await _runner.InvokeAsync(m =>
+        {
+            int max = m.GraphicsMemoryMax(memory);
+            var bytes = new byte[layout.TileBytes];
+            for (int y = 0; y < layout.TileY; y++)
+                for (int x = 0; x < layout.TileX; x++)
+                {
+                    int a = layout.ByteAddress(tile, x, y);
+                    bytes[y * layout.TileX + x] = a <= max ? m.ReadGraphics(memory, a) : (byte)0;
+                }
+            return (Bytes: bytes, Pens: m.GetPenColours(), Hw: m.GetPenHardwareColours());
+        });
+        if (r.Bytes == null) { _status.Text = "Pas de machine en marche."; return; }
+        var editor = new TileEditorWindow(_runner, Format(tile), r.Bytes, _drawMode, layout.TileX, layout.TileY, r.Pens, r.Hw) { Icon = Icon };
+        async Task Apply(byte[] result)
+        {
+            if (result == null) return;
+            await _runner.InvokeAsync(m =>
+            {
+                int max = m.GraphicsMemoryMax(memory);
+                for (int y = 0; y < layout.TileY; y++)
+                    for (int x = 0; x < layout.TileX; x++)
+                    {
+                        int a = layout.ByteAddress(tile, x, y);
+                        if (a <= max) m.WriteGraphics(memory, a, result[y * layout.TileX + x]);
+                    }
+                return 0;
+            });
+            _status.Text = $"Tuile {Format(tile)} écrite ({layout.TileBytes} octets)";
+            Refresh();
+        }
+        if (_editorForTest != null) { _editorForTest(editor, Apply); _editorForTest = null; return; }
+        var result = await editor.ShowDialog<byte[]>(this);
+        await Apply(result);
+        Refresh();          // the colours may have changed
+    }
+
+    SKBitmap ToBitmap()
+    {
+        var (pixels, w, h) = TileGridView.RenderImage(_layout, _drawMode, _data, _pens);
+        return ToBitmap(pixels, w, h);
+    }
+
+    /// <summary>An image 0x00RRGGBB as a bitmap of Skia (null if empty).</summary>
+    internal static SKBitmap ToBitmap(uint[] pixels, int w, int h)
+    {
+        if (w == 0 || h == 0) return null;
+        var bitmap = new SKBitmap(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Opaque));
+        unsafe
+        {
+            var span = new Span<uint>((void*)bitmap.GetPixels(), w * h);
+            for (int i = 0; i < span.Length; i++) span[i] = pixels[i] | 0xFF000000;
+        }
+        return bitmap;
+    }
+
+    /// <summary>
+    /// Puts an image in the clipboard; returns the message to show. On Windows the image goes as a DIB (and PNG),
+    /// the format of Paint and the other programs; elsewhere through Avalonia (PNG).
+    /// </summary>
+    internal static async Task<string> CopyToClipboard(TopLevel window, uint[] pixels, int w, int h)
+    {
+        try
+        {
+            using var bitmap = ToBitmap(pixels, w, h);
+            if (bitmap == null) return "Rien à copier";
+            using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+            byte[] png = data.ToArray();
+            if (OperatingSystem.IsWindows())
+            {
+                IntPtr handle = window.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+                WindowsClipboard.SetImage(handle, pixels, w, h, png);
+            }
+            else
+            {
+                if (window.Clipboard == null) return "Presse-papiers indisponible";
+                using var stream = new MemoryStream(png);
+                using var image = new Bitmap(stream);
+                await window.Clipboard.SetBitmapAsync(image);
+            }
+            return $"Image {w} × {h} copiée dans le presse-papiers";
+        }
+        catch (Exception ex) { return $"Impossible de copier l'image : {ex.Message}"; }
+    }
+
+    async Task SaveImage()
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Enregistrer l'image des tuiles",
+            SuggestedFileName = $"tuiles_{_topLeft:X4}.png",
+            DefaultExtension = "png",
+            FileTypeChoices = new[] { new FilePickerFileType("Image PNG") { Patterns = new[] { "*.png" } } },
+            ShowOverwritePrompt = true,
+        });
+        string path = file?.TryGetLocalPath();
+        if (path == null) return;
+        try
+        {
+            using var bitmap = ToBitmap();
+            if (bitmap == null) return;
+            using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+            await File.WriteAllBytesAsync(path, data.ToArray());
+            _status.Text = $"Image {bitmap.Width} × {bitmap.Height} enregistrée dans {path}";
+        }
+        catch (Exception ex) { _status.Text = $"Impossible d'enregistrer l'image : {ex.Message}"; }
+    }
+
+    async Task CopyImage()
+    {
+        var (pixels, w, h) = TileGridView.RenderImage(_layout, _drawMode, _data, _pens);
+        _status.Text = await CopyToClipboard(this, pixels, w, h);
+    }
+}

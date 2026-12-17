@@ -381,6 +381,152 @@ if (Environment.GetEnvironmentVariable("FILES") is string filesShot)
     fw.CaptureRenderedFrame()?.Save(filesShot.Replace(".png", "_piste5.png"));
 }
 
+if (Environment.GetEnvironmentVariable("GFX") is string gfxShot)
+{
+    var prof = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
+    var apg = window.ApplyProfile(prof); while (!apg.IsCompleted) Pump(10);
+    Pump(2500);
+    window.Runner.Post(m => m.AutoType("mode 1:ink 0,0:ink 1,24:ink 2,6:ink 3,18:pen 2:?\"CAPRICE FOREVER\"\rfor i=1 to 30:pen 1+(i mod 3):?\"Explorateur \";:next\r"));
+    for (int i = 0; i < 100; i++) { Pump(200); var q = window.Runner.InvokeAsync(m => m.IsAutoTyping); while (!q.IsCompleted) Pump(5); if (!q.Result) break; }
+    Pump(1500);
+    var gx = window.OpenGraphicsExplorer();
+    Pump(1000);
+    gx.SetOptionsForTest(0, 1, 0);            // screen addressing: 40 x 25 from &C000
+    gx.SetSizesForTest(1, 2, 8, 40, 25);
+    Pump(800);
+    gx.ClickTileForTest(1, 0);
+    gx.ShowCursorForTest(1, 0, 1, 3);
+    Pump(400);
+    Console.WriteLine($"Ecran : haut-gauche &{gx.TopLeftForTest:X4}, tuile &{gx.SelectedTileForTest:X4}, {gx.LayoutForTest} | {gx.InfoForTest}");
+    var peek = window.Runner.InvokeAsync(m => (m.PeekRam(0xC002), m.PeekRam(0xC003 + 3 * 0x800)));
+    while (!peek.IsCompleted) Pump(5);
+    var d = gx.DataForTest;
+    Console.WriteLine($"Octets tuile 1 : ligne0 &{d[16]:X2} (RAM &{peek.Result.Item1:X2}), ligne3 x1 &{d[16 + 3 * 2 + 1]:X2} (RAM &{peek.Result.Item2:X2})");
+    var img = gx.ImageForTest();
+    Console.WriteLine($"Image : {img.Width} x {img.Height}");
+    gx.CaptureRenderedFrame()?.Save(gfxShot);
+    // linear, mode 2, 1 x 8 tiles from &C000, zoom 3
+    gx.SetOptionsForTest(3, 0, 2);
+    gx.SetSizesForTest(3, 1, 8, 20, 10);
+    gx.SetTopLeftForTest(0xC000);
+    Pump(800);
+    gx.ClickTileForTest(2, 1);
+    Pump(300);
+    Console.WriteLine($"Lineaire : tuile &{gx.SelectedTileForTest:X4} | {gx.InfoForTest}");
+    gx.CaptureRenderedFrame()?.Save(gfxShot.Replace(".png", "_lineaire.png"));
+    gx.StepForTest(0x50, true);
+    Pump(400);
+    Console.WriteLine($"Pas +80 : &{gx.TopLeftForTest:X4}");
+    gx.StepForTest(0x10, false);
+    Pump(400);
+    Console.WriteLine($"Pas -16 : &{gx.TopLeftForTest:X4}");
+    gx.SetOptionsForTest(0, 1, 0);
+    gx.SetSizesForTest(1, 2, 8, 40, 25);
+    gx.SetLinesForTest(false);
+    Pump(800);
+    gx.ShowCursorForTest(1, 0, 1, 3);
+    Console.WriteLine($"Sans lignes : {gx.InfoForTest}");
+    gx.CaptureRenderedFrame()?.Save(gfxShot.Replace(".png", "_sans_lignes.png"));
+    // tile editor on the "C" of CAPRICE (tile 0, 0)
+    gx.SetLinesForTest(true);
+    Pump(300);
+    gx.ClickTileForTest(0, 0);
+    var ed = gx.OpenEditorForTest(out var applyTile);
+    ed.Show(gx);
+    Pump(600);
+    ed.SetToolForTest(CapriceForever.Desktop.Views.TileEditorWindow.Tool.Pencil);
+    ed.ChoosePenForTest(3, false);
+    ed.PressForTest(0, 7, false);
+    for (int x = 1; x < 8; x++) ed.DragForTest(x, 7, false);
+    ed.SetToolForTest(CapriceForever.Desktop.Views.TileEditorWindow.Tool.Fill);
+    ed.ChoosePenForTest(1, true);
+    ed.PressForTest(7, 0, true);
+    Console.WriteLine($"Editeur apres remplissage : {string.Join(" ", ed.DataForTest.Select(b => b.ToString("X2")))}");
+    ed.UndoForTest();
+    Console.WriteLine($"Editeur apres defaire : {string.Join(" ", ed.DataForTest.Select(b => b.ToString("X2")))}");
+    ed.SetToolForTest(CapriceForever.Desktop.Views.TileEditorWindow.Tool.Pipette);
+    ed.PressForTest(1, 0, true);
+    Console.WriteLine($"Pipette : stylos {ed.PensForTest}");
+    var inkTask = ed.SetInkForTest(0, 4);          // pen 0 in blue (hardware 4)
+    while (!inkTask.IsCompleted) Pump(5);
+    Console.WriteLine($"Stylo 0 : {ed.PenColoursForTest[0]:X6}");
+    Pump(400);
+    ed.CaptureRenderedFrame()?.Save(gfxShot.Replace(".png", "_editeur.png"));
+    var bytes = (byte[])ed.DataForTest.Clone();
+    ed.Close();
+    var ap2 = applyTile(bytes); while (!ap2.IsCompleted) Pump(5);
+    Pump(500);
+    var line7 = window.Runner.InvokeAsync(m => (m.PeekRam(0xC000 + 7 * 0x800), m.PeekRam(0xC001 + 7 * 0x800)));
+    while (!line7.IsCompleted) Pump(5);
+    Console.WriteLine($"RAM ligne 7 de la tuile : &{line7.Result.Item1:X2} &{line7.Result.Item2:X2} | {gx.InfoForTest}");
+    gx.CaptureRenderedFrame()?.Save(gfxShot.Replace(".png", "_apres.png"));
+}
+
+if (Environment.GetEnvironmentVariable("MAPPER") is string mapShot)
+{
+    // decoders on data in memory
+    string Dec(byte[] mem, CapriceForever.Core.Host.MapIndexing ix, bool rx = false, bool ry = false, int w = 8, int h = 1)
+        => string.Join(",", CapriceForever.Core.Host.MapDecoder.Decode(a => mem[a], mem.Length - 1, 0, w, h, rx, ry, 16, ix).Tiles);
+    Console.WriteLine("Octets : " + Dec(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }, CapriceForever.Core.Host.MapIndexing.LinearBytes));
+    Console.WriteLine("Octets inverse X : " + Dec(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }, CapriceForever.Core.Host.MapIndexing.LinearBytes, true));
+    Console.WriteLine("Octets inverse Y (4x2) : " + Dec(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }, CapriceForever.Core.Host.MapIndexing.LinearBytes, false, true, 4, 2));
+    Console.WriteLine("RL0 : " + Dec(new byte[] { 1, 0, 5, 2, 3, 4, 5, 6 }, CapriceForever.Core.Host.MapIndexing.CompressedRL0));
+    Console.WriteLine("Mots : " + Dec(new byte[] { 0, 1, 0, 2, 1, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8 }, CapriceForever.Core.Host.MapIndexing.WordsBigEndian));
+    Console.WriteLine("Compr+lin : " + Dec(new byte[] { 0x83, 1, 2, 3, 0x05, 9, 0, 0 }, CapriceForever.Core.Host.MapIndexing.CompressedLinear));
+
+    var profm = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
+    var apm = window.ApplyProfile(profm); while (!apm.IsCompleted) Pump(10);
+    Pump(2000);
+    // 4 tiles of 2 x 8 bytes at &4000 (mode 1): empty, a brick, a diamond, a full block; a map of 24 x 12 at &5000
+    var setup = window.Runner.InvokeAsync(m =>
+    {
+        var mem = CapriceForever.Core.Host.GraphicsMemory.Ram;
+        string[] brick = { "33333333", "21111111", "21111111", "22222222", "33333333", "11112111", "11112111", "22222222" };
+        string[] diamond = { "00033000", "00322300", "03211230", "32111123", "32111123", "03211230", "00322300", "00033000" };
+        string[] full = { "11111111", "13333331", "13222231", "13211231", "13211231", "13222231", "13333331", "11111111" };
+        string[][] tiles = { null, brick, diamond, full };
+        for (int t = 1; t < 4; t++)
+            for (int y = 0; y < 8; y++)
+                for (int bx = 0; bx < 2; bx++)
+                {
+                    byte d = 0;
+                    for (int p = 0; p < 4; p++) d = CapriceForever.Core.Host.CpcMachine.EncodePixel(d, 1, p, tiles[t][y][bx * 4 + p] - '0');
+                    m.WriteGraphics(mem, 0x4000 + t * 16 + y * 2 + bx, d);
+                }
+        for (int i = 0; i < 16; i++) m.WriteGraphics(mem, 0x4000 + i, 0);
+        for (int y = 0; y < 12; y++)
+            for (int x = 0; x < 24; x++)
+            {
+                int t = y == 0 || y == 11 || x == 0 || x == 23 ? 1 : (x + y) % 5 == 0 ? 2 : (x * y) % 7 == 3 ? 3 : 0;
+                m.WriteGraphics(mem, 0x5000 + y * 24 + x, (byte)t);
+            }
+        m.SetInk(0, 0x14); m.SetInk(1, 0x0E); m.SetInk(2, 0x1C); m.SetInk(3, 0x0A);
+        return 0;
+    });
+    while (!setup.IsCompleted) Pump(5);
+    var gm = window.OpenGraphicsExplorer();
+    Pump(800);
+    gm.SetOptionsForTest(2, 0, 2);                 // mode 1, linear, whole RAM
+    gm.SetSizesForTest(2, 2, 8, 16, 6);
+    gm.SetTopLeftForTest(0x4000);
+    Pump(600);
+    gm.ClickTileForTest(0, 0);                      // the tiles start at &4000
+    gm.SetMapForTest(0x4000, 4, 0x5000, 24, 12, CapriceForever.Core.Host.MapIndexing.LinearBytes, false, false);
+    Pump(200);
+    Console.WriteLine($"Champs : {gm.MapFieldsForTest}");
+    gm.SetPreviewForTest(true);
+    Pump(900);
+    gm.SelectCellForTest(5, 0);
+    Pump(200);
+    Console.WriteLine($"Apercu : {string.Join("", gm.MapTilesForTest.Take(24))} | {gm.InfoForTest}");
+    var img = gm.ImageForTest();
+    Console.WriteLine($"Image de la carte : {img.Width} x {img.Height}");
+    gm.CaptureRenderedFrame()?.Save(mapShot);
+    gm.SetPreviewForTest(false);
+    Pump(600);
+    gm.CaptureRenderedFrame()?.Save(mapShot.Replace(".png", "_tuiles.png"));
+}
+
 if (Environment.GetEnvironmentVariable("PAUSEBTN") is string pauseShot)
 {
     var btn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.Button>().First(x => x.Name == "PauseButton");

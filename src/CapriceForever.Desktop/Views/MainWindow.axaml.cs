@@ -95,6 +95,8 @@ public partial class MainWindow : Window
             _keyboardMapping?.Close();
             _diskWindow?.Close();
             _filesWindow?.Close();
+            _scriptsWindow?.Close();
+            StopScript();
             foreach (var w in _hardware.Values.ToList()) w.Close();
             // the media in the drives (their paths) are inserted again at the next start
             _settings.DiskA = _diskPaths[0];
@@ -381,6 +383,8 @@ public partial class MainWindow : Window
 
     void OnReset(object sender, RoutedEventArgs e)
     {
+        // a reset of the user stops the script, unless it asked otherwise (resumescriptatreset)
+        if (RunningScript is { ResumeAtReset: false }) StopScript();
         ReleaseAllKeys();
         _runner.Post(m => m.Reset());
         Screen.Focus();

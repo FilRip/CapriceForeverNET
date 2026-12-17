@@ -125,6 +125,21 @@ droite du joystick 1 (manette ou clavier-joystick) : de 1 mouvement toutes les 2
 décimal comme le POKE du BASIC, ou en hexadécimal avec &, #, $, 0x ou h. *Valider* (ou Entrée) écrit la valeur,
 autant de fois que voulu ; la fenêtre indique l'ancienne valeur.
 
+*Scripts...* : les scripts de Caprice Forever (port de `TFormCheatScripts` et des classes `TCheatAction*`). Le
+script se tape dans la fenêtre, se charge et se sauvegarde en fichier texte (Charger, Sauvegarder), s'exécute
+(Exécuter, puis Arrêter pendant qu'il tourne ; la ligne en cours est affichée) ; *Instructions* ouvre la liste
+des commandes. Une commande par ligne (`;` commentaire, `:nom` étiquette) : goto (saut sans condition) et savedrivea / savedriveb (enregistrent la disquette ; drivea= la remplace sans l'enregistrer), ajouts de cette version, autotype, autotypeandwait, wait, poke,
+diff, equal, reset, end, exit, pause, keydown, keyup, drivea, driveb, ejecta, ejectb, flipsides, swapdrives,
+copyfile, tape, tapeplay, tapestop, tapecounter, tape2wav, tape2csw, tape2ppi, mf2stop, mf2reset, screenshot,
+screenshotmode2, screendiff, screendiffmode2, fullspeed, realspeed, et celles trouvées dans les sources de
+l'original (drivea_wp, driveb_wp, drivemotor, tapemotor, taperecord, creatediskdata, customspeed, loadsna,
+savesna, cpckeypressed, pressedkeyscount, keyshiftpressed, keyctrlpressed, winkeydown, winkeyup, mouse,
+mousepos, mousedown, mouseup, sectorflagsa, loadprofile, audiovolume, resumescriptatreset, refreshdisplay,
+noscreenshot, notape, noprinter). Comme dans l'original, un reset fait par l'utilisateur arrête le script, sauf
+après resumescriptatreset. Le script avance au rythme du CPC (une étape par image), les commandes immédiates s'enchaînent dans la
+même image. Une ligne non reconnue est signalée et ignorée. Ajout : `\n` dans autotype = RETURN. Le texte et le
+fichier du script sont gardés.
+
 Souris (*Entrées*, comme dans Caprice Forever) : la souris du PC peut jouer le rôle d'un périphérique du CPC.
 Choisir à nouveau le même rétablit la souris normale.
 - Maj+F7 : souris Symbiface II (boutons gauche, milieu, droit) ;

@@ -461,6 +461,165 @@ if (Environment.GetEnvironmentVariable("NEWTAPE") is string newTape)
     Console.WriteLine($"RUN\"TWO\" : &9001 = {r2.Result} (attendu 88)");
 }
 
+if (Environment.GetEnvironmentVariable("SCRIPTS") is string scriptShot)
+{
+    var sw = window.OpenScripts();
+    Pump(500);
+    sw.ScriptText = string.Join("\n", new[]
+    {
+        "; script de test",
+        "reset",
+        "wait=2500",
+        "autotypeandwait=10 poke &9000,42:poke &9001,0\\nrun\\n",
+        "wait=600",
+        "equal=&9000,42,&FF:ok",
+        "poke=&9001,1",
+        "end",
+        ":ok",
+        "poke=&9001,2",
+        "screenshot=/tmp/scr_test.png",
+        "screendiff=/tmp/scr_test.png:different",
+        "poke=&9002,3",
+        "keydown=47",
+        "wait=100",
+        "keyup=all",
+        "end",
+        ":different",
+        "poke=&9002,4",
+        "commandeinconnue=1",
+    });
+    sw.RunOrStop();
+    Pump(800);
+    sw.CaptureRenderedFrame()?.Save(scriptShot + "_run.png");
+    for (int i = 0; i < 100 && window.RunningScript != null; i++) Pump(200);
+    Pump(300);
+    var q = window.Runner.InvokeAsync(m => $"&9000={m.PeekZ80(0x9000)} &9001={m.PeekZ80(0x9001)} &9002={m.PeekZ80(0x9002)}"); while (!q.IsCompleted) Pump(5);
+    Console.WriteLine("Mémoire : " + q.Result + " (attendu 42, 2, 3)");
+    Console.WriteLine("État : " + sw.StatusText.Replace("\n", " | "));
+    Console.WriteLine("Capture : " + (System.IO.File.Exists("/tmp/scr_test.png") ? new System.IO.FileInfo("/tmp/scr_test.png").Length + " octets" : "absente"));
+    sw.CaptureRenderedFrame()?.Save(scriptShot + "_fin.png");
+    sw.OpenInstructions(); Pump(500);
+    sw.InstructionsWindow?.CaptureRenderedFrame()?.Save(scriptShot + "_aide.png");
+}
+
+if (Environment.GetEnvironmentVariable("SCRIPTS2") == "1")
+{
+    var sw = window.OpenScripts();
+    Pump(500);
+    sw.ScriptText = string.Join("\n", new[]
+    {
+        "creatediskdata=/tmp/vide.dsk",
+        "swapdrives",
+        "drivea=/mnt/user-data/uploads/db55e147-gunfright.dsk",
+        "copyfile=GUNFRIGH",
+        "tape=/mnt/user-data/uploads/3d5945ac-1942_UK_1986_Original_TAPE.cdt",
+        "tapecounter=10",
+        "tape2wav=/tmp/script_tape.wav",
+        "flipsides",
+        "drivea_wp=1",
+    });
+    sw.RunOrStop();
+    for (int i = 0; i < 100 && window.RunningScript != null; i++) Pump(200);
+    Pump(500);
+    var q = window.Runner.InvokeAsync(m => $"B: {string.Join(",", m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.B).Files.Select(f => f.FullName))} ; cassette à {m.TapePositionMs / 1000} s ; A retournée {m.IsDiskFlipped(CapriceForever.Core.Host.DiskDrive.A)}, protégée {m.IsDiskWriteProtected(CapriceForever.Core.Host.DiskDrive.A)}");
+    while (!q.IsCompleted) Pump(5);
+    Console.WriteLine("Script 2 : " + q.Result + $" ; WAV {(System.IO.File.Exists("/tmp/script_tape.wav") ? new System.IO.FileInfo("/tmp/script_tape.wav").Length : 0)} octets ; état : {sw.StatusText}");
+}
+
+if (Environment.GetEnvironmentVariable("SCRIPTS3") == "1")
+{
+    var sw = window.OpenScripts();
+    Pump(500);
+    foreach (var scriptText in new[]
+    {
+        "poke=&9000,0\ngoto saut\npoke=&9000,1\n:saut\npoke=&9001,5\nGOTO=fin ; commentaire\npoke=&9001,6\n:fin",
+        "goto nulle_part",
+    })
+    {
+        sw.ScriptText = scriptText;
+        sw.RunOrStop();
+        for (int i = 0; i < 50 && window.RunningScript != null; i++) Pump(100);
+        Pump(300);
+        var q = window.Runner.InvokeAsync(m => $"&9000={m.PeekZ80(0x9000)} &9001={m.PeekZ80(0x9001)}"); while (!q.IsCompleted) Pump(5);
+        Console.WriteLine($"goto : {q.Result} ; état : {sw.StatusText}");
+    }
+}
+
+if (Environment.GetEnvironmentVariable("SCRIPTS4") == "1")
+{
+    var ins = window.Runner.InvokeAsync(m => { m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, System.IO.File.ReadAllBytes("/mnt/user-data/uploads/db55e147-gunfright.dsk"), "g.dsk"); return 0; });
+    while (!ins.IsCompleted) Pump(5);
+    var sw = window.OpenScripts();
+    Pump(500);
+    sw.ScriptText = string.Join("\n", new[]
+    {
+        "poke=&9000,0",
+        "winkeydown=0x41",
+        "wait=100",
+        "pressedkeyscount=1,mauvais",
+        "winkeyup=0x41",
+        "wait=100",
+        "pressedkeyscount=0,mauvais",
+        "sectorflagsa=0,0,&C1,2:&20,&20",
+        "mouse=lightpen",
+        "mousepos=384,136",
+        "audiovolume=150",
+        "resumescriptatreset",
+        "poke=&9000,1",
+        ":boucle",
+        "wait=200",
+        "goto boucle",
+        ":mauvais",
+        "poke=&9000,99",
+    });
+    sw.RunOrStop();
+    Pump(1500);
+    var before = window.Runner.InvokeAsync(m => m.PeekZ80(0x9000)); while (!before.IsCompleted) Pump(5);
+    Console.WriteLine($"Avant le reset : &9000={before.Result} (1 = touches correctes, 99 = mauvais)");
+    var reset = typeof(CapriceForever.Desktop.Views.MainWindow).GetMethod("OnReset", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+    reset.Invoke(window, new object[] { null, null });
+    Pump(500);
+    bool alive = window.RunningScript != null;
+    var q = window.Runner.InvokeAsync(m => $"&9000={m.PeekZ80(0x9000)} ; secteur C1 ST1={m.GetDiskInfo(CapriceForever.Core.Host.DiskDrive.A).TrackList[0].Sectors[0].St1:X2} ; souris {m.MouseDevice}");
+    while (!q.IsCompleted) Pump(5);
+    Console.WriteLine($"Script 4 : {q.Result} ; toujours en cours après le reset : {alive} ; état : {sw.StatusText}");
+    window.StopScript();
+    // loadprofile
+    sw.ScriptText = "loadprofile=" + CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 464")).Name;
+    sw.RunOrStop();
+    Pump(2500);
+    var model = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.TextBlock>().First(x => x.Name == "StatusModel");
+    Console.WriteLine("Après loadprofile : " + model.Text);
+}
+
+if (Environment.GetEnvironmentVariable("SCRIPTS5") == "1")
+{
+    var sw = window.OpenScripts();
+    Pump(500);
+    sw.ScriptText = string.Join("\n", new[]
+    {
+        "loadprofile=CPC 6128 UK",
+        "wait=2500",
+        "drivea=/tmp/g_copy.dsk",
+        "autotypeandwait=10 rem test\\nsave\"essai\"\\n",
+        "wait=6000",
+        "savedrivea=/tmp/g_autre.dsk",
+        "savedrivea",
+        "drivea=/tmp/g_copy.dsk",
+    });
+    sw.RunOrStop();
+    for (int i = 0; i < 100 && window.RunningScript != null; i++) Pump(200);
+    Pump(500);
+    var q = window.Runner.InvokeAsync(m =>
+    {
+        string a = string.Join(",", m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.A).Files.Select(f => f.FullName));
+        m.InsertDisk(CapriceForever.Core.Host.DiskDrive.B, System.IO.File.ReadAllBytes("/tmp/g_autre.dsk"), "g_autre.dsk");
+        return a + " ; g_autre.dsk = " + string.Join(",", m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.B).Files.Select(f => f.FullName));
+    });
+    while (!q.IsCompleted) Pump(5);
+    Console.WriteLine($"Script 5 : A relue = {q.Result} ; g_autre.dsk {(System.IO.File.Exists("/tmp/g_autre.dsk") ? "écrite" : "absente")} ; état : {sw.StatusText}");
+}
+
 if (Environment.GetEnvironmentVariable("KEYMAP") is string keymapShot)
 {
     if (Environment.GetEnvironmentVariable("KEYMAP_LAYOUT") is string kl) CapriceForever.Desktop.Input.KeyboardMapper.Layout = int.Parse(kl);

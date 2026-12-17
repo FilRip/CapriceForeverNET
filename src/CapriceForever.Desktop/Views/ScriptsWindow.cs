@@ -1,0 +1,179 @@
+// Cheats > Scripts: the script is typed in the window, loaded from or saved to a text file, run (Exécuter, then
+// Arrêter while it runs), and the list of the commands is shown by Instructions. The line running is shown below.
+// The text and the file of the script are kept from one start to the next.
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+
+namespace CapriceForever.Desktop.Views;
+
+public sealed class ScriptsWindow : Window
+{
+    static readonly FontFamily Mono = new("Cascadia Mono, Consolas, DejaVu Sans Mono, Liberation Mono, monospace");
+    static readonly IBrush Dim = new SolidColorBrush(Color.FromRgb(0xA0, 0xA0, 0xA0));
+    static readonly IBrush Warning = new SolidColorBrush(Color.FromRgb(0xFF, 0xB0, 0x40));
+    static readonly FilePickerFileType ScriptFiles = new("Scripts (*.txt, *.script)") { Patterns = new[] { "*.txt", "*.script", "*.TXT" } };
+
+    readonly MainWindow _main;
+    readonly AppSettings _settings;
+    readonly TextBox _editor = new()
+    {
+        AcceptsReturn = true, AcceptsTab = true, FontFamily = Mono, FontSize = 13, TextWrapping = TextWrapping.NoWrap,
+        Watermark = "; un script : une commande par ligne\nreset\nwait=2000\nautotype=run\"disc\\n",
+    };
+    readonly Button _run = new() { Content = "Exécuter", MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center };
+    readonly TextBlock _file = new() { Foreground = Dim, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+    readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), FontFamily = Mono, FontSize = 12 };
+    readonly DispatcherTimer _timer;
+    string _path;
+    Window _instructions;
+
+    public ScriptsWindow(MainWindow main, AppSettings settings)
+    {
+        _main = main;
+        _settings = settings;
+        Title = "Scripts";
+        Icon = main.Icon;
+        Width = 760;
+        Height = 560;
+        MinWidth = 520;
+        MinHeight = 320;
+
+        _editor.Text = settings.ScriptText ?? "";
+        _path = settings.ScriptPath;
+        ShowFile();
+        _editor.TextChanged += (_, _) => _settings.ScriptText = _editor.Text;
+
+        var load = new Button { Content = "Charger...", MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var save = new Button { Content = "Sauvegarder...", MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var help = new Button { Content = "Instructions", MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center };
+        load.Click += async (_, _) => await Load();
+        save.Click += async (_, _) => await Save();
+        _run.Click += (_, _) => RunOrStop();
+        help.Click += (_, _) => ShowInstructions();
+
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { load, save, _run, help } };
+        var top = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        DockPanel.SetDock(buttons, Dock.Left);
+        top.Children.Add(buttons);
+        _file.Margin = new Thickness(12, 0, 0, 0);
+        top.Children.Add(_file);
+
+        var root = new DockPanel { Margin = new Thickness(12) };
+        DockPanel.SetDock(top, Dock.Top);
+        DockPanel.SetDock(_status, Dock.Bottom);
+        root.Children.Add(top);
+        root.Children.Add(_status);
+        root.Children.Add(_editor);
+        Content = root;
+
+        _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Background, (_, _) => ShowProgress());
+        Opened += (_, _) => { _timer.Start(); ShowProgress(); _editor.Focus(); };
+        Closed += (_, _) => { _timer.Stop(); _instructions?.Close(); };
+    }
+
+    void ShowFile() => _file.Text = _path != null ? Path.GetFileName(_path) : "(script non enregistré)";
+
+    void Status(string text, bool warning = false)
+    {
+        _status.Text = text;
+        _status.Foreground = warning ? Warning : Brushes.White;
+    }
+
+    // ------------------------------------------------------------------ run
+    public void RunOrStop()
+    {
+        if (_main.RunningScript != null)
+        {
+            _main.StopScript();
+            return;
+        }
+        string warnings = "";
+        var script = _main.RunScript(_editor.Text ?? "", _path != null ? Path.GetDirectoryName(_path) : null, msg =>
+        {
+            // the lines not recognised stay shown with the end of the script
+            Status(warnings + msg, warnings.Length > 0 || msg.Contains("arrêté") || msg.Contains("aucune"));
+            ShowProgress();
+        });
+        warnings = script.Warnings.Count > 0 ? string.Join("\n", script.Warnings) + "\n" : "";
+        if (script.Warnings.Count > 0) Status(string.Join("\n", script.Warnings), warning: true);
+        else if (script.Running) Status("");
+        ShowProgress();
+    }
+
+    void ShowProgress()
+    {
+        var script = _main.RunningScript;
+        _run.Content = script != null ? "Arrêter" : "Exécuter";
+        if (script == null) return;
+        string line = $"En cours : ligne {script.CurrentLine}  {script.CurrentText}";
+        var warnings = script.Warnings.Count > 0 ? string.Join("\n", script.Warnings) + "\n" : "";
+        Status(warnings + line, warning: false);
+    }
+
+    // ------------------------------------------------------------------ files
+    async Task Load()
+    {
+        var start = _path != null ? await StorageProvider.TryGetFolderFromPathAsync(Path.GetDirectoryName(_path)) : null;
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Charger un script", AllowMultiple = false, SuggestedStartLocation = start,
+            FileTypeFilter = new[] { ScriptFiles, FilePickerFileTypes.All },
+        });
+        string path = files.Count > 0 ? files[0].TryGetLocalPath() : null;
+        if (path == null) return;
+        try { _editor.Text = await File.ReadAllTextAsync(path); }
+        catch (Exception ex) { Status(ex.Message, true); return; }
+        _path = path;
+        _settings.ScriptPath = path;
+        ShowFile();
+        Status($"Script chargé : {path}");
+    }
+
+    async Task Save()
+    {
+        var start = _path != null ? await StorageProvider.TryGetFolderFromPathAsync(Path.GetDirectoryName(_path)) : null;
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Sauvegarder le script", SuggestedStartLocation = start, ShowOverwritePrompt = true,
+            SuggestedFileName = _path != null ? Path.GetFileName(_path) : "script.txt", DefaultExtension = "txt",
+            FileTypeChoices = new[] { ScriptFiles },
+        });
+        string path = file?.TryGetLocalPath();
+        if (path == null) return;
+        try { await File.WriteAllTextAsync(path, _editor.Text ?? ""); }
+        catch (Exception ex) { Status(ex.Message, true); return; }
+        _path = path;
+        _settings.ScriptPath = path;
+        ShowFile();
+        Status($"Script sauvegardé : {path}");
+    }
+
+    // ------------------------------------------------------------------ instructions
+    void ShowInstructions()
+    {
+        if (_instructions != null) { _instructions.Activate(); return; }
+        var text = new SelectableTextBlock { Text = Scripts.ScriptInstructions.Text, FontFamily = Mono, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14) };
+        _instructions = new Window
+        {
+            Title = "Scripts : instructions", Icon = Icon, Width = 720, Height = 700,
+            Content = new ScrollViewer { Content = text },
+        };
+        WindowPlacement.Attach(_instructions, "ScriptsInstructions", _settings);
+        _instructions.Closed += (_, _) => _instructions = null;
+        _instructions.Show(this);
+    }
+
+    // ------------------------------------------------------------------ tests
+    public string ScriptText { get => _editor.Text; set => _editor.Text = value; }
+    public string StatusText => _status.Text;
+    public Window InstructionsWindow => _instructions;
+    public void OpenInstructions() => ShowInstructions();
+}

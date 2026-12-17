@@ -126,6 +126,7 @@
         <MenuItem Header="(ou gauche / droite du joystick 1 pendant le jeu)" IsEnabled="False" />
         <Separator />
         <MenuItem Header="_Poke..." Click="OnPoke" />
+        <MenuItem Header="_Scripts..." Click="OnScripts" />
       </MenuItem>
       <MenuItem Header="_Affichage">
         <MenuItem x:Name="MonitorMenu" Header="_Moniteur" />

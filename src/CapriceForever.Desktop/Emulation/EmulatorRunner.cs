@@ -134,6 +134,13 @@ public sealed unsafe class EmulatorRunner : IDisposable
     short[] _out = Array.Empty<short>();
     double _dcInL, _dcInR, _dcOutL, _dcOutR;
 
+    /// <summary>Volume of the sound card (1 = 100 %; audiovolume= of the scripts, up to 3 = 300 %).</summary>
+    public float OutputVolume
+    {
+        get => _audio?.Volume ?? 1f;
+        set { if (_audio != null) _audio.Volume = Math.Clamp(value, 0f, 3f); }
+    }
+
     /// <summary>Amplification of the CPC sound (1 = level of the original Caprice Forever).</summary>
     public double Gain { get; set; } = 2.0;
 
@@ -262,9 +269,17 @@ public sealed unsafe class EmulatorRunner : IDisposable
         }, System.Threading.Tasks.TaskScheduler.Default);
     }
 
-    /// <summary>After a complete frame: its image goes to the video.</summary>
+    /// <summary>Called on the emulation thread after each complete frame (scripts of Cheats > Scripts).</summary>
+    public event Action<CpcMachine> FrameCompleted;
+
+    /// <summary>After a complete frame: its image goes to the video, then the scripts run.</summary>
     void CaptureVideoFrame()
     {
+        if (!_machine.BreakpointHit && FrameCompleted != null)
+        {
+            try { FrameCompleted(_machine); }
+            catch (Exception ex) { Error?.Invoke(ex); }
+        }
         var v = _video;
         if (v == null || _machine.BreakpointHit) return;
         v.AddFrame(_machine.ScreenBits + CpcMachine.VisibleY * CpcMachine.ScreenWidth, CpcMachine.ScreenWidth);

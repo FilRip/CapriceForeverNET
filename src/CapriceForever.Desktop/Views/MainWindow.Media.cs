@@ -528,27 +528,77 @@ public partial class MainWindow
     }
 
     // ------------------------------------------------------------------ status
+    // parts of the media text of the status bar (characters) and the full path of their file (tooltip)
+    List<(int Start, int Length, string Path)> _mediaParts = new();
+
     void RefreshMediaStatus()
     {
-        if (_flashMessage != null && DateTime.Now < _flashUntil) { StatusMedia.Text = _flashMessage; return; }
-        var parts = new List<string>();
-        if (_diskPaths[0] != null) parts.Add("A: " + MediaArchive.DisplayName(_diskPaths[0]));
-        if (_diskPaths[1] != null) parts.Add("B: " + MediaArchive.DisplayName(_diskPaths[1]));
+        if (_flashMessage != null && DateTime.Now < _flashUntil) { SetMediaText(_flashMessage, new()); return; }
+        var parts = new List<(string Text, string Path)>();
         if (_profile?.IsPlus == true)
         {
             string cart = _runner.CartridgePath;
-            parts.Insert(0, "Cartouche : " + (cart != null ? Path.GetFileNameWithoutExtension(MediaArchive.DisplayName(cart)) : "?"));
+            parts.Add(("Cartouche : " + (cart != null ? Path.GetFileNameWithoutExtension(MediaArchive.DisplayName(cart)) : "?"), cart));
         }
-        string text = string.Join("   ", parts);
-        if (_tapePath == null) { StatusMedia.Text = text; return; }
+        if (_diskPaths[0] != null) parts.Add(("A: " + MediaArchive.DisplayName(_diskPaths[0]), _diskPaths[0]));
+        if (_diskPaths[1] != null) parts.Add(("B: " + MediaArchive.DisplayName(_diskPaths[1]), _diskPaths[1]));
+        if (_tapePath == null) { SetMediaText(parts); return; }
         string tapeName = MediaArchive.DisplayName(_tapePath);
+        string tapePath = _tapePath;
         _ = _runner.InvokeAsync(m => (m.IsTapePlaying, m.IsTapeMotorOn, m.TapePositionMs, m.TapeDurationMs)).ContinueWith(t =>
         {
             if (t.IsFaulted) return;
             var (playing, motor, pos, total) = t.Result;
             string tape = $"Cassette : {tapeName} {(playing ? (motor ? "▶" : "▷") : "■")} {pos / 60000}:{pos / 1000 % 60:00}/{total / 60000}:{total / 1000 % 60:00}";
-            Dispatcher.UIThread.Post(() => StatusMedia.Text = text.Length > 0 ? text + "   " + tape : tape);
+            Dispatcher.UIThread.Post(() => SetMediaText(new List<(string, string)>(parts) { (tape, tapePath) }));
         });
+    }
+
+    void SetMediaText(List<(string Text, string Path)> parts)
+    {
+        var map = new List<(int, int, string)>();
+        var sb = new System.Text.StringBuilder();
+        foreach (var (text, path) in parts)
+        {
+            if (sb.Length > 0) sb.Append("   ");
+            map.Add((sb.Length, text.Length, path));
+            sb.Append(text);
+        }
+        SetMediaText(sb.ToString(), map);
+    }
+
+    void SetMediaText(string text, List<(int, int, string)> map)
+    {
+        StatusMedia.Text = text;
+        _mediaParts = map;
+    }
+
+    /// <summary>Full path of a file shown in the status bar ("archive.zip > file" for an archive).</summary>
+    static string FullMediaPath(string path)
+    {
+        if (path == null) return null;
+        int bar = path.IndexOf('|');
+        return bar < 0 ? path : path[..bar] + " > " + path[(bar + 1)..];
+    }
+
+    /// <summary>The pointer over the name of a disk, the tape or the cartridge: its full path as a tooltip.</summary>
+    void OnStatusMediaPointerMoved(object sender, Avalonia.Input.PointerEventArgs e)
+    {
+        string tip = null;
+        var layout = StatusMedia.TextLayout;
+        if (layout != null)
+        {
+            var p = e.GetPosition(StatusMedia);
+            var hit = layout.HitTestPoint(p);
+            if (hit.IsInside)
+            {
+                int index = hit.TextPosition;
+                foreach (var (start, length, path) in _mediaParts)
+                    if (index >= start && index < start + length) { tip = FullMediaPath(path); break; }
+            }
+        }
+        // the tooltip service shows it after the usual delay, and follows the part under the pointer
+        if (!Equals(ToolTip.GetTip(StatusMedia), tip)) ToolTip.SetTip(StatusMedia, tip);
     }
 
     /// <summary>Dialog with buttons; returns the index of the clicked button (-1 if closed).</summary>

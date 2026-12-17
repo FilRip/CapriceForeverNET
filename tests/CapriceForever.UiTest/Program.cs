@@ -395,6 +395,25 @@ if (Environment.GetEnvironmentVariable("PAUSEBTN") is string pauseShot)
     }
 }
 
+if (Environment.GetEnvironmentVariable("MEDIATIP") is string tipShot)
+{
+    Pump(800);
+    var media = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.TextBlock>().First(x => x.Name == "StatusMedia");
+    Console.WriteLine("Barre : " + media.Text);
+    foreach (string what in new[] { "A: ", "Cassette" })
+    {
+        int i = media.Text.IndexOf(what);
+        if (i < 0) continue;
+        var r = media.TextLayout.HitTestTextPosition(i + 4);
+        var p = media.TranslatePoint(new Point(r.X + 2, r.Y + r.Height / 2), window).Value;
+        window.MouseMove(p, RawInputModifiers.None);
+        Pump(1200);
+        Console.WriteLine($"Survol de « {what.Trim()} » : {Avalonia.Controls.ToolTip.GetTip(media)}");
+        if (what == "A: ") window.CaptureRenderedFrame()?.Save(tipShot);
+        Avalonia.Controls.ToolTip.SetIsOpen(media, false); Pump(200);
+    }
+}
+
 if (Environment.GetEnvironmentVariable("KEYMAP") is string keymapShot)
 {
     if (Environment.GetEnvironmentVariable("KEYMAP_LAYOUT") is string kl) CapriceForever.Desktop.Input.KeyboardMapper.Layout = int.Parse(kl);

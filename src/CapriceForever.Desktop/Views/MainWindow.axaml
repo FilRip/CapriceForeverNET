@@ -181,7 +181,8 @@
                    RenderOptions.BitmapInterpolationMode="HighQuality" />
             <TextBlock x:Name="DiskLedDrive" FontSize="12" Foreground="#E0E0E0" VerticalAlignment="Center" Text="A" />
           </StackPanel>
-          <TextBlock x:Name="StatusMedia" Foreground="#C0C0C0" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          <TextBlock x:Name="StatusMedia" Foreground="#C0C0C0" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                     Background="Transparent" PointerMoved="OnStatusMediaPointerMoved" />
         </DockPanel>
         <TextBlock x:Name="StatusAudio" Grid.Column="2" Foreground="#C0C0C0" FontSize="12" Margin="16,0,16,0" />
         <TextBlock x:Name="StatusSpeed" Grid.Column="3" Foreground="#C0C0C0" FontSize="12" />

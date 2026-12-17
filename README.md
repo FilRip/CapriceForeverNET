@@ -92,6 +92,9 @@ feu 1, B/Y/gâchette gauche = feu 2, START = ESPACE (désactivable). F8 : clavie
 Ctrl gauche = feu 1, Alt gauche = feu 2). F9 : vitesse maximale. Son : *Son > Amplification* (x2 par défaut ;
 le signal est centré comme à la sortie d'un vrai CPC).
 
+Barre d'état : la souris sur le nom d'une disquette, de la cassette ou de la cartouche affiche le chemin complet de
+son fichier (`archive.zip > fichier` pour une archive).
+
 Pause : bouton à gauche de la barre d'état (deux barres ; pendant la pause, un triangle vert pour remettre la machine
 en route), comme *Machine > Pause* et la touche Pause.
 

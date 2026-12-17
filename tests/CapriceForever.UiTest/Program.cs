@@ -48,9 +48,10 @@ if (Environment.GetEnvironmentVariable("MEMVIEW") is string mvShot)
 }
 
 // command line of the emulator (CMDLINE_ARG): given to Program.Args before the window is made
-if (Environment.GetEnvironmentVariable("CMDLINE_ARG") is string cmdArg)
+if ((Environment.GetEnvironmentVariable("CMDLINE_ARG") is string cmdArg ? new[] { cmdArg }
+     : Environment.GetEnvironmentVariable("CMDLINE_ARGS")?.Split('|')) is string[] cmdArgs)
     typeof(MainWindow).Assembly.GetType("CapriceForever.Desktop.Program").GetProperty("Args")
-        .GetSetMethod(true).Invoke(null, new object[] { new[] { cmdArg } });
+        .GetSetMethod(true).Invoke(null, new object[] { cmdArgs });
 var window = new MainWindow();
 window.Show();
 
@@ -900,6 +901,28 @@ if (Environment.GetEnvironmentVariable("ABOUT") is string aboutShot)
     Pump(500);
     Console.WriteLine($"Versions : application {MainWindow.AppVersion}, moteur {MainWindow.CoreVersion}");
     window.OwnedWindows.Last().CaptureRenderedFrame()?.Save(aboutShot);
+}
+
+if (Environment.GetEnvironmentVariable("CMDLINE_ARGS") is string allArgs)
+{
+    Pump(int.Parse(Environment.GetEnvironmentVariable("CMDLINE_WAIT") ?? "12000"));
+    var st = window.Runner.InvokeAsync(m => (m.PeekRam(0x9000), m.IsTapePlaying, m.IsDiskInserted(CapriceForever.Core.Host.DiskDrive.A)
+        ? string.Join(",", m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.A)?.Files.Select(f => f.FullName) ?? Array.Empty<string>()) : "-"));
+    while (!st.IsCompleted) Pump(5);
+    var kj = typeof(MainWindow).GetField("_settings", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(window);
+    Console.WriteLine($"Arguments [{allArgs}] : {window.StatusMediaForTest} | &9000=&{st.Result.Item1:X2} cassette lue {st.Result.Item2} | A [{st.Result.Item3}]"
+        + $" | turbo {window.Runner.Turbo} clavier-joystick {kj.GetType().GetProperty("KeyboardJoystick").GetValue(kj)}"
+        + $" | lecture seule {typeof(MainWindow).Assembly.GetType("CapriceForever.Desktop.AppSettings").GetProperty("ReadOnly").GetValue(null)}"
+        + $" | fenetre {window.WindowState}");
+    window.CaptureRenderedFrame()?.Save(Environment.GetEnvironmentVariable("CMDLINE_SHOT") ?? "/tmp/cmdargs.png");
+}
+
+if (Environment.GetEnvironmentVariable("CMDSPLIT") != null)
+{
+    var parts = CapriceForever.Desktop.CommandLine.Split("C:\\Jeux\\Caprice.exe /DriveA=\"C:\\Mes jeux\\jeu.dsk\" /Command=\"RUN\"\"DISC.BIN\" /Turbo");
+    Console.WriteLine("Decoupage : " + string.Join(" | ", parts.Select(x => $"[{x}]")));
+    var cl = CapriceForever.Desktop.CommandLine.Parse(parts.Skip(1));
+    Console.WriteLine($"DriveA [{cl.DriveA}] Command [{cl.Command}] Turbo {cl.Turbo}");
 }
 
 if (Environment.GetEnvironmentVariable("PAUSEBTN") is string pauseShot)

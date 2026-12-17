@@ -1,4 +1,6 @@
-// Command line: CapriceForever <fichier ou dossier>
+// Command line. With the parameters of the original (CommandLine.cs: /DriveA=, /Tape=, /Command=... ) the media are
+// inserted (the disk of /DriveA started, the tape of /Tape played, as the original), the others of the last session
+// being inserted again. With one file only: CapriceForever <fichier ou dossier>
 // - .dsk, .ipf, .raw: the disk in drive A; .cdt, .tzx, .csw, .wav: the tape; .sna: the snapshot; .cpr: the cartridge
 //   (.zip: the file chosen in the archive), in a new machine (the media of the last session are not inserted again);
 // - .bin, .bas, or a file without extension: put on a new disk (in memory, saved in the temporary folder) in drive A
@@ -21,16 +23,157 @@ public partial class MainWindow
 {
     const int DataDiskKB = 178, DataDiskEntries = 64;     // capacity of a DATA disk (blocks of 1 KB, directory)
 
-    bool _startupFileTaken;
+    bool _commandLineTaken;
+    bool _quiet;            // /Quiet: the messages go to the status bar
 
-    /// <summary>The file of the command line, once (the first start of the machine).</summary>
-    string TakeStartupFile()
+    /// <summary>The command line, once (the first start of the machine); null when empty.</summary>
+    CommandLine TakeCommandLine()
     {
-        if (_startupFileTaken) return null;
-        _startupFileTaken = true;
-        var args = Program.Args.Where(a => !string.IsNullOrWhiteSpace(a)).ToArray();
-        return args.Length == 1 ? args[0].Trim('"') : null;
+        if (_commandLineTaken) return null;
+        _commandLineTaken = true;
+        var c = CommandLine.FromProcess(Program.Args);
+        return c.Any || c.Unknown.Count > 0 ? c : null;
     }
+
+    /// <summary>What is taken before the machine is made: /Quiet, /NoSettingsUpdate, /Settings (another machine).</summary>
+    void ApplyEarlyOptions(CommandLine c)
+    {
+        _quiet = c.Quiet;
+        if (c.NoSettingsUpdate) AppSettings.ReadOnly = true;
+        if (c.Settings == null) return;
+        // the settings of the original (.ini: the machine) or of this emulator (.json): not saved at the exit
+        AppSettings.ReadOnly = true;
+        try
+        {
+            if (Path.GetExtension(c.Settings).Equals(".json", StringComparison.OrdinalIgnoreCase))
+            {
+                var other = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(c.Settings));
+                if (other?.Profile != null) _settings.Profile = other.Profile;
+                else if (other?.Model != null) { _settings.Model = other.Model; _settings.Profile = null; }
+                if (!string.IsNullOrEmpty(other?.RomsDirectory)) _settings.RomsDirectory = other.RomsDirectory;
+            }
+            else _settings.Profile = MachineProfile.Load(c.Settings);
+            Flash("Réglages remplacés par " + Path.GetFileName(c.Settings) + " : ils ne seront pas enregistrés à la fermeture");
+        }
+        catch (Exception ex)
+        {
+            ShowMessage("Ligne de commande", $"Réglages illisibles ({c.Settings}) :\n{ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// What the new machine does at its start: the media of the last session (those not given on the command line),
+    /// then the command line.
+    /// </summary>
+    Action<CpcMachine> StartupAction(CommandLine c)
+    {
+        if (c == null) return RestoreMedia();
+        // one file only: a new machine, then the file (not started, except a program or a folder)
+        if (c.SingleFile) return m => Avalonia.Threading.Dispatcher.UIThread.Post(async () => await OpenStartupFile(c.Files[0]));
+        // the media of the last session that the command line does not replace
+        string a = _settings.DiskA, b = _settings.DiskB, t = _settings.Tape;
+        bool files = c.Files.Count > 0;
+        if (c.DriveA != null || c.NewDiskData || files) _settings.DiskA = null;
+        if (c.DriveB != null || files) _settings.DiskB = null;
+        if (c.Tape != null || files) _settings.Tape = null;
+        var restore = RestoreMedia();
+        _settings.DiskA = a; _settings.DiskB = b; _settings.Tape = t;
+        return m =>
+        {
+            restore?.Invoke(m);
+            Avalonia.Threading.Dispatcher.UIThread.Post(async () => await ApplyCommandLine(c));
+        };
+    }
+
+    /// <summary>The parameters of the command line, in the order of the original (TFormMain::FormShow).</summary>
+    public async Task ApplyCommandLine(CommandLine c)
+    {
+        bool autoRun = c.Command == null;            // a BASIC command given: it is the one typed
+        if (c.Cartridge != null) await InsertCartridge(c.Cartridge);
+        if (c.NewDiskData) await MakeDisk("NEWDISK", Array.Empty<(string, string, byte[])>(), null, "Nouvelle disquette", start: false);
+        else if (c.DriveA != null) await InsertDisk(Core.Host.DiskDrive.A, c.DriveA, run: autoRun);
+        if (c.DriveB != null) await InsertDisk(Core.Host.DiskDrive.B, c.DriveB, run: false);
+        // files given without a parameter: the first disk in A, the second in B, a tape, a snapshot, a program...
+        bool diskInA = c.DriveA != null || c.NewDiskData;
+        foreach (string f in c.Files)
+        {
+            if (KindOf(f) == MediaKind.Disk)
+            {
+                await InsertDisk(diskInA ? Core.Host.DiskDrive.B : Core.Host.DiskDrive.A, f, run: !diskInA && autoRun);
+                diskInA = true;
+            }
+            else if (KindOf(f) == MediaKind.Tape) await InsertTape(f, run: autoRun);
+            else await OpenStartupFile(f);
+        }
+        if (c.ImportFile != null) await ImportFile(c.ImportFile, c.ImportKeepHeader);
+        if (c.Tape != null) await InsertTape(c.Tape, run: autoRun);
+        if (c.Snapshot != null) await LoadSnapshot(c.Snapshot);
+        if (c.Command != null)
+        {
+            string command = c.Command;
+            _runner.Post(m => m.AutoType(m.AutoTypeStartBasic + command + "\n", 100));
+        }
+        if (c.Script != null) await StartScriptFile(c.Script);
+        if (c.KeyboardAsJoystick && !_settings.KeyboardJoystick) OnKeyboardJoystick(null, null);
+        if (c.Turbo && !_runner.Turbo) OnTurbo(null, null);
+        if (c.Minimized) WindowState = Avalonia.Controls.WindowState.Minimized;
+        else if (c.Fullscreen && WindowState != Avalonia.Controls.WindowState.FullScreen) OnFullScreen(null, null);
+        else if (c.Windowed && WindowState == Avalonia.Controls.WindowState.FullScreen) OnFullScreen(null, null);
+        if (c.Unknown.Count > 0) ShowMessage("Ligne de commande", "Paramètres non reconnus : " + string.Join(" ", c.Unknown));
+        UpdateStatus();
+        Screen.Focus();
+    }
+
+    /// <summary>/Script=: the cheat script of the file, started (Cheats Mode > Scripts).</summary>
+    async Task StartScriptFile(string path)
+    {
+        string text;
+        try { text = await File.ReadAllTextAsync(path); }
+        catch (Exception ex) { ShowMessage("Script", $"{path} :\n{ex.Message}"); return; }
+        RunScript(text, Path.GetDirectoryName(Path.GetFullPath(path)), msg => { if (!string.IsNullOrEmpty(msg)) Flash(msg); });
+    }
+
+    /// <summary>
+    /// /ImportFile= (/ImportFileNoHeader=): a file of the PC copied onto the disk of drive A (TEmulator::ImportDriveFile),
+    /// its AMSDOS header kept (renamed) or taken away. A file of the same name is replaced.
+    /// </summary>
+    async Task ImportFile(string path, bool keepHeader)
+    {
+        byte[] data;
+        try { data = await File.ReadAllBytesAsync(path); }
+        catch (Exception ex) { ShowMessage("Importer un fichier", $"{path} :\n{ex.Message}"); return; }
+        string name = AmsdosName(Path.GetFileNameWithoutExtension(path));
+        string ext = AmsdosName(Path.GetExtension(path), 3, "");
+        if (AmsdosHeader.Read(data) != null)
+        {
+            if (keepHeader) AmsdosHeader.Rename(data, name, ext, 0);
+            else data = data.AsSpan(128).ToArray();
+        }
+        string tempDisk = _diskPaths[(int)Core.Host.DiskDrive.A] is string p && p.StartsWith(TempDisksFolder, StringComparison.OrdinalIgnoreCase) ? p : null;
+        string error = await _runner.InvokeAsync(m =>
+        {
+            try
+            {
+                var fs = m.OpenFileSystem(Core.Host.DiskDrive.A);
+                if (fs == null) return "Pas de disquette AMSDOS dans le lecteur A (/DriveA= ou /NewDiskData).";
+                if (fs.Find(0, name, ext) is AmsdosFile old) fs.Delete(old);
+                fs.Write(0, name, ext, data);
+                if (tempDisk != null)
+                {
+                    // a disk made by the emulator: its file follows, it is not "modified"
+                    byte[] image = m.GetDiskImage(Core.Host.DiskDrive.A);
+                    File.WriteAllBytes(tempDisk, image);
+                    m.InsertDisk(Core.Host.DiskDrive.A, image, Path.GetFileName(tempDisk), false);
+                }
+                return null;
+            }
+            catch (Exception ex) { return ex.Message; }
+        });
+        if (error != null) ShowMessage("Importer un fichier", error);
+        else Flash($"{Path.GetFileName(path)} importé sur la disquette A : {(ext.Length > 0 ? $"{name}.{ext}" : name)}");
+    }
+
+    static string TempDisksFolder => Path.Combine(Path.GetTempPath(), "CapriceForever");
 
     /// <summary>Extensions started as a program on a disk (the extension on the disk: BIN, BAS or none).</summary>
     static string ProgramExtension(string path) => Path.GetExtension(path).ToLowerInvariant() switch
@@ -165,7 +308,7 @@ public partial class MainWindow
     /// A new DATA disk with these files, saved in the temporary folder (CapriceForever\NAME.dsk) and put in drive A,
     /// then a reset and RUN"<paramref name="run"/> (null: the program found on the disk, otherwise CAT).
     /// </summary>
-    async Task<bool> MakeDisk(string diskName, IEnumerable<(string Name, string Ext, byte[] Data)> files, string run, string what)
+    async Task<bool> MakeDisk(string diskName, IEnumerable<(string Name, string Ext, byte[] Data)> files, string run, string what, bool start = true)
     {
         if (_profile != null && !_profile.FloppyDrive)
         {
@@ -173,7 +316,7 @@ public partial class MainWindow
             return false;
         }
         if (!await ConfirmSaveDisk(Core.Host.DiskDrive.A)) return false;
-        string diskPath = Path.Combine(Path.GetTempPath(), "CapriceForever", diskName + ".dsk");
+        string diskPath = Path.Combine(TempDisksFolder, diskName + ".dsk");
         var list = files.ToList();
         string error = await _runner.InvokeAsync(m =>
         {
@@ -187,7 +330,8 @@ public partial class MainWindow
                 Directory.CreateDirectory(Path.GetDirectoryName(diskPath));
                 File.WriteAllBytes(diskPath, image);
                 m.InsertDisk(Core.Host.DiskDrive.A, image, diskName + ".dsk", false);
-                if (run != null)
+                if (!start) { }
+                else if (run != null)
                 {
                     m.Reset();
                     m.AutoType(m.AutoTypeStartBasic + $"run\"{run}\n", 100);

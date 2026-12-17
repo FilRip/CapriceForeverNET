@@ -118,6 +118,9 @@ public partial class MainWindow : Window
     // ------------------------------------------------------------------ emulation
     void StartEmulation()
     {
+        // command line (the first start only): /Settings, /Quiet... are taken before the machine is made
+        var commandLine = TakeCommandLine();
+        if (commandLine != null) ApplyEarlyOptions(commandLine);
         string roms = _settings.RomsDirectory;
         if (string.IsNullOrEmpty(roms) || !Directory.Exists(roms))
             roms = CpcModel.FindRomsDirectory(AppContext.BaseDirectory) ?? CpcModel.FindRomsDirectory(Environment.CurrentDirectory);
@@ -129,9 +132,7 @@ public partial class MainWindow : Window
             var warnings = new List<string>();
             var settings = profile.CreateSettings(roms, warnings);
             _profile = profile;
-            // a file given on the command line: a new machine, then the file (instead of the media of the last session)
-            string startup = TakeStartupFile();
-            _runner.Start(settings, startup != null ? m => Dispatcher.UIThread.Post(async () => await OpenStartupFile(startup)) : RestoreMedia());
+            _runner.Start(settings, StartupAction(commandLine));
             if (warnings.Count > 0) ShowMessage("ROMs", string.Join("\n", warnings));
         }
         catch (Exception ex)
@@ -564,6 +565,12 @@ public partial class MainWindow : Window
 
     void ShowMessage(string title, string text)
     {
+        if (_quiet)
+        {
+            // /Quiet: no window, the message goes to the status bar
+            Flash($"{title} : {text.Split('\n')[0]}");
+            return;
+        }
         var ok = new Button { Content = "OK", HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
         var dlg = new Window
         {

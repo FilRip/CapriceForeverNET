@@ -95,8 +95,12 @@ public sealed class AppSettings
         return new AppSettings();
     }
 
+    /// <summary>The settings are not written (command line: /NoSettingsUpdate, /Settings).</summary>
+    public static bool ReadOnly { get; set; }
+
     public void Save()
     {
+        if (ReadOnly) return;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath));

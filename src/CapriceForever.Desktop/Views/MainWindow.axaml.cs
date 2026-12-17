@@ -80,8 +80,9 @@ public partial class MainWindow : Window
                 {
                     // a session being recorded is written before quitting
                     if (_snrState == SnrState.Recording) await StopSnr();
-                    // and a video being recorded is completed
+                    // and a video being recorded is completed, a tape being recorded written
                     await StopVideo(showMessage: false);
+                    await FinishTapeRecording(reinsert: true);
                     _closeConfirmed = true;
                     Close();
                 }
@@ -132,6 +133,7 @@ public partial class MainWindow : Window
     public async Task<bool> ApplyProfile(MachineProfile profile)
     {
         if (!await ConfirmSaveDisk(DiskDrive.A) || !await ConfirmSaveDisk(DiskDrive.B)) return false;
+        await FinishTapeRecording(reinsert: true);       // a new tape being recorded goes on as an ordinary tape
         try
         {
             var warnings = new List<string>();
@@ -266,7 +268,7 @@ public partial class MainWindow : Window
         StatusModel.Text = _profile == null ? "" : $"{_profile.Name}  (CRTC {_profile.CRTCType})"
             + (_profile.Multiface2 ? "  MF2" : "") + (_profile.TechniMusique ? "  TMPI" : "")
             + (_profile.PlayCity ? "  PlayCity" : "") + (_profile.Digiblaster ? "  Digiblaster" : "");
-        Multiface2Item.IsEnabled = _profile?.Multiface2 == true;
+        Multiface2Item.IsEnabled = Multiface2ResetItem.IsEnabled = _profile?.Multiface2 == true;
         StatusAudio.Text = !_runner.AudioAvailable ? "Son : indisponible" : _runner.Muted ? "Son : coupé" : "Son : actif";
         StatusSpeed.Text = (_settings.KeyboardJoystick ? "Clavier-joystick   " : "") +
             (_mouseDevice != CpcMouseDevice.None ? $"Souris : {MouseDeviceName(_mouseDevice)}   " : "") +
@@ -279,6 +281,7 @@ public partial class MainWindow : Window
         UpdateRecordStatus();
         UpdateVideoStatus();
         UpdatePauseButton();
+        SaveTapeRecordingIfIdle();
         if (_snrState != SnrState.None) UpdateSnrStatus();
     }
 
@@ -360,6 +363,19 @@ public partial class MainWindow : Window
         if (_profile?.Multiface2 != true) return;
         ReleaseAllKeys();
         _runner.Post(m => m.StopMultiface2());
+        Screen.Focus();
+    }
+
+    /// <summary>
+    /// RESET button of the Multiface 2: resets the CPC; the memory of the Multiface (its 8 KB of RAM, with what it
+    /// saved) is kept, and it is back to its state at power-on (not active, visible). The original Caprice Forever
+    /// had only the STOP button.
+    /// </summary>
+    void OnMultiface2Reset(object sender, RoutedEventArgs e)
+    {
+        if (_profile?.Multiface2 != true) return;
+        ReleaseAllKeys();
+        _runner.Post(m => m.Reset());
         Screen.Focus();
     }
 

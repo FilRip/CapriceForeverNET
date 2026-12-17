@@ -183,6 +183,13 @@ Voyant du lecteur de disquette : dans la barre d'état, l'icône du lecteur avec
 la disquette (lettre en rouge quand il écrit), gardée 120 ms après chaque accès pour qu'un accès court se voie ;
 une info-bulle précise lecture ou écriture.
 
+Créer une cassette (*Cassette > Créer une cassette...*) : l'emplacement du fichier, puis une cassette vierge est
+insérée, touche REC enfoncée (comme `RecordTape` de l'original). Quand le CPC enregistre (SAVE), le bit d'écriture
+cassette du PPI est relevé 44 100 fois par seconde ; le tout est écrit en WAV 8 bits mono (le format des cassettes
+enregistrées par l'original), à chaque arrêt du moteur. La barre d'état affiche « ● REC » et la durée. Lecture,
+Stop ou Rembobiner terminent l'enregistrement : la cassette redevient une cassette ordinaire, au début, que LOAD
+relit ; Éjecter, un changement de machine ou la fermeture de l'émulateur écrivent aussi le fichier.
+
 Relais de la cassette (`SOUND_K7_RELAY_464.wav`, 7 ms) : le « clac » du relais du moteur quand le CPC lance la
 cassette, en lecture comme en écriture (bit 4 du port C du PPI), sur toutes les machines ; au volume de
 *Son > Mixage > Cassette*.
@@ -223,6 +230,8 @@ particuliers et erreurs de CRC conservés. L'image d'origine n'est jamais rééc
 Périphériques (*Machine > Réglages de la machine*, F4, et profils `.ini`) :
 - **Multiface 2** : bouton STOP rouge = F10 (*Machine > Bouton STOP du Multiface 2*). ROM intégrée
   (identique à `multface.rom`) ou fichier au choix ; la RAM du Multiface est conservée au reset.
+  Bouton RESET (*Machine > Bouton RESET du Multiface 2*, absent de l'original) : réinitialise le CPC en gardant
+  la mémoire du Multiface, qui revient à son état de mise sous tension.
 - **Techni-Musique** (synthétiseur vocal TMPI, MEA 8000) : la voix est mélangée au son du CPC, échantillon par
   échantillon. Test : disquette de démonstration, `RUN"DEMO"` (horloge parlante toutes les 10 secondes).
 - **PlayCity** : deux puces AY supplémentaires (ports &F8xx/&F9xx), en stéréo, plus son CTC.

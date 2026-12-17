@@ -414,6 +414,37 @@ if (Environment.GetEnvironmentVariable("MEDIATIP") is string tipShot)
     }
 }
 
+if (Environment.GetEnvironmentVariable("NEWTAPE") is string newTape)
+{
+    // a 464: new tape, SAVE, Stop (the tape becomes ordinary), then LOAD and RUN
+    var p464 = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 464 UK")).Clone();
+    var ap = window.ApplyProfile(p464); while (!ap.IsCompleted) Pump(10);
+    Pump(2500);
+    var t = window.CreateTape(newTape); while (!t.IsCompleted) Pump(10);
+    void WaitTyping() { for (int i = 0; i < 100; i++) { Pump(200); var q = window.Runner.InvokeAsync(m => m.IsAutoTyping); while (!q.IsCompleted) Pump(5); if (!q.Result) break; } Pump(500); }
+    window.Runner.Post(m => m.AutoType("10 poke &9000,77\rsave\"test\"\r"));
+    WaitTyping();
+    window.Runner.Post(m => m.AutoType(" "));
+    for (int i = 0; i < 80; i++) { Pump(500); var q = window.Runner.InvokeAsync(m => m.IsTapeMotorOn); while (!q.IsCompleted) Pump(5); if (i > 4 && !q.Result) break; }
+    Pump(1500);
+    window.CaptureRenderedFrame()?.Save(newTape + ".png");
+    Console.WriteLine($"Fichier pendant l'enregistrement : {new System.IO.FileInfo(newTape).Length} octets");
+    var stop = typeof(CapriceForever.Desktop.Views.MainWindow).GetMethod("OnTapeStop", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+    stop.Invoke(window, new object[] { null, null }); Pump(1000);
+    window.Runner.Post(m => { m.Reset(); });
+    Pump(2500);
+    window.Runner.Post(m => m.AutoType("load\"\"\r"));
+    WaitTyping();
+    var play = typeof(CapriceForever.Desktop.Views.MainWindow).GetMethod("OnTapePlay", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+    play.Invoke(window, new object[] { null, null }); Pump(300);
+    window.Runner.Post(m => m.AutoType(" "));
+    for (int i = 0; i < 80; i++) { Pump(500); var q = window.Runner.InvokeAsync(m => m.IsTapeMotorOn); while (!q.IsCompleted) Pump(5); if (i > 4 && !q.Result) break; }
+    window.Runner.Post(m => m.AutoType("run\r"));
+    Pump(1500);
+    var r = window.Runner.InvokeAsync(m => m.PeekZ80(0x9000)); while (!r.IsCompleted) Pump(5);
+    Console.WriteLine($"Après LOAD et RUN : &9000 = {r.Result} (attendu 77)");
+}
+
 if (Environment.GetEnvironmentVariable("KEYMAP") is string keymapShot)
 {
     if (Environment.GetEnvironmentVariable("KEYMAP_LAYOUT") is string kl) CapriceForever.Desktop.Input.KeyboardMapper.Layout = int.Parse(kl);

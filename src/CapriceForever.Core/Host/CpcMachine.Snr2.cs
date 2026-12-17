@@ -35,7 +35,7 @@ public unsafe partial class CpcMachine
     {
         Keys = 1, DiskInsert, DiskEject, DiskProtect, TapeInsert, TapeEject, TapePlay, TapeStop, TapeRewind,
         Reset, Mf2Stop, MouseDevice, MouseMove, MouseButton, MouseLeave, Poke, Register, Ink, CrtcAdjust,
-        AsicColour, AsicWrite, DiskByte, DiskSector, End = 255,
+        AsicColour, AsicWrite, DiskByte, DiskSector, TapeRecord, End = 255,
     }
 
     // ------------------------------------------------------------------ recording
@@ -448,6 +448,7 @@ public unsafe partial class CpcMachine
             case Ev.DiskProtect: SetDiskWriteProtected((DiskDrive)r.ReadByte(), r.ReadBoolean()); break;
             case Ev.TapeInsert: { string name = r.ReadString(); InsertTape(ReadBytes(r), name); break; }
             case Ev.TapeEject: EjectTape(); break;
+            case Ev.TapeRecord: StartTapeRecording(r.ReadString()); break;
             case Ev.TapePlay: PlayTape(); break;
             case Ev.TapeStop: StopTape(); break;
             case Ev.TapeRewind: RewindTape(); break;
@@ -528,6 +529,7 @@ public unsafe partial class CpcMachine
     void RecCrtc(int reg, int delta) { if (Rec(Ev.CrtcAdjust)) { _snr2W.Write((byte)reg); _snr2W.Write(delta); } }
     void RecAsicColour(int i, int r, int g, int b) { if (Rec(Ev.AsicColour)) { _snr2W.Write((byte)i); _snr2W.Write((byte)r); _snr2W.Write((byte)g); _snr2W.Write((byte)b); } }
     void RecAsicWrite(ushort a, byte v) { if (Rec(Ev.AsicWrite)) { _snr2W.Write(a); _snr2W.Write(v); } }
+    void RecTapeRecord(string name) { if (Rec(Ev.TapeRecord)) _snr2W.Write(name); }
     void RecDiskSector(DiskDrive d, int t, int sd, int i, byte[] data)
     { if (Rec(Ev.DiskSector)) { _snr2W.Write((byte)d); _snr2W.Write((byte)t); _snr2W.Write((byte)sd); _snr2W.Write((byte)i); _snr2W.Write(data.Length); _snr2W.Write(data); } }
     void RecDiskByte(DiskDrive d, int t, int sd, int i, int offset, byte v)

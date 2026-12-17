@@ -148,6 +148,7 @@ public partial class MainWindow
     /// <summary>The machine is replaced while a session is recorded: the file is written with what was recorded.</summary>
     void OnMachineClosing(CpcMachine m)
     {
+        SaveTapeOnMachineClosing(m);
         if (m.IsRecordingSnr || m.IsRecordingSnr2)
         {
             long frames = m.SnrFrames;

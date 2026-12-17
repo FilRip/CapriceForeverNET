@@ -57,6 +57,7 @@
         </MenuItem>
         <MenuItem Header="Réglages de la _machine..." InputGesture="F4" Click="OnMachineSettings" />
         <MenuItem x:Name="Multiface2Item" Header="Bouton _STOP du Multiface 2" InputGesture="F10" Click="OnMultiface2Stop" />
+        <MenuItem x:Name="Multiface2ResetItem" Header="Bouton RESE_T du Multiface 2" Click="OnMultiface2Reset" />
       </MenuItem>
       <MenuItem x:Name="DisksMenu" Header="_Disquettes">
         <MenuItem Header="_Création d'une disquette..." Click="OnNewDisk" />
@@ -83,6 +84,7 @@
       <MenuItem Header="_Cassette">
         <MenuItem Header="_Insérer..." Click="OnInsertTape" />
         <MenuItem Header="Insérer et _lancer..." Click="OnInsertTapeAndRun" />
+        <MenuItem Header="_Créer une cassette..." Click="OnCreateTape" />
         <Separator />
         <MenuItem Header="Lecture (_PLAY)" InputGesture="F6" Click="OnTapePlay" />
         <MenuItem Header="_Stop" InputGesture="F7" Click="OnTapeStop" />

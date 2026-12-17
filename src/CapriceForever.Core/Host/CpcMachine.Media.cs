@@ -278,6 +278,7 @@ public sealed unsafe partial class CpcMachine
     {
         tTape* t = Tape;
         t->tape_play_button = 0;
+        t->tape_rec_button = 0;
         if (t->pbCSWBuffer != null) { Rt.Free(t->pbCSWBuffer); t->pbCSWBuffer = null; }
         if (t->pbPPIBuffer != null) { Rt.Free(t->pbPPIBuffer); t->pbPPIBuffer = null; }
         Native.Engine_TapeEject(t);

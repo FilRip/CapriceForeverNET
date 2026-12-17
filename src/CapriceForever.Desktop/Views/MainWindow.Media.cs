@@ -358,10 +358,32 @@ public partial class MainWindow
 
     async void OnInsertTape(object s, RoutedEventArgs e) { var p = await PickFile("Cassette", WithZip(TapeFiles)); if (p != null) await InsertTape(p, false); }
     async void OnInsertTapeAndRun(object s, RoutedEventArgs e) { var p = await PickFile("Cassette", WithZip(TapeFiles)); if (p != null) await InsertTape(p, true); }
-    void OnTapePlay(object s, RoutedEventArgs e) { _runner.Post(m => { if (m.IsTapeInserted) m.PlayTape(); }); Screen.Focus(); }
-    void OnTapeStop(object s, RoutedEventArgs e) { _runner.Post(m => m.StopTape()); Screen.Focus(); }
-    void OnTapeRewind(object s, RoutedEventArgs e) { _runner.Post(m => { if (m.IsTapeInserted) m.RewindTape(); }); Screen.Focus(); }
-    void OnTapeEject(object s, RoutedEventArgs e) { _runner.Post(m => m.EjectTape()); _tapePath = null; UpdateStatus(); }
+    // while a new tape is recorded, Play, Stop and Rewind end the recording (the tape is then read from its start)
+    async void OnTapePlay(object s, RoutedEventArgs e)
+    {
+        await FinishTapeRecording(reinsert: true);
+        _runner.Post(m => { if (m.IsTapeInserted) m.PlayTape(); });
+        Screen.Focus();
+    }
+    async void OnTapeStop(object s, RoutedEventArgs e)
+    {
+        if (_tapeRecording) await FinishTapeRecording(reinsert: true);
+        else _runner.Post(m => m.StopTape());
+        Screen.Focus();
+    }
+    async void OnTapeRewind(object s, RoutedEventArgs e)
+    {
+        await FinishTapeRecording(reinsert: true);
+        _runner.Post(m => { if (m.IsTapeInserted) m.RewindTape(); });
+        Screen.Focus();
+    }
+    async void OnTapeEject(object s, RoutedEventArgs e)
+    {
+        await FinishTapeRecording(reinsert: false);
+        _runner.Post(m => m.EjectTape());
+        _tapePath = null;
+        UpdateStatus();
+    }
 
     // ------------------------------------------------------------------ snapshots
     async Task LoadSnapshot(string path)
@@ -545,11 +567,13 @@ public partial class MainWindow
         if (_tapePath == null) { SetMediaText(parts); return; }
         string tapeName = MediaArchive.DisplayName(_tapePath);
         string tapePath = _tapePath;
-        _ = _runner.InvokeAsync(m => (m.IsTapePlaying, m.IsTapeMotorOn, m.TapePositionMs, m.TapeDurationMs)).ContinueWith(t =>
+        _ = _runner.InvokeAsync(m => (m.IsTapePlaying, m.IsTapeMotorOn, m.TapePositionMs, m.TapeDurationMs, m.IsTapeRecording)).ContinueWith(t =>
         {
             if (t.IsFaulted) return;
-            var (playing, motor, pos, total) = t.Result;
-            string tape = $"Cassette : {tapeName} {(playing ? (motor ? "▶" : "▷") : "■")} {pos / 60000}:{pos / 1000 % 60:00}/{total / 60000}:{total / 1000 % 60:00}";
+            var (playing, motor, pos, total, recording) = t.Result;
+            string tape = recording
+                ? $"Cassette : {tapeName} ● REC{(motor ? " ▶" : "")} {pos / 60000}:{pos / 1000 % 60:00}"
+                : $"Cassette : {tapeName} {(playing ? (motor ? "▶" : "▷") : "■")} {pos / 60000}:{pos / 1000 % 60:00}/{total / 60000}:{total / 1000 % 60:00}";
             Dispatcher.UIThread.Post(() => SetMediaText(new List<(string, string)>(parts) { (tape, tapePath) }));
         });
     }

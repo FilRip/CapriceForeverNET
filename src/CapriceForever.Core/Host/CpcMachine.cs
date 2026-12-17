@@ -481,6 +481,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         while ((code & Native.EC_FRAME_COMPLETE) == 0 && ++guard < 100000);
         FrameCount++;
         UpdateDiskLed();
+        TickTapeRecording();
         TickCheatMode();
         TickSnr();
         TickSnr2();

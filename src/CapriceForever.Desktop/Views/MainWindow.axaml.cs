@@ -91,6 +91,7 @@ public partial class MainWindow : Window
             // the tool windows go with the main window (their timers stop before the emulation)
             _debugger?.Close();
             _poke?.Close();
+            _actionReplay?.Close();
             _mixer?.Close();
             _keyboardMapping?.Close();
             _diskWindow?.Close();

@@ -67,4 +67,19 @@ public partial class MainWindow
         _cheatPeriod = await _runner.InvokeAsync(m => { m.AdjustCheatSpeed(faster); return m.CheatPeriod; });
         UpdateStatus();
     }
+
+    ActionReplayWindow _actionReplay;
+
+    void OnActionReplay(object sender, RoutedEventArgs e) => OpenActionReplay();
+
+    /// <summary>Opens Cheats Mode > Action Replay (or brings it to the front).</summary>
+    public ActionReplayWindow OpenActionReplay()
+    {
+        if (_actionReplay != null) { _actionReplay.Activate(); return _actionReplay; }
+        _actionReplay = new ActionReplayWindow(this, _runner);
+        WindowPlacement.Attach(_actionReplay, "ActionReplay", _settings);
+        _actionReplay.Closed += (_, _) => _actionReplay = null;
+        _actionReplay.Show(this);
+        return _actionReplay;
+    }
 }

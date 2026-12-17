@@ -643,6 +643,24 @@ public sealed class DebuggerWindow : Window
         _dasm.SelectedIndex = index;
     }
 
+    /// <summary>
+    /// Adds a breakpoint on the writes at an address, or removes it if it exists (Action Replay); returns true
+    /// when it was added.
+    /// </summary>
+    public async Task<bool> ToggleWriteBreakpoint(ushort address)
+    {
+        var existing = _breakpoints.FirstOrDefault(b => b.Kind == BreakpointKind.Write && b.Address == address);
+        if (existing != null) _breakpoints.Remove(existing);
+        else
+        {
+            var bp = await _runner.InvokeAsync(m => m.CreateBreakpoint(BreakpointKind.Write, address));
+            if (bp != null) _breakpoints.Add(bp);
+        }
+        await PushBreakpoints();
+        _status.Text = existing != null ? $"Point d'arrêt en écriture à &{address:X4} retiré" : $"Point d'arrêt en écriture à &{address:X4} ajouté";
+        return existing == null;
+    }
+
     async Task AddBreakpoint()
     {
         if (!TryParseAddress(_bpAddress.Text, out ushort address)) { _status.Text = "Adresse invalide"; return; }

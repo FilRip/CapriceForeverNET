@@ -585,6 +585,46 @@ if (Environment.GetEnvironmentVariable("BLOCKS") is string blockShot)
     Console.WriteLine($"464 : explorateur [{string.Join(",", gb.BlockStateForTest.Items)}] bloc {gb.BlockStateForTest.Block}, debogueur [{string.Join(",", dbg.BlockStateForTest.Items)}]");
 }
 
+if (Environment.GetEnvironmentVariable("ACTIONREPLAY") is string arShot)
+{
+    var par = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
+    var apar = window.ApplyProfile(par); while (!apar.IsCompleted) Pump(10);
+    Pump(2000);
+    void Type(string t)
+    {
+        window.Runner.Post(m => m.AutoType(t));
+        for (int i = 0; i < 100; i++) { Pump(150); var q = window.Runner.InvokeAsync(m => m.IsAutoTyping); while (!q.IsCompleted) Pump(5); if (!q.Result) break; }
+        Pump(400);
+    }
+    Type("poke &9000,5\r");
+    var ar = window.OpenActionReplay();
+    Pump(800);
+    void Wait(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }
+    Wait(ar.ResetForTest());
+    Console.WriteLine($"Depart : {ar.CountForTest}");
+    Type("poke &9000,4\r");
+    Wait(ar.FilterForTest(CapriceForever.Core.Cheats.ActionReplayFilter.Lower));
+    Console.WriteLine($"Plus petit : {ar.CountForTest}");
+    Pump(500);
+    Wait(ar.FilterForTest(CapriceForever.Core.Cheats.ActionReplayFilter.Equal));
+    Console.WriteLine($"Egal : {ar.CountForTest}");
+    Type("poke &9000,3\r");
+    Wait(ar.FilterForTest(CapriceForever.Core.Cheats.ActionReplayFilter.Lower));
+    Console.WriteLine($"Plus petit : {ar.CountForTest}");
+    Wait(ar.FilterForTest(CapriceForever.Core.Cheats.ActionReplayFilter.Equal, 3));
+    Console.WriteLine($"Egal a 3 : {ar.CountForTest} -> {string.Join(" | ", ar.ShownForTest)}");
+    int idx = Array.FindIndex(ar.ShownForTest, x => x.StartsWith("&9000"));
+    ar.SelectForTest(Math.Max(0, idx));
+    var bpt = ar.BreakpointForTest(); Wait(bpt);
+    Console.WriteLine($"Point d'arret : {bpt.Result} | {ar.StatusForTest}");
+    ar.Activate();
+    Wait(ar.PokeForTest(9));
+    var pk = window.Runner.InvokeAsync(m => m.PeekZ80(0x9000)); Wait(pk);
+    Console.WriteLine($"Poke : {ar.StatusForTest} | &9000 = {pk.Result}");
+    Pump(300);
+    ar.CaptureRenderedFrame()?.Save(arShot);
+}
+
 if (Environment.GetEnvironmentVariable("PAUSEBTN") is string pauseShot)
 {
     var btn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.Button>().First(x => x.Name == "PauseButton");

@@ -125,6 +125,14 @@ droite du joystick 1 (manette ou clavier-joystick) : de 1 mouvement toutes les 2
 décimal comme le POKE du BASIC, ou en hexadécimal avec &, #, $, 0x ou h. *Valider* (ou Entrée) écrit la valeur,
 autant de fois que voulu ; la fenêtre indique l'ancienne valeur.
 
+*Action Replay...* : trouve l'adresse d'un compteur (vies, énergie, temps...) en comparant la mémoire écrite par
+le Z80 entre deux moments du jeu. « Nouvelle recherche » (faite aussi à l'ouverture) prend une photo des 64 Ko ;
+« Égal », « Différent », « Plus petit » et « Plus grand » ne gardent que les adresses dont l'octet se compare ainsi
+à sa valeur précédente, ou à une valeur fixe. Les 4 banques de 16 Ko peuvent être exclues. Les résultats
+(adresse, ancienne et nouvelle valeur) s'affichent seuls jusqu'à 200 (bouton « Afficher les résultats » au-delà).
+Sur un résultat : point d'arrêt en écriture dans le débogueur (pour trouver la routine qui change le compteur),
+« Voir en mémoire » (ou double-clic), et, en plus de l'original, « Écrire » une nouvelle valeur.
+
 *Scripts...* : les scripts de Caprice Forever (port de `TFormCheatScripts` et des classes `TCheatAction*`). Le
 script se tape dans la fenêtre, se charge et se sauvegarde en fichier texte (Charger, Sauvegarder), s'exécute
 (Exécuter, puis Arrêter pendant qu'il tourne ; la ligne en cours est affichée) ; *Instructions* ouvre la liste

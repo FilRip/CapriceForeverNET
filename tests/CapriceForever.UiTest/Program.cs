@@ -76,6 +76,12 @@ if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
     dlg.Show();
     Pump(500);
     dlg.CaptureRenderedFrame()?.Save(shot);
+    // bottom of the list: the upper ROMs up to 31
+    var sv = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.ScrollViewer>().First();
+    sv.ScrollToEnd();
+    Pump(400);
+    Console.WriteLine("Lignes ROM haute : " + Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.TextBlock>().Count(t => t.Text?.StartsWith("ROM haute") == true));
+    dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_fin.png"));
     dlg.Close();
 }
 

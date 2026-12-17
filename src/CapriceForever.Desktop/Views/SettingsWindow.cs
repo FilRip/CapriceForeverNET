@@ -43,7 +43,7 @@ public sealed class SettingsWindow : Window
     readonly CheckBox _digiblaster = new() { Content = "Digiblaster (son numérique 8 bits sur le port imprimante)" };
     readonly TextBox _lower = new() { MinWidth = 260 };
     readonly TextBox _cartridge = new() { MinWidth = 260 };
-    readonly TextBox[] _upper = new TextBox[16];
+    readonly TextBox[] _upper = new TextBox[CapriceForever.Core.Native.NB_UPPER_ROMS];      // 32 upper ROMs, as the engine
 
     public MachineProfile Result { get; private set; }
 
@@ -88,13 +88,13 @@ public sealed class SettingsWindow : Window
         AddRomRow(roms, 0, "ROM basse (système)", _lower, MachineProfile.DefaultOS);
         for (int i = 0; i < _upper.Length; i++)
         {
-            _upper[i] = new TextBox { Text = _p.UpperROMs[i] };
+            _upper[i] = new TextBox { Text = _p.UpperROMs != null && i < _p.UpperROMs.Length ? _p.UpperROMs[i] : MachineProfile.EmptyRom };
             string def = i == 0 ? MachineProfile.DefaultBASIC : i == 7 ? MachineProfile.DefaultAMSDOS : null;
             AddRomRow(roms, i + 1, $"ROM haute {i}", _upper[i], def);
         }
 
-        var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 90 };
-        var cancel = new Button { Content = "Annuler", IsCancel = true, MinWidth = 90 };
+        var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var cancel = new Button { Content = "Annuler", IsCancel = true, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
         ok.Click += (_, _) => Accept();
         cancel.Click += (_, _) => Close();
 
@@ -220,6 +220,12 @@ public sealed class SettingsWindow : Window
         _p.LowerROM = Clean(_lower.Text, MachineProfile.DefaultOS);
         _p.CartridgeFilename = Clean(_cartridge.Text, "None");
         if (_p.IsPlus && _p.CartridgeFilename == "None") _p.CartridgeFilename = Cartridge.SystemCartridge;
+        if (_p.UpperROMs == null || _p.UpperROMs.Length < _upper.Length)
+        {
+            var all = Enumerable.Repeat(MachineProfile.EmptyRom, _upper.Length).ToArray();
+            _p.UpperROMs?.CopyTo(all, 0);
+            _p.UpperROMs = all;
+        }
         for (int i = 0; i < _upper.Length; i++) _p.UpperROMs[i] = Clean(_upper[i].Text, MachineProfile.EmptyRom);
         if (!_p.Name.EndsWith("*") && _p.FilePath == null) _p.Name += " *";
         Result = _p;

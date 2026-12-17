@@ -650,7 +650,56 @@ if (Environment.GetEnvironmentVariable("PRINTER") is string printFile)
     Pump(1500);
     Console.WriteLine($"Coche apres : {menu.IsChecked}");
     Console.WriteLine("Fichier : [" + System.IO.File.ReadAllText(printFile).Replace("\r", "\\r").Replace("\n", "\\n") + "]");
+    // Voir la sortie: the window shows the text since the start, and what arrives (printer online while it is open)
+    var pw = window.OpenPrinterWindow();
+    Pump(600);
+    TypeP("print #8,\"Vu dans la fenetre\"\rfor i=1 to 14:print #8,string$(90,48+i mod 10):next\r");
+    Pump(16000);
+    var lines = pw.TextForTest.Split('\n');
+    Console.WriteLine($"Fenetre : {lines.Length - 1} lignes, debut [{lines[0]}], 5e [{lines[4]}], derniere longueur {lines[^2].Length}");
+    Console.WriteLine("Fichier apres la fenetre : " + System.IO.File.ReadAllText(printFile).Length + " octets");
+    pw.CaptureRenderedFrame()?.Save(printFile + "_fenetre.png");
+    pw.TextBoxForTest.Focus();
+    var tb = pw.TextBoxForTest;
+    var pt = tb.TranslatePoint(new Avalonia.Point(100, 40), pw).Value;
+    pw.MouseMove(pt, Avalonia.Input.RawInputModifiers.None);
+    Pump(400);
+    Console.WriteLine($"Focus : {tb.IsFocused}, survol : {tb.IsPointerOver}");
+    pw.CaptureRenderedFrame()?.Save(printFile + "_focus.png");
     window.CaptureRenderedFrame()?.Save(printFile + ".png");
+}
+
+if (Environment.GetEnvironmentVariable("IOEDIT") is string ioShot)
+{
+    var pio = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
+    var apio = window.ApplyProfile(pio); while (!apio.IsCompleted) Pump(10);
+    Pump(2000);
+    var io = window.OpenIoEditor();
+    Pump(800);
+    void W(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }
+    foreach (var (port, val, outp) in new (ushort, byte, bool)[] { (0x7F00, 0x8D, true), (0x7F00, 0x54, true), (0xBC00, 12, true), (0xBD00, 0x30, true),
+                                                                     (0xDF00, 7, true), (0xF782, 0x82, true), (0xF500, 0, false), (0xFB7E, 0, false), (0xEF00, 0x41, true) })
+    {
+        W(io.SetForTest(port, val, outp));
+        Console.WriteLine($"{(outp ? "OUT" : "IN ")} &{port:X4},&{val:X2} -> {io.OperationsForTest.Replace(Environment.NewLine, " / ")}");
+    }
+    // the instruction at PC: ld bc,#7F10 / out (c),c at &9000, one step
+    window.SetPaused(true);
+    Pump(300);
+    var prep = window.Runner.InvokeAsync(m =>
+    {
+        byte[] code = { 0x01, 0x10, 0x7F, 0xED, 0x49, 0x18, 0xFE };
+        for (int i = 0; i < code.Length; i++) m.PokeZ80((ushort)(0x9000 + i), code[i]);
+        m.SetRegister("PC", 0x9000);
+        m.StepInstruction();
+        return 0;
+    });
+    W(prep);
+    W(io.PeekForTest());
+    Pump(300);
+    Console.WriteLine($"Instruction a PC : {io.StateForTest} -> {io.OperationsForTest.Replace(Environment.NewLine, " / ")}");
+    io.CaptureRenderedFrame()?.Save(ioShot);
+    window.SetPaused(false);
 }
 
 if (Environment.GetEnvironmentVariable("PAUSEBTN") is string pauseShot)

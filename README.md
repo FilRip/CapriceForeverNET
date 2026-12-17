@@ -120,7 +120,13 @@ Centronics &EFxx : `PRINT #8,"Hello world!"`, `LIST #8`, les programmes qui impr
 texte choisi au moment de cocher (créé, ou remplacé). Les caractères arrivent tels que le CPC les envoie (7 bits,
 lignes terminées par CR LF) et le fichier est vidé à chaque image : on peut le lire pendant que le CPC imprime.
 Un nouveau clic décoche et ferme le fichier ; le chemin est rappelé dans le menu. La redirection suit les
-changements de machine. Sans redirection, l'imprimante ne retient rien et ne bloque pas les programmes.
+changements de machine. Sans redirection (ni fenêtre de sortie ouverte), l'imprimante ne retient rien et ne
+bloque pas les programmes.
+*Imprimante > Voir la sortie...* : une fenêtre montre le texte imprimé depuis le lancement de l'émulateur, au fur
+et à mesure (même sans redirection : l'imprimante est en ligne tant que la fenêtre est ouverte). Par défaut une
+dizaine de lignes de 80 caractères, sur fond blanc ; le texte s'agrandit avec la fenêtre, avec des barres de
+défilement verticale et horizontale (les lignes ne sont pas coupées). « Copier tout » et « Effacer ». Comme une
+vraie imprimante, le CPC envoie environ 100 caractères par seconde.
 
 Cheats Mode (aide pour les jeux où il faut secouer le joystick très vite, comme dans Caprice Forever) :
 - mode Decathlon : le joystick 1 va à gauche puis à droite en alternance ;
@@ -364,6 +370,16 @@ clic sur un stylo ouvre les 27 couleurs du CPC et change la couleur dans la mach
 l'original : Défaire (Ctrl+Z), quadrillage au choix, aperçu à la taille réelle, pixel et octet sous la souris, zoom
 de départ qui remplit la fenêtre. « Copier l'image » met la tuile dans le presse-papiers. Appliquer (Entrée) écrit
 la tuile dans la mémoire choisie, Annuler (Échap) la laisse telle quelle.
+
+Éditeur d'entrées/sorties (*Outils > Éditeur d'entrées/sorties*, « Input/Output decoder » de l'original) : ce que fait
+un OUT ou un IN sur le CPC. Le port (A15 à A0) et la valeur (D7 à D0) se choisissent bit par bit (bouton enfoncé =
+bit à 1) ou en hexadécimal. En dessous, les circuits choisis par les lignes d'adresse à 0 et l'opération, d'après
+l'état actuel de la machine : Gate Array (stylo, couleur et INK, ROM, mode, configuration de RAM), CRTC (registre
+choisi et sa valeur), choix de la ROM haute, imprimante, PPI (PSG, ligne du clavier, cassette, port B...),
+contrôleur de disquette, extension 4 Mo, X-Mass, Albireo, Multiface 2. Pour un IN, la valeur est lue sur le port
+(sauf la donnée du contrôleur de disquette, que la lecture changerait). « Instruction à PC » reprend le IN ou le
+OUT à l'adresse de PC (avec la valeur du registre) ; « Suivre PC » le fait à chaque image, et la fenêtre le fait
+toute seule en pause, à chaque pas du débogueur.
 
 Composants (*Outils*) : une fenêtre par circuit, rafraîchie 5 fois par seconde, les valeurs qui viennent de
 changer en orange (pratique en pas à pas) :

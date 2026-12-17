@@ -98,8 +98,10 @@ public partial class MainWindow : Window
             _diskWindow?.Close();
             _filesWindow?.Close();
             _graphicsExplorer?.Close();
+            _ioEditor?.Close();
             _scriptsWindow?.Close();
             StopPrinter();
+            _printerWindow?.Close();
             StopScript();
             foreach (var w in _hardware.Values.ToList()) w.Close();
             // the media in the drives (their paths) are inserted again at the next start

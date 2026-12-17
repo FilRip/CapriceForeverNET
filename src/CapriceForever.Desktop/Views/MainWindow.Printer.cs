@@ -1,7 +1,10 @@
 // Imprimante > Rediriger la sortie: what the CPC prints (PRINT #8, the firmware printer port) is written in a text
 // file. The menu item has a check mark: a click when it is active stops the redirection (the file is closed).
+// Imprimante > Voir la sortie: a window shows the text printed (since the start of the emulator). The printer is
+// online while the redirection is active or the window is open.
 using System;
 using System.IO;
+using System.Text;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -16,6 +19,13 @@ public partial class MainWindow
     FileStream _printerFile;               // written on the emulation thread, under _printerLock
     string _printerPath;
     long _printerBytes;
+    readonly StringBuilder _printed = new();     // text printed since the start (UI thread)
+    PrinterWindow _printerWindow;
+
+    /// <summary>Text printed (UI thread), for the Voir la sortie window.</summary>
+    public event Action<string> PrinterText;
+    public string PrintedText => _printed.ToString();
+    public void ClearPrinted() => _printed.Clear();
 
     void InitPrinter()
     {
@@ -26,7 +36,7 @@ public partial class MainWindow
     void ApplyPrinter(CpcMachine m)
     {
         bool on;
-        lock (_printerLock) on = _printerFile != null;
+        lock (_printerLock) on = _printerFile != null || _printerViewing;
         m.PrinterOutput = on ? WritePrinter : null;
         m.SetPrinterOnline(on);
     }
@@ -77,22 +87,60 @@ public partial class MainWindow
     /// <summary>Stops the redirection: the printer is offline again, the file is closed.</summary>
     public void StopPrinter()
     {
-        _runner.Post(m =>
-        {
-            m.PrinterOutput = null;
-            m.SetPrinterOnline(false);
-        });
         lock (_printerLock)
         {
             _printerFile?.Dispose();
             _printerFile = null;
         }
+        _runner.Post(ApplyPrinter);          // still online if the Voir la sortie window is open
         UpdatePrinterMenu();
+    }
+
+    bool _printerViewing;                    // the Voir la sortie window is open (read on the emulation thread)
+
+    void OnPrinterView(object sender, RoutedEventArgs e) => OpenPrinterWindow();
+
+    /// <summary>Opens Imprimante > Voir la sortie (or brings it to the front).</summary>
+    public PrinterWindow OpenPrinterWindow()
+    {
+        if (_printerWindow != null) { _printerWindow.Activate(); return _printerWindow; }
+        _printerWindow = new PrinterWindow(this);
+        WindowPlacement.Attach(_printerWindow, "Imprimante", _settings);
+        _printerWindow.Closed += (_, _) =>
+        {
+            _printerWindow = null;
+            lock (_printerLock) _printerViewing = false;
+            _runner.Post(ApplyPrinter);
+        };
+        lock (_printerLock) _printerViewing = true;
+        _runner.Post(ApplyPrinter);
+        _printerWindow.Show(this);
+        return _printerWindow;
+    }
+
+    /// <summary>The characters of the printer as text: CR LF and LF are new lines, the other control codes are left out.</summary>
+    static string PrinterToText(byte[] data)
+    {
+        var sb = new StringBuilder(data.Length);
+        foreach (byte b in data)
+        {
+            char c = (char)(b & 0x7F);
+            if (c == '\n' || c == '\t' || c >= ' ' && c < (char)0x7F) sb.Append(c);
+        }
+        return sb.ToString();
     }
 
     /// <summary>Characters received by the printer (emulation thread): 7 bits, as sent by the CPC (CR LF...).</summary>
     void WritePrinter(byte[] data)
     {
+        string text = PrinterToText(data);
+        if (text.Length > 0)
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                _printed.Append(text);
+                if (_printed.Length > 4_000_000) _printed.Remove(0, _printed.Length - 3_000_000);   // a long session
+                PrinterText?.Invoke(text);
+            });
         lock (_printerLock)
         {
             if (_printerFile == null) return;

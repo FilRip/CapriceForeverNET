@@ -92,6 +92,19 @@ if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
         dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_cartouche.png"));
         builtIn.Flyout?.Hide();
     }
+    // the storage cards (X-Mem, X-Mass, Albireo)
+    var xmem = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.CheckBox>().FirstOrDefault(b => (b.Content as string)?.StartsWith("X-Mem") == true);
+    if (xmem != null)
+    {
+        xmem.IsChecked = true;
+        Pump(200);
+        var albi = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.CheckBox>().First(b => (b.Content as string)?.StartsWith("Albireo") == true);
+        Avalonia.Controls.ControlExtensions.BringIntoView(albi);
+        Pump(300);
+        Avalonia.Controls.ControlExtensions.BringIntoView(xmem);
+        Pump(300);
+        dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_stockage.png"));
+    }
     // bottom of the list: the upper ROMs up to 31
     var sv = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.ScrollViewer>().First();
     sv.ScrollToEnd();
@@ -916,6 +929,8 @@ if (Environment.GetEnvironmentVariable("ABOUT") is string aboutShot)
 
 if (Environment.GetEnvironmentVariable("CMDLINE_ARGS") is string allArgs)
 {
+    // Outils > Opérations Albireo open during the run, captured at the end
+    var albireoWin = Environment.GetEnvironmentVariable("ALBIREO_SHOT") != null ? window.OpenAlbireoWindow() : null;
     Pump(int.Parse(Environment.GetEnvironmentVariable("CMDLINE_WAIT") ?? "12000"));
     var st = window.Runner.InvokeAsync(m => (m.PeekRam(0x9000), m.IsTapePlaying, m.IsDiskInserted(CapriceForever.Core.Host.DiskDrive.A)
         ? string.Join(",", m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.A)?.Files.Select(f => f.FullName) ?? Array.Empty<string>()) : "-"));
@@ -926,6 +941,11 @@ if (Environment.GetEnvironmentVariable("CMDLINE_ARGS") is string allArgs)
         + $" | lecture seule {typeof(MainWindow).Assembly.GetType("CapriceForever.Desktop.AppSettings").GetProperty("ReadOnly").GetValue(null)}"
         + $" | fenetre {window.WindowState}");
     window.CaptureRenderedFrame()?.Save(Environment.GetEnvironmentVariable("CMDLINE_SHOT") ?? "/tmp/cmdargs.png");
+    if (albireoWin != null)
+    {
+        Pump(300);
+        albireoWin.CaptureRenderedFrame()?.Save(Environment.GetEnvironmentVariable("ALBIREO_SHOT"));
+    }
 }
 
 if (Environment.GetEnvironmentVariable("CMDSPLIT") != null)

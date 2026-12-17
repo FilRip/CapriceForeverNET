@@ -85,6 +85,8 @@ public sealed class AppSettings
 
     public static AppSettings Load()
     {
+        // files of the X-Mem, X-Mass and Albireo given by a name: in the settings folder (X-Mem, X-Mass, Share)
+        CapriceForever.Core.Host.MachineProfile.DataFolder = Folder;
         MoveOldFiles();
         try
         {

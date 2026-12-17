@@ -57,6 +57,7 @@ public partial class MainWindow : Window
         InitMenuScroll();
         InitDiskLed();
         InitPrinter();
+        InitExpansions();
         _runner.MachineStarted += m => MixerWindow.Apply(m, _settings);        // volumes of Son > Mixage
         _runner.MachineClosing += OnMachineClosing;
         _runner.VideoFailed += OnVideoFailed;                              // session being recorded
@@ -104,6 +105,7 @@ public partial class MainWindow : Window
             _scriptsWindow?.Close();
             StopPrinter();
             _printerWindow?.Close();
+            _albireoWindow?.Close();
             StopScript();
             foreach (var w in _hardware.Values.ToList()) w.Close();
             // the media in the drives (their paths) are inserted again at the next start
@@ -280,7 +282,10 @@ public partial class MainWindow : Window
     {
         StatusModel.Text = _profile == null ? "" : $"{_profile.Name}  (CRTC {_profile.CRTCType})"
             + (_profile.Multiface2 ? "  MF2" : "") + (_profile.TechniMusique ? "  TMPI" : "")
-            + (_profile.PlayCity ? "  PlayCity" : "") + (_profile.Digiblaster ? "  Digiblaster" : "");
+            + (_profile.PlayCity ? "  PlayCity" : "") + (_profile.Digiblaster ? "  Digiblaster" : "")
+            + (_runner.HasXMem ? "  X-Mem" : "")
+            + (_runner.HasXMass ? (_runner.XMassActivity switch { 1 => "  X-Mass ▶", 2 => "  X-Mass ●", _ => "  X-Mass" }) : "")
+            + (_runner.HasAlbireo ? "  Albireo" : "");
         Multiface2Item.IsEnabled = Multiface2ResetItem.IsEnabled = _profile?.Multiface2 == true;
         StatusAudio.Text = !_runner.AudioAvailable ? "Son : indisponible" : _runner.Muted ? "Son : coupé" : "Son : actif";
         StatusSpeed.Text = (_settings.KeyboardJoystick ? "Clavier-joystick   " : "") +

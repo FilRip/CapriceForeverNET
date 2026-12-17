@@ -41,6 +41,19 @@ public sealed class SettingsWindow : Window
     readonly CheckBox _tmpi = new() { Content = "Techni-Musique : synthétiseur vocal TMPI" };
     readonly CheckBox _playCity = new() { Content = "PlayCity (2 puces sonores AY supplémentaires, stéréo)" };
     readonly CheckBox _digiblaster = new() { Content = "Digiblaster (son numérique 8 bits sur le port imprimante)" };
+    // X-Mem, X-Mass, Albireo (TFormEmulatorSettings of the original)
+    readonly CheckBox _xmem = new() { Content = "X-Mem : 512 Ko de flash (ROMs 0 à 31, sauf la 7) + 512 Ko de RAM" };
+    readonly TextBox _xmemFile = new() { MinWidth = 260 };
+    readonly RadioButton _xmemWinbond = new() { Content = "Winbond", GroupName = "xmemchip" };
+    readonly RadioButton _xmemSST = new() { Content = "SST", GroupName = "xmemchip" };
+    readonly CheckBox _xmemBoot = new() { Content = "Démarrer sur la X-Mem (système en page 7 et BASIC en page 0 de la flash)" };
+    readonly CheckBox _xmass = new() { Content = "X-Mass : interface IDE avec un disque de 128 ou 512 Mo (fichier image)" };
+    readonly TextBox _xmassFile = new() { MinWidth = 260 };
+    readonly RadioButton _xmass128 = new() { Content = "128M", GroupName = "xmasssize" };
+    readonly RadioButton _xmass512 = new() { Content = "512M", GroupName = "xmasssize" };
+    readonly CheckBox _albireo = new() { Content = "Albireo : carte microSD = dossier du PC (UniDOS et son module Albireo)" };
+    readonly TextBox _sharedFolder = new() { MinWidth = 260 };
+    readonly TextBlock _expansionMessage = new() { FontSize = 12, Foreground = Brushes.Orange, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     readonly TextBox _lower = new() { MinWidth = 260 };
     readonly TextBox _cartridge = new() { MinWidth = 260 };
     readonly TextBox[] _upper = new TextBox[CapriceForever.Core.Native.NB_UPPER_ROMS];      // 32 upper ROMs, as the engine
@@ -70,6 +83,19 @@ public sealed class SettingsWindow : Window
         _tmpi.IsChecked = _p.TechniMusique;
         _playCity.IsChecked = _p.PlayCity;
         _digiblaster.IsChecked = _p.Digiblaster;
+        _xmem.IsChecked = _p.XMem;
+        _xmemFile.Text = _p.XMemFile;
+        _xmemSST.IsChecked = _p.XMemSST;
+        _xmemWinbond.IsChecked = !_p.XMemSST;
+        _xmemBoot.IsChecked = _p.XMemBoot;
+        _xmass.IsChecked = _p.XMass;
+        _xmassFile.Text = _p.XMassFile;
+        bool big = true;
+        try { var path = _p.XMassPath; if (File.Exists(path)) big = new FileInfo(path).Length > XMassImage.Size128; } catch { }
+        _xmass512.IsChecked = big;
+        _xmass128.IsChecked = !big;
+        _albireo.IsChecked = _p.Albireo;
+        _sharedFolder.Text = _p.SharedFolder;
         _lower.Text = _p.LowerROM;
         _cartridge.Text = _p.CartridgeFilename;
 
@@ -129,6 +155,8 @@ public sealed class SettingsWindow : Window
                             Section("Disquettes"), _floppy, _fastFdc,
                             Section("Mémoire"), _mem64, _mem256, _silicon, _mem4m,
                             Section("Périphériques"), _mf2, mf2, _tmpi, _playCity, _digiblaster,
+                            Section("Stockage (X-Mem, X-Mass, Albireo)"),
+                            ExpansionsPanel(),
                             Section("CPC+ (464 Plus, 6128 Plus)"),
                             new TextBlock
                             {
@@ -148,6 +176,196 @@ public sealed class SettingsWindow : Window
                 },
             },
         };
+    }
+
+    // ------------------------------------------------------------------ X-Mem, X-Mass, Albireo
+    static TextBlock Hint(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.8, Margin = new Thickness(28, 0, 0, 4) };
+
+    /// <summary>A line "label [file] [...] [Créer]" under a check box, enabled with it.</summary>
+    Control FileRow(string label, TextBox box, params Button[] buttons)
+    {
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*" + string.Concat(Enumerable.Repeat(",Auto", buttons.Length))), Margin = new Thickness(28, 0, 0, 0) };
+        var t = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
+        box.Margin = new Thickness(0, 2);
+        Grid.SetColumn(box, 1);
+        g.Children.Add(t);
+        g.Children.Add(box);
+        for (int i = 0; i < buttons.Length; i++)
+        {
+            buttons[i].Margin = new Thickness(4, 2, 0, 2);
+            Grid.SetColumn(buttons[i], 2 + i);
+            g.Children.Add(buttons[i]);
+        }
+        return g;
+    }
+
+    static Control Radios(string label, params RadioButton[] radios)
+    {
+        var p = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Margin = new Thickness(28, 0, 0, 0) };
+        p.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
+        foreach (var r in radios) p.Children.Add(r);
+        return p;
+    }
+
+    Control ExpansionsPanel()
+    {
+        // X-Mem
+        var xmemBrowse = new Button { Content = "..." };
+        var xmemCreate = new Button { Content = "Créer" };
+        xmemBrowse.Click += async (_, _) =>
+        {
+            var path = await PickDataFile("Fichier de la X-Mem", "X-Mem", new FilePickerFileType("X-Mem (*.xmem)") { Patterns = new[] { "*.xmem", "*.XMEM" } });
+            if (path != null) _xmemFile.Text = ShortData(path, "X-Mem");
+        };
+        xmemCreate.Click += async (_, _) => await CreateXMem();
+        var xmemPanel = new StackPanel
+        {
+            Spacing = 2,
+            Children =
+            {
+                FileRow("Fichier", _xmemFile, xmemBrowse, xmemCreate),
+                Radios("Puce flash :", _xmemWinbond, _xmemSST),
+                Hint("Winbond et SST sont les deux fabricants de la puce flash montée sur les X-Mem : les logiciels qui écrivent " +
+                     "dans la flash ne la programment pas de la même façon. Choisissez celle de la carte imitée (Winbond si vous ne " +
+                     "savez pas). La flash est réenregistrée dans le fichier quand le CPC la modifie. « Créer » fait une flash vierge."),
+                new Border { Margin = new Thickness(28, 0, 0, 0), Child = _xmemBoot },
+            },
+        };
+
+        // X-Mass
+        var xmassBrowse = new Button { Content = "..." };
+        var xmassCreate = new Button { Content = "Créer" };
+        xmassBrowse.Click += async (_, _) =>
+        {
+            var path = await PickDataFile("Image de la X-Mass", "X-Mass", new FilePickerFileType("X-Mass (*.xmass, *.img)") { Patterns = new[] { "*.xmass", "*.XMASS", "*.img", "*.IMG" } });
+            if (path != null) _xmassFile.Text = ShortData(path, "X-Mass");
+        };
+        xmassCreate.Click += async (_, _) => await CreateXMass();
+        var xmassPanel = new StackPanel
+        {
+            Spacing = 2,
+            Children =
+            {
+                FileRow("Image", _xmassFile, xmassBrowse, xmassCreate),
+                Radios("Taille de l'image à créer :", _xmass128, _xmass512),
+                Hint("« Créer » fait une nouvelle image de la taille choisie, déjà formatée en FAT32 (comme une carte formatée sur un PC). " +
+                     "Il faut sur le CPC un logiciel pour la X-Mass, par exemple UniDOS avec son module FatFs."),
+            },
+        };
+
+        // Albireo
+        var sharedBrowse = new Button { Content = "..." };
+        sharedBrowse.Click += async (_, _) =>
+        {
+            var start = await StorageProvider.TryGetFolderFromPathAsync(MachineProfile.DataFolder);
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Dossier partagé avec l'Albireo", SuggestedStartLocation = start });
+            var path = folders.FirstOrDefault()?.TryGetLocalPath();
+            if (path != null) _sharedFolder.Text = ShortData(path, "");
+        };
+        var albireoPanel = new StackPanel
+        {
+            Spacing = 2,
+            Children =
+            {
+                FileRow("Dossier partagé", _sharedFolder, sharedBrowse),
+                Hint("Avec les ROMs UniDOS (ROM 7) et son module Albireo, le dossier est le lecteur SD: du CPC : LOAD\"SD:\" puis CAT. " +
+                     "Les noms trop longs pour le CPC lui sont présentés en 8.3 (UNNOMD~1.TXT)."),
+            },
+        };
+
+        void Enable()
+        {
+            xmemPanel.IsEnabled = _xmem.IsChecked == true;
+            xmassPanel.IsEnabled = _xmass.IsChecked == true;
+            albireoPanel.IsEnabled = _albireo.IsChecked == true;
+        }
+        _xmem.IsCheckedChanged += (_, _) => Enable();
+        _xmass.IsCheckedChanged += (_, _) => Enable();
+        _albireo.IsCheckedChanged += (_, _) => Enable();
+        Enable();
+        return new StackPanel { Spacing = 4, Children = { _xmem, xmemPanel, _xmass, xmassPanel, _albireo, albireoPanel, _expansionMessage } };
+    }
+
+    /// <summary>A name alone for a file of the folder of the settings ("X-Mem", "X-Mass", the shared folder), otherwise the full path.</summary>
+    static string ShortData(string path, string subFolder)
+    {
+        string folder = Path.GetFullPath(Path.Combine(MachineProfile.DataFolder, subFolder));
+        string parent = Path.GetDirectoryName(Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar));
+        return string.Equals(parent, folder.TrimEnd(Path.DirectorySeparatorChar), StringComparison.Ordinal) ? Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar)) : path;
+    }
+
+    async Task<string> PickDataFile(string title, string subFolder, FilePickerFileType type)
+    {
+        string folder = Path.Combine(MachineProfile.DataFolder, subFolder);
+        try { Directory.CreateDirectory(folder); } catch { }
+        var start = await StorageProvider.TryGetFolderFromPathAsync(folder);
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+            SuggestedStartLocation = start,
+            FileTypeFilter = new[] { type, FilePickerFileTypes.All },
+        });
+        return files.FirstOrDefault()?.TryGetLocalPath();
+    }
+
+    /// <summary>Where to create a file: the save dialog, opened on the name of the field.</summary>
+    async Task<string> PickNewDataFile(string title, string subFolder, string current, string extension, string typeName)
+    {
+        string full = MachineProfile.ResolveData(current, subFolder) ?? Path.Combine(MachineProfile.DataFolder, subFolder, "New" + extension);
+        string folder = Path.GetDirectoryName(full);
+        try { Directory.CreateDirectory(folder); } catch { }
+        var start = await StorageProvider.TryGetFolderFromPathAsync(folder);
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = title,
+            SuggestedStartLocation = start,
+            SuggestedFileName = Path.GetFileName(full),
+            DefaultExtension = extension.TrimStart('.'),
+            ShowOverwritePrompt = true,
+            FileTypeChoices = new[] { new FilePickerFileType(typeName) { Patterns = new[] { "*" + extension } } },
+        });
+        return file?.TryGetLocalPath();
+    }
+
+    void ShowExpansionMessage(string text)
+    {
+        _expansionMessage.Text = text;
+        _expansionMessage.IsVisible = !string.IsNullOrEmpty(text);
+    }
+
+    /// <summary>TEmulator::CreateNewXMEMROM: a blank flash (512 Ko at &FF).</summary>
+    async Task CreateXMem()
+    {
+        var path = await PickNewDataFile("Créer le fichier de la X-Mem", "X-Mem", _xmemFile.Text, ".xmem", "X-Mem (*.xmem)");
+        if (path == null) return;
+        try
+        {
+            var data = new byte[CapriceForever.Core.Native.XMEM_ROM_SIZE];
+            Array.Fill(data, (byte)0xFF);
+            await File.WriteAllBytesAsync(path, data);
+            _xmemFile.Text = ShortData(path, "X-Mem");
+            _xmem.IsChecked = true;
+            ShowExpansionMessage($"X-Mem vierge créée : {path}");
+        }
+        catch (Exception ex) { ShowExpansionMessage($"Impossible de créer {path} : {ex.Message}"); }
+    }
+
+    /// <summary>A new disk image for the X-Mass, 128 or 512 Mo, formatted FAT32.</summary>
+    async Task CreateXMass()
+    {
+        bool big = _xmass512.IsChecked == true;
+        var path = await PickNewDataFile($"Créer l'image de la X-Mass ({(big ? "512" : "128")} Mo)", "X-Mass", _xmassFile.Text, ".xmass", "X-Mass (*.xmass)");
+        if (path == null) return;
+        try
+        {
+            ShowExpansionMessage("Création de l'image...");
+            await Task.Run(() => XMassImage.Create(path, big));
+            _xmassFile.Text = ShortData(path, "X-Mass");
+            _xmass.IsChecked = true;
+            ShowExpansionMessage($"Image de {(big ? "512" : "128")} Mo créée (FAT32) : {path}");
+        }
+        catch (Exception ex) { ShowExpansionMessage($"Impossible de créer {path} : {ex.Message}"); }
     }
 
     static Control Dock(Control c, Avalonia.Controls.Dock d) { DockPanel.SetDock(c, d); return c; }
@@ -239,6 +457,14 @@ public sealed class SettingsWindow : Window
         _p.TechniMusique = _tmpi.IsChecked == true;
         _p.PlayCity = _playCity.IsChecked == true;
         _p.Digiblaster = _digiblaster.IsChecked == true;
+        _p.XMem = _xmem.IsChecked == true;
+        _p.XMemFile = Clean(_xmemFile.Text, MachineProfile.DefaultXMemFile);
+        _p.XMemSST = _xmemSST.IsChecked == true;
+        _p.XMemBoot = _xmemBoot.IsChecked == true;
+        _p.XMass = _xmass.IsChecked == true;
+        _p.XMassFile = Clean(_xmassFile.Text, MachineProfile.DefaultXMassFile);
+        _p.Albireo = _albireo.IsChecked == true;
+        _p.SharedFolder = Clean(_sharedFolder.Text, MachineProfile.DefaultSharedFolder);
         _p.LowerROM = Clean(_lower.Text, MachineProfile.DefaultOS);
         _p.CartridgeFilename = Clean(_cartridge.Text, "None");
         if (_p.IsPlus && _p.CartridgeFilename == "None") _p.CartridgeFilename = Cartridge.BuiltInFor(_p.Device);

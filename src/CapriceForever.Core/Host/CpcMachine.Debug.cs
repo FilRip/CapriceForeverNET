@@ -322,6 +322,7 @@ public sealed unsafe partial class CpcMachine
             for (int guard = 0; guard < 16; guard++)
             {
                 uint code = Native.Engine_CPCExecute(cpc);
+                ServiceExpansions();
                 if ((code & Native.EC_SOUND_BUFFER) != 0) FlushAudio();
                 if ((code & Native.EC_FRAME_COMPLETE) != 0) FrameCount++;
                 if ((code & (Native.EC_END_INSTRUCTION | Native.EC_ERROR_MASK)) != 0) break;

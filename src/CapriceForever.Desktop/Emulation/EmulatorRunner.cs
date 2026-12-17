@@ -30,6 +30,12 @@ public sealed unsafe class EmulatorRunner : IDisposable
     public double Speed { get; private set; }
     /// <summary>Cartridge file of the running CPC+ (null otherwise).</summary>
     public string CartridgePath => _machine?.CartridgePath;
+    /// <summary>Storage cards of the running machine (read for the status bar).</summary>
+    public bool HasXMem => _machine?.HasXMem == true;
+    public bool HasXMass => _machine?.HasXMass == true;
+    public bool HasAlbireo => _machine?.HasAlbireo == true;
+    /// <summary>X-Mass: 0 idle, 1 reading, 2 writing.</summary>
+    public int XMassActivity => _machine?.XMassActivity ?? 0;
 
     /// <summary>Raised (on the emulation thread) when a new image is available.</summary>
     public event Action FrameReady;

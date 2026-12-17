@@ -58,6 +58,44 @@ public sealed class MachineProfile
     /// <summary>Digiblaster (8 bits DAC on the printer port).</summary>
     public bool Digiblaster { get; set; }
 
+    /// <summary>X-Mem: 512 Ko of flash (32 ROMs, all but the 7) + 512 Ko of RAM.</summary>
+    public bool XMem { get; set; }
+    /// <summary>Start on the X-Mem (lower ROM and ROM 0 taken from the flash).</summary>
+    public bool XMemBoot { get; set; }
+    /// <summary>Flash chip of the X-Mem: SST (true) or Winbond (false).</summary>
+    public bool XMemSST { get; set; }
+    /// <summary>File of the X-Mem flash: a name (folder "X-Mem" of the settings) or a full path.</summary>
+    public string XMemFile { get; set; } = DefaultXMemFile;
+    /// <summary>X-Mass: IDE interface with a disk of 128 or 512 Mo.</summary>
+    public bool XMass { get; set; }
+    /// <summary>Image of the X-Mass disk: a name (folder "X-Mass" of the settings) or a full path.</summary>
+    public string XMassFile { get; set; } = DefaultXMassFile;
+    /// <summary>Albireo: USB interface, the USB key being a folder of the PC.</summary>
+    public bool Albireo { get; set; }
+    /// <summary>Folder shared with the Albireo: a name (in the folder of the settings) or a full path.</summary>
+    public string SharedFolder { get; set; } = DefaultSharedFolder;
+
+    public const string DefaultXMemFile = "New X-Mem.xmem";        // NewXMEMRomName
+    public const string DefaultXMassFile = "New X-Mass.xmass";     // NewXMassFilename
+    public const string DefaultSharedFolder = "Share";             // DEFAULT_SHARED_DIRECTORY
+
+    /// <summary>Folder of the files of the X-Mem, X-Mass and Albireo given by a name only (the settings folder).</summary>
+    public static string DataFolder { get; set; } = AppContext.BaseDirectory;
+
+    /// <summary>Full path of a file of the X-Mem / X-Mass ("X-Mem", "X-Mass" subfolders, as Roms\X-Mem\ of the original).</summary>
+    public static string ResolveData(string file, string subFolder)
+    {
+        if (string.IsNullOrWhiteSpace(file)) return null;
+        file = PathCase.Normalize(file.Trim());
+        if (Path.IsPathRooted(file) && !PathCase.IsWindowsRooted(file)) return file;
+        if (PathCase.IsWindowsRooted(file)) file = Path.GetFileName(file.Replace('\\', '/'));
+        return Path.Combine(DataFolder, subFolder, file);
+    }
+
+    public string XMemPath => ResolveData(XMemFile, "X-Mem");
+    public string XMassPath => ResolveData(XMassFile, "X-Mass");
+    public string SharedPath => ResolveData(SharedFolder, "");
+
     public string LowerROM { get; set; } = DefaultOS;
     public string[] UpperROMs { get; set; } = DefaultUpperROMs(true);
     public string CartridgeFilename { get; set; } = "None";
@@ -149,6 +187,22 @@ public sealed class MachineProfile
         string mf2Dir = Get("Roms", "Multiface2Directory", "");
         p.Multiface2ROM = mf2.Length == 0 || mf2.Equals(DefaultMultiface2, StringComparison.OrdinalIgnoreCase)
             ? mf2 : (mf2Dir.Length == 0 || mf2Dir.EndsWith('\\') || mf2Dir.EndsWith('/') ? mf2Dir : mf2Dir + "\\") + mf2;
+        // X-Mem, X-Mass, Albireo (the folders of the original, relative to its own folder, are kept when they are full paths)
+        p.XMem = GetBool("XMEM", false);
+        p.XMemBoot = GetBool("XMEMBoot", false);
+        p.XMemSST = GetBool("XMEM_SST", false);
+        p.XMass = GetBool("XMass", false);
+        p.Albireo = GetBool("Albireo", false);
+        string Join(string dir, string file)
+        {
+            if (string.IsNullOrWhiteSpace(file)) return null;
+            string d = PathCase.Normalize(dir ?? "");
+            return Path.IsPathRooted(d) && !PathCase.IsWindowsRooted(d) ? Path.Combine(d, PathCase.Normalize(file)) : file;
+        }
+        p.XMemFile = Join(Get("Roms", "XMEMDirectory", ""), Get("Roms", "XMemROM", DefaultXMemFile)) ?? DefaultXMemFile;
+        p.XMassFile = Join(Get("Storage", "XMASSDirectory", ""), Get("Storage", "XMassFilename", DefaultXMassFile)) ?? DefaultXMassFile;
+        string shared = Get("Storage", "SharedDirectory", "").Trim().TrimEnd('\\', '/');
+        p.SharedFolder = shared.Length == 0 || shared.Equals("Share", StringComparison.OrdinalIgnoreCase) ? DefaultSharedFolder : shared;
         p.LowerROM = Get("Roms", "LowerROM", DefaultOS);
         p.CartridgeFilename = Get("Roms", "CartridgeFilename", "None");
         p.UpperROMs = new string[Native.NB_UPPER_ROMS];
@@ -201,6 +255,23 @@ public sealed class MachineProfile
         Set("Emulator", "TechniMusique", B(TechniMusique));
         Set("Emulator", "PlayCity", B(PlayCity));
         Set("Emulator", "Digiblaster", B(Digiblaster));
+        Set("Emulator", "XMEM", B(XMem));
+        Set("Emulator", "XMEMBoot", B(XMemBoot));
+        Set("Emulator", "XMEM_SST", B(XMemSST));
+        Set("Emulator", "XMass", B(XMass));
+        Set("Emulator", "Albireo", B(Albireo));
+        void SetFile(string section, string dirKey, string fileKey, string value)
+        {
+            // like the original: folder and file name in two keys (a name alone: the folder of the original is kept)
+            if (string.IsNullOrEmpty(value)) return;
+            int cut = value.LastIndexOfAny(new[] { '\\', '/' });
+            if (cut >= 0) Set(section, dirKey, value[..(cut + 1)]);
+            Set(section, fileKey, cut >= 0 ? value[(cut + 1)..] : value);
+        }
+        SetFile("Roms", "XMEMDirectory", "XMemROM", XMemFile);
+        SetFile("Storage", "XMASSDirectory", "XMassFilename", XMassFile);
+        Set("Storage", "SharedDirectory", SharedFolder.EndsWith('\\') || SharedFolder.EndsWith('/') ? SharedFolder
+            : SharedFolder + (Path.IsPathRooted(SharedFolder) ? Path.DirectorySeparatorChar.ToString() : "\\"));
         if (!string.IsNullOrEmpty(Multiface2ROM) && !Multiface2ROM.Equals(DefaultMultiface2, StringComparison.OrdinalIgnoreCase))
         {
             // like the original: folder and file name in two keys
@@ -334,6 +405,38 @@ public sealed class MachineProfile
                     s.Multiface2ROM = BuiltInRom("ROMMULTIFACE2");
                 }
             }
+        }
+        // X-Mem: its flash file (TEmulator: no file = no X-Mem)
+        if (XMem)
+        {
+            string path = XMemPath;
+            try
+            {
+                var data = File.ReadAllBytes(path);
+                if (data.Length != Native.XMEM_ROM_SIZE) throw new InvalidDataException($"taille {data.Length} octets au lieu de 512 Ko");
+                s.XMemRom = data;
+                s.XMemPath = path;
+                s.XMemSST = XMemSST;
+                s.XMemBoot = XMemBoot;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                warnings.Add($"X-Mem désactivée : fichier {path} {(ex is FileNotFoundException or DirectoryNotFoundException ? "introuvable (bouton « Créer » des réglages de la machine)" : ex.Message)}.");
+            }
+        }
+        // X-Mass: its disk image
+        if (XMass)
+        {
+            string path = XMassPath;
+            if (File.Exists(path)) s.XMassPath = path;
+            else warnings.Add($"X-Mass désactivée : image {path} introuvable (bouton « Créer » des réglages de la machine).");
+        }
+        // Albireo: the shared folder (made if needed)
+        if (Albireo)
+        {
+            string path = SharedPath;
+            try { Directory.CreateDirectory(path); s.AlbireoFolder = path; }
+            catch (Exception ex) { warnings.Add($"Albireo désactivée : dossier partagé {path} ({ex.Message})."); }
         }
         s.LowerROM = sys.AsSpan(0, Native.ROM_SIZE).ToArray();
         if (LowerROM != DefaultOS && !string.IsNullOrEmpty(LowerROM) && LowerROM != EmptyRom)

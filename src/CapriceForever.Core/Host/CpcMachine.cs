@@ -50,6 +50,19 @@ public sealed class CpcSettings
     public bool UsePlayCity;
     /// <summary>Digiblaster (8 bits DAC on the printer port).</summary>
     public bool UseDigiblaster;
+
+    /// <summary>X-Mem: content of its flash (512 Ko, 32 ROMs of 16 Ko); null = no X-Mem. Its RAM (512 Ko) comes with it.</summary>
+    public byte[] XMemRom;
+    /// <summary>File of the X-Mem flash, written again when the CPC changes the flash.</summary>
+    public string XMemPath;
+    /// <summary>Flash chip of the X-Mem: SST (true) or Winbond (false), which are programmed differently.</summary>
+    public bool XMemSST;
+    /// <summary>Start on the X-Mem: lower ROM = page 7 of the flash, ROM 0 = page 0.</summary>
+    public bool XMemBoot;
+    /// <summary>X-Mass (IDE interface): image file of its disk; null = no X-Mass.</summary>
+    public string XMassPath;
+    /// <summary>Albireo (USB, CH376): folder of the PC seen as the USB key; null = no Albireo.</summary>
+    public string AlbireoFolder;
 }
 
 /// <summary>
@@ -114,9 +127,9 @@ public sealed unsafe partial class CpcMachine : IDisposable
         cpc->Use256kMemoryExtension = (byte)(_settings.Use256kMemoryExtension ? 1 : 0);
         cpc->Use256kSiliconDisc = (byte)(_settings.Use256kSiliconDisc ? 1 : 0);
         cpc->Use4MMemoryExtension = (byte)(_settings.Use4MMemoryExtension ? 1 : 0);
-        cpc->UseXMEM = 0;
-        cpc->UseXMass = 0;
-        cpc->UseAlbireo = 0;
+        cpc->UseXMEM = (byte)(_settings.XMemRom != null ? 1 : 0);
+        cpc->UseXMass = (byte)(_settings.XMassPath != null ? 1 : 0);
+        cpc->UseAlbireo = (byte)(_settings.AlbireoFolder != null ? 1 : 0);
     }
 
     /// <summary>TEmulator::Start</summary>
@@ -156,8 +169,11 @@ public sealed unsafe partial class CpcMachine : IDisposable
         uint err = Native.Engine_CPCStart(cpc);
         if (err != 0) return err;
 
+        SetupXMem(cpc);
         ApplyROMMapping();
         SetupPeripherals(cpc);
+        SetupXMass(cpc);
+        SetupAlbireo();
 
         err = Reset();
         if (err != 0) return err;
@@ -173,15 +189,17 @@ public sealed unsafe partial class CpcMachine : IDisposable
         return err & Native.EC_ERROR_MASK;
     }
 
-    /// <summary>TEmulator::ApplyROMMapping (without cartridges, X-MEM and extended binaries).</summary>
+    /// <summary>TEmulator::ApplyROMMapping (without cartridges and extended binaries).</summary>
     void ApplyROMMapping()
     {
         tNativeCPC* cpc = NativeCPC;
         byte* lower = _context + Native.CONTEXT_OFFSET_LOWERROM;
         byte* upper = _context + Native.CONTEXT_OFFSET_UPPERROM;
-        cpc->pbROMlo = lower;
+        byte* xmem = XMemFlash;
+        bool boot = xmem != null && _settings.XMemBoot;
+        // start on the X-Mem: the lower ROM is the page 7 of the flash
+        cpc->pbROMlo = boot ? xmem + 7 * Native.ROM_SIZE : lower;
         Copy(_settings.LowerROM, lower);
-        cpc->pbROMhi = cpc->pbExpansionROM = upper;
 
         var roms = _settings.UpperROMs;
         if (roms == null)
@@ -190,11 +208,14 @@ public sealed unsafe partial class CpcMachine : IDisposable
             roms[0] = _settings.BasicROM;
             roms[7] = _settings.AmsdosROM;
         }
-        // ROM 0 (BASIC) is always mapped (TEmulator: memmap_ROM[0] = mUpperROMP)
-        cpc->memmap_ROM[0] = upper;
+        // ROM 0 (BASIC) is always mapped (TEmulator: memmap_ROM[0] = mUpperROMP); page 0 of the X-Mem when starting on it
         Copy(roms[0], upper);
+        cpc->memmap_ROM[0] = boot ? xmem : upper;
+        cpc->pbROMhi = cpc->pbExpansionROM = cpc->memmap_ROM[0];
         for (int i = 1; i < Native.NB_UPPER_ROMS; i++)
         {
+            // X-Mem: every upper ROM but the 7 (AMSDOS) is the page of the flash of the same number
+            if (xmem != null && i != 7) { cpc->memmap_ROM[i] = xmem + i * Native.ROM_SIZE; continue; }
             if (roms[i] == null) { cpc->memmap_ROM[i] = null; continue; }
             cpc->memmap_ROM[i] = upper + i * Native.ROM_SIZE;
             Copy(roms[i], cpc->memmap_ROM[i]);
@@ -248,6 +269,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
     /// <summary>Reset of the CPC (TEmulator::Reset): the Multiface 2 keeps its RAM, its ROM is restored.</summary>
     uint ResetCore()
     {
+        SaveXMemIfModified();
         uint err = Native.Engine_CPCReset(NativeCPC);
         RestoreMultiface2Rom();
         ReapplyMouseDevice();         // the reset unplugs the lightguns of the engine
@@ -468,6 +490,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         do
         {
             code = Native.Engine_CPCExecute(NativeCPC);
+            ServiceExpansions();
             CheckTapeRelay();
             SamplePsgLevels();
             EnforceHiddenSprites();
@@ -486,6 +509,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         TickSnr();
         TickSnr2();
         TickPrinter();
+        TickXMem();
         return code;
     }
 
@@ -494,6 +518,8 @@ public sealed unsafe partial class CpcMachine : IDisposable
 
     public void Dispose()
     {
+        if (NativeCPC != null) SaveXMemIfModified();
+        CloseExpansions();
         if (NativeCPC != null) Native.Engine_CPCStop(NativeCPC);
         NativeCPC = null;
         Rt.Free(_context); _context = null;

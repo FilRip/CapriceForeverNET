@@ -175,6 +175,7 @@
         <MenuItem Header="_PPI 8255..." Tag="Ppi" Click="OnHardware" />
         <MenuItem Header="P_SG AY-3-8912..." Tag="Psg" Click="OnHardware" />
         <MenuItem Header="Contrôleur de _disquette µPD765..." Tag="Fdc" Click="OnHardware" />
+        <MenuItem Header="Opérations Al_bireo..." Click="OnAlbireoOperations" />
         <MenuItem Header="Éditeur d'_entrées/sorties..." Click="OnIoEditor" />
         <MenuItem Header="_ASIC (CPC+)..." Tag="Asic" Click="OnHardware" />
       </MenuItem>

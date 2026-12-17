@@ -379,6 +379,53 @@ Périphériques (*Machine > Réglages de la machine*, F4, et profils `.ini`) :
 - Les synthétiseurs SSA-1 et DK'Tronics (SP0256) figurent dans les profils `.ini` mais leur code n'est pas dans
   les sources disponibles (ni 2019 ni 26.10) : non émulés pour l'instant.
 
+Stockage (*Réglages de la machine*, section *Stockage*, et clés `.ini` d'origine `XMEM`, `XMEMBoot`, `XMEM_SST`,
+`XMass`, `Albireo`, `XMemROM`, `XMassFilename`, `SharedDirectory`). Un fichier ou un dossier donné par son seul nom
+est rangé dans le dossier des réglages : `X-Mem/`, `X-Mass/`, et `Share/` par défaut pour l'Albireo.
+
+**X-Mem** : 512 Ko de flash, soit 32 ROMs, plus 512 Ko de RAM (576 Ko au total).
+- **ROMs** : toutes les ROMs hautes sauf la 7 (AMSDOS) sont prises dans la flash.
+- **Démarrer sur la X-Mem** : le système vient de la page 7 de la flash et le BASIC de la page 0.
+- **Le fichier** :
+  - *Créer* fait une flash vierge (512 Ko à &FF, `New X-Mem.xmem`) ;
+  - quand le CPC programme la flash, elle est réenregistrée dans son fichier deux secondes après la dernière
+    écriture, ainsi qu'au reset et à l'arrêt de la machine ;
+  - un fichier absent désactive la X-Mem, avec un message.
+- **Winbond ou SST** : les deux fabricants de la puce flash montée sur les cartes. Les logiciels qui écrivent la
+  flash ne la programment pas de la même façon ; l'émulation suit celle choisie, et c'est aussi l'identifiant que
+  la puce renvoie.
+
+**X-Mass** : interface IDE (ports &FD08 à &FD0F) avec un disque de 128 ou 512 Mo, sous forme de fichier image.
+- **Créer** : fait une image de la taille choisie, déjà formatée comme une carte préparée sur un PC (table de
+  partitions, une partition FAT32 à 1 Mo du début). `fsck.fat` la trouve correcte.
+- **Accès depuis le PC** : on peut y copier des fichiers, par exemple avec `mtools` : `mcopy -i image.xmass@@1M`.
+- **Géométrie** : celle que renvoie la commande IDENTIFY est déduite de la taille : 500 cylindres × 16 têtes
+  × 32 secteurs pour 128 Mo, 1015 × 16 × 63 pour 512 Mo.
+- **Barre d'état** : « X-Mass ▶ » en lecture, « X-Mass ● » en écriture.
+- **Logiciel** : le CPC a besoin d'un pilote pour la X-Mass, par exemple UniDOS avec son module FatFs.
+  Montage essayé : UniDOS en ROM 7, `fatfs-p1.rom` en 8 (au-dessus d'UniDOS et en dessous de 16), `fatfs-p2.rom`
+  en 9, `fatfs-ft.rom` en 10. Le disque est alors le lecteur `IDE:` (« SymbifaceII/X-Mass hard disk ») :
+  `LOAD"IDE:"`, `CAT`, `RUN`, `SAVE`. Après ces opérations, `fsck.fat` trouve toujours l'image correcte.
+
+**Albireo** (puce USB CH376, ports &FE80 et suivants) : la carte microSD est un dossier du PC.
+- **Utilisation** : avec UniDOS en ROM 7 et son module `albireo.rom` dans un autre emplacement (UniTools en plus si
+  l'on veut), le dossier est le lecteur `SD:` du CPC :
+  - `LOAD"SD:"` puis `CAT`, `RUN"JEU"`, `SAVE"PROG"` ;
+  - `|REN`, `|ERA` ;
+  - les sous-dossiers : `LOAD"SD:JEUX"`.
+  
+  UniDOS y range aussi sa mémoire de réglages (`!UNIDOS!.NVM`).
+- **Différences avec l'original** :
+  - les noms sont trouvés sans tenir compte de la casse, ce qui est nécessaire sous Linux et macOS ;
+  - les noms trop longs pour le CPC lui sont présentés en 8.3 (`UNNOMD~1.TXT`) et restent utilisables ;
+  - le CPC ne peut pas sortir du dossier partagé ;
+  - `BYTE_LOCATE` &FFFFFFFF va à la fin du fichier.
+- **Port USB** : il n'est pas émulé, comme dans l'original. UniDOS l'interroge régulièrement et reçoit « pas de
+  périphérique ».
+- **Outils > Opérations Albireo** : suit les opérations du CPC sur le dossier (ouverture, lecture, écriture,
+  liste, effacement…), avec leur résultat. Le bouton *Suivi actif* met le suivi en pause, et *Tout afficher*
+  montre aussi chaque commande et chaque octet échangés.
+
 Débogueur Z80 (*Outils > Débogueur Z80*) : désassemblage (désassembleur de l'original) qui suit PC,
 registres et indicateurs (modifiables), pile, mémoire telle que la voit le Z80 (lecture, écriture d'octets),
 points d'arrêt en exécution, lecture ou écriture (liés à la ROM présente à l'adresse), pas à pas (F7),

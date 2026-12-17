@@ -360,6 +360,27 @@ if (Environment.GetEnvironmentVariable("WPCLICK") is string wpDsk)
     window.CaptureRenderedFrame()?.Save("/tmp/wp.png");
 }
 
+if (Environment.GetEnvironmentVariable("FILES") is string filesShot)
+{
+    var ins = window.Runner.InvokeAsync(m => { m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, System.IO.File.ReadAllBytes(Environment.GetEnvironmentVariable("FILES_DSK")), "gunfright.dsk"); return 0; });
+    while (!ins.IsCompleted) Pump(5);
+    var fw = window.OpenFiles();
+    Pump(800);
+    fw.SelectFile(1);
+    Pump(400);
+    Console.WriteLine("Fichiers : " + string.Join(" | ", fw.FileLines));
+    fw.CaptureRenderedFrame()?.Save(filesShot);
+    var askName = typeof(CapriceForever.Desktop.Views.FilesWindow).GetMethod("AskName", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+    askName.Invoke(fw, new object[] { "Importer jeu.bin", "JEU", "BIN", 0, null, null, true });
+    Pump(500);
+    var nameDlg = fw.OwnedWindows.Last();
+    nameDlg.CaptureRenderedFrame()?.Save(filesShot.Replace(".png", "_nom.png"));
+    nameDlg.Close(); Pump(100);
+    fw.SetDirectoryTrack(5);
+    Pump(800);
+    fw.CaptureRenderedFrame()?.Save(filesShot.Replace(".png", "_piste5.png"));
+}
+
 if (Environment.GetEnvironmentVariable("KEYMAP") is string keymapShot)
 {
     if (Environment.GetEnvironmentVariable("KEYMAP_LAYOUT") is string kl) CapriceForever.Desktop.Input.KeyboardMapper.Layout = int.Parse(kl);

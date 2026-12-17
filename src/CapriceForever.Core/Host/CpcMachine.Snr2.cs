@@ -10,7 +10,7 @@
 //   - the mouse / lightgun connected;
 //   - frame by frame, besides the keyboard: disks and tapes inserted, ejected, protected, tape play / stop / rewind,
 //     reset, Multiface 2 stop, mouse moves and buttons, and the changes made with the tools (poke, debugger
-//     registers, assembler, CRTC registers, inks, ASIC colours, bytes of the disk sectors).
+//     registers, assembler, CRTC registers, inks, ASIC colours, bytes and sectors of the disks: Outils > Disquette and Outils > Fichiers).
 // The writes of the CPC on the disks are not stored: they are done again identically during the playing.
 //
 // File: "CF-SNR2" + version byte, then a GZip stream of chunks (4 bytes id, 4 bytes size, data).
@@ -35,7 +35,7 @@ public unsafe partial class CpcMachine
     {
         Keys = 1, DiskInsert, DiskEject, DiskProtect, TapeInsert, TapeEject, TapePlay, TapeStop, TapeRewind,
         Reset, Mf2Stop, MouseDevice, MouseMove, MouseButton, MouseLeave, Poke, Register, Ink, CrtcAdjust,
-        AsicColour, AsicWrite, DiskByte, End = 255,
+        AsicColour, AsicWrite, DiskByte, DiskSector, End = 255,
     }
 
     // ------------------------------------------------------------------ recording
@@ -463,6 +463,7 @@ public unsafe partial class CpcMachine
             case Ev.CrtcAdjust: AdjustCrtcRegister(r.ReadByte(), r.ReadInt32()); break;
             case Ev.AsicColour: SetAsicColour(r.ReadByte(), r.ReadByte(), r.ReadByte(), r.ReadByte()); break;
             case Ev.AsicWrite: WriteAsic(r.ReadUInt16(), r.ReadByte()); break;
+            case Ev.DiskSector: { var d = (DiskDrive)r.ReadByte(); int t = r.ReadByte(), sd = r.ReadByte(), i = r.ReadByte(); WriteDiskSector(d, t, sd, i, r.ReadBytes(r.ReadInt32())); break; }
             case Ev.DiskByte: { var d = (DiskDrive)r.ReadByte(); int t = r.ReadByte(), sd = r.ReadByte(), i = r.ReadByte(); WriteDiskSectorByte(d, t, sd, i, r.ReadInt32(), r.ReadByte()); break; }
             default: throw new InvalidDataException($"Événement inconnu dans la session SNR 2 ({(int)type}).");
         }
@@ -527,6 +528,8 @@ public unsafe partial class CpcMachine
     void RecCrtc(int reg, int delta) { if (Rec(Ev.CrtcAdjust)) { _snr2W.Write((byte)reg); _snr2W.Write(delta); } }
     void RecAsicColour(int i, int r, int g, int b) { if (Rec(Ev.AsicColour)) { _snr2W.Write((byte)i); _snr2W.Write((byte)r); _snr2W.Write((byte)g); _snr2W.Write((byte)b); } }
     void RecAsicWrite(ushort a, byte v) { if (Rec(Ev.AsicWrite)) { _snr2W.Write(a); _snr2W.Write(v); } }
+    void RecDiskSector(DiskDrive d, int t, int sd, int i, byte[] data)
+    { if (Rec(Ev.DiskSector)) { _snr2W.Write((byte)d); _snr2W.Write((byte)t); _snr2W.Write((byte)sd); _snr2W.Write((byte)i); _snr2W.Write(data.Length); _snr2W.Write(data); } }
     void RecDiskByte(DiskDrive d, int t, int sd, int i, int offset, byte v)
     { if (Rec(Ev.DiskByte)) { _snr2W.Write((byte)d); _snr2W.Write((byte)t); _snr2W.Write((byte)sd); _snr2W.Write((byte)i); _snr2W.Write(offset); _snr2W.Write(v); } }
 

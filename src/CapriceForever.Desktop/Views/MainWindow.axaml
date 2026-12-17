@@ -147,6 +147,7 @@
       <MenuItem Header="_Outils">
         <MenuItem Header="_Débogueur Z80..." InputGesture="F12" Click="OnDebugger" />
         <MenuItem Header="Dis_quette..." Click="OnDiskViewer" />
+        <MenuItem Header="_Fichiers..." Click="OnFiles" />
         <Separator />
         <MenuItem Header="_CRTC 6845..." Tag="Crtc" Click="OnHardware" />
         <MenuItem Header="_Gate Array..." Tag="GateArray" Click="OnHardware" />

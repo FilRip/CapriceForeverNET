@@ -93,6 +93,7 @@ public partial class MainWindow : Window
             _mixer?.Close();
             _keyboardMapping?.Close();
             _diskWindow?.Close();
+            _filesWindow?.Close();
             foreach (var w in _hardware.Values.ToList()) w.Close();
             // the media in the drives (their paths) are inserted again at the next start
             _settings.DiskA = _diskPaths[0];

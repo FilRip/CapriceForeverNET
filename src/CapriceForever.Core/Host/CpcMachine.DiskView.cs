@@ -98,6 +98,68 @@ public sealed unsafe partial class CpcMachine
         return Guarded(() => WriteDiskSectorByteCore(d, track, side, index, offset, value));
     }
 
+    /// <summary>Index on the track of the sector of ID R = <paramref name="id"/> (-1: none).</summary>
+    public int FindDiskSector(DiskDrive d, int track, int side, byte id)
+    {
+        tDrive* drive = GetDrive(d);
+        if (drive->dataP == null || track < 0 || track >= drive->tracks || track >= Native.DSK_TRACKMAX) return -1;
+        tTrack* t = GetTrack(drive, track, side);
+        for (int i = 0; i < t->sectors && i < Native.DSK_SECTORMAX; i++)
+            if ((&t->sector_0)[i].CHRN[2] == id) return i;
+        return -1;
+    }
+
+    /// <summary>Writes the data of a whole sector (the disk becomes modified). Recorded in an SNR 2.</summary>
+    public bool WriteDiskSector(DiskDrive d, int track, int side, int index, byte[] data)
+    {
+        RecDiskSector(d, track, side, index, data);
+        return Guarded(() => WriteDiskSectorCore(d, track, side, index, data));
+    }
+
+    bool WriteDiskSectorCore(DiskDrive d, int track, int side, int index, byte[] data)
+    {
+        tSector* sector = GetSector(d, track, side, index);
+        if (sector == null || sector->data == null) return false;
+        int n = Math.Min(data.Length, (int)sector->data_size);
+        data.AsSpan(0, n).CopyTo(new Span<byte>(sector->data, n));
+        tDrive* drive = GetDrive(d);
+        drive->altered = 1;
+        drive->signal_updated++;
+        drive->signal_sector_write++;
+        return true;
+    }
+
+    /// <summary>The AMSDOS file system of the disk (Outils > Fichiers), null when the format is not recognised.</summary>
+    public Disk.AmsdosFileSystem OpenFileSystem(DiskDrive d, Disk.AmsdosFormat? format = null, int? directoryTrack = null)
+    {
+        if (!IsDiskInserted(d)) return null;
+        return Disk.AmsdosFileSystem.Open(new DriveSectors(this, d), format, directoryTrack);
+    }
+
+    /// <summary>Format of the disk for AMSDOS (from the IDs of its first track), null when not recognised.</summary>
+    public Disk.AmsdosFormat? DetectAmsdosFormat(DiskDrive d) =>
+        IsDiskInserted(d) ? Disk.AmsdosFileSystem.Detect(new DriveSectors(this, d)) : null;
+
+    /// <summary>Sectors of a drive, by track and ID, for the file system.</summary>
+    sealed class DriveSectors : Disk.ISectorDisk
+    {
+        readonly CpcMachine _m;
+        readonly DiskDrive _d;
+        public DriveSectors(CpcMachine m, DiskDrive d) { _m = m; _d = d; }
+        public int Tracks => _m.GetDrive(_d)->dataP == null ? 0 : (int)_m.GetDrive(_d)->tracks;
+        public bool WriteProtected => _m.IsDiskWriteProtected(_d);
+        public byte[] Read(int track, byte id)
+        {
+            int i = _m.FindDiskSector(_d, track, 0, id);
+            return i < 0 ? null : _m.ReadDiskSector(_d, track, 0, i);
+        }
+        public bool Write(int track, byte id, byte[] data)
+        {
+            int i = _m.FindDiskSector(_d, track, 0, id);
+            return i >= 0 && _m.WriteDiskSector(_d, track, 0, i, data);
+        }
+    }
+
     bool WriteDiskSectorByteCore(DiskDrive d, int track, int side, int index, int offset, byte value)
     {
         tSector* sector = GetSector(d, track, side, index);

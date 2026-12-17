@@ -736,6 +736,76 @@ if (Environment.GetEnvironmentVariable("CDTVIEW") is string cdtShot)
     Console.WriteLine($"Parametres : {ap.Result} -> {cv.InfoTextForTest.Split(Environment.NewLine)[4]}");
 }
 
+if (Environment.GetEnvironmentVariable("CONVERT") is string convDir)
+{
+    void W3(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }
+    System.IO.Directory.CreateDirectory(convDir);
+    string src = Environment.GetEnvironmentVariable("CONVERT_FILE");
+    // the &11 data of a CDT, read by the engine
+    System.Collections.Generic.List<byte[]> Blocks11(string file)
+    {
+        var bytes = System.IO.File.ReadAllBytes(file);
+        var t = window.Runner.InvokeAsync(m =>
+        {
+            m.InsertTape(bytes, System.IO.Path.GetFileName(file));
+            var info = m.GetCdtInfo();
+            return info.Blocks.Where(b => b.Id == 0x11).Select(b => m.GetCdtBlock(b.Index).Data).ToList();
+        });
+        W3(t);
+        return t.Result;
+    }
+    var ct = window.OpenConvertTape();
+    Pump(500);
+    void Conv(string from, int format, int method, string to)
+    {
+        ct.SetForTest(from, format, method, 1, to);
+        var t = ct.ConvertForTest(); W3(t);
+        Console.WriteLine($"{System.IO.Path.GetFileName(from)} -> {System.IO.Path.GetFileName(to)} : {ct.StatusForTest}");
+    }
+    string wav = System.IO.Path.Combine(convDir, "1942.wav"), fromWav = System.IO.Path.Combine(convDir, "1942_wav.cdt");
+    string direct = System.IO.Path.Combine(convDir, "1942_direct.cdt"), csw = System.IO.Path.Combine(convDir, "1942.csw");
+    string fromCsw = System.IO.Path.Combine(convDir, "1942_csw.cdt"), fromCdt = System.IO.Path.Combine(convDir, "1942_cdt.cdt");
+    Conv(src, 0, 0, wav);
+    Conv(wav, 1, 0, fromWav);
+    Conv(src, 1, 1, direct);
+    Conv(src, 2, 0, csw);
+    Conv(csw, 1, 0, fromCsw);
+    Conv(src, 1, 0, fromCdt);
+    var orig = Blocks11(src);
+    foreach (var (name, file) in new[] { ("WAV -> CDT", fromWav), ("CSW -> CDT", fromCsw), ("CDT -> CDT", fromCdt) })
+    {
+        var got = Blocks11(file);
+        int same = 0;
+        for (int i = 0; i < Math.Min(orig.Count, got.Count); i++) if (orig[i].AsSpan().SequenceEqual(got[i])) same++;
+        Console.WriteLine($"{name} : {got.Count} blocs &11 (original {orig.Count}), identiques {same}");
+    }
+    // the direct recording: the engine reads it (duration)
+    var dinfo = window.Runner.InvokeAsync(m => { m.InsertTape(System.IO.File.ReadAllBytes(direct), "d.cdt"); var i = m.GetCdtInfo(); return (i.Blocks.Count, i.TotalMs); });
+    W3(dinfo);
+    Console.WriteLine($"Direct : {dinfo.Result.Count} blocs, {dinfo.Result.TotalMs} ms");
+    ct.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(convDir, "fenetre.png"));
+    // RUN"" from the CDT made from the WAV, on a 464 (turbo): the game loads up to its menu
+    var p464c = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 464 UK")).Clone();
+    var ap4c = window.ApplyProfile(p464c); while (!ap4c.IsCompleted) Pump(10);
+    Pump(1500);
+    var cdtBytes = System.IO.File.ReadAllBytes(fromWav);
+    W3(window.Runner.InvokeAsync(m => { m.InsertTape(cdtBytes, "1942_wav.cdt"); return 0; }));
+    window.Runner.Post(m => m.AutoType("run\"\"\r"));
+    Pump(1500);
+    window.Runner.Post(m => m.AutoType(" "));            // "Press PLAY then any key"
+    W3(window.Runner.InvokeAsync(m => { m.PlayTape(); return 0; }));
+    window.Runner.Turbo = true;
+    for (int i = 0; i < 60; i++)
+    {
+        Pump(1000);
+        if (i == 20) window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(convDir, "load20.png"));
+    }
+    window.Runner.Turbo = false;
+    var tb = window.Runner.InvokeAsync(m => m.CurrentTapeBlock); W3(tb);
+    Console.WriteLine($"RUN depuis le CDT converti du WAV : bloc lu {tb.Result + 1}");
+    window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(convDir, "load.png"));
+}
+
 if (Environment.GetEnvironmentVariable("PAUSEBTN") is string pauseShot)
 {
     var btn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.Button>().First(x => x.Name == "PauseButton");

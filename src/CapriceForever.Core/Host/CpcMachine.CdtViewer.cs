@@ -4,6 +4,7 @@
 // the change of the timings of the turbo (&11), pure tone (&12) and direct recording (&15) blocks.
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
 
 namespace CapriceForever.Core.Host;
@@ -406,5 +407,55 @@ public sealed unsafe partial class CpcMachine
                 return true;
         }
         return false;
+    }
+}
+
+public sealed unsafe partial class CpcMachine
+{
+    /// <summary>
+    /// The pulses of a CDT / TZX file (Cassette > Convertir): the engine plays it on a copy of the tape of the
+    /// machine (the tape inserted is not touched), level after level.
+    /// </summary>
+    public TapePulses CdtToPulses(byte[] image)
+    {
+        tTape copy = *Tape;
+        copy.pbTapeImage = null; copy.blocks = null; copy.pbCSWBuffer = null; copy.pbPPIBuffer = null;
+        copy.nb_blocks = 0;
+        byte* data = (byte*)Rt.Malloc((nuint)image.Length);
+        try
+        {
+            image.AsSpan().CopyTo(new Span<byte>(data, image.Length));
+            uint err = Native.Engine_TapeInsert(&copy, data, (uint)image.Length);
+            if (err != 0) throw new InvalidDataException($"Ce fichier n'est pas une image cassette CDT/TZX valide (code 0x{err:X4}).");
+        }
+        finally { Rt.Free(data); }
+        try
+        {
+            Native.Engine_TapeRewind(&copy);
+            bool startHigh = copy.bTapeLevel != 0;
+            var seconds = new List<double>(1 << 16);
+            double scale = 1.0 / ((double)Native.CLOCK_Z80 * (1L << Native.CYCLE_ADJUST_SHIFT));
+            double limit = (copy.total_duration_ms + 60000) / 1000.0;     // safety
+            double total = 0, run = 0;
+            bool level = startHigh;
+            while (copy.dwTapeStage != Native.TAPE_END && total < limit)
+            {
+                copy.iTapeCycleCount = 0;
+                Native.Engine_Tape_UpdateLevel(&copy);
+                double d = copy.iTapeCycleCount * scale;
+                bool now = copy.bTapeLevel != 0;
+                if (now != level)
+                {
+                    if (run > 0) seconds.Add(run);
+                    else if (seconds.Count == 0) startHigh = now;     // no time at the first level
+                    run = 0;
+                    level = now;
+                }
+                if (d > 0) { run += d; total += d; }
+            }
+            if (run > 0) seconds.Add(run);
+            return new TapePulses(seconds.ToArray(), startHigh);
+        }
+        finally { Native.Engine_TapeEject(&copy); }
     }
 }

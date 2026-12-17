@@ -86,6 +86,7 @@
         <MenuItem Header="Insérer et _lancer..." Click="OnInsertTapeAndRun" />
         <MenuItem Header="_Créer une cassette..." Click="OnCreateTape" />
         <MenuItem Header="_Voir le contenu..." Click="OnCdtViewer" />
+        <MenuItem Header="C_onvertir..." Click="OnConvertTape" />
         <Separator />
         <MenuItem Header="Lecture (_PLAY)" InputGesture="F6" Click="OnTapePlay" />
         <MenuItem Header="_Stop" InputGesture="F7" Click="OnTapeStop" />

@@ -236,6 +236,19 @@ des impulsions des blocs &11, &12 et &15, modifiables dans la cassette en mémoi
 sélectionne le bloc en cours, *Aller au bloc* un autre, *Lire à partir de ce bloc* en fait le prochain bloc lu.
 Une cassette WAV ou CSW n'a pas de blocs : la fenêtre le dit.
 
+Convertir une cassette (*Cassette > Convertir...*) : CDT / TZX, WAV et CSW dans tous les sens. La cassette insérée
+est proposée comme source, la destination prend son nom avec la nouvelle extension (modifiable). La cassette est
+d'abord lue en impulsions (WAV : seuil à 0 ; CSW : ses durées ; CDT : jouée par le moteur sur une copie, la
+cassette du lecteur n'est pas touchée), puis écrite :
+- WAV 8 bits mono, à 22 050, 44 100, 48 000 ou 96 000 Hz ;
+- CDT, au choix : *Blocs de données (&11)* (les blocs du firmware du CPC, son pilote, synchro et octets, deviennent
+  des blocs turbo avec les durées mesurées, les silences des pauses &20, et ce qui n'est pas reconnu, chargeur
+  spécial ou bruit, reste en enregistrement direct &15 ; fichier compact, comme CSW2CDT), ou *Enregistrement direct
+  seulement (&15)* (tout échantillon par échantillon : n'importe quel chargeur protégé) ;
+- CSW 1.01 (RLE).
+Essai avec la cassette originale de 1942 : CDT → WAV (33 Mo) → CDT redonne les 60 blocs de données identiques
+octet pour octet (67 Ko), et le jeu se charge depuis ce CDT.
+
 Enregistrer sur une cassette qui a déjà des données (*Cassette > Enregistrer (REC) à la position actuelle*), comme
 sur une vraie cassette : l'enregistrement part de la position de la cassette, efface ce qui est dessous et garde ce
 qui suit. *Aller à la fin (après les données)* (sous Rembobiner) place la cassette juste après ses dernières données

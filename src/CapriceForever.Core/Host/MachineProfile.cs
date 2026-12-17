@@ -16,6 +16,17 @@ public sealed class MachineProfile
     public const string DefaultAMSDOS = "Default AMSDOS";
     public const string DefaultSiliconDisc = "Default Silicon Disc 1.3";
     public const string DefaultMultiface2 = "Default Multiface Two";
+    /// <summary>ROM of the dk'tronics speech synthesizer built into the emulator (RSX |SAY, |SPEAK...).</summary>
+    public const string DefaultDkSpeech = "Default DK'Tronics Speech";
+
+    /// <summary>Upper ROMs built into the emulator, with their label (Réglages de la machine, "Intégrée").</summary>
+    public static readonly (string Name, string Label)[] BuiltInUpperRoms =
+    {
+        (DefaultBASIC, "BASIC de la machine"),
+        (DefaultAMSDOS, "AMSDOS"),
+        (DefaultSiliconDisc, "Silicon Disc 1.3"),
+        (DefaultDkSpeech, "Speech dk'tronics"),
+    };
 
     public static readonly string[] DeviceNames =
     {
@@ -57,6 +68,8 @@ public sealed class MachineProfile
     public bool PlayCity { get; set; }
     /// <summary>Digiblaster (8 bits DAC on the printer port).</summary>
     public bool Digiblaster { get; set; }
+    /// <summary>Speech synthesizer with the SP0256: dk'tronics or Amstrad SSA-1 (only one at a time).</summary>
+    public SpeechSynthesizer Speech { get; set; }
 
     /// <summary>X-Mem: 512 Ko of flash (32 ROMs, all but the 7) + 512 Ko of RAM.</summary>
     public bool XMem { get; set; }
@@ -183,6 +196,8 @@ public sealed class MachineProfile
         p.TechniMusique = GetBool("TechniMusique", false);
         p.PlayCity = GetBool("PlayCity", false);
         p.Digiblaster = GetBool("Digiblaster", false);
+        p.Speech = GetBool("SSA1", false) ? SpeechSynthesizer.Ssa1
+            : GetBool("DKTronicsSpeech", false) ? SpeechSynthesizer.DkTronics : SpeechSynthesizer.None;
         string mf2 = Get("Roms", "Multiface2ROM", "");
         string mf2Dir = Get("Roms", "Multiface2Directory", "");
         p.Multiface2ROM = mf2.Length == 0 || mf2.Equals(DefaultMultiface2, StringComparison.OrdinalIgnoreCase)
@@ -255,6 +270,8 @@ public sealed class MachineProfile
         Set("Emulator", "TechniMusique", B(TechniMusique));
         Set("Emulator", "PlayCity", B(PlayCity));
         Set("Emulator", "Digiblaster", B(Digiblaster));
+        Set("Emulator", "DKTronicsSpeech", B(Speech == SpeechSynthesizer.DkTronics));
+        Set("Emulator", "SSA1", B(Speech == SpeechSynthesizer.Ssa1));
         Set("Emulator", "XMEM", B(XMem));
         Set("Emulator", "XMEMBoot", B(XMemBoot));
         Set("Emulator", "XMEM_SST", B(XMemSST));
@@ -390,6 +407,7 @@ public sealed class MachineProfile
             UseTechniMusique = TechniMusique,
             UsePlayCity = PlayCity,
             UseDigiblaster = Digiblaster,
+            Speech = Speech,
         };
         if (Multiface2)
         {
@@ -452,6 +470,7 @@ public sealed class MachineProfile
             if (r == DefaultBASIC) s.UpperROMs[i] = sys.AsSpan(Native.ROM_SIZE, Native.ROM_SIZE).ToArray();
             else if (r == DefaultAMSDOS) s.UpperROMs[i] = amsdos;
             else if (r == DefaultSiliconDisc) s.UpperROMs[i] = BuiltInRom("ROMSILICONDISK13");
+            else if (r.Equals(DefaultDkSpeech, StringComparison.OrdinalIgnoreCase)) s.UpperROMs[i] = BuiltInRom("ROMDKSPEECH");
             else if (r.StartsWith("Default", StringComparison.OrdinalIgnoreCase))
                 warnings.Add($"ROM {i} « {r} » : non disponible dans cette version, ignorée.");
             else

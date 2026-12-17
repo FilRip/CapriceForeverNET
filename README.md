@@ -291,7 +291,7 @@ enregistrement (modèle, snapshot...), la session est écrite avec ce qui a ét�
 
 Mixage (*Son > Mixage...*) : une barre de volume par source, de 0 à 200 % (100 % = niveau d'origine), appliquée tout
 de suite et gardée : Speaker (le PSG, donc aussi le DMA du CPC+ et les bips), Lecteur (bruits du lecteur de disquette),
-Cassette (le son du chargement), Speech (Techni-Musique), Digiblaster et PlayCity.
+Cassette (le son du chargement), Speech (Techni-Musique, dk'tronics, SSA-1), Digiblaster et PlayCity.
 L'amplification générale du menu Son s'applique en plus.
 
 En haut de la fenêtre Mixage, la liste *Sortie audio* propose les sorties du système : haut-parleurs, casque,
@@ -430,8 +430,21 @@ Périphériques (*Machine > Réglages de la machine*, F4, et profils `.ini`) :
   échantillon. Test : disquette de démonstration, `RUN"DEMO"` (horloge parlante toutes les 10 secondes).
 - **PlayCity** : deux puces AY supplémentaires (ports &F8xx/&F9xx), en stéréo, plus son CTC.
 - **Digiblaster** : convertisseur 8 bits sur le port imprimante (&EFxx).
-- Les synthétiseurs SSA-1 et DK'Tronics (SP0256) figurent dans les profils `.ini` mais leur code n'est pas dans
-  les sources disponibles (ni 2019 ni 26.10) : non émulés pour l'instant.
+- **Speech dk'tronics** et **Speech Amstrad SSA-1** (synthétiseurs vocaux à puce SP0256-AL2, clés `.ini` d'origine
+  `DKTronicsSpeech` et `SSA1`) : un seul à la fois, cocher l'un décoche l'autre. Absents des sources de Caprice
+  Forever, ils viennent de JavaCPC (Markus Hohmann, `jemu.core.device.speech`) : un enregistrement WAV par allophone
+  (64), un jeu de sons par interface (`Resources/Speech/SSA1` et `Resources/Speech/DKTronics`, intégrés à la DLL).
+  Le CPC écrit le numéro de l'allophone (0 à 63) sur le port et y lit l'état de la puce :
+  dk'tronics en &FBFE (bit 7 = LRQ : 1 occupé, 0 prêt) ; SSA-1 en &FBEE, aussi &FAEE (seuls A10, A4 et A0 décodés ;
+  bit 7 = SBY : 1 silence, 0 parle ; bit 6 = LRQ). La puce a un tampon d'un allophone : celui écrit pendant qu'elle
+  parle attend (LRQ = 1) et passe à la fin du précédent ; la durée de chaque allophone est celle de son
+  enregistrement, comptée en cycles du Z80 (les programmes qui attendent LRQ marchent à toute vitesse). Les
+  allophones sont joués à la suite, mélangés au son du CPC (volume Speech du mixage).
+  La ROM de la dk'tronics (`DKSPEECH.ROM`, « SPEECH ROM 1.1 » : `|SAY`, `|SPEAK`, `|SPON`, `|SPOF`...) est intégrée
+  à la DLL (`Default DK'Tronics Speech`, bouton *Intégrée* des ROMs hautes). Cocher *Speech dk'tronics* la place
+  dans le premier emplacement libre (1 à 15, sauf 7) si elle n'y est pas ; le décocher (ou cocher la SSA-1)
+  l'enlève de la liste (ainsi qu'un fichier `DKSPEECH...`). Exemple : `10 |SPON` / `20 |SAY,"HELLO"` /
+  `30 |SPOF`. La SSA-1 n'a pas de ROM : son pilote se charge depuis sa cassette ou sa disquette (`RUN"SSA1"`).
 
 Stockage (*Réglages de la machine*, section *Stockage*, et clés `.ini` d'origine `XMEM`, `XMEMBoot`, `XMEM_SST`,
 `XMass`, `Albireo`, `XMemROM`, `XMassFilename`, `SharedDirectory`). Un fichier ou un dossier donné par son seul nom

@@ -1,4 +1,5 @@
-// CapriceForever.Core - Hooks called by the generated engine (put there by tools/patches.py): debugging tools, drive noises.
+// CapriceForever.Core - Hooks called by the generated engine (put there by tools/patches.py): debugging tools, drive noises,
+// speech synthesizers.
 using CapriceForever.Core.Host;
 
 namespace CapriceForever.Core;
@@ -22,4 +23,17 @@ public static unsafe partial class Native
 {
     /// <summary>Step of the FDC head by one track (hook put at the start of fdc_head_step by tools/patches.py).</summary>
     public static void FdcHeadStepSound(tFDC* FDC) => CpcMachine.OnFdcHeadStep();
+}
+
+public static unsafe partial class Native
+{
+    /// <summary>Read of a port (hook put in z80_IN_handler by tools/patches.py): speech synthesizers (SP0256).</summary>
+    public static void SpeechIn(tNativeCPC* NativeCPC, ushort port, byte* value, byte* update) =>
+        CpcMachine.OnSpeechIn(port, value, update);
+
+    /// <summary>Write to a port (hook put in z80_OUT_handler by tools/patches.py): speech synthesizers (SP0256).</summary>
+    public static void SpeechOut(tNativeCPC* NativeCPC, ushort port, byte value) => CpcMachine.OnSpeechOut(port, value);
+
+    /// <summary>A speech synthesizer is plugged: the hooks are called.</summary>
+    public static bool SpeechPortsActive => CpcMachine.SpeechPortsActive;
 }

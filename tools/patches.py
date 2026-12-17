@@ -1,6 +1,7 @@
 # Hooks added to the generated C# for the debugging tools (run after c2cs.py, idempotent).
 # - DMA of the CPC+ (ASIC): the 3 writes of a channel into the PSG go through Native.AsicDmaWriteAY
 #   (CpcMachine.Asic.cs), which follows the level of each channel and can mute it.
+# - (more hooks below: drive noises, speech synthesizers)
 import pathlib, re, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent / "src" / "CapriceForever.Core" / "Generated"
@@ -28,5 +29,25 @@ if new not in text:
     if old not in text:
         sys.exit("patches.py: fdc_head_step not found in Native_CPCExecute.g.cs")
     text = text.replace(old, new, 1)
+
+# - Speech synthesizers with the SP0256 (dk'tronics, Amstrad SSA-1): the reads and writes of the ports go
+#   through Native.SpeechIn / Native.SpeechOut (CpcMachine.Speech.cs) when one is plugged.
+old = ("  public static byte z80_IN_handler(tNativeCPC* NativeCPC, tLittleEndianRegister port)\n  {\n    unchecked\n    {\n"
+       "        byte ret_val = default;\n        byte val_update = default;\n        ret_val = ((byte)255);\n"
+       "        val_update = ((byte)0);\n")
+new = old + "        if (SpeechPortsActive) SpeechIn(NativeCPC, port.UShort.l, &ret_val, &val_update);\n"
+if new not in text:
+    if old not in text:
+        sys.exit("patches.py: z80_IN_handler not found in Native_CPCExecute.g.cs")
+    text = text.replace(old, new, 1)
+start = text.index("  public static void z80_OUT_handler(tNativeCPC* NativeCPC, tLittleEndianRegister port, uint val)")
+old = "        NativeCPC->io_val = ((byte)val);\n"
+new = old + "        if (SpeechPortsActive) SpeechOut(NativeCPC, port.UShort.l, ((byte)val));\n"
+at = text.find(old, start)
+if at < 0:
+    sys.exit("patches.py: z80_OUT_handler not found in Native_CPCExecute.g.cs")
+if not text.startswith(new, at):
+    text = text[:at] + new + text[at + len(old):]
+
 path.write_text(text, encoding="utf-8")
-print("patches.py: DMA and FDC head hooks in place")
+print("patches.py: DMA, FDC head and speech hooks in place")

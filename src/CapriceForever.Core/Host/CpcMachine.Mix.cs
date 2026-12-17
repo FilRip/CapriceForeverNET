@@ -1,5 +1,5 @@
 // CapriceForever.Core - Volume of each sound source (Son > Mixage): speaker (PSG), tape (loading noise),
-// speech (Techni-Musique), Digiblaster, PlayCity, disk drive noises. 1 = level of origin.
+// speech (Techni-Musique, dk'tronics, SSA-1), Digiblaster, PlayCity, disk drive noises. 1 = level of origin.
 using System;
 using System.Runtime.InteropServices;
 

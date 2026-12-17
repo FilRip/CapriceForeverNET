@@ -50,6 +50,8 @@ public sealed class CpcSettings
     public bool UsePlayCity;
     /// <summary>Digiblaster (8 bits DAC on the printer port).</summary>
     public bool UseDigiblaster;
+    /// <summary>Speech synthesizer with the SP0256 chip: dk'tronics or Amstrad SSA-1 (one at a time).</summary>
+    public SpeechSynthesizer Speech;
 
     /// <summary>X-Mem: content of its flash (512 Ko, 32 ROMs of 16 Ko); null = no X-Mem. Its RAM (512 Ko) comes with it.</summary>
     public byte[] XMemRom;
@@ -174,6 +176,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         SetupPeripherals(cpc);
         SetupXMass(cpc);
         SetupAlbireo();
+        SetupSpeech();
 
         err = Reset();
         if (err != 0) return err;
@@ -271,6 +274,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
     {
         SaveXMemIfModified();
         uint err = Native.Engine_CPCReset(NativeCPC);
+        SpeechReset();
         RestoreMultiface2Rom();
         ReapplyMouseDevice();         // the reset unplugs the lightguns of the engine
         return err;
@@ -442,7 +446,8 @@ public sealed unsafe partial class CpcMachine : IDisposable
             int cityFrames = city->enabled != 0 ? (int)(city->FilledBufferSize / 4) : 0;
             int digiFrames = digi->enabled != 0 ? (int)(digi->FilledBufferSize / 2) : 0;
             bool drive = DriveSoundActive;
-            if (voice == 0 && cityFrames == 0 && digiFrames == 0 && !drive)
+            bool spo = SpeechSoundActive;
+            if (voice == 0 && cityFrames == 0 && digiFrames == 0 && !drive && !spo)
                 AudioOutput(speaker);
             else
             {
@@ -459,10 +464,12 @@ public sealed unsafe partial class CpcMachine : IDisposable
                     if (i < cityFrames) { l += (int)(c[2 * i] * playCity); r += (int)(c[2 * i + 1] * playCity); }
                     if (i < digiFrames) { l += (int)((d[2 * i] - 128) * 128 * digiblaster); r += (int)((d[2 * i + 1] - 128) * 128 * digiblaster); }
                     if (drive) { int s = DriveSoundSample(i); l += s; r += s; }
+                    if (spo) { int s = SpeechSample(i); l += s; r += s; }
                     _mix[2 * i] = (short)Math.Clamp(l, short.MinValue, short.MaxValue);
                     _mix[2 * i + 1] = (short)Math.Clamp(r, short.MinValue, short.MaxValue);
                 }
                 if (drive) EndDriveSound(frames);
+                if (spo) EndSpeechSound();
                 AudioOutput(_mix);
             }
         }
@@ -490,6 +497,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         do
         {
             code = Native.Engine_CPCExecute(NativeCPC);
+            SpeechAfterExecute(code);
             ServiceExpansions();
             CheckTapeRelay();
             SamplePsgLevels();

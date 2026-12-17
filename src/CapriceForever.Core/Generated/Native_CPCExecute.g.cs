@@ -62980,6 +62980,7 @@ public static unsafe partial class Native
         byte val_update = default;
         ret_val = ((byte)255);
         val_update = ((byte)0);
+        if (SpeechPortsActive) SpeechIn(NativeCPC, port.UShort.l, &ret_val, &val_update);
         if (!(((((int)(port.UChar.h)) & 64)) != 0))
         {
           if ((((((int)(port.UChar.h)) & 3)) == 3))
@@ -63211,6 +63212,7 @@ public static unsafe partial class Native
         }
         NativeCPC->io_port = port.UShort.l;
         NativeCPC->io_val = ((byte)val);
+        if (SpeechPortsActive) SpeechOut(NativeCPC, port.UShort.l, ((byte)val));
         if ((NativeCPC->Use4MMemoryExtension != 0))
         {
           if ((((((((int)(port.UChar.h)) & 248)) == 120)) && ((((val & 192u)) == 192u))))

@@ -92,6 +92,34 @@ if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
         dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_cartouche.png"));
         builtIn.Flyout?.Hide();
     }
+    // the speech synthesizers: only one checked at a time
+    var cbs = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.CheckBox>().ToList();
+    var dk = cbs.FirstOrDefault(b => (b.Content as string)?.StartsWith("Speech dk") == true);
+    var ssa = cbs.FirstOrDefault(b => (b.Content as string)?.StartsWith("Speech Amstrad") == true);
+    if (dk != null && ssa != null)
+    {
+        dk.IsChecked = true; Pump(50);
+        Console.WriteLine($"Speech : dk coché -> dk {dk.IsChecked} ssa {ssa.IsChecked}");
+        ssa.IsChecked = true; Pump(50);
+        Console.WriteLine($"Speech : ssa coché -> dk {dk.IsChecked} ssa {ssa.IsChecked}");
+        string RomList() => string.Join(", ", Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.TextBox>()
+            .Select(t => t.Text).Where(t => t != null && (t.StartsWith("Default") || t == "Empty")).Take(18));
+        dk.IsChecked = true; Pump(50);
+        Console.WriteLine($"Speech : dk recoché -> ROMs {RomList()}");
+        dk.IsChecked = false; Pump(50);
+        Console.WriteLine($"Speech : dk décoché -> ROMs {RomList()}");
+        dk.IsChecked = true; Pump(50);
+        var dkBox = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.TextBox>().First(t => t.Text == CapriceForever.Core.Host.MachineProfile.DefaultDkSpeech);
+        Avalonia.Controls.ControlExtensions.BringIntoView(dkBox);
+        Pump(300);
+        var romBtn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.Button>().Where(b => (b.Content as string)?.StartsWith("Intégrée") == true).Skip(1).First();
+        romBtn.Flyout?.ShowAt(romBtn); Pump(400);
+        dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_roms.png"));
+        romBtn.Flyout?.Hide();
+        Avalonia.Controls.ControlExtensions.BringIntoView(ssa);
+        Pump(300);
+        dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_speech.png"));
+    }
     // the storage cards (X-Mem, X-Mass, Albireo)
     var xmem = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.CheckBox>().FirstOrDefault(b => (b.Content as string)?.StartsWith("X-Mem") == true);
     if (xmem != null)
@@ -833,6 +861,33 @@ if (Environment.GetEnvironmentVariable("CONVERT") is string convDir)
     var tb = window.Runner.InvokeAsync(m => m.CurrentTapeBlock); W3(tb);
     Console.WriteLine($"RUN depuis le CDT converti du WAV : bloc lu {tb.Result + 1}");
     window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(convDir, "load.png"));
+}
+
+if (Environment.GetEnvironmentVariable("SPEECHTEST") is string speechShot)
+{
+    void W6(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }
+    var sp = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith(Environment.GetEnvironmentVariable("SPEECH_MODEL") ?? "CPC 6128 UK")).Clone();
+    sp.Speech = Environment.GetEnvironmentVariable("SPEECH_KIND") == "ssa" ? CapriceForever.Core.Host.SpeechSynthesizer.Ssa1 : CapriceForever.Core.Host.SpeechSynthesizer.DkTronics;
+    if (Environment.GetEnvironmentVariable("SPEECH_ROM") is string romSlot) sp.UpperROMs[int.Parse(romSlot.Split(':')[0])] = romSlot.Split(':')[1];
+    W6(window.ApplyProfile(sp));
+    Pump(1500);
+    var diskBytes = System.IO.File.ReadAllBytes(Environment.GetEnvironmentVariable("SPEECH_DSK"));
+    W6(window.Runner.InvokeAsync(m => { m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, diskBytes, "speech.dsk"); return 0; }));
+    var steps = (Environment.GetEnvironmentVariable("SPEECH_TYPE") ?? "").Split('|');
+    int shotIndex = 0;
+    foreach (var step in steps)
+    {
+        if (step.StartsWith("wait")) { Pump(int.Parse(step[4..])); continue; }
+        if (step == "shot") { window.CaptureRenderedFrame()?.Save(speechShot.Replace(".png", $"_{shotIndex++}.png")); continue; }
+        window.Runner.Post(m => m.AutoType(step.Replace("~", "\"").Replace("/", "\r").Replace("^", "|")));
+        Pump(300);
+        while (window.Runner.IsAutoTyping) Pump(100);
+        var c = window.Runner.InvokeAsync(m => m.SpokenAllophones); W6(c);
+        Console.WriteLine($"apres '{step}' : {c.Result} allophones");
+    }
+    var cnt = window.Runner.InvokeAsync(m => m.SpokenAllophones); W6(cnt);
+    Console.WriteLine($"Allophones : {cnt.Result}");
+    window.CaptureRenderedFrame()?.Save(speechShot);
 }
 
 if (Environment.GetEnvironmentVariable("T2D") is string t2dDir)

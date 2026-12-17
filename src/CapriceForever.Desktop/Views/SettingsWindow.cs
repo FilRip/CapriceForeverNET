@@ -41,6 +41,9 @@ public sealed class SettingsWindow : Window
     readonly CheckBox _tmpi = new() { Content = "Techni-Musique : synthétiseur vocal TMPI" };
     readonly CheckBox _playCity = new() { Content = "PlayCity (2 puces sonores AY supplémentaires, stéréo)" };
     readonly CheckBox _digiblaster = new() { Content = "Digiblaster (son numérique 8 bits sur le port imprimante)" };
+    // speech synthesizers with the SP0256: only one of the two (checking one unchecks the other)
+    readonly CheckBox _speechDk = new() { Content = "Speech dk'tronics : synthétiseur vocal SP0256 (port &FBFE)" };
+    readonly CheckBox _speechSsa1 = new() { Content = "Speech Amstrad SSA-1 : synthétiseur vocal SP0256 (port &FBEE)" };
     // X-Mem, X-Mass, Albireo (TFormEmulatorSettings of the original)
     readonly CheckBox _xmem = new() { Content = "X-Mem : 512 Ko de flash (ROMs 0 à 31, sauf la 7) + 512 Ko de RAM" };
     readonly TextBox _xmemFile = new() { MinWidth = 260 };
@@ -83,6 +86,14 @@ public sealed class SettingsWindow : Window
         _tmpi.IsChecked = _p.TechniMusique;
         _playCity.IsChecked = _p.PlayCity;
         _digiblaster.IsChecked = _p.Digiblaster;
+        _speechDk.IsChecked = _p.Speech == SpeechSynthesizer.DkTronics;
+        _speechSsa1.IsChecked = _p.Speech == SpeechSynthesizer.Ssa1;
+        _speechDk.IsCheckedChanged += (_, _) =>
+        {
+            if (_speechDk.IsChecked == true) _speechSsa1.IsChecked = false;
+            UpdateDkSpeechRom(_speechDk.IsChecked == true);
+        };
+        _speechSsa1.IsCheckedChanged += (_, _) => { if (_speechSsa1.IsChecked == true) _speechDk.IsChecked = false; };
         _xmem.IsChecked = _p.XMem;
         _xmemFile.Text = _p.XMemFile;
         _xmemSST.IsChecked = _p.XMemSST;
@@ -117,13 +128,13 @@ public sealed class SettingsWindow : Window
         var mf2 = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto") };
         AddRomRow(mf2, 0, "ROM du Multiface 2", _mf2Rom, MachineProfile.DefaultMultiface2);
 
-        var roms = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto") };
+        var roms = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto,Auto") };
         AddRomRow(roms, 0, "ROM basse (système)", _lower, MachineProfile.DefaultOS);
         for (int i = 0; i < _upper.Length; i++)
         {
             _upper[i] = new TextBox { Text = _p.UpperROMs != null && i < _p.UpperROMs.Length ? _p.UpperROMs[i] : MachineProfile.EmptyRom };
             string def = i == 0 ? MachineProfile.DefaultBASIC : i == 7 ? MachineProfile.DefaultAMSDOS : null;
-            AddRomRow(roms, i + 1, $"ROM haute {i}", _upper[i], def);
+            AddRomRow(roms, i + 1, $"ROM haute {i}", _upper[i], def, builtIns: MachineProfile.BuiltInUpperRoms);
         }
 
         var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
@@ -154,7 +165,7 @@ public sealed class SettingsWindow : Window
                             Section("Machine"), machine,
                             Section("Disquettes"), _floppy, _fastFdc,
                             Section("Mémoire"), _mem64, _mem256, _silicon, _mem4m,
-                            Section("Périphériques"), _mf2, mf2, _tmpi, _playCity, _digiblaster,
+                            Section("Périphériques"), _mf2, mf2, _tmpi, _speechDk, _speechSsa1, _playCity, _digiblaster,
                             Section("Stockage (X-Mem, X-Mass, Albireo)"),
                             ExpansionsPanel(),
                             Section("CPC+ (464 Plus, 6128 Plus)"),
@@ -167,7 +178,7 @@ public sealed class SettingsWindow : Window
                             Section("ROMs"),
                             new TextBlock
                             {
-                                Text = "« Default ... » = ROM standard du modèle, « Empty » = emplacement vide. Les fichiers sont cherchés dans le dossier des ROMs.",
+                                Text = "« Default ... » = ROM standard du modèle, « Empty » = emplacement vide, « Intégrée » = ROMs intégrées à l'émulateur (BASIC, AMSDOS, Silicon Disc, Speech dk'tronics : placée d'office quand Speech dk'tronics est coché). Les fichiers sont cherchés dans le dossier des ROMs.",
                                 TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.8,
                             },
                             roms,
@@ -383,7 +394,8 @@ public sealed class SettingsWindow : Window
         g.Children.Add(c);
     }
 
-    void AddRomRow(Grid g, int row, string label, TextBox box, string defaultName, bool cartridge = false, Func<string> defaultFor = null)
+    void AddRomRow(Grid g, int row, string label, TextBox box, string defaultName, bool cartridge = false, Func<string> defaultFor = null,
+        (string Name, string Label)[] builtIns = null)
     {
         g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         var t = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
@@ -397,13 +409,14 @@ public sealed class SettingsWindow : Window
         };
         empty.Click += (_, _) => box.Text = cartridge ? "None" : MachineProfile.EmptyRom;
         def.Click += (_, _) => box.Text = defaultFor?.Invoke() ?? defaultName;
-        if (cartridge)
+        if (cartridge) builtIns = Cartridge.BuiltInNames.Select(n => (n, Cartridge.BuiltInLabel(n))).ToArray();
+        if (builtIns != null)
         {
-            // the system cartridges built into the emulator
+            // the system cartridges or the ROMs built into the emulator
             var flyout = new MenuFlyout();
-            foreach (var name in Cartridge.BuiltInNames)
+            foreach (var (name, itemLabel) in builtIns)
             {
-                var item = new MenuItem { Header = $"{Cartridge.BuiltInLabel(name)}  —  {name}" };
+                var item = new MenuItem { Header = $"{itemLabel}  —  {name}" };
                 item.Click += (_, _) => box.Text = name;
                 flyout.Items.Add(item);
             }
@@ -416,6 +429,34 @@ public sealed class SettingsWindow : Window
         Grid.SetRow(t, row); Grid.SetRow(box, row); Grid.SetRow(browse, row); Grid.SetRow(empty, row); Grid.SetRow(def, row);
         Grid.SetColumn(box, 1); Grid.SetColumn(browse, 2); Grid.SetColumn(empty, 3); Grid.SetColumn(def, 4);
         g.Children.Add(t); g.Children.Add(box); g.Children.Add(browse); g.Children.Add(empty); g.Children.Add(def);
+    }
+
+    /// <summary>
+    /// Speech dk'tronics checked: its built-in ROM put in the first free upper ROM (1 to 15, not 7) if it is not
+    /// there yet; unchecked: removed from the list (the built-in one, or a DKSPEECH file).
+    /// </summary>
+    void UpdateDkSpeechRom(bool plugged)
+    {
+        static bool IsDkRom(string text) => !string.IsNullOrWhiteSpace(text)
+            && (text.Trim().Equals(MachineProfile.DefaultDkSpeech, StringComparison.OrdinalIgnoreCase)
+                || Path.GetFileNameWithoutExtension(text.Trim()).StartsWith("DKSPEECH", StringComparison.OrdinalIgnoreCase));
+        if (plugged)
+        {
+            if (_upper.Any(b => IsDkRom(b?.Text))) return;
+            for (int i = 1; i < _upper.Length; i++)
+            {
+                if (i == 7 || _upper[i] == null) continue;
+                string t = _upper[i].Text?.Trim();
+                if (string.IsNullOrEmpty(t) || t.Equals(MachineProfile.EmptyRom, StringComparison.OrdinalIgnoreCase))
+                {
+                    _upper[i].Text = MachineProfile.DefaultDkSpeech;
+                    return;
+                }
+            }
+        }
+        else
+            foreach (var b in _upper)
+                if (b != null && IsDkRom(b.Text)) b.Text = MachineProfile.EmptyRom;
     }
 
     async Task<string> PickRom(bool cartridge)
@@ -457,6 +498,8 @@ public sealed class SettingsWindow : Window
         _p.TechniMusique = _tmpi.IsChecked == true;
         _p.PlayCity = _playCity.IsChecked == true;
         _p.Digiblaster = _digiblaster.IsChecked == true;
+        _p.Speech = _speechSsa1.IsChecked == true ? SpeechSynthesizer.Ssa1
+            : _speechDk.IsChecked == true ? SpeechSynthesizer.DkTronics : SpeechSynthesizer.None;
         _p.XMem = _xmem.IsChecked == true;
         _p.XMemFile = Clean(_xmemFile.Text, MachineProfile.DefaultXMemFile);
         _p.XMemSST = _xmemSST.IsChecked == true;

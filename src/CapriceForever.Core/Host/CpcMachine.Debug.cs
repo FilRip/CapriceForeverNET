@@ -317,11 +317,13 @@ public sealed unsafe partial class CpcMachine
         tNativeCPC* cpc = NativeCPC;
         ushort pc = cpc->Z80->Regs.PC.UShort.l;
         cpc->step_by_step = 1;
+        _running = this;
         try
         {
             for (int guard = 0; guard < 16; guard++)
             {
                 uint code = Native.Engine_CPCExecute(cpc);
+                SpeechAfterExecute(code);
                 ServiceExpansions();
                 if ((code & Native.EC_SOUND_BUFFER) != 0) FlushAudio();
                 if ((code & Native.EC_FRAME_COMPLETE) != 0) FrameCount++;

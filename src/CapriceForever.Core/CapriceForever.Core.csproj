@@ -12,10 +12,10 @@
     <!-- version of the engine, separate from that of the application -->
     <Product>Caprice Forever .NET - moteur</Product>
     <AssemblyTitle>Caprice Forever .NET - moteur d'émulation</AssemblyTitle>
-    <Version>1.2</Version>
-    <AssemblyVersion>1.2.0.0</AssemblyVersion>
-    <FileVersion>1.2.0.0</FileVersion>
-    <InformationalVersion>1.2</InformationalVersion>
+    <Version>1.3</Version>
+    <AssemblyVersion>1.3.0.0</AssemblyVersion>
+    <FileVersion>1.3.0.0</FileVersion>
+    <InformationalVersion>1.3</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Copyright>Code d'origine © Frédéric Coste - Licence GPL v3</Copyright>
     <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>

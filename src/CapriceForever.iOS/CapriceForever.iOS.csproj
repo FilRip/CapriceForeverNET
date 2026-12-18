@@ -16,7 +16,8 @@
     <!-- same name as on the PC: the resources are avares://CapriceForever/... -->
     <AssemblyName>CapriceForever</AssemblyName>
     <RootNamespace>CapriceForever.Desktop</RootNamespace>
-    <DefineConstants>$(DefineConstants);MOBILE</DefineConstants>
+    <!-- IOS: without the gamepads of SDL (Input/JoystickInput.Sdl.cs) -->
+    <DefineConstants>$(DefineConstants);MOBILE;IOS</DefineConstants>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <ApplicationId>com.filrip.capriceforever</ApplicationId>
     <ApplicationTitle>Caprice Forever</ApplicationTitle>
@@ -61,10 +62,7 @@
     <PackageReference Include="Avalonia.iOS" Version="11.3.23" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.23" />
-    <!-- the gamepads of the PC (SDL): its code is compiled, but not used on iOS (Input/JoystickInput.cs), and its
-         library for iOS is not put in the application (it would link SDL, made to own the application) -->
-    <PackageReference Include="Silk.NET.SDL" Version="2.23.0" />
-    <PackageReference Include="Ultz.Native.SDL" Version="2.32.10" ExcludeAssets="all" PrivateAssets="all" />
+    <!-- (no Silk.NET.SDL: the gamepads of the PC are not in the iOS version, Input/JoystickInput.Sdl.cs) -->
   </ItemGroup>
 
   <ItemGroup>

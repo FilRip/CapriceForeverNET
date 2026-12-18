@@ -119,6 +119,10 @@
         <MenuItem x:Name="KeyboardJoystickItem" Header="_Clavier comme joystick" InputGesture="F8" Click="OnKeyboardJoystick" ToggleType="CheckBox" />
         <MenuItem x:Name="StartSpaceItem" Header="Bouton START = touche _ESPACE" Click="OnStartSpace" ToggleType="CheckBox" />
         <Separator />
+        <MenuItem x:Name="VirtualKeyboardItem" Header="Afficher le clavier _visuel du CPC" Click="OnVirtualKeyboard" ToggleType="CheckBox" />
+        <MenuItem x:Name="TouchJoystickItem" Header="Afficher le _joystick tactile" Click="OnTouchJoystick" ToggleType="CheckBox" />
+        <MenuItem x:Name="TouchTransparencyMenu" Header="_Transparence du joystick tactile" />
+        <Separator />
         <MenuItem x:Name="PasteItem" Header="_Saisir le contenu du presse-papiers" InputGesture="Ctrl+Shift+V" Click="OnPasteClipboard" />
         <Separator />
         <MenuItem Header="_Redéfinir les touches du clavier..." Click="OnKeyboardMapping" />
@@ -245,6 +249,15 @@
       </Grid>
       </DockPanel>
     </Border>
-    <v:CpcScreen x:Name="Screen" />
+    <!-- screen, with the touch joystick over it and the visual keyboard of the CPC below (portrait) or at the right -->
+    <DockPanel x:Name="ScreenArea">
+      <Border x:Name="VirtualKeyboardHost" DockPanel.Dock="Bottom" IsVisible="False" Background="#181818">
+        <v:CpcVirtualKeyboard x:Name="VirtualKeyboard" />
+      </Border>
+      <Panel>
+        <v:CpcScreen x:Name="Screen" />
+        <v:TouchJoystick x:Name="TouchJoystickPad" IsVisible="False" />
+      </Panel>
+    </DockPanel>
   </DockPanel>
 </Window>

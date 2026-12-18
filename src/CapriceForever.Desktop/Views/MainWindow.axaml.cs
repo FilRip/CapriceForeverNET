@@ -51,6 +51,7 @@ public partial class MainWindow : Window
         _runner.AutoTurboTape = _settings.AutoTurboTape;
         InitSpeed();
         InitInput();
+        InitTouch();
         KeyboardMapper.Load();
         InitMouse();
         InitCheats();
@@ -384,6 +385,9 @@ public partial class MainWindow : Window
     {
         _pressed.Clear();
         _joysticks.KeyboardMask = 0;
+        _joysticks.TouchMask = 0;
+        VirtualKeyboard.ReleaseAll();
+        TouchJoystickPad.ReleaseAll();
         _runner.Post(m =>
         {
             unsafe

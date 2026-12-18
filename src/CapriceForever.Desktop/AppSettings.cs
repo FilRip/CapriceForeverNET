@@ -42,6 +42,12 @@ public sealed class AppSettings
     public int MixPlayCity { get; set; } = 100;
     public bool KeyboardJoystick { get; set; }
     public bool StartIsSpace { get; set; } = true;
+    /// <summary>Visual keyboard of the CPC shown (null: shown on Android, hidden on a PC).</summary>
+    public bool? VirtualKeyboard { get; set; }
+    /// <summary>Touch joystick over the screen.</summary>
+    public bool TouchJoystick { get; set; }
+    /// <summary>Transparency of the touch joystick, in percent.</summary>
+    public int TouchJoystickTransparency { get; set; } = 50;
     /// <summary>Base folder of the snapshots (quick saves); null = "Snap" next to the executable.</summary>
     public string SnapshotsDirectory { get; set; }
     /// <summary>Quick save slot (1 to 9).</summary>

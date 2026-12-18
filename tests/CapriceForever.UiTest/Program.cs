@@ -863,6 +863,50 @@ if (Environment.GetEnvironmentVariable("CONVERT") is string convDir)
     window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(convDir, "load.png"));
 }
 
+if (Environment.GetEnvironmentVariable("TOUCH") is string touchShot)
+{
+    void W9(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }
+    Pump(1500);
+    window.ShowVirtualKeyboard(true);
+    window.ShowTouchJoystick(true);
+    Pump(500);
+    Console.WriteLine("820x660 : " + window.KeyboardPlacementForTest);
+    var kb = window.VirtualKeyboardForTest;
+    foreach (var label in new[] { "b", "o", "r", "d", "e", "r", "" })
+    {
+        if (!kb.TapForTest(label)) Console.WriteLine("touche introuvable : '" + label + "'");
+        Pump(120); kb.ReleaseForTest(); Pump(120);
+    }
+    if (!kb.TapForTest("6"))
+    {
+        // AZERTY: the digits are shifted
+        kb.TapForTest("SHIFT"); Pump(50);
+        if (!kb.TapForTest("6")) Console.WriteLine("touche 6 introuvable");
+    }
+    Pump(120); kb.ReleaseForTest(); Pump(120);
+    kb.TapForTest("RET"); Pump(120); kb.ReleaseForTest(); Pump(800);
+    window.CaptureRenderedFrame()?.Save(touchShot.Replace(".png", "_paysage.png"));
+    // joystick: up-left on the stick + fire 1
+    var tj = window.TouchJoystickForTest;
+    var c = tj.StickCentreForTest; double r = tj.StickRadiusForTest;
+    tj.TouchForTest(1, new Avalonia.Point(c.X - r * 0.5, c.Y - r * 0.5), true);
+    tj.TouchForTest(2, tj.Fire1CentreForTest, true);
+    Pump(300);
+    var line9 = window.Runner.InvokeAsync(m => { unsafe { return m.NativeCPC->keyboard_matrix[9]; } }); W9(line9);
+    Console.WriteLine($"Joystick tactile : masque {tj.Mask}, ligne 9 de la matrice &{line9.Result:X2} (attendu &EA : haut, gauche, feu 1)");
+    window.CaptureRenderedFrame()?.Save(touchShot.Replace(".png", "_joystick.png"));
+    tj.TouchForTest(1, default, false); tj.TouchForTest(2, default, false);
+    Pump(300);
+    var line9b = window.Runner.InvokeAsync(m => { unsafe { return m.NativeCPC->keyboard_matrix[9]; } }); W9(line9b);
+    Console.WriteLine($"Relâché : ligne 9 &{line9b.Result:X2}");
+    window.Width = 480; window.Height = 860;
+    Pump(800);
+    Console.WriteLine("480x860 : " + window.KeyboardPlacementForTest);
+    window.CaptureRenderedFrame()?.Save(touchShot.Replace(".png", "_portrait.png"));
+    window.SetTouchTransparency(75);
+    window.ShowVirtualKeyboard(false); window.ShowTouchJoystick(false);
+}
+
 if (Environment.GetEnvironmentVariable("BASFOLLOW") is string followShot)
 {
     void W8(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }

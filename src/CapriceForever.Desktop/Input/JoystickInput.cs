@@ -12,7 +12,7 @@ namespace CapriceForever.Desktop.Input;
 
 public sealed unsafe class JoystickInput : IDisposable
 {
-    public const int Up = 1, Down = 2, Left = 4, Right = 8, Fire2 = 16, Fire1 = 32;
+    public const int Up = 1, Down = 2, Left = 4, Right = 8, Fire1 = 16, Fire2 = 32; // Feu 1 = touche 76 ("X" en BASIC), feu 2 = 77 ("Z")
     static readonly int[] JoyLine = { 9, 6 };
 
     Sdl _sdl;
@@ -24,6 +24,9 @@ public sealed unsafe class JoystickInput : IDisposable
 
     /// <summary>Directions/fire pressed with the keyboard (keyboard as joystick), set by the UI thread.</summary>
     public volatile int KeyboardMask;
+
+    /// <summary>Directions/fire pressed on the touch joystick (Entrées > Afficher le joystick tactile), set by the UI thread.</summary>
+    public volatile int TouchMask;
 
     /// <summary>Names of the connected game controllers.</summary>
     public string[] ControllerNames { get; private set; } = Array.Empty<string>();
@@ -195,7 +198,7 @@ public sealed unsafe class JoystickInput : IDisposable
             }
             if (diag != null) Diagnostic = _joysticks.Count == 0 ? "Aucune manette détectée." : diag.ToString();
         }
-        masks[0] |= KeyboardMask;
+        masks[0] |= KeyboardMask | TouchMask;
 
         for (int j = 0; j < 2; j++)
         {

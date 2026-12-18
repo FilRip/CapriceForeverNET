@@ -790,16 +790,24 @@ exclus.
 
 Pour publier :
 ```
-packaging\android\build.cmd              (depuis Windows ; build.cmd aab : aussi le .aab du Google Play)
-sh packaging/android/build.sh            (depuis Linux ou macOS)
+packaging\android\build.cmd              .apk signé avec la clé de débogage de .NET, sans mot de passe
+packaging\android\build.cmd signe        .apk signé avec la clé des publications (mot de passe demandé)
+packaging\android\build.cmd aab          .apk et .aab (Google Play), signés avec cette clé
+sh packaging/android/build.sh [signe|aab] (depuis Linux ou macOS)
 ```
 Le script produit `dist/CapriceForever-<version>-android.apk`, un seul fichier pour tous les téléphones (ARM 64 bits,
 et x64 pour l'émulateur Android du PC), à installer directement, plus son `LISEZMOI.txt`. Il lui faut la charge de travail android de .NET
 (Visual Studio : « Développement .NET Multi-platform App UI », ou `dotnet workload install android`).
-- **Signature** : au premier lancement, le script crée la clé `packaging/android/capriceforever.keystore` (avec
-  `keytool`, fourni avec le JDK qu'installe Visual Studio) et demande son mot de passe, à chaque fois ensuite (ou
-  variable `CAPRICE_KEYSTORE_PASS`). Cette clé reste hors du dépôt (`.gitignore`) : il faut la sauvegarder avec son
-  mot de passe, car Android refuse de mettre à jour l'application avec un `.apk` signé par une autre clé.
+- **Signature** : sans argument, l'`.apk` est signé avec la clé de débogage que .NET crée sur chaque PC (comme les
+  compilations de Visual Studio) : aucun mot de passe, pratique pour essayer ou pour soi. Avec `signe` ou `aab`, il
+  l'est avec la clé des publications `packaging/android/capriceforever.keystore` : à sa première utilisation, le
+  script la crée (avec `keytool`, fourni avec le JDK qu'installe Visual Studio) et demande deux fois son mot de passe ;
+  ensuite, il vérifie le mot de passe avant de compiler et s'arrête s'il est faux (variable `CAPRICE_KEYSTORE_PASS` :
+  le mot de passe sans le demander). Cette clé reste hors du dépôt (`.gitignore`) : il faut la sauvegarder avec son
+  mot de passe. Android refuse de mettre à jour une application avec un `.apk` signé par une autre clé : une version
+  signée avec la clé de débogage et une signée avec celle des publications ne se remplacent pas sur un téléphone
+  (désinstaller d'abord). Pour diffuser, la clé des publications ; c'est aussi elle qu'enregistrera la vérification
+  des développeurs de Google.
 - **Numéro de version** : celui de l'application (`ApplicationDisplayVersion` du projet, 1.3), d'où le script
   tire le code de version d'Android, qui doit augmenter d'une publication à l'autre : 1.3 donne 10300, 1.3.2 donne
   10302. Il suffit donc de changer la version dans `CapriceForever.Android.csproj`.

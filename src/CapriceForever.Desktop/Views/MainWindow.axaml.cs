@@ -298,12 +298,13 @@ public partial class MainWindow : AppWindow
     void UpdateStatus()
     {
         StatusModel.Text = _profile == null ? "" : $"{_profile.Name}  (CRTC {_profile.CRTCType})"
-            + (_profile.Multiface2 ? "  MF2" : "") + (_profile.TechniMusique ? "  TMPI" : "")
+            + (_profile.Multiface2 ? "  MF2" : "") + (_profile.Hacker ? "  Hacker" : "") + (_profile.TechniMusique ? "  TMPI" : "")
             + (_profile.PlayCity ? "  PlayCity" : "") + (_profile.Digiblaster ? "  Digiblaster" : "")
             + (_runner.HasXMem ? "  X-Mem" : "")
             + (_runner.HasXMass ? (_runner.XMassActivity switch { 1 => "  X-Mass ▶", 2 => "  X-Mass ●", _ => "  X-Mass" }) : "")
             + (_runner.HasAlbireo ? "  Albireo" : "");
         Multiface2Item.IsEnabled = Multiface2ResetItem.IsEnabled = _profile?.Multiface2 == true;
+        HackerItem.IsEnabled = _profile?.Hacker == true;
         StatusAudio.Text = !_runner.AudioAvailable ? Lang.T("Main.SoundUnavailable") : _runner.Muted ? Lang.T("Main.SoundMuted") : Lang.T("Main.Sound");
         StatusSpeed.Text = PasteStatus() + (_settings.KeyboardJoystick ? Lang.T("Main.KeyboardJoystick") : "") +
             (_mouseDevice != CpcMouseDevice.None ? Lang.F("Main.Mouse", MouseDeviceName(_mouseDevice)) : "") +
@@ -357,6 +358,8 @@ public partial class MainWindow : AppWindow
             case Key.F8: OnKeyboardJoystick(null, null); e.Handled = true; return;
             case Key.F9: OnTurbo(null, null); e.Handled = true; return;
             case Key.F10: OnMultiface2Stop(null, null); e.Handled = true; return;
+            // the red button of Le Hacker (only when it is connected: End can be a key of the CPC otherwise)
+            case Key.End when _profile?.Hacker == true: OnHackerButton(null, null); e.Handled = true; return;
             case Key.Pause: OnPause(null, null); e.Handled = true; return;
             case Key.F11: OnFullScreen(null, null); e.Handled = true; return;
             case Key.F12:
@@ -429,6 +432,23 @@ public partial class MainWindow : AppWindow
         if (_profile?.Multiface2 != true) return;
         ReleaseAllKeys();
         _runner.Post(m => m.Reset());
+        Screen.Focus();
+    }
+
+    /// <summary>
+    /// Red button of Le Hacker / Hackit (End): the CPC restarts on the Hacker, its memory kept (the program that ran
+    /// is there to look at). A reset (F5) switches the Hacker off: BASIC again.
+    /// </summary>
+    void OnHackerButton(object sender, RoutedEventArgs e)
+    {
+        if (_profile?.Hacker != true) return;
+        if (RunningScript is { ResumeAtReset: false }) StopScript();
+        ReleaseAllKeys();
+        _runner.Post(m =>
+        {
+            if (m.HasHacker) m.PressHackerButton();
+            else Avalonia.Threading.Dispatcher.UIThread.Post(() => Flash(Lang.T("Main.HackerNoROM")));
+        });
         Screen.Focus();
     }
 

@@ -185,7 +185,7 @@ Les snapshots CPC+ (bloc `CPC+`) se chargent et s'enregistrent ; ils gardent la 
 Clavier : les touches du PC correspondent aux touches du CPC **par position** ; le CPC français se
 comporte donc en AZERTY et l'anglais en QWERTY, comme les vraies machines. Entrée = RETURN,
 Entrée du pavé = ENTER, Retour arrière = DEL, Suppr = CLR, Alt gauche = COPY, pavé numérique = f0 à f9.
-Raccourcis : F1 voir ou cacher le menu (*Affichage > Voir le menu* ; en plein écran, avec la barre d'état), F2 ouvrir et lancer, F3 sauvegarde rapide, Maj+F3 chargement rapide, F4 réglages de la machine, F10 STOP du Multiface 2, F5 réinitialiser, F6/F7 lecture/stop cassette, Pause, F11 plein écran,
+Raccourcis : F1 voir ou cacher le menu (*Affichage > Voir le menu* ; en plein écran, avec la barre d'état), F2 ouvrir et lancer, F3 sauvegarde rapide, Maj+F3 chargement rapide, F4 réglages de la machine, F10 STOP du Multiface 2, Fin bouton rouge du Hacker, F5 réinitialiser, F6/F7 lecture/stop cassette, Pause, F11 plein écran,
 Fenêtre trop étroite pour tous les menus : les titres passent sur deux lignes (ceux qui ne tiennent pas sur la
 première vont sur la seconde) ; si deux lignes ne suffisent toujours pas, elles sont équilibrées et des boutons ◀ ▶
 à droite de la barre de menus (ou la molette sur la barre) font défiler les titres.
@@ -465,6 +465,13 @@ Périphériques (*Machine > Réglages de la machine*, F4, et profils `.ini`) :
   (identique à `multface.rom`) ou fichier au choix ; la RAM du Multiface est conservée au reset.
   Bouton RESET (*Entrées > Bouton RESET du Multiface 2*, absent de l'original) : réinitialise le CPC en gardant
   la mémoire du Multiface, qui revient à son état de mise sous tension.
+- **Le Hacker / Hackit** (Duchet Computers, Siren Software) : une ROM d'avant-plan, un interrupteur et un bouton
+  rouge qui réinitialise le CPC. Allumé, sa ROM répond comme ROM haute 0 à la place du BASIC : au reset, le CPC
+  démarre sur Le Hacker, et la mémoire (qu'un reset n'efface pas) contient encore le programme qui tournait, à
+  examiner, modifier ou sauver. *Réglages de la machine > Le Hacker / Hackit*, avec le fichier de sa ROM (elle n'est
+  pas fournie avec l'émulateur). Le bouton rouge est la touche Fin (*Entrées > Bouton rouge du Hacker*, sur un
+  téléphone) : il allume Le Hacker et réinitialise le CPC en gardant sa mémoire. *Réinitialiser* (F5) l'éteint : le
+  BASIC revient. Sa commande BASIC fonctionne (elle prend la ROM 1, où, sans ROM, répond le BASIC du CPC).
 - **Techni-Musique** (synthétiseur vocal TMPI, MEA 8000) : la voix est mélangée au son du CPC, échantillon par
   échantillon. Test : disquette de démonstration, `RUN"DEMO"` (horloge parlante toutes les 10 secondes).
 - **PlayCity** : deux puces AY supplémentaires (ports &F8xx/&F9xx), en stéréo, plus son CTC.

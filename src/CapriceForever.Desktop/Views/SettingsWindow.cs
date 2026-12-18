@@ -38,6 +38,8 @@ public sealed class SettingsWindow : Window
     readonly CheckBox _mem4m = new() { Content = Lang.T("Settings.4MBExpansion") };
     readonly CheckBox _mf2 = new() { Content = Lang.T("Settings.Multiface2STOPButtonF10") };
     readonly TextBox _mf2Rom = new() { MinWidth = 260 };
+    readonly CheckBox _hacker = new() { Content = Lang.T("Settings.HackerButtonEnd") };
+    readonly TextBox _hackerRom = new() { MinWidth = 260 };
     readonly CheckBox _tmpi = new() { Content = Lang.T("Settings.TechniMusiqueTMPISpeechSynthesizer") };
     readonly CheckBox _playCity = new() { Content = Lang.T("Settings.PlayCity2ExtraAYSoundChipsStereo") };
     readonly CheckBox _digiblaster = new() { Content = Lang.T("Settings.Digiblaster8BitDigitalSoundPrinter") };
@@ -83,6 +85,8 @@ public sealed class SettingsWindow : Window
         _mem4m.IsChecked = _p.Memory4M;
         _mf2.IsChecked = _p.Multiface2;
         _mf2Rom.Text = string.IsNullOrEmpty(_p.Multiface2ROM) ? MachineProfile.DefaultMultiface2 : _p.Multiface2ROM;
+        _hacker.IsChecked = _p.Hacker;
+        _hackerRom.Text = string.IsNullOrEmpty(_p.HackerROM) ? MachineProfile.EmptyRom : _p.HackerROM;
         _tmpi.IsChecked = _p.TechniMusique;
         _playCity.IsChecked = _p.PlayCity;
         _digiblaster.IsChecked = _p.Digiblaster;
@@ -128,6 +132,10 @@ public sealed class SettingsWindow : Window
         var mf2 = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto") };
         AddRomRow(mf2, 0, Lang.T("Settings.Multiface2ROM"), _mf2Rom, MachineProfile.DefaultMultiface2);
 
+        // Le Hacker: a ROM of the user (none built in)
+        var hacker = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto") };
+        AddRomRow(hacker, 0, Lang.T("Settings.HackerROM"), _hackerRom, null);
+
         var roms = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto,Auto") };
         AddRomRow(roms, 0, Lang.T("Settings.LowerROMSystem"), _lower, MachineProfile.DefaultOS);
         for (int i = 0; i < _upper.Length; i++)
@@ -165,7 +173,7 @@ public sealed class SettingsWindow : Window
                             Section(Lang.T("Settings.Machine")), machine,
                             Section(Lang.T("Settings.Disks")), _floppy, _fastFdc,
                             Section(Lang.T("Settings.Memory")), _mem64, _mem256, _silicon, _mem4m,
-                            Section(Lang.T("Settings.Peripherals")), _mf2, mf2, _tmpi, _speechDk, _speechSsa1, _playCity, _digiblaster,
+                            Section(Lang.T("Settings.Peripherals")), _mf2, mf2, _hacker, hacker, Hint(Lang.T("Settings.HackerHint")), _tmpi, _speechDk, _speechSsa1, _playCity, _digiblaster,
                             Section(Lang.T("Settings.StorageXMemXMassAlbireo")),
                             ExpansionsPanel(),
                             Section(Lang.T("Settings.CPC464Plus6128Plus")),
@@ -493,6 +501,9 @@ public sealed class SettingsWindow : Window
         _p.SiliconDisc256k = _silicon.IsChecked == true;
         _p.Memory4M = _mem4m.IsChecked == true;
         _p.Multiface2 = _mf2.IsChecked == true;
+        _p.Hacker = _hacker.IsChecked == true;
+        string hackerRom = Clean(_hackerRom.Text, MachineProfile.EmptyRom);
+        _p.HackerROM = hackerRom == MachineProfile.EmptyRom ? "" : hackerRom;
         string mf2Rom = Clean(_mf2Rom.Text, MachineProfile.DefaultMultiface2);
         _p.Multiface2ROM = mf2Rom == MachineProfile.DefaultMultiface2 || mf2Rom == MachineProfile.EmptyRom ? "" : mf2Rom;
         _p.TechniMusique = _tmpi.IsChecked == true;

@@ -44,6 +44,8 @@ public sealed class CpcSettings
     public string CartridgePath;
     /// <summary>ROM of the Multiface 2 (8 Ko); null = no Multiface 2.</summary>
     public byte[] Multiface2ROM;
+    /// <summary>ROM of Le Hacker / Hackit (16 Ko, foreground); null = no Hacker (CpcMachine.Hacker.cs).</summary>
+    public byte[] HackerROM;
     /// <summary>Techni-Musique speech synthesizer (TMPI, MEA 8000).</summary>
     public bool UseTechniMusique;
     /// <summary>PlayCity (two more AY sound chips, stereo).</summary>
@@ -271,6 +273,13 @@ public sealed unsafe partial class CpcMachine : IDisposable
 
     /// <summary>Reset of the CPC (TEmulator::Reset): the Multiface 2 keeps its RAM, its ROM is restored.</summary>
     uint ResetCore()
+    {
+        // a reset of the user: Le Hacker switched off, BASIC again (CpcMachine.Hacker.cs)
+        HackerOff();
+        return ResetMachine();
+    }
+
+    uint ResetMachine()
     {
         SaveXMemIfModified();
         uint err = Native.Engine_CPCReset(NativeCPC);
@@ -527,6 +536,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
     public void Dispose()
     {
         if (NativeCPC != null) SaveXMemIfModified();
+        FreeHacker();
         CloseExpansions();
         if (NativeCPC != null) Native.Engine_CPCStop(NativeCPC);
         NativeCPC = null;

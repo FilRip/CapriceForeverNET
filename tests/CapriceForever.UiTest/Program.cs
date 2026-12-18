@@ -81,6 +81,15 @@ if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
     dlg.Show();
     Pump(500);
     dlg.CaptureRenderedFrame()?.Save(shot);
+    // the peripherals (Multiface 2, Le Hacker...)
+    var hackerBox = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.CheckBox>()
+        .FirstOrDefault(b => (b.Content as string)?.StartsWith("Le Hacker") == true);
+    if (hackerBox != null)
+    {
+        Avalonia.Controls.ControlExtensions.BringIntoView(hackerBox);
+        Pump(400);
+        dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_peripheriques.png"));
+    }
     // the row of the cartridge (CPC+), its list of built-in cartridges open
     var builtIn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.Button>().FirstOrDefault(b => (b.Content as string)?.StartsWith("Intégrée") == true);
     if (builtIn != null)
@@ -415,6 +424,40 @@ if (Environment.GetEnvironmentVariable("MACHMENU") is string machShot)
     }
     window.CaptureRenderedFrame()?.Save(machShot);
     menu.Close();
+}
+
+if (Environment.GetEnvironmentVariable("HACKER") is string hackerShot)
+{
+    // Le Hacker: a program in memory, the red button (End), the Hacker shows; the memory is kept; F5: BASIC
+    var ph = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
+    ph.Hacker = true;
+    ph.HackerROM = Environment.GetEnvironmentVariable("HACKER_ROM");
+    var aph = window.ApplyProfile(ph); while (!aph.IsCompleted) Pump(10);
+    Pump(2500);
+    window.Runner.Post(m => m.AutoType("10 PRINT \"HACKER TEST\"\rPOKE &4000,&AB:POKE &4001,&CD\r"));
+    for (int i = 0; i < 100; i++) { Pump(200); var q = window.Runner.InvokeAsync(m => m.IsAutoTyping); while (!q.IsCompleted) Pump(5); if (!q.Result) break; }
+    Pump(1000);
+    window.KeyPress(Key.End, RawInputModifiers.None, PhysicalKey.End, null);
+    window.KeyRelease(Key.End, RawInputModifiers.None, PhysicalKey.End, null);
+    Pump(3000);
+    var r = window.Runner.InvokeAsync(m => (m.HackerOn, m.PeekRam(0x4000), m.PeekRam(0x4001), m.PeekRam(0x170)));
+    while (!r.IsCompleted) Pump(5);
+    Console.WriteLine($"Hacker : actif {r.Result.Item1}, &4000 = &{r.Result.Item2:X2} &{r.Result.Item3:X2}, programme BASIC &170 = &{r.Result.Item4:X2}");
+    window.CaptureRenderedFrame()?.Save(hackerShot);
+    // its BASIC command: the BASIC of the CPC (ROM 1, empty), with the program still there
+    window.Runner.Post(m => m.AutoType("BASIC\r"));
+    for (int i = 0; i < 50; i++) { Pump(200); var q = window.Runner.InvokeAsync(m => m.IsAutoTyping); while (!q.IsCompleted) Pump(5); if (!q.Result) break; }
+    Pump(2500);
+    window.Runner.Post(m => m.AutoType("LIST\r"));
+    for (int i = 0; i < 50; i++) { Pump(200); var q = window.Runner.InvokeAsync(m => m.IsAutoTyping); while (!q.IsCompleted) Pump(5); if (!q.Result) break; }
+    Pump(1000);
+    window.CaptureRenderedFrame()?.Save(hackerShot.Replace(".png", "_basic.png"));
+    window.KeyPress(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null);
+    window.KeyRelease(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null);
+    Pump(3000);
+    var r2 = window.Runner.InvokeAsync(m => m.HackerOn); while (!r2.IsCompleted) Pump(5);
+    Console.WriteLine($"Après F5 : actif {r2.Result}");
+    window.CaptureRenderedFrame()?.Save(hackerShot.Replace(".png", "_f5.png"));
 }
 
 if (Environment.GetEnvironmentVariable("DISKMENU") is string diskMenuShot)

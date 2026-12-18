@@ -60,6 +60,10 @@ public sealed class MachineProfile
     public bool Multiface2 { get; set; }
     /// <summary>ROM of the Multiface 2: empty or "Default Multiface Two" = ROM built into the emulator.</summary>
     public string Multiface2ROM { get; set; } = "";
+    /// <summary>Le Hacker / Hackit connected (red button: End key; CpcMachine.Hacker.cs).</summary>
+    public bool Hacker { get; set; }
+    /// <summary>ROM of Le Hacker (a file of the user: not built into the emulator).</summary>
+    public string HackerROM { get; set; } = "";
     /// <summary>Techni-Musique speech synthesizer (TMPI).</summary>
     public bool TechniMusique { get; set; }
     /// <summary>PlayCity (two extra AY chips).</summary>
@@ -191,6 +195,8 @@ public sealed class MachineProfile
         p.SiliconDisc256k = GetBool("256kSiliconDisc", false);
         p.Memory4M = GetBool("4MMemoryExtension", false);
         p.Multiface2 = GetBool("Multiface2", false);
+        p.Hacker = GetBool("Hacker", false);
+        p.HackerROM = Get("Roms", "HackerROM", "");
         p.TechniMusique = GetBool("TechniMusique", false);
         p.PlayCity = GetBool("PlayCity", false);
         p.Digiblaster = GetBool("Digiblaster", false);
@@ -265,6 +271,8 @@ public sealed class MachineProfile
         Set("Emulator", "256kSiliconDisc", B(SiliconDisc256k));
         Set("Emulator", "4MMemoryExtension", B(Memory4M));
         Set("Emulator", "Multiface2", B(Multiface2));
+        Set("Emulator", "Hacker", B(Hacker));
+        Set("Roms", "HackerROM", HackerROM ?? "");
         Set("Emulator", "TechniMusique", B(TechniMusique));
         Set("Emulator", "PlayCity", B(PlayCity));
         Set("Emulator", "Digiblaster", B(Digiblaster));
@@ -420,6 +428,17 @@ public sealed class MachineProfile
                     warnings.Add(Lang.F("MachineProfile.Multiface2ROMNotFoundBuiltROMUsed", Multiface2ROM));
                     s.Multiface2ROM = BuiltInRom("ROMMULTIFACE2");
                 }
+            }
+        }
+        // Le Hacker: its ROM, given by the user
+        if (Hacker)
+        {
+            if (string.IsNullOrWhiteSpace(HackerROM) || HackerROM.Trim() == EmptyRom)
+                warnings.Add(Lang.T("MachineProfile.HackerNoROM"));
+            else
+            {
+                try { s.HackerROM = ReadRom(romsDirectory, HackerROM.Trim()); }
+                catch (FileNotFoundException) { warnings.Add(Lang.F("MachineProfile.HackerROMNotFound", HackerROM)); }
             }
         }
         // X-Mem: its flash file (TEmulator: no file = no X-Mem)

@@ -710,6 +710,7 @@ copier `en.ini` sous un autre nom (`it.ini`, `nl.ini`...), traduire les textes e
 menu au lancement suivant. Une clé absente d'un fichier est prise dans le français. Les fichiers sont aussi intégrés
 à `CapriceForever.Core.dll` (Android, ou dossier `languages` supprimé) ; ceux du dossier les remplacent.
 Les sources sont dans `src/CapriceForever.Core/Languages`, copiés à côté du programme à la compilation.
+Les fichiers langues pour allemand et espagnol ont été générés par une IA. Si vous avez des suggestions, vue des erreurs, n'hésitez pas à me le signaler, merci.
 
 `python3 tools/i18n/scan.py` liste les textes en français qui resteraient dans le code.
 

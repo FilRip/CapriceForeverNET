@@ -22,7 +22,7 @@ public partial class MainWindow
         var types = new List<FilePickerFileType>();
         if (mp4) types.Add(new FilePickerFileType(Lang.T("Main.MP4VideoH264AACCompact")) { Patterns = new[] { "*.mp4" } });
         types.Add(new FilePickerFileType(Lang.T("Main.AVIVideoMotionJPEGPCM")) { Patterns = new[] { "*.avi" } });
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        var file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
         {
             Title = Lang.T("Main.RecordVideo"),
             SuggestedFileName = $"Caprice {DateTime.Now:yyyy-MM-dd HH-mm-ss}.{(mp4 ? "mp4" : "avi")}",

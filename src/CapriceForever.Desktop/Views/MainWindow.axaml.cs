@@ -534,11 +534,16 @@ public partial class MainWindow : AppWindow
     /// </summary>
     void OnShowMenu(object sender, RoutedEventArgs e)
     {
+#if MOBILE
+        // the menu, the status bar and the keyboard together (iOS: the way to hide them without the keyboard)
+        SetChrome(!_chromeVisible);
+#else
         bool show = !MenuBar.IsVisible;
         MenuBar.IsVisible = show;
         if (WindowState == WindowState.FullScreen) StatusBar.IsVisible = show;
         ShowMenuItem.IsChecked = show;
         Screen.Focus();
+#endif
     }
 
     void OnMute(object sender, RoutedEventArgs e)
@@ -553,7 +558,7 @@ public partial class MainWindow : AppWindow
     {
         // the image of the moment of the click: the CPC goes on while the file is chosen
         var image = CaptureScreen();
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        var file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
         {
             Title = Lang.T("Main.Screenshot"),
             SuggestedFileName = "capture.png",

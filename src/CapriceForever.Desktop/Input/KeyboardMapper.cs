@@ -145,7 +145,7 @@ public static class KeyboardMapper
     /// <summary>Saves the choice of keyboard (the keys in use are kept).</summary>
     public static void SaveLayout() => Save();
 
-    sealed class FileData
+    internal sealed class FileData
     {
         public int? Layout { get; set; }
         public Dictionary<string, string> Keys { get; set; } = new();
@@ -158,7 +158,7 @@ public static class KeyboardMapper
         try
         {
             if (!File.Exists(FilePath)) return;
-            var data = JsonSerializer.Deserialize<FileData>(File.ReadAllText(FilePath));
+            var data = JsonSerializer.Deserialize(File.ReadAllText(FilePath), AppJson.Default.FileData);
             if (data == null) return;
             if (data.Layout is int layout && layout is >= 0 and <= 3) Layout = layout;
             foreach (var (name, symbol) in data.Symbols)
@@ -192,7 +192,7 @@ public static class KeyboardMapper
                 Symbols = _symbols.ToDictionary(p => p.Key.ToString(), p => p.Value),
             };
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(data, AppJson.Default.FileData));
         }
         catch (Exception) { }
     }

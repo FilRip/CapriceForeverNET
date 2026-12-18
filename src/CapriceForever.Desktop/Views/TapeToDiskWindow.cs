@@ -149,7 +149,7 @@ public sealed class TapeToDiskWindow : Window
 
     async Task PickDestination()
     {
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        var file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
         {
             Title = Lang.T("TapeToDisk.DiskCreate2"),
             SuggestedFileName = Path.GetFileName(string.IsNullOrWhiteSpace(_destination.Text) ? "cassette.dsk" : _destination.Text),

@@ -7,6 +7,8 @@ using System;
 using System.Collections.Generic;
 using CapriceForever.Core.Host;
 using Silk.NET.SDL;
+// (iOS has a namespace GameController: the type of SDL is named apart)
+using SdlGameController = Silk.NET.SDL.GameController;
 
 namespace CapriceForever.Desktop.Input;
 
@@ -39,6 +41,8 @@ public sealed unsafe class JoystickInput : IDisposable
     void Init()
     {
         _initDone = true;
+        // iOS: SDL is not in the application (it would take the place of UIKit): no gamepad read
+        if (OperatingSystem.IsIOS()) return;
         try
         {
             _sdl = Sdl.GetApi();
@@ -65,7 +69,7 @@ public sealed unsafe class JoystickInput : IDisposable
         var names = new List<string>();
         for (int i = 0; i < n; i++)
         {
-            GameController* c = null;
+            SdlGameController* c = null;
             Joystick* j;
             string name;
             if (_sdl.IsGameController(i) == SdlBool.True && (c = _sdl.GameControllerOpen(i)) != null)
@@ -90,7 +94,7 @@ public sealed unsafe class JoystickInput : IDisposable
     {
         for (int i = 0; i < _joysticks.Count; i++)
         {
-            if (_controllers[i] != 0) _sdl.GameControllerClose((GameController*)_controllers[i]);
+            if (_controllers[i] != 0) _sdl.GameControllerClose((SdlGameController*)_controllers[i]);
             else _sdl.JoystickClose((Joystick*)_joysticks[i]);
         }
         _controllers.Clear();
@@ -103,7 +107,7 @@ public sealed unsafe class JoystickInput : IDisposable
 
     int ReadDevice(int index, out bool start, System.Text.StringBuilder diag)
     {
-        var c = (GameController*)_controllers[index];
+        var c = (SdlGameController*)_controllers[index];
         var j = (Joystick*)_joysticks[index];
         int mask = 0;
         start = false;
@@ -243,7 +247,7 @@ public sealed unsafe class JoystickInput : IDisposable
         return parts.Count == 0 ? "-" : string.Join(" ", parts);
     }
 
-    bool Button(GameController* c, GameControllerButton b) => _sdl.GameControllerGetButton(c, b) != 0;
+    bool Button(SdlGameController* c, GameControllerButton b) => _sdl.GameControllerGetButton(c, b) != 0;
 
     public void Dispose()
     {

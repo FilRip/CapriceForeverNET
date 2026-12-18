@@ -31,6 +31,7 @@ src/CapriceForever.Desktop/       Application de bureau Avalonia (Windows, Linux
     Input/KeyboardMapper.cs       Clavier PC -> matrice clavier du CPC (par position)
     Mobile/MobileWindow.cs        Android, iOS : les fenêtres deviennent des onglets de la vue principale
 src/CapriceForever.Android/       Version Android (même code que le bureau, compilé avec MOBILE)
+src/CapriceForever.iOS/           Version iOS, iPhone et iPad (même code, compilé avec MOBILE, en code natif)
 tests/CapriceForever.BootTest/    Test de démarrage, de saisie clavier et ZEXDOC/ZEXALL
 tests/CapriceForever.UiTest/      Test de l'interface sans écran (capture de la fenêtre)
 tests/CapriceForever.MobileTest/  Test de la version téléphone sur PC (vue unique, onglets, touche Retour)
@@ -41,7 +42,9 @@ packaging/linux/                  Version Linux : scripts de compilation, d'inst
 packaging/windows/                Version Windows redistribuable (x64, ARM64) : script de compilation
 packaging/macos/                  Version macOS : paquet .app, Info.plist, icône, image disque .dmg
 packaging/android/                Version Android : script de compilation et de signature du .apk
+packaging/ios/                    Version iOS : script de compilation du .ipa (sur Mac), installation
 .github/workflows/macos.yml       Compilation de la version macOS (arm64, x64) par GitHub
+.github/workflows/ios.yml         Compilation de la version iOS par GitHub (.ipa)
 ```
 
 ### Options de compilation (important)
@@ -207,13 +210,13 @@ feu 1, B/Y/gâchette gauche = feu 2, START = ESPACE (désactivable). F8 : clavie
 Ctrl gauche = feu 1, Alt gauche = feu 2). F9 : vitesse maximale. Son : *Son > Amplification* (x2 par défaut ;
 le signal est centré comme à la sortie d'un vrai CPC).
 
-Écrans tactiles (Android, et PC à écran tactile ; à la souris aussi) :
+Écrans tactiles (Android, iOS, et PC à écran tactile ; à la souris aussi) :
 - *Entrées > Afficher le clavier visuel du CPC* : un clavier de CPC 6128 (bloc principal, pavé f0 à f9, flèches) aux
   touches de la langue de la machine (UK, AZERTY français, espagnol). Sous l'écran quand la fenêtre est plus haute que
   large (portrait), à sa droite sinon (paysage : le pavé et les flèches passent sous le bloc principal). Une touche
   reste appuyée tant que le doigt est dessus (le CPC la répète). SHIFT et CTRL se verrouillent d'un appui (allumés,
   les inscriptions suivent) jusqu'au relâchement de la touche suivante ; un second appui les relâche. Caché par
-  défaut sur PC, affiché par défaut sur Android.
+  défaut sur PC, affiché par défaut sur Android et iOS.
 - *Entrées > Afficher le joystick tactile* : par-dessus l'écran, en semi-transparence, le manche (8 directions) en
   bas à gauche et les boutons de tir 1 et 2 en bas à droite. Chaque doigt est suivi à part (diriger et tirer en même
   temps). C'est le joystick 1, avec les manettes et le clavier comme joystick. Seuls le manche et les boutons prennent
@@ -223,7 +226,8 @@ le signal est centré comme à la sortie d'un vrai CPC).
   de large, 3 de haut) dans le clavier visuel cache d'un coup le clavier et le menu ; en paysage, elle est à gauche,
   contre l'écran du CPC, sur la ligne des flèches, en portrait au-dessus des flèches. Une fois cachés, une touche ▶
   de même taille, au milieu du bord droit de l'écran du CPC et aussi transparente que le joystick tactile, les
-  réaffiche. Sur Android, ▶ est là dès le démarrage (plein écran) : c'est l'équivalent de la touche Retour.
+  réaffiche. Sur Android, ▶ est là dès le démarrage (plein écran) : c'est l'équivalent de la touche Retour. Sur iOS,
+  qui n'a pas de touche Retour, les deux touches sont toujours là (la case n'est pas dans le menu).
 
 Barre d'état : la souris sur le nom d'une disquette, de la cassette ou de la cartouche affiche le chemin complet de
 son fichier (`archive.zip > fichier` pour une archive).
@@ -708,7 +712,7 @@ Main.QuickSave2=Quick save {0}: {1}
 `\n` est un retour à la ligne ; les espaces au début et à la fin d'un texte comptent. Pour ajouter une langue :
 copier `en.ini` sous un autre nom (`it.ini`, `nl.ini`...), traduire les textes et le nom ; elle apparaît dans le
 menu au lancement suivant. Une clé absente d'un fichier est prise dans le français. Les fichiers sont aussi intégrés
-à `CapriceForever.Core.dll` (Android, ou dossier `languages` supprimé) ; ceux du dossier les remplacent.
+à `CapriceForever.Core.dll` (Android, iOS, ou dossier `languages` supprimé) ; ceux du dossier les remplacent.
 Les sources sont dans `src/CapriceForever.Core/Languages`, copiés à côté du programme à la compilation.
 Les fichiers langues pour allemand et espagnol ont été générés par une IA. Si vous avez des suggestions, vue des erreurs, n'hésitez pas à me le signaler, merci.
 
@@ -874,6 +878,39 @@ Particularités :
 
 `tests/CapriceForever.MobileTest` compile le même code pour PC avec `MOBILE`, dans une fenêtre de la taille d'un
 téléphone : il vérifie sans téléphone le plein écran, la touche Retour, les onglets en portrait et en paysage.
+
+## Version iOS (GitHub)
+
+Une application iOS (iPhone, iPad, iOS 15 ou plus récent) ne se compile que sur un Mac, avec Xcode : c'est GitHub
+qui la fait, sur ses Mac, avec `.github/workflows/ios.yml` (comme la version macOS). *Actions > iOS > Run
+workflow* : le fichier `CapriceForever-ios-<version>-nonsignee.ipa` est dans les *Artifacts* de l'exécution ; un tag
+`v*` le met aussi dans la *Release* du même nom. Sur un Mac : `packaging/ios/build.sh` (SDK .NET 11, Xcode,
+`dotnet workload install ios`).
+
+Apple n'installe que des applications signées. Sans compte développeur payant, le `.ipa` est signé à son
+installation, depuis un PC Windows, par Sideloadly (ou AltStore) avec un identifiant Apple : l'application dure
+alors 7 jours, puis se réinstalle (réglages gardés). Avec un compte payant (un an), GitHub peut la signer lui-même :
+secrets `IOS_CERTIFICATE_P12`, `IOS_CERTIFICATE_PASSWORD`, `IOS_PROVISIONING_PROFILE`. Le détail est dans
+`packaging/ios/LISEZMOI.txt`.
+
+Comme pour Android, le projet `src/CapriceForever.iOS` compile les fichiers de `CapriceForever.Desktop` avec
+`MOBILE` (vue unique, fenêtres en onglets). Ce qui lui est propre :
+- **Code natif** : iOS interdit le code fabriqué à l'exécution (pas de JIT) ; l'application est compilée en code
+  natif (NativeAOT), l'émulation tourne à pleine vitesse. Les fichiers JSON (réglages, clavier) sont donc lus par
+  du code écrit à la compilation (`AppJson.cs`, `CoreJson.cs`), sur toutes les plateformes (mêmes fichiers).
+- **Son** : une file audio d'iOS (`IOSAudioOutput.cs`), entendue même avec le bouton silencieux.
+- **Pas de touche Retour** : les touches ◀ et ▶ sont toujours là ; *Affichage > Voir le menu* (ou F1 au clavier
+  d'un iPad) cache ou affiche aussi le menu et le clavier. Pas de *Fichier > Quitter* (une application iOS ne se
+  quitte pas elle-même) : le CPC se met en pause quand l'application n'est plus au premier plan.
+- **Écran** : sans barre d'état, l'écran du CPC tenu hors de l'encoche et des coins arrondis.
+- **Fichiers** : ouverture par le sélecteur de l'app Fichiers (copie de travail comme sur Android). Ce que
+  l'émulateur enregistre va dans le dossier Documents de l'application, visible dans l'app Fichiers (*Sur mon
+  iPhone > Caprice Forever*) : la boîte « Enregistrer » d'iOS n'exporte qu'une copie, que l'émulateur ne pourrait
+  plus écrire. Un `.dsk`, `.cdt`, `.sna`, `.cpr`... touché dans l'app Fichiers s'ouvre dans l'émulateur.
+- **Manettes** : pas de SDL sur iOS ; le joystick tactile les remplace. Les touches d'un clavier branché sur un iPad
+  sont celles du CPC.
+
+Le projet n'est pas dans `CapriceForever.sln` : Visual Studio sous Windows ne compile pas pour iOS sans Mac.
 
 ## Régénérer le code traduit
 

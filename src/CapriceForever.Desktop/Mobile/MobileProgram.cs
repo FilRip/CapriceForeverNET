@@ -1,4 +1,4 @@
-// Android (and iOS later): no command line; Program.cs (Main of the PC) is not in the application.
+// Android and iOS: no command line; Program.cs (Main of the PC) is not in the application.
 #if MOBILE
 using System;
 

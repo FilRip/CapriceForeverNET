@@ -327,7 +327,7 @@ public sealed class SettingsWindow : Window
         string folder = Path.GetDirectoryName(full);
         try { Directory.CreateDirectory(folder); } catch { }
         var start = await StorageProvider.TryGetFolderFromPathAsync(folder);
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        var file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
         {
             Title = title,
             SuggestedStartLocation = start,

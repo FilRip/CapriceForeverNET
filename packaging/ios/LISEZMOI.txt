@@ -1,0 +1,59 @@
+Caprice Forever .NET - version iOS (iPhone, iPad)
+================================================
+
+Émulateur Amstrad CPC / CPC+ / GX4000, portage .NET de Caprice Forever (Frédéric Coste), licence GPL v3.
+Un seul fichier .ipa pour les iPhone et iPad, iOS 15 ou plus récent.
+
+Compiler (sans Mac)
+    Une application iOS ne se compile que sur un Mac (Xcode) : GitHub le fait, sur ses Mac.
+    Sur GitHub : Actions > iOS > Run workflow. À la fin (une dizaine de minutes), le fichier
+    CapriceForever-ios-<version>-nonsignee.ipa est dans les « Artifacts » de l'exécution (un .zip à décompresser).
+    Un tag v* (git tag v1.5 && git push origin v1.5) le met aussi dans la « Release » de ce nom.
+    Le programme est compilé en code natif (NativeAOT : iOS interdit le code fabriqué à l'exécution) : la vitesse
+    de l'émulation est celle du PC.
+    Sur un Mac : packaging/ios/build.sh (avec Xcode, le SDK .NET 11 et « dotnet workload install ios »).
+
+Installer avec un compte Apple gratuit (depuis un PC Windows)
+    Apple n'installe sur un iPhone que les applications signées. Sideloadly (https://sideloadly.io) signe le .ipa
+    avec votre identifiant Apple et l'installe :
+    1. Sur le PC : iTunes et iCloud téléchargés depuis le site d'Apple (pas ceux du Microsoft Store), puis
+       Sideloadly.
+    2. Brancher l'iPhone en USB, le déverrouiller, « Se fier à cet ordinateur ».
+    3. Dans Sideloadly : choisir le .ipa, entrer l'identifiant Apple, Start (le mot de passe est demandé).
+    4. Sur l'iPhone (iOS 16 et plus) : Réglages > Confidentialité et sécurité > Mode développeur : activé
+       (l'iPhone redémarre).
+    5. Réglages > Général > VPN et gestion de l'appareil : toucher l'identifiant Apple > Se fier.
+    Avec un compte gratuit, l'application fonctionne 7 jours : il faut alors la réinstaller avec Sideloadly (les
+    réglages et fichiers sont gardés), et 3 applications ainsi installées au plus. AltStore (https://altstore.io)
+    fait de même et peut les renouveler lui-même par le Wi-Fi.
+
+Installer avec un compte développeur Apple payant
+    L'application dure alors un an. Sideloadly accepte aussi ce compte ; ou bien GitHub la signe lui-même avec ces
+    secrets du dépôt (Settings > Secrets and variables > Actions) :
+        IOS_CERTIFICATE_P12        le certificat et sa clé (.p12), en base64
+        IOS_CERTIFICATE_PASSWORD   le mot de passe du .p12
+        IOS_PROVISIONING_PROFILE   le profil d'approvisionnement (.mobileprovision), en base64
+    et la variable IOS_APP_ID si l'identifiant du profil n'est pas com.filrip.capriceforever.
+    (Le certificat se crée sur developer.apple.com à partir d'une demande faite sans Mac :
+     openssl req -new -newkey rsa:2048 -nodes -keyout cle.key -out demande.csr ;
+     puis openssl pkcs12 -export -inkey cle.key -in certificat.pem -out certificat.p12 ;
+     en base64 sous Windows : certutil -encode certificat.p12 certificat.txt, sans les lignes BEGIN / END.)
+
+Utilisation
+    Au démarrage, le CPC occupe tout l'écran (hors encoche et coins arrondis).
+    iOS n'a pas de touche Retour : la flèche ▶ à droite de l'écran affiche le menu et le clavier du CPC ;
+    la touche ◀ du clavier (ou Affichage > Voir le menu) les cache. Ces flèches sont toujours là sur iOS.
+    Une application iOS ne se quitte pas elle-même : le CPC se met en pause quand on revient à l'écran d'accueil.
+    Les fenêtres (débogueur, réglages...) s'ouvrent en onglets sous l'écran (portrait) ou à sa droite (paysage).
+    Entrées > Afficher le joystick tactile : manche à gauche, boutons de tir à droite, sur l'écran.
+    Affichage > Garder l'aspect ratio : décoché, l'écran du CPC prend toute la place.
+    Avec un clavier branché sur l'iPad, ses touches sont celles du CPC (Échap compris), F1 affiche le menu.
+
+Fichiers
+    Fichier > Ouvrir et lancer, Disquettes, Cassette... ouvrent le sélecteur de l'app Fichiers (iPhone, iCloud
+    Drive...). Ce que le CPC écrit sur une disquette est enregistré dans le fichier choisi.
+    Ce que l'émulateur enregistre (snapshot, enregistrement, disquette neuve...) va dans l'app Fichiers :
+    Sur mon iPhone (ou iPad) > Caprice Forever, d'où on peut le déplacer.
+    Un .dsk, .cdt, .sna, .cpr... touché dans l'app Fichiers (ou « Partager » > Caprice Forever) s'ouvre dans
+    l'émulateur. Les ROMs standard (464, 664, 6128, AMSDOS, CPC+...) sont intégrées.
+    Pas de manette (le PC les lit par SDL, absent sur iOS).

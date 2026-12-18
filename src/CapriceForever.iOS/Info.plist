@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Description of the iOS application. The identifier, the versions and the minimum iOS come from the .csproj. -->
+<plist version="1.0">
+<dict>
+    <key>CFBundleDisplayName</key>          <string>Caprice Forever</string>
+    <key>CFBundleName</key>                 <string>Caprice Forever</string>
+    <key>CFBundleDevelopmentRegion</key>    <string>fr</string>
+    <key>NSHumanReadableCopyright</key>     <string>Code d'origine © Frédéric Coste - Licence GPL v3</string>
+    <key>LSApplicationCategoryType</key>    <string>public.app-category.games</string>
+    <key>LSRequiresIPhoneOS</key>           <true/>
+    <key>UIDeviceFamily</key>               <array><integer>1</integer><integer>2</integer></array>
+    <key>UIRequiredDeviceCapabilities</key> <array><string>arm64</string></array>
+    <!-- the CPC in portrait (keyboard below) or landscape (keyboard at the right), the whole screen on the iPad -->
+    <key>UISupportedInterfaceOrientations</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
+    </array>
+    <key>UISupportedInterfaceOrientations~ipad</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+        <string>UIInterfaceOrientationPortraitUpsideDown</string>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
+    </array>
+    <key>UIRequiresFullScreen</key>         <true/>
+    <!-- no status bar (MainWindow.Mobile.cs hides it too); launch screen: plain, of the colour of the system -->
+    <key>UIStatusBarHidden</key>            <true/>
+    <key>UIViewControllerBasedStatusBarAppearance</key><true/>
+    <key>UILaunchScreen</key>               <dict/>
+    <!-- the Documents folder of the application (files saved, PickedFiles.cs) is seen in the Files app:
+         Sur mon iPhone > Caprice Forever -->
+    <key>UIFileSharingEnabled</key>         <true/>
+    <key>LSSupportsOpeningDocumentsInPlace</key><true/>
+    <key>ITSAppUsesNonExemptEncryption</key><false/>
+    <!-- the files of the CPC open in the emulator (Files app: touched, or "Share" > Caprice Forever) -->
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>       <string>Image de disquette Amstrad CPC</string>
+            <key>LSItemContentTypes</key>     <array><string>com.filrip.capriceforever.dsk</string></array>
+            <key>CFBundleTypeRole</key>       <string>Viewer</string>
+            <key>LSHandlerRank</key>          <string>Owner</string>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key>       <string>Image de disquette IPF</string>
+            <key>LSItemContentTypes</key>     <array><string>com.filrip.capriceforever.ipf</string></array>
+            <key>CFBundleTypeRole</key>       <string>Viewer</string>
+            <key>LSHandlerRank</key>          <string>Owner</string>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key>       <string>Image de cassette Amstrad CPC</string>
+            <key>LSItemContentTypes</key>     <array><string>com.filrip.capriceforever.cdt</string></array>
+            <key>CFBundleTypeRole</key>       <string>Viewer</string>
+            <key>LSHandlerRank</key>          <string>Owner</string>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key>       <string>Image de cassette CSW</string>
+            <key>LSItemContentTypes</key>     <array><string>com.filrip.capriceforever.csw</string></array>
+            <key>CFBundleTypeRole</key>       <string>Viewer</string>
+            <key>LSHandlerRank</key>          <string>Owner</string>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key>       <string>Snapshot Amstrad CPC</string>
+            <key>LSItemContentTypes</key>     <array><string>com.filrip.capriceforever.sna</string></array>
+            <key>CFBundleTypeRole</key>       <string>Viewer</string>
+            <key>LSHandlerRank</key>          <string>Owner</string>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key>       <string>Cartouche Amstrad CPC+ / GX4000</string>
+            <key>LSItemContentTypes</key>     <array><string>com.filrip.capriceforever.cpr</string></array>
+            <key>CFBundleTypeRole</key>       <string>Viewer</string>
+            <key>LSHandlerRank</key>          <string>Owner</string>
+        </dict>
+        <dict>
+            <!-- other files the emulator opens, without taking them from their usual application -->
+            <key>CFBundleTypeName</key>       <string>Fichier pour Amstrad CPC</string>
+            <key>LSItemContentTypes</key>     <array><string>public.zip-archive</string><string>com.microsoft.waveform-audio</string></array>
+            <key>CFBundleTypeRole</key>       <string>Viewer</string>
+            <key>LSHandlerRank</key>          <string>Alternate</string>
+        </dict>
+    </array>
+    <key>UTImportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>        <string>com.filrip.capriceforever.dsk</string>
+            <key>UTTypeDescription</key>       <string>Image de disquette Amstrad CPC</string>
+            <key>UTTypeConformsTo</key>        <array><string>public.data</string></array>
+            <key>UTTypeTagSpecification</key>
+            <dict><key>public.filename-extension</key><array><string>dsk</string></array></dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>        <string>com.filrip.capriceforever.ipf</string>
+            <key>UTTypeDescription</key>       <string>Image de disquette IPF</string>
+            <key>UTTypeConformsTo</key>        <array><string>public.data</string></array>
+            <key>UTTypeTagSpecification</key>
+            <dict><key>public.filename-extension</key><array><string>ipf</string></array></dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>        <string>com.filrip.capriceforever.cdt</string>
+            <key>UTTypeDescription</key>       <string>Image de cassette Amstrad CPC</string>
+            <key>UTTypeConformsTo</key>        <array><string>public.data</string></array>
+            <key>UTTypeTagSpecification</key>
+            <dict><key>public.filename-extension</key><array><string>cdt</string><string>tzx</string></array></dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>        <string>com.filrip.capriceforever.csw</string>
+            <key>UTTypeDescription</key>       <string>Image de cassette CSW</string>
+            <key>UTTypeConformsTo</key>        <array><string>public.data</string></array>
+            <key>UTTypeTagSpecification</key>
+            <dict><key>public.filename-extension</key><array><string>csw</string></array></dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>        <string>com.filrip.capriceforever.sna</string>
+            <key>UTTypeDescription</key>       <string>Snapshot Amstrad CPC</string>
+            <key>UTTypeConformsTo</key>        <array><string>public.data</string></array>
+            <key>UTTypeTagSpecification</key>
+            <dict><key>public.filename-extension</key><array><string>sna</string></array></dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>        <string>com.filrip.capriceforever.cpr</string>
+            <key>UTTypeDescription</key>       <string>Cartouche Amstrad CPC+ / GX4000</string>
+            <key>UTTypeConformsTo</key>        <array><string>public.data</string></array>
+            <key>UTTypeTagSpecification</key>
+            <dict><key>public.filename-extension</key><array><string>cpr</string></array></dict>
+        </dict>
+    </array>
+</dict>
+</plist>

@@ -47,7 +47,7 @@ public partial class MainWindow
         {
             if (Path.GetExtension(c.Settings).Equals(".json", StringComparison.OrdinalIgnoreCase))
             {
-                var other = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(c.Settings));
+                var other = System.Text.Json.JsonSerializer.Deserialize(File.ReadAllText(c.Settings), AppJson.Default.AppSettings);
                 if (other?.Profile != null) _settings.Profile = other.Profile;
                 else if (other?.Model != null) { _settings.Model = other.Model; _settings.Profile = null; }
                 if (!string.IsNullOrEmpty(other?.RomsDirectory)) _settings.RomsDirectory = other.RomsDirectory;

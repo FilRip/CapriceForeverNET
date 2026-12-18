@@ -17,9 +17,19 @@ public partial class App : Application
         // the language of the interface, before the first window (languages/*.ini, File > Language)
         Core.Localization.Lang.Load(AppSettings.Load().Language);
 #if MOBILE
-        // Android (iOS): one view, the main window (Mobile/MobileWindow.cs)
+        // Android and iOS: one view, the main window (Mobile/MobileWindow.cs)
         if (ApplicationLifetime is ISingleViewApplicationLifetime singleView)
-            singleView.MainView = new MainWindow();
+        {
+            var view = new MainWindow();
+            singleView.MainView = view;
+            // iOS: a file given to the application (Files app: "Share" > Caprice Forever, a .dsk touched...)
+            if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)
+                activatable.Activated += (_, e) =>
+                {
+                    if (e is FileActivatedEventArgs files)
+                        view.OpenFromSystem(files.Files.Select(f => f.LocalPath()).Where(f => f != null).ToList());
+                };
+        }
 #else
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {

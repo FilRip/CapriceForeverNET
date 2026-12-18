@@ -1,0 +1,104 @@
+# iOS version of Caprice Forever .NET (iPhone, iPad): an .ipa made by packaging/ios/build.sh on a Mac of GitHub
+# (an iOS application is built only on a Mac, with Xcode).
+#   - by hand: Actions > iOS > Run workflow; the .ipa is in the "Artifacts" of the run;
+#   - a tag v* (git tag v1.0 && git push origin v1.0): the .ipa is also put in a GitHub release of that name.
+# Without the secrets below, the .ipa is not signed: it is signed at its installation (Sideloadly, AltStore...,
+# packaging/ios/LISEZMOI.txt). With a paid Apple developer account, these secrets of the repository (Settings >
+# Secrets and variables > Actions) sign it here:
+#   IOS_CERTIFICATE_P12       the certificate and its key (.p12) in base64
+#   IOS_CERTIFICATE_PASSWORD  the password of the .p12
+#   IOS_PROVISIONING_PROFILE  the provisioning profile (.mobileprovision) in base64
+# and the variable IOS_APP_ID if the identifier of the profile is not com.filrip.capriceforever.
+name: iOS
+
+on:
+  workflow_dispatch:
+  push:
+    tags: [ "v*" ]
+
+permissions:
+  contents: write          # the release of a tag
+
+jobs:
+  build:
+    name: Build (ios-arm64)
+    runs-on: macos-26      # Xcode 26, asked by the iOS workload of .NET 11
+    env:
+      AVALONIA_TELEMETRY_OPTOUT: 1
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode (the most recent, not a beta)
+        run: |
+          xcode=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          echo "Xcode : $xcode"
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: iOS workload of .NET
+        run: |
+          dotnet workload install ios
+          dotnet --info | head -20
+
+      - name: Signature (only with the secrets)
+        env:
+          IOS_CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE }}
+        run: |
+          if [ -z "$IOS_CERTIFICATE_P12" ] || [ -z "$IOS_PROVISIONING_PROFILE" ]; then
+            echo "Pas de certificat : l'application ne sera pas signée."
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/signature.keychain-db"
+          pw=$(uuidgen)
+          security create-keychain -p "$pw" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$pw" "$keychain"
+          echo "$IOS_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificat.p12"
+          security import "$RUNNER_TEMP/certificat.p12" -P "$IOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -k "$pw" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          profile="$RUNNER_TEMP/profil.mobileprovision"
+          echo "$IOS_PROVISIONING_PROFILE" | base64 --decode > "$profile"
+          security cms -D -i "$profile" > "$RUNNER_TEMP/profil.plist"
+          uuid=$(/usr/libexec/PlistBuddy -c "Print UUID" "$RUNNER_TEMP/profil.plist")
+          name=$(/usr/libexec/PlistBuddy -c "Print Name" "$RUNNER_TEMP/profil.plist")
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$profile" "$HOME/Library/MobileDevice/Provisioning Profiles/$uuid.mobileprovision"
+          identity=$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(.*\)".*/\1/p' | head -1)
+          echo "Identité : $identity ; profil : $name"
+          echo "CODESIGN_KEY=$identity" >> "$GITHUB_ENV"
+          echo "CODESIGN_PROVISION=$name" >> "$GITHUB_ENV"
+
+      - name: Application (.ipa)
+        env:
+          APP_ID: ${{ vars.IOS_APP_ID }}
+        run: bash packaging/ios/build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CapriceForever-ios
+          path: dist/*.ipa
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: ipa
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: ipa/*.ipa

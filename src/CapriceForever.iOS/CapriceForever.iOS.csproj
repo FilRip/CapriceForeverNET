@@ -1,0 +1,74 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- iOS version (iPhone, iPad): built on a Mac only (Xcode), so here by GitHub: .github/workflows/ios.yml, which
+       runs packaging/ios/build.sh. The code of the application is that of the PC (CapriceForever.Desktop), compiled
+       with MOBILE, like Android: one view, the windows in tabs (Mobile/MobileWindow.cs).
+       iOS forbids the code made at run time (no JIT): the application is compiled to native code (NativeAOT), the
+       emulation at full speed; the JSON files are read by code generated at compile time (AppJson.cs). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net$(BundledNETCoreAppTargetFrameworkVersion)-ios</TargetFramework>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>12</LangVersion>
+    <!-- same name as on the PC: the resources are avares://CapriceForever/... -->
+    <AssemblyName>CapriceForever</AssemblyName>
+    <RootNamespace>CapriceForever.Desktop</RootNamespace>
+    <DefineConstants>$(DefineConstants);MOBILE</DefineConstants>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <ApplicationId>com.filrip.capriceforever</ApplicationId>
+    <ApplicationTitle>Caprice Forever</ApplicationTitle>
+    <!-- CFBundleShortVersionString and CFBundleVersion (packaging/ios/build.sh can give them: -p:...) -->
+    <ApplicationDisplayVersion>1.4</ApplicationDisplayVersion>
+    <ApplicationVersion>1.4</ApplicationVersion>
+    <AppIcon>AppIcon</AppIcon>
+    <Product>Caprice Forever .NET</Product>
+    <Description>Émulateur Amstrad CPC / CPC+ (portage .NET de Caprice Forever)</Description>
+    <AssemblyTitle>Caprice Forever .NET</AssemblyTitle>
+    <Version>1.4</Version>
+    <AssemblyVersion>1.4.0.0</AssemblyVersion>
+    <FileVersion>1.4.0.0</FileVersion>
+    <InformationalVersion>1.4</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Copyright>Code d'origine © Frédéric Coste - Licence GPL v3</Copyright>
+  </PropertyGroup>
+
+  <!-- the iPhones and iPads (arm64), compiled to native code at the publication (dotnet publish) -->
+  <PropertyGroup>
+    <RuntimeIdentifier>ios-arm64</RuntimeIdentifier>
+    <PublishAot>true</PublishAot>
+    <!-- the trimming of NativeAOT keeps all of the application and of the engine: the texts of the menus are bound by
+         name (Views/TrExtension.cs), the state of the chips of a .snr is read by reflection -->
+    <TrimmerSingleWarn>true</TrimmerSingleWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <TrimmerRootAssembly Include="CapriceForever" />
+    <TrimmerRootAssembly Include="CapriceForever.Core" />
+  </ItemGroup>
+
+  <!-- the code of the PC application, without what is only for the PC -->
+  <ItemGroup>
+    <Compile Include="..\CapriceForever.Desktop\**\*.cs" LinkBase="Shared"
+             Exclude="..\CapriceForever.Desktop\bin\**;..\CapriceForever.Desktop\obj\**;..\CapriceForever.Desktop\Program.cs;..\CapriceForever.Desktop\LinuxX11.cs;..\CapriceForever.Desktop\Audio\OpenALAudioOutput.cs" />
+    <AvaloniaXaml Include="..\CapriceForever.Desktop\**\*.axaml" LinkBase="Shared"
+                  Exclude="..\CapriceForever.Desktop\bin\**;..\CapriceForever.Desktop\obj\**" />
+    <AvaloniaResource Include="..\CapriceForever.Desktop\Assets\**" Link="Assets\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.iOS" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.23" />
+    <!-- the gamepads of the PC (SDL): its code is compiled, but not used on iOS (Input/JoystickInput.cs), and its
+         library for iOS is not put in the application (it would link SDL, made to own the application) -->
+    <PackageReference Include="Silk.NET.SDL" Version="2.23.0" />
+    <PackageReference Include="Ultz.Native.SDL" Version="2.32.10" ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CapriceForever.Core\CapriceForever.Core.csproj" />
+  </ItemGroup>
+
+</Project>

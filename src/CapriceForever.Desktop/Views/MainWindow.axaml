@@ -40,7 +40,7 @@
         <MenuItem x:Name="VideoItem" Header="{v:Tr Menu.RecordVideo}" Click="OnRecordVideo" />
         <MenuItem x:Name="VideoStopItem" Header="{v:Tr Menu.StopVideoRecording}" Click="OnStopVideo" IsVisible="False" />
         <Separator />
-        <MenuItem Header="{v:Tr Menu.Quit}" Click="OnQuit" />
+        <MenuItem x:Name="QuitItem" Header="{v:Tr Menu.Quit}" Click="OnQuit" />
       </MenuItem>
       <MenuItem Header="{v:Tr Menu.Machine}">
         <MenuItem Header="{v:Tr Menu.Reset}" InputGesture="F5" Click="OnReset" />

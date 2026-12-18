@@ -46,7 +46,7 @@ public partial class MainWindow
         if (_printerFile != null) StopPrinter();
         else
         {
-            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            var file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
             {
                 Title = Lang.T("Main.RedirectOutputPrinter"),
                 SuggestedFileName = "imprimante.txt",

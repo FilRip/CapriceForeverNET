@@ -1,7 +1,9 @@
-// Android (and iOS later): the main window is the whole application.
+// Android and iOS: the main window is the whole application.
 // - At the start, the screen of the CPC takes the whole screen of the phone.
 // - The Back key shows the menu and the visual keyboard of the CPC (below the screen in portrait, at its right in
 //   landscape); pressed again, it hides them. Two presses in less than one second quit.
+// - iOS has no Back key: ▶ over the screen shows them, ◀ of the keyboard (or Affichage > Voir le menu) hides
+//   them, the two always there; an application of iOS does not quit itself (no Fichier > Quitter).
 // - The other windows (Débogueur Z80, Réglages, messages...) are tabs in the same place as the keyboard: the
 //   keyboard is the first tab (when it is shown: Entrées > Afficher le clavier visuel du CPC).
 #if MOBILE
@@ -68,8 +70,25 @@ public partial class MainWindow : IMobileWindowHost
         // the folder of the application can not be opened in a file manager
         OpenSnapshotsFolderItem.IsVisible = false;
 
+        if (OperatingSystem.IsIOS())
+        {
+            ShowMenuItem.IsVisible = true;     // with ◀, the way to hide the menu without the keyboard
+            QuitItem.IsVisible = false;
+        }
+
         // the documents chosen at the previous starts (disks inserted again...) are linked again to their copy
-        Opened += (_, _) => _ = PickedFiles.Restore(StorageProvider);
+        Opened += (_, _) =>
+        {
+            _ = PickedFiles.Restore(StorageProvider);
+            // iOS: no status bar, and the CPC kept out of the notch and the rounded corners (Android: MainActivity)
+            if (OperatingSystem.IsIOS() && TopLevel.GetTopLevel(this)?.InsetsManager is { } insets)
+            {
+                insets.DisplayEdgeToEdgePreference = false;
+                insets.IsSystemBarVisible = false;
+            }
+        };
+        // iOS: the files saved go in the folder of the application seen in the Files app (no "save" dialog box)
+        PickedFiles.SavedInDocuments = name => Dispatcher.UIThread.Post(() => Flash(Lang.F("Main.SavedInFiles", name)));
 
         SetChrome(false);
     }
@@ -98,8 +117,10 @@ public partial class MainWindow : IMobileWindowHost
     /// <summary>
     /// The Back key of Android, as a key: Escape, but not the Escape key of a keyboard. It is taken before the CPC
     /// and the controls (focus on the screen of the CPC, in a menu...), which would keep it from Android.
+    /// (iOS has no Back key: there, Escape is that of the keyboard of an iPad.)
     /// </summary>
     static bool IsBackKey(Avalonia.Input.KeyEventArgs e) =>
+        !OperatingSystem.IsIOS() &&
         e.Key == Avalonia.Input.Key.Escape && e.PhysicalKey != Avalonia.Input.PhysicalKey.Escape;
 
     /// <summary>The menu, the status bar and the tabs (keyboard, windows) shown, or the CPC in full screen.</summary>

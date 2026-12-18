@@ -122,7 +122,7 @@ public unsafe partial class CpcMachine
     {
         var s = new MemoryStream();
         tNativeCPC* n = NativeCPC;
-        WriteChunk(s, "MACH", JsonSerializer.SerializeToUtf8Bytes(_settings, JsonOptions));
+        WriteChunk(s, "MACH", JsonSerializer.SerializeToUtf8Bytes(_settings, CoreJsonContext.Default.CpcSettings));
         WriteChunk(s, "SNAP", SaveSnapshot());
         // all the RAM (the .sna stops at 128 Kb)
         var ram = new byte[n->ram_size * 1024];
@@ -149,8 +149,6 @@ public unsafe partial class CpcMachine
         return s.ToArray();
     }
 
-    static readonly JsonSerializerOptions JsonOptions = new() { IncludeFields = true };
-
     // ------------------------------------------------------------------ fine state of the engine
     // The scalar fields (not the pointers) of the chips are copied as they are: the same machine has the same layout.
     static readonly HashSet<string> NotRestored = new()
@@ -170,9 +168,12 @@ public unsafe partial class CpcMachine
             list = new List<(int, int)>();
             foreach (var f in t.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
             {
-                var at = f.GetCustomAttribute<FieldOffsetAttribute>();
-                if (at == null || NotRestored.Contains(f.Name) || HasPointer(f.FieldType)) continue;
-                list.Add((at.Value, Marshal.SizeOf(f.FieldType.IsEnum ? Enum.GetUnderlyingType(f.FieldType) : f.FieldType)));
+                if (NotRestored.Contains(f.Name) || HasPointer(f.FieldType)) continue;
+                int? offset = f.GetCustomAttribute<FieldOffsetAttribute>()?.Value;
+                // (native code of iOS: the attribute may not be seen, its place is asked otherwise)
+                if (offset == null) try { offset = (int)Marshal.OffsetOf(t, f.Name); } catch (Exception) { }
+                if (offset == null) continue;
+                list.Add((offset.Value, Marshal.SizeOf(f.FieldType.IsEnum ? Enum.GetUnderlyingType(f.FieldType) : f.FieldType)));
             }
             ScalarCache[t] = list;
             return list;
@@ -347,7 +348,7 @@ public unsafe partial class CpcMachine
             }
             if (!f.Chunks.ContainsKey("MACH") || !f.Chunks.ContainsKey("SNAP") || !f.Chunks.ContainsKey("EVNT"))
                 throw new InvalidDataException(Lang.T("Snr2.IncompleteSNR2Session"));
-            f.Settings = JsonSerializer.Deserialize<CpcSettings>(f.Chunks["MACH"], JsonOptions);
+            f.Settings = JsonSerializer.Deserialize(f.Chunks["MACH"], CoreJsonContext.Default.CpcSettings);
             return f;
         }
     }

@@ -1,6 +1,6 @@
-// Android (and iOS later): there are no windows, only one view. The windows of the application (Débogueur Z80,
+// Android and iOS: there are no windows, only one view. The windows of the application (Débogueur Z80,
 // Réglages, messages...) derive from Avalonia's Window on the PC; on the phones, "Window" is this class instead
-// (GlobalUsings.cs of the Android project: global using Window = ...MobileWindow): a view that the main view shows
+// (GlobalUsings.cs of the Android and iOS projects: global using Window = ...MobileWindow): a view that the main view shows
 // in a tab below the screen of the CPC (portrait) or at its right (landscape). It keeps the members of Window that
 // the windows use (Title, Show, ShowDialog, Close, Opened, Closing, Closed...), so their code stays the same.
 #if MOBILE
@@ -37,7 +37,7 @@ public class MobileWindow : UserControl
     /// <summary>The main view, which shows the other windows.</summary>
     public static IMobileWindowHost Host { get; set; }
 
-    /// <summary>Quits the application (the platform puts it: Activity.Finish on Android).</summary>
+    /// <summary>Quits the application (the platform puts it: Activity.Finish on Android; none on iOS).</summary>
     public static Action ExitApplication { get; set; }
 
     public static readonly StyledProperty<string> TitleProperty =

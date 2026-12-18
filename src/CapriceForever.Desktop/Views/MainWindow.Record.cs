@@ -40,7 +40,7 @@ public partial class MainWindow
     {
         if (_runner.Recorder != null) { await StopRecording(); return; }
         int rate = sender is Avalonia.Controls.MenuItem { Tag: string tag } && int.TryParse(tag, out int r) ? r : 0;
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        var file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
         {
             Title = Lang.T("Main.RecordSound"),
             SuggestedFileName = Lang.F("Main.CapriceWav", DateTime.Now),

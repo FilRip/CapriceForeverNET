@@ -140,7 +140,7 @@ public sealed class ScriptsWindow : Window
     async Task Save()
     {
         var start = _path != null ? await StorageProvider.TryGetFolderFromPathAsync(Path.GetDirectoryName(_path)) : null;
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        var file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
         {
             Title = Lang.T("Scripts.SaveScript"), SuggestedStartLocation = start, ShowOverwritePrompt = true,
             SuggestedFileName = _path != null ? Path.GetFileName(_path) : "script.txt", DefaultExtension = "txt",

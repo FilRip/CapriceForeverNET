@@ -114,6 +114,10 @@ public partial class MainWindow
         ShowChromeButton.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
         ShowChromeButton.PointerPressed += (_, e) => { e.Handled = true; ShowChromeByShortcut(); };
         VirtualKeyboard.HideRequested += HideChromeByShortcut;
+#if MOBILE
+        // iOS: no Back key, ▶ is the only way to see the menu again: always there
+        if (OperatingSystem.IsIOS()) { _settings.ChromeShortcuts = true; ChromeShortcutsItem.IsVisible = false; }
+#endif
         ChromeShortcutsItem.IsChecked = _settings.ChromeShortcuts;
         VirtualKeyboard.ShowHideKey = _settings.ChromeShortcuts;
     }

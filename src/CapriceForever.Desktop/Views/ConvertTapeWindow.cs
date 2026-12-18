@@ -158,7 +158,7 @@ public sealed class ConvertTapeWindow : Window
 
     async Task PickDestination()
     {
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        var file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
         {
             Title = Lang.T("ConvertTape.DestinationFile2"),
             SuggestedFileName = Path.GetFileName(_destination.Text ?? Lang.T("Main.Tape") + TargetExtension),

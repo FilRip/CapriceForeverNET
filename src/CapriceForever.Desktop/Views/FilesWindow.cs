@@ -281,7 +281,7 @@ public sealed class FilesWindow : Window
             return f == null ? null : fs.ReadFile(f, keep);
         });
         if (data == null) { Status(Lang.T("Files.FileNotFoundHasDiskChanged"), true); return; }
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        var file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
         {
             Title = Lang.F("Files.Export2", current.File.FullName),
             SuggestedFileName = current.File.FullName,

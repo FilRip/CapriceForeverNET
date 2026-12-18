@@ -73,7 +73,7 @@ public partial class MainWindow
     async Task<string> PickSaveFile(string title, string suggested, FilePickerFileType type, string folder = null)
     {
         var start = folder != null && Directory.Exists(folder) ? await StorageProvider.TryGetFolderFromPathAsync(folder) : null;
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        var file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
         {
             Title = title,
             SuggestedStartLocation = start,

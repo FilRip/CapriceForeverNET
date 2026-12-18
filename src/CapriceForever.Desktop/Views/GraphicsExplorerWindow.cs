@@ -809,7 +809,7 @@ public sealed class GraphicsExplorerWindow : Window
 
     async Task SaveImage()
     {
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        var file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
         {
             Title = Lang.T("GraphicsExplorer.SaveImageTiles"),
             SuggestedFileName = Lang.F("GraphicsExplorer.TilesPng", _topLeft),

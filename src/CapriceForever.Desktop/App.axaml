@@ -3,6 +3,11 @@
              x:Class="CapriceForever.Desktop.App"
              Name="Caprice Forever .NET"
              RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <!-- Fluent caps the drop-down menus at 456 pixels wide: a longer text (« Afficher raccourcis pour voir le menu et
+         le clavier », or a translation) lost its last letters. -->
+    <x:Double x:Key="FlyoutThemeMaxWidth">900</x:Double>
+  </Application.Resources>
   <Application.Styles>
     <FluentTheme />
   </Application.Styles>

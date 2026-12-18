@@ -391,6 +391,32 @@ if (Environment.GetEnvironmentVariable("SWAP") is string swapDsk)
     Console.WriteLine("Encore : " + State());
 }
 
+if (Environment.GetEnvironmentVariable("MACHMENU") is string machShot)
+{
+    // Machine menu, French: is the last header (no shortcut) cut?
+    CapriceForever.Core.Localization.Lang.Load("fr"); Pump(300);
+    var menu = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.MenuItem>().First(x => x.Header is string h && h.Contains("Machine"));
+    menu.Open();
+    Pump(600);
+    foreach (var it in menu.Items.OfType<Avalonia.Controls.MenuItem>())
+    {
+        var tbs = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(it).OfType<Avalonia.Controls.TextBlock>().ToList();
+        foreach (var tb in tbs) Console.WriteLine($"{it.Header} | '{tb.Text}' desired {tb.DesiredSize.Width:0.0} bounds {tb.Bounds.Width:0.0} item {it.Bounds.Width:0.0}");
+        foreach (var cp in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(it).OfType<Avalonia.Controls.Presenters.ContentPresenter>()) Console.WriteLine($"   presenter {cp.Name} margin {cp.Margin} bounds {cp.Bounds.Width:0.0}");
+    }
+    {
+        var last = menu.Items.OfType<Avalonia.Controls.MenuItem>().Last();
+        var probe = new Avalonia.Controls.TextBlock { Text = (string)last.Header }; 
+        var tb0 = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(last).OfType<Avalonia.Controls.TextBlock>().First();
+        probe.FontSize = tb0.FontSize; probe.FontFamily = tb0.FontFamily; probe.Measure(Avalonia.Size.Infinity);
+        Console.WriteLine($"natural width {probe.DesiredSize.Width:0.0}");
+        Avalonia.Visual v = last;
+        while (v != null) { if (v is Avalonia.Layout.Layoutable l && !double.IsInfinity(l.MaxWidth)) Console.WriteLine($"  MaxWidth {l.MaxWidth} on {l.GetType().Name} {l.Name}"); v = Avalonia.VisualTree.VisualExtensions.GetVisualParent(v); }
+    }
+    window.CaptureRenderedFrame()?.Save(machShot);
+    menu.Close();
+}
+
 if (Environment.GetEnvironmentVariable("DISKMENU") is string diskMenuShot)
 {
     var e = window.Runner.InvokeAsync(m => { m.SetDiskWriteProtected(CapriceForever.Core.Host.DiskDrive.A, true); return 0; }); while (!e.IsCompleted) Pump(5);
@@ -407,7 +433,7 @@ if (Environment.GetEnvironmentVariable("WPCLICK") is string wpDsk)
     var t = window.OpenAndRun(wpDsk); while (!t.IsCompleted) Pump(10);
     var disks = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.MenuItem>().First(x => x.Name == "DisksMenu");
     disks.Open(); Pump(300);
-    var driveA = disks.Items.OfType<Avalonia.Controls.MenuItem>().First(x => (x.Header as string) == "Lecteur _A");
+    var driveA = disks.Items.OfType<Avalonia.Controls.MenuItem>().First(x => (x.Header as string) == CapriceForever.Core.Localization.Lang.T("Menu.Drive"));
     driveA.Open(); Pump(300);
     var item = driveA.Items.OfType<Avalonia.Controls.MenuItem>().First(x => x.Name == "WriteProtectAItem");
     for (int i = 0; i < 2; i++)

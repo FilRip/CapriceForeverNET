@@ -71,6 +71,11 @@ public sealed class AppSettings
     public string ScriptText { get; set; }
     public string ScriptPath { get; set; }
 
+    /// <summary>Réseau > Rejoindre une partie: the last address given.</summary>
+    public string NetAddress { get; set; }
+    /// <summary>Port of the network games (Créer / Rejoindre une partie).</summary>
+    public int NetPort { get; set; } = Core.Net.NetLink.DefaultPort;
+
     /// <summary>Position and size of each window (Views/WindowPlacement.cs), by name.</summary>
     public System.Collections.Generic.Dictionary<string, Views.WindowBounds> Windows { get; set; } = new();
 

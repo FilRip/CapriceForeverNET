@@ -50,6 +50,8 @@
     <key>UIFileSharingEnabled</key>         <true/>
     <key>LSSupportsOpeningDocumentsInPlace</key><true/>
     <key>ITSAppUsesNonExemptEncryption</key><false/>
+    <!-- the network games (Réseau > Créer / Rejoindre une partie): iOS asks the user once for the local network -->
+    <key>NSLocalNetworkUsageDescription</key><string>Pour jouer à deux en réseau (Réseau > Créer / Rejoindre une partie).</string>
     <!-- the files of the CPC open in the emulator (Files app: touched, or "Share" > Caprice Forever) -->
     <key>CFBundleDocumentTypes</key>
     <array>

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Network game test: two emulators in this program, linked by TCP on this computer, from the same state, with
+       the keys of a player on each side; their imprints must stay the same frame after frame.
+       Run with: a disk.dsk and a number of frames (Double Dragon: the start is typed, then each side plays) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CapriceForever.Core\CapriceForever.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -94,7 +94,7 @@ public sealed unsafe partial class CpcMachine
     /// <summary>Changes a byte of a sector (the disk becomes modified, as written by the CPC). Recorded in an SNR 2.</summary>
     public bool WriteDiskSectorByte(DiskDrive d, int track, int side, int index, int offset, byte value)
     {
-        RecDiskByte(d, track, side, index, offset, value);
+        if (RecDiskByte(d, track, side, index, offset, value)) return true;
         return Guarded(() => WriteDiskSectorByteCore(d, track, side, index, offset, value));
     }
 
@@ -112,7 +112,7 @@ public sealed unsafe partial class CpcMachine
     /// <summary>Writes the data of a whole sector (the disk becomes modified). Recorded in an SNR 2.</summary>
     public bool WriteDiskSector(DiskDrive d, int track, int side, int index, byte[] data)
     {
-        RecDiskSector(d, track, side, index, data);
+        if (RecDiskSector(d, track, side, index, data)) return true;
         return Guarded(() => WriteDiskSectorCore(d, track, side, index, data));
     }
 

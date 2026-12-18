@@ -33,6 +33,7 @@ public partial class MainWindow
     /// <summary>Starts recording a session in <paramref name="path"/> (written when it stops).</summary>
     public async Task StartSnrRecording(string path)
     {
+        if (NetRefusesAll()) return;
         _snrPath = path;
         _snr2 = false;
         await _runner.InvokeAsync(m => { m.StartSnrRecording(); return 0; });
@@ -116,6 +117,7 @@ public partial class MainWindow
     /// <summary>Plays an SNR 2 session: its own machine and ROMs, its disks and tape, then all its actions.</summary>
     public async Task<bool> PlaySnr2(string path)
     {
+        if (NetRefusesAll()) return false;
         CpcMachine.Snr2File f;
         try { f = CpcMachine.Snr2File.Read(await File.ReadAllBytesAsync(path)); }
         catch (Exception ex) { ShowMessage(Lang.T("Main.SNR2Session"), ex.Message); return false; }
@@ -178,6 +180,7 @@ public partial class MainWindow
     /// <summary>Plays a session: its machine, its snapshot and its disks, then its keyboard frame by frame.</summary>
     public async Task<bool> PlaySnr(string path)
     {
+        if (NetRefusesAll()) return false;
         CpcMachine.SnrFile snr;
         try { snr = CpcMachine.SnrFile.Read(await File.ReadAllBytesAsync(path)); }
         catch (Exception ex) { ShowMessage(Lang.T("Main.Session"), ex.Message); return false; }

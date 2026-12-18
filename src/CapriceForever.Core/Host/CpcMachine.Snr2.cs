@@ -35,7 +35,9 @@ public unsafe partial class CpcMachine
     {
         Keys = 1, DiskInsert, DiskEject, DiskProtect, TapeInsert, TapeEject, TapePlay, TapeStop, TapeRewind,
         Reset, Mf2Stop, MouseDevice, MouseMove, MouseButton, MouseLeave, Poke, Register, Ink, CrtcAdjust,
-        AsicColour, AsicWrite, DiskByte, DiskSector, TapeRecord, TapeRecordAt, TapeWindEnd, End = 255,
+        AsicColour, AsicWrite, DiskByte, DiskSector, TapeRecord, TapeRecordAt, TapeWindEnd,
+        RunDisk,                // network games only (CpcMachine.RunDisk)
+        End = 255,
     }
 
     // ------------------------------------------------------------------ recording
@@ -368,6 +370,18 @@ public unsafe partial class CpcMachine
     {
         StopSnrPlayback();
         StopSnr2Playback();
+        LoadSnr2State(f);
+        _snr2Play = f.Chunks["EVNT"];
+        _snr2Pos = 0;
+        _snrPlayedFrames = 0;
+        _snr2NextFrameBase = 0;
+        ReadNextSnr2Frame();
+        ApplySnr2Events();          // events of the very start
+    }
+
+    /// <summary>The state of a session (machine, RAM, chips, disks, tape) put in this machine, without its events.</summary>
+    void LoadSnr2State(Snr2File f)
+    {
         _snrApplying = true;
         try
         {
@@ -394,12 +408,6 @@ public unsafe partial class CpcMachine
                 for (int i = 0; i < 10; i++) n->keyboard_matrix[i] = keys[i];
         }
         finally { _snrApplying = false; }
-        _snr2Play = f.Chunks["EVNT"];
-        _snr2Pos = 0;
-        _snrPlayedFrames = 0;
-        _snr2NextFrameBase = 0;
-        ReadNextSnr2Frame();
-        ApplySnr2Events();          // events of the very start
     }
 
     void ReadNextSnr2Frame()
@@ -457,6 +465,7 @@ public unsafe partial class CpcMachine
             case Ev.TapeRewind: RewindTape(); break;
             case Ev.Reset: Reset(); break;
             case Ev.Mf2Stop: StopMultiface2(); break;
+            case Ev.RunDisk: RunDiskCore(); break;
             case Ev.MouseDevice: SetMouseDevice((CpcMouseDevice)r.ReadByte()); break;
             case Ev.MouseMove: MouseMove(r.ReadDouble(), r.ReadDouble()); break;
             case Ev.MouseButton: { var b = (CpcMouseButton)r.ReadByte(); bool p = r.ReadBoolean(); MouseButtonChanged(b, p, r.ReadDouble(), r.ReadDouble()); break; }
@@ -493,82 +502,66 @@ public unsafe partial class CpcMachine
     bool InputLocked => (_snrPlay != null || _snr2Play != null) && !_snrApplying;
 
     // ------------------------------------------------------------------ recording of the actions
-    // Called at the start of the public methods that change the machine.
-    void RecDisk(Ev type, DiskDrive d, Action<BinaryWriter> more = null)
-    {
-        if (!Rec(type)) return;
-        _snr2W.Write((byte)d);
-        more?.Invoke(_snr2W);
-    }
+    // Called at the start of the public methods that change the machine. They return true when the action must not
+    // be done now: during a network game, it goes to the two machines, at the same frame (CpcMachine.Net.cs).
+    bool RecDisk(Ev type, DiskDrive d, Action<BinaryWriter> more = null) =>
+        Act(type, w => { w.Write((byte)d); more?.Invoke(w); });
 
-    void RecInsertDisk(DiskDrive d, byte[] image, string name, bool wp) =>
+    bool RecInsertDisk(DiskDrive d, byte[] image, string name, bool wp) =>
         RecDisk(Ev.DiskInsert, d, w => { w.Write(name ?? ""); w.Write(wp); WriteBytes(w, image); });
 
-    void RecInsertTape(byte[] image, string name)
-    {
-        if (!Rec(Ev.TapeInsert)) return;
-        _snr2W.Write(name ?? "");
-        WriteBytes(_snr2W, image);
-    }
+    bool RecInsertTape(byte[] image, string name) => Act(Ev.TapeInsert, w => { w.Write(name ?? ""); WriteBytes(w, image); });
 
-    void RecSimple(Ev type) => Rec(type);
+    bool RecSimple(Ev type) => Act(type);
 
-    void RecMouseMove(double x, double y)
-    {
-        if (!Rec(Ev.MouseMove)) return;
-        _snr2W.Write(x); _snr2W.Write(y);
-    }
+    bool RecMouseMove(double x, double y) => Act(Ev.MouseMove, w => { w.Write(x); w.Write(y); });
 
-    void RecMouseButton(CpcMouseButton b, bool pressed, double x, double y)
-    {
-        if (!Rec(Ev.MouseButton)) return;
-        _snr2W.Write((byte)b); _snr2W.Write(pressed); _snr2W.Write(x); _snr2W.Write(y);
-    }
+    bool RecMouseButton(CpcMouseButton b, bool pressed, double x, double y) =>
+        Act(Ev.MouseButton, w => { w.Write((byte)b); w.Write(pressed); w.Write(x); w.Write(y); });
 
-    void RecMouseDevice(CpcMouseDevice d) { if (Rec(Ev.MouseDevice)) _snr2W.Write((byte)d); }
-    void RecPoke(ushort a, byte v) { if (Rec(Ev.Poke)) { _snr2W.Write(a); _snr2W.Write(v); } }
-    void RecRegister(string name, ushort v) { if (Rec(Ev.Register)) { _snr2W.Write(name); _snr2W.Write(v); } }
-    void RecInk(int pen, int hw) { if (Rec(Ev.Ink)) { _snr2W.Write((byte)pen); _snr2W.Write((byte)hw); } }
-    void RecCrtc(int reg, int delta) { if (Rec(Ev.CrtcAdjust)) { _snr2W.Write((byte)reg); _snr2W.Write(delta); } }
-    void RecAsicColour(int i, int r, int g, int b) { if (Rec(Ev.AsicColour)) { _snr2W.Write((byte)i); _snr2W.Write((byte)r); _snr2W.Write((byte)g); _snr2W.Write((byte)b); } }
-    void RecAsicWrite(ushort a, byte v) { if (Rec(Ev.AsicWrite)) { _snr2W.Write(a); _snr2W.Write(v); } }
-    void RecTapeRecord(string name) { if (Rec(Ev.TapeRecord)) _snr2W.Write(name); }
-    void RecTapeRecordAt(byte[] samples, long pos, string name) { if (Rec(Ev.TapeRecordAt)) { _snr2W.Write(name); _snr2W.Write(pos); WriteBytes(_snr2W, samples); } }
-    void RecDiskSector(DiskDrive d, int t, int sd, int i, byte[] data)
-    { if (Rec(Ev.DiskSector)) { _snr2W.Write((byte)d); _snr2W.Write((byte)t); _snr2W.Write((byte)sd); _snr2W.Write((byte)i); _snr2W.Write(data.Length); _snr2W.Write(data); } }
-    void RecDiskByte(DiskDrive d, int t, int sd, int i, int offset, byte v)
-    { if (Rec(Ev.DiskByte)) { _snr2W.Write((byte)d); _snr2W.Write((byte)t); _snr2W.Write((byte)sd); _snr2W.Write((byte)i); _snr2W.Write(offset); _snr2W.Write(v); } }
+    bool RecMouseDevice(CpcMouseDevice d) => Act(Ev.MouseDevice, w => w.Write((byte)d));
+    bool RecPoke(ushort a, byte v) => Act(Ev.Poke, w => { w.Write(a); w.Write(v); });
+    bool RecRegister(string name, ushort v) => Act(Ev.Register, w => { w.Write(name); w.Write(v); });
+    bool RecInk(int pen, int hw) => Act(Ev.Ink, w => { w.Write((byte)pen); w.Write((byte)hw); });
+    bool RecCrtc(int reg, int delta) => Act(Ev.CrtcAdjust, w => { w.Write((byte)reg); w.Write(delta); });
+    bool RecAsicColour(int i, int r, int g, int b) => Act(Ev.AsicColour, w => { w.Write((byte)i); w.Write((byte)r); w.Write((byte)g); w.Write((byte)b); });
+    bool RecAsicWrite(ushort a, byte v) => Act(Ev.AsicWrite, w => { w.Write(a); w.Write(v); });
+    bool RecTapeRecord(string name) => Act(Ev.TapeRecord, w => w.Write(name));
+    bool RecTapeRecordAt(byte[] samples, long pos, string name) => Act(Ev.TapeRecordAt, w => { w.Write(name); w.Write(pos); WriteBytes(w, samples); });
+    bool RecDiskSector(DiskDrive d, int t, int sd, int i, byte[] data) =>
+        Act(Ev.DiskSector, w => { w.Write((byte)d); w.Write((byte)t); w.Write((byte)sd); w.Write((byte)i); w.Write(data.Length); w.Write(data); });
+    bool RecDiskByte(DiskDrive d, int t, int sd, int i, int offset, byte v) =>
+        Act(Ev.DiskByte, w => { w.Write((byte)d); w.Write((byte)t); w.Write((byte)sd); w.Write((byte)i); w.Write(offset); w.Write(v); });
 
     // ------------------------------------------------------------------ public methods (recorded)
     T Guarded<T>(Func<T> body) { _recGuard++; try { return body(); } finally { _recGuard--; } }
     void Guarded(Action body) { _recGuard++; try { body(); } finally { _recGuard--; } }
 
     public void InsertDisk(DiskDrive d, byte[] image, string name, bool writeProtected = false)
-    { RecInsertDisk(d, image, name, writeProtected); Guarded(() => InsertDiskCore(d, image, name, writeProtected)); }
-    public void EjectDisk(DiskDrive d) { RecDisk(Ev.DiskEject, d); Guarded(() => EjectDiskCore(d)); }
+    { if (RecInsertDisk(d, image, name, writeProtected)) return; Guarded(() => InsertDiskCore(d, image, name, writeProtected)); }
+    public void EjectDisk(DiskDrive d) { if (RecDisk(Ev.DiskEject, d)) return; Guarded(() => EjectDiskCore(d)); }
     public void SetDiskWriteProtected(DiskDrive d, bool value)
-    { RecDisk(Ev.DiskProtect, d, w => w.Write(value)); Guarded(() => SetDiskWriteProtectedCore(d, value)); }
-    public void InsertTape(byte[] image, string name) { RecInsertTape(image, name); Guarded(() => InsertTapeCore(image, name)); }
-    public void EjectTape() { RecSimple(Ev.TapeEject); Guarded(EjectTapeCore); }
-    public void RewindTape() { RecSimple(Ev.TapeRewind); Guarded(RewindTapeCore); }
-    public void PlayTape() { RecSimple(Ev.TapePlay); Guarded(PlayTapeCore); }
-    public void StopTape() { RecSimple(Ev.TapeStop); Guarded(StopTapeCore); }
-    public uint Reset() { RecSimple(Ev.Reset); return Guarded(ResetCore); }
-    public void StopMultiface2() { RecSimple(Ev.Mf2Stop); Guarded(StopMultiface2Core); }
+    { if (RecDisk(Ev.DiskProtect, d, w => w.Write(value))) return; Guarded(() => SetDiskWriteProtectedCore(d, value)); }
+    public void InsertTape(byte[] image, string name) { if (RecInsertTape(image, name)) return; Guarded(() => InsertTapeCore(image, name)); }
+    public void EjectTape() { if (RecSimple(Ev.TapeEject)) return; Guarded(EjectTapeCore); }
+    public void RewindTape() { if (RecSimple(Ev.TapeRewind)) return; Guarded(RewindTapeCore); }
+    public void PlayTape() { if (RecSimple(Ev.TapePlay)) return; Guarded(PlayTapeCore); }
+    public void StopTape() { if (RecSimple(Ev.TapeStop)) return; Guarded(StopTapeCore); }
+    public uint Reset() => RecSimple(Ev.Reset) ? 0 : Guarded(ResetCore);
+    public void StopMultiface2() { if (RecSimple(Ev.Mf2Stop)) return; Guarded(StopMultiface2Core); }
     public void SetMouseDevice(CpcMouseDevice device)
     {
-        if (InputLocked) return;
-        RecMouseDevice(device);
+        if (InputLocked || RecMouseDevice(device)) return;
         Guarded(() => SetMouseDeviceCore(device));
     }
-    public void MouseMove(double x, double y) { if (InputLocked) return; RecMouseMove(x, y); Guarded(() => MouseMoveCore(x, y)); }
-    public void MouseLeave() { if (InputLocked) return; RecSimple(Ev.MouseLeave); Guarded(MouseLeaveCore); }
+    public void MouseMove(double x, double y) { if (InputLocked || RecMouseMove(x, y)) return; Guarded(() => MouseMoveCore(x, y)); }
+    public void MouseLeave() { if (InputLocked || RecSimple(Ev.MouseLeave)) return; Guarded(MouseLeaveCore); }
     public void MouseButtonChanged(CpcMouseButton button, bool pressed, double x, double y)
-    { if (InputLocked) return; RecMouseButton(button, pressed, x, y); Guarded(() => MouseButtonChangedCore(button, pressed, x, y)); }
-    public void PokeZ80(ushort address, byte value) { RecPoke(address, value); Guarded(() => PokeZ80Core(address, value)); }
-    public bool SetRegister(string name, ushort value) { RecRegister(name, value); return Guarded(() => SetRegisterCore(name, value)); }
-    public uint AdjustCrtcRegister(int register, int delta) { RecCrtc(register, delta); return Guarded(() => AdjustCrtcRegisterCore(register, delta)); }
-    public void SetInk(int pen, int hardwareColor) { RecInk(pen, hardwareColor); Guarded(() => SetInkCore(pen, hardwareColor)); }
-    public void SetAsicColour(int index, int r, int g, int b) { RecAsicColour(index, r, g, b); Guarded(() => SetAsicColourCore(index, r, g, b)); }
-    public void WriteAsic(ushort address, byte value) { RecAsicWrite(address, value); Guarded(() => WriteAsicCore(address, value)); }
+    { if (InputLocked || RecMouseButton(button, pressed, x, y)) return; Guarded(() => MouseButtonChangedCore(button, pressed, x, y)); }
+    public void PokeZ80(ushort address, byte value) { if (RecPoke(address, value)) return; Guarded(() => PokeZ80Core(address, value)); }
+    public bool SetRegister(string name, ushort value) => !RecRegister(name, value) && Guarded(() => SetRegisterCore(name, value));
+    public uint AdjustCrtcRegister(int register, int delta) => RecCrtc(register, delta) ? 0 : Guarded(() => AdjustCrtcRegisterCore(register, delta));
+    public void SetInk(int pen, int hardwareColor) { if (RecInk(pen, hardwareColor)) return; Guarded(() => SetInkCore(pen, hardwareColor)); }
+    public void SetAsicColour(int index, int r, int g, int b) { if (RecAsicColour(index, r, g, b)) return; Guarded(() => SetAsicColourCore(index, r, g, b)); }
+    public void WriteAsic(ushort address, byte value) { if (RecAsicWrite(address, value)) return; Guarded(() => WriteAsicCore(address, value)); }
 }

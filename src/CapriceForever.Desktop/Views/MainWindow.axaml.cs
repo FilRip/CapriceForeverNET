@@ -53,6 +53,7 @@ public partial class MainWindow : AppWindow
         InitInput();
         InitTouch();
         InitLanguage();
+        InitNet();
 #if MOBILE
         InitMobile();
 #endif
@@ -95,6 +96,8 @@ public partial class MainWindow : AppWindow
                 }
                 return;
             }
+            // a network game: the other player is told
+            LeaveNetGame();
             // the tool windows go with the main window (their timers stop before the emulation); the list of those
             // open is kept for the next start
             RememberToolWindows();
@@ -164,6 +167,7 @@ public partial class MainWindow : AppWindow
     /// <summary>Restarts the emulator with another machine profile (the disks and the tape stay inserted).</summary>
     public async Task<bool> ApplyProfile(MachineProfile profile)
     {
+        if (NetRefuses()) return false;
         if (!await ConfirmSaveDisk(DiskDrive.A) || !await ConfirmSaveDisk(DiskDrive.B)) return false;
         await FinishTapeRecording(reinsert: true);       // a new tape being recorded goes on as an ordinary tape
         try
@@ -175,14 +179,14 @@ public partial class MainWindow : AppWindow
             ReleaseAllKeys();
             var disks = _diskPaths.ToArray();
             string tape = _tapePath;
-            _runner.Restart(settings, m =>
+            _runner.Restart(settings, NetResyncAfter(m =>
             {
                 for (int d = 0; d < 2; d++)
                     if (disks[d] != null && MediaArchive.Exists(disks[d]))
                         m.InsertDisk((DiskDrive)d, MediaArchive.Read(disks[d]), MediaArchive.DisplayName(disks[d]), MediaArchive.IsReadOnly(disks[d]));
                 if (tape != null && MediaArchive.Exists(tape))
                     m.InsertTape(MediaArchive.Read(tape), MediaArchive.DisplayName(tape));
-            });
+            }));
             if (warnings.Count > 0) ShowMessage("ROMs", string.Join("\n", warnings));
             return true;
         }
@@ -277,7 +281,7 @@ public partial class MainWindow : AppWindow
 
     async void OnMachineSettings(object sender, RoutedEventArgs e)
     {
-        if (_profile == null) return;
+        if (_profile == null || NetRefuses()) return;
         var dlg = new SettingsWindow(_profile, _settings.RomsDirectory) { Icon = Icon };
         WindowPlacement.Attach(dlg, "Configuration", _settings);
         await dlg.ShowDialog(this);
@@ -302,7 +306,7 @@ public partial class MainWindow : AppWindow
             + (_profile.PlayCity ? "  PlayCity" : "") + (_profile.Digiblaster ? "  Digiblaster" : "")
             + (_runner.HasXMem ? "  X-Mem" : "")
             + (_runner.HasXMass ? (_runner.XMassActivity switch { 1 => "  X-Mass ▶", 2 => "  X-Mass ●", _ => "  X-Mass" }) : "")
-            + (_runner.HasAlbireo ? "  Albireo" : "");
+            + (_runner.HasAlbireo ? "  Albireo" : "") + NetStatus();
         Multiface2Item.IsEnabled = Multiface2ResetItem.IsEnabled = _profile?.Multiface2 == true;
         HackerItem.IsEnabled = _profile?.Hacker == true;
         StatusAudio.Text = !_runner.AudioAvailable ? Lang.T("Main.SoundUnavailable") : _runner.Muted ? Lang.T("Main.SoundMuted") : Lang.T("Main.Sound");
@@ -416,7 +420,7 @@ public partial class MainWindow : AppWindow
     /// <summary>Red STOP button of the Multiface 2 (F10).</summary>
     void OnMultiface2Stop(object sender, RoutedEventArgs e)
     {
-        if (_profile?.Multiface2 != true) return;
+        if (_profile?.Multiface2 != true || NetRefuses()) return;
         ReleaseAllKeys();
         _runner.Post(m => m.StopMultiface2());
         Screen.Focus();
@@ -429,7 +433,7 @@ public partial class MainWindow : AppWindow
     /// </summary>
     void OnMultiface2Reset(object sender, RoutedEventArgs e)
     {
-        if (_profile?.Multiface2 != true) return;
+        if (_profile?.Multiface2 != true || NetRefuses()) return;
         ReleaseAllKeys();
         _runner.Post(m => m.Reset());
         Screen.Focus();
@@ -441,7 +445,7 @@ public partial class MainWindow : AppWindow
     /// </summary>
     void OnHackerButton(object sender, RoutedEventArgs e)
     {
-        if (_profile?.Hacker != true) return;
+        if (_profile?.Hacker != true || NetRefusesAll()) return;
         if (RunningScript is { ResumeAtReset: false }) StopScript();
         ReleaseAllKeys();
         _runner.Post(m =>
@@ -454,6 +458,7 @@ public partial class MainWindow : AppWindow
 
     void OnReset(object sender, RoutedEventArgs e)
     {
+        if (NetRefuses()) return;
         // a reset of the user stops the script, unless it asked otherwise (resumescriptatreset)
         if (RunningScript is { ResumeAtReset: false }) StopScript();
         ReleaseAllKeys();

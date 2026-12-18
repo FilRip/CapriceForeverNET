@@ -21,6 +21,7 @@ public partial class MainWindow
     /// <summary>Disquettes > Inverser les disquettes: A goes into B and B into A (an empty drive too).</summary>
     public async Task SwapDisks()
     {
+        if (NetRefuses()) return;
         string error = await _runner.InvokeAsync(m =>
         {
             try { m.SwapDisks(); return null; }

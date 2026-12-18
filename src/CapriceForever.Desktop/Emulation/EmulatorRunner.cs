@@ -225,7 +225,10 @@ public sealed unsafe class EmulatorRunner : IDisposable
     /// <summary>True while the automatic turbo is running.</summary>
     public bool AutoTurboActive { get; private set; }
 
-    bool FastMode => Turbo || AutoTurboActive;
+    /// <summary>No maximum speed (network game: the two machines go at the same speed), the automatic one neither.</summary>
+    public bool NoFastMode { get; set; }
+
+    bool FastMode => (Turbo && !NoFastMode) || AutoTurboActive;
     bool _tapeMotorWasOn, _tapeTurboSuspended, _keysWerePressed, _wasFast;
     double _lastFastPublish;
 
@@ -399,7 +402,7 @@ public sealed unsafe class EmulatorRunner : IDisposable
                 bool keys = !_machine.IsAutoTyping && _machine.AnyKeyPressed;
                 if (keys && !_keysWerePressed && tapeMotor) _tapeTurboSuspended = true;
                 _keysWerePressed = keys;
-                AutoTurboActive = (AutoTurboDisk && disk) || (AutoTurboTape && !_tapeTurboSuspended && _machine.IsTapeLoading);
+                AutoTurboActive = !NoFastMode && ((AutoTurboDisk && disk) || (AutoTurboTape && !_tapeTurboSuspended && _machine.IsTapeLoading));
 
                 // Pacing: the clock (never faster than real time) ...
                 double now = clock.Elapsed.TotalMilliseconds;

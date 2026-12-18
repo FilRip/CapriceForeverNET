@@ -22,6 +22,7 @@ src/CapriceForever.Core/          Moteur (bibliothèque .NET 8, aucune dépendan
     Host/CpcMachine.cs            Pilotage du moteur (portage des parties moteur de TEmulator.cpp)
     Imaging/PngWriter.cs          Captures d'écran PNG
     Localization/Lang.cs          Langues de l'interface (fichiers languages/*.ini)
+    Net/NetLink.cs                Jeu à deux en réseau : la liaison TCP, l'échange des touches image par image
     Languages/                    fr.ini, en.ini, de.ini, es.ini : tous les textes de l'application
 src/CapriceForever.Desktop/       Application de bureau Avalonia (Windows, Linux, macOS)
     Views/MainWindow              Fenêtre principale, menus, clavier
@@ -35,6 +36,7 @@ src/CapriceForever.iOS/           Version iOS, iPhone et iPad (même code, compi
 tests/CapriceForever.BootTest/    Test de démarrage, de saisie clavier et ZEXDOC/ZEXALL
 tests/CapriceForever.UiTest/      Test de l'interface sans écran (capture de la fenêtre)
 tests/CapriceForever.MobileTest/  Test de la version téléphone sur PC (vue unique, onglets, touche Retour)
+tests/CapriceForever.NetTest/     Test du jeu en réseau : deux émulateurs reliés, identiques image après image
 tools/                            Traducteur C -> C# et scripts de régénération
 tools/i18n/                       Recherche des textes restés dans le code (scan.py) et outils de leur passage aux .ini
 tools/PackLinux/, PackWindows/    Assemblage des archives (.tar.gz Linux, .zip Windows)
@@ -696,6 +698,44 @@ pendant les accès disquette (moteur allumé et contrôleur actif) et/ou pendant
 manette actionnée pendant que le moteur tourne arrête le turbo jusqu'au prochain démarrage du moteur (jeux qui
 laissent le moteur allumé). L'option « Disquette rapide » de la machine (F4) ne fait que supprimer les
 attentes du contrôleur, comme dans l'original : gain d'environ 25 % seulement.
+
+## Jeu à deux en réseau
+
+*Réseau > Créer une partie* : l'ordinateur attend le second joueur (port 6128 par défaut) et affiche ses adresses
+sur le réseau local. *Réseau > Rejoindre une partie* : le second joueur donne l'adresse de cet ordinateur. Dès qu'il
+est là, l'hôte lui envoie tout l'état de sa machine (modèle, ROMs, mémoire, puces, disquettes, cassette : le format
+des sessions SNR 2), et les deux machines repartent de cet état (l'hôte aussi, par le même chemin, pour qu'elles
+soient identiques). Ensuite chacun joue avec son clavier, ses manettes, le clavier comme joystick ou le joystick
+tactile : à chaque image, les touches des deux joueurs vont aux deux CPC.
+
+Rien d'autre n'est envoyé : l'émulation est déterministe (comme le montrent les sessions SNR), les deux machines
+font exactement la même chose, « hasard » des jeux compris (registre R, compteurs, moment des touches). Les touches
+de l'image n sont envoyées 3 images à l'avance (60 ms) et appliquées des deux côtés au début de la même image : le
+réseau a le temps de les porter, et le jeu attend l'autre joueur s'il est en retard (ou en pause). Toutes les
+secondes, chaque côté envoie une empreinte de sa mémoire et du Z80 : si elles diffèrent, la barre d'état l'indique.
+
+Seul l'hôte change la machine. Ce qu'il fait sur la machine (insérer ou éjecter une disquette, inverser les
+disquettes, cassette, reset, *Lancer*, bouton STOP et RESET de la Multiface II, débogueur...) n'est pas fait tout de
+suite : l'action part avec ses touches d'une image à venir, et les deux machines l'appliquent au début de cette même
+image (les actions sont celles que les sessions SNR 2 enregistrent déjà). Un jeu sur deux faces se joue donc à deux :
+l'hôte change de face, l'invité la reçoit. Ce qui relance sa machine (snapshot, sauvegarde rapide, cartouche,
+réglages de la machine) renvoie tout son état, comme au début, et les deux machines repartent de lui. L'invité
+ne peut rien de tout cela (un message le dit).
+
+La vitesse est celle de l'hôte : quand il en choisit une (pourcentage prédéfini ou saisi), l'invité la prend aussi,
+et retrouve la sienne à la fin. La vitesse maximale (F9) et le turbo automatique des chargements sont refusés : les
+deux machines doivent aller au même pas. Le volume et la coupure du son restent ceux de chacun. Les sessions SNR et
+le bouton du Hacker (sa ROM n'est pas envoyée) restent refusés. *Réseau > Quitter la partie* la termine pour les
+deux ; chaque machine continue seule.
+
+Le lien est en TCP : rien n'est perdu ni dans le désordre, ce qui suffit sur un réseau local ou une bonne connexion.
+Sur une liaison Internet qui perd des paquets, un paquet perdu retient les deux jeux le temps qu'il soit renvoyé (de
+l'UDP avec les touches des dernières images répétées dans chaque paquet, comme GGPO ou RetroArch, tiendrait mieux).
+
+Sur Internet, l'hôte doit ouvrir le port (6128, en TCP) de sa box vers son ordinateur, et donner l'adresse de sa
+box. `tests/CapriceForever.NetTest` relie deux émulateurs dans le même programme et vérifie qu'ils restent
+identiques pendant une partie de Double Dragon à deux (chaque image), avec en cours de partie une disquette insérée
+en B, deux inversions, une éjection, un changement de vitesse et l'envoi de toute la machine de l'hôte.
 
 ## Langues
 

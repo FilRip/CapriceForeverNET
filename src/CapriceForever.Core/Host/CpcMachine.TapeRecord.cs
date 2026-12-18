@@ -27,7 +27,7 @@ public sealed unsafe partial class CpcMachine
     /// <summary>Inserts a new blank tape and presses REC (TEmulator::RecordTape).</summary>
     public void StartTapeRecording(string name)
     {
-        RecTapeRecord(name);
+        if (RecTapeRecord(name)) return;
         Guarded(() => StartTapeRecordingCore(name));
     }
 
@@ -58,7 +58,7 @@ public sealed unsafe partial class CpcMachine
     /// </summary>
     public void StartTapeRecordingAt(byte[] samples, long position, string name)
     {
-        RecTapeRecordAt(samples, position, name);
+        if (RecTapeRecordAt(samples, position, name)) return;
         Guarded(() => StartTapeRecordingAtCore(samples, position, name));
     }
 
@@ -135,7 +135,7 @@ public sealed unsafe partial class CpcMachine
     /// </summary>
     public void WindTapeToEnd()
     {
-        RecSimple(Ev.TapeWindEnd);
+        if (RecSimple(Ev.TapeWindEnd)) return;
         Guarded(WindTapeToEndCore);
     }
 

@@ -368,7 +368,7 @@ public partial class MainWindow
                     m.Reset();
                     m.AutoType(m.AutoTypeStartBasic + $"run\"{run}\n", 100);
                 }
-                else RunDisk(m);
+                else m.RunDisk();
                 return null;
             }
             catch (Exception ex) { return ex.Message; }
@@ -384,4 +384,5 @@ public partial class MainWindow
     /// <summary>For the tests: the media text of the status bar.</summary>
     public string StatusMediaForTest => StatusMedia.Text;
     public string StatusSpeedForTest => StatusSpeed.Text;
+    public MachineProfile ProfileForTest => _profile;
 }

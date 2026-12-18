@@ -44,7 +44,7 @@ public partial class MainWindow
         _pasting = true;
         _pasteStart = DateTime.Now;
         // a long text: typed in turbo
-        if (count > 40 && !_runner.Turbo)
+        if (count > 40 && !_runner.Turbo && !InNetGame)
         {
             _runner.Turbo = true;
             _pasteTurbo = true;

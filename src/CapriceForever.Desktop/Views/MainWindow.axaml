@@ -196,6 +196,12 @@
         <MenuItem Header="{v:Tr Menu.InputOutputEditor}" Click="OnIoEditor" />
         <MenuItem Header="{v:Tr Menu.ASICCPC}" Tag="Asic" Click="OnHardware" />
       </MenuItem>
+      <MenuItem Header="{v:Tr Menu.Network}">
+        <MenuItem x:Name="NetHostItem" Header="{v:Tr Menu.NetHost}" Click="OnNetHost" />
+        <MenuItem x:Name="NetJoinItem" Header="{v:Tr Menu.NetJoin}" Click="OnNetJoin" />
+        <Separator />
+        <MenuItem x:Name="NetLeaveItem" Header="{v:Tr Menu.NetLeave}" Click="OnNetLeave" />
+      </MenuItem>
       <MenuItem Header="{v:Tr Menu.Help}">
         <MenuItem Header="{v:Tr Menu.Keyboard}" Click="OnKeyboardHelp" />
         <MenuItem Header="{v:Tr Menu.About}" Click="OnAbout" />

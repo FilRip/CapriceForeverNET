@@ -460,6 +460,102 @@ if (Environment.GetEnvironmentVariable("HACKER") is string hackerShot)
     window.CaptureRenderedFrame()?.Save(hackerShot.Replace(".png", "_f5.png"));
 }
 
+if (Environment.GetEnvironmentVariable("NETPLAY") is string netRole)
+{
+    // a network game between two processes of this test (NETPLAY=host and NETPLAY=guest, same NETPLAY_PORT):
+    // Double Dragon, the host at the joystick (keyboard as joystick: arrows, Ctrl), the guest with A Q O P SPACE
+    int port = int.Parse(Environment.GetEnvironmentVariable("NETPLAY_PORT") ?? "16129");
+    string netShot = Environment.GetEnvironmentVariable("NETPLAY_SHOT") ?? "/tmp/net.png";
+    bool host = netRole == "host";
+    void Key1(Key k, PhysicalKey pk, int ms = 120) { window.KeyPress(k, RawInputModifiers.None, pk, null); Pump(ms); window.KeyRelease(k, RawInputModifiers.None, pk, null); }
+    long Frame() => window.NetLinkForTest?.Frame ?? -1;
+    void At(long frame) { while (Frame() < frame && window.InNetGame) Pump(20); }
+    if (host)
+    {
+        var pn = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name == "CPC 6128 FR").Clone();
+        var apn = window.ApplyProfile(pn); while (!apn.IsCompleted) Pump(10);
+        Pump(2500);
+        var ins = window.Runner.InvokeAsync(m => { m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, System.IO.File.ReadAllBytes(Environment.GetEnvironmentVariable("NETPLAY_DSK")), "doubdrae.dsk"); return 0; });
+        while (!ins.IsCompleted) Pump(5);
+        Pump(500);
+        Console.WriteLine("Hôte : en attente...");
+        var h = window.HostNetGameForTest(port); while (!h.IsCompleted) Pump(10);
+    }
+    else
+    {
+        Pump(3000);
+        var j = window.JoinNetGameForTest("127.0.0.1", port); while (!j.IsCompleted) Pump(10);
+    }
+    Console.WriteLine($"{netRole} : en jeu avec {window.NetLinkForTest?.PeerAddress}");
+    var rnd = new Random(host ? 1 : 2);
+    if (host)
+    {
+        At(10);
+        window.Runner.Post(m => m.AutoType("run\"double\"\r"));
+        foreach (var (f, k) in new[] { (1150, ' '), (1250, ' '), (1350, 'n'), (1450, 'n'), (1550, '1'), (2650, ' ') })
+        {
+            At(f);
+            if (k == ' ') Key1(Key.Space, PhysicalKey.Space);
+            else if (k == 'n') Key1(Key.N, PhysicalKey.N);
+            else Key1(Key.D1, PhysicalKey.Digit1);
+        }
+        At(3400);
+        window.KeyPress(Key.F8, RawInputModifiers.None, PhysicalKey.F8, null); window.KeyRelease(Key.F8, RawInputModifiers.None, PhysicalKey.F8, null);
+        var dirs = new[] { (Key.Up, PhysicalKey.ArrowUp), (Key.Down, PhysicalKey.ArrowDown), (Key.Left, PhysicalKey.ArrowLeft), (Key.Right, PhysicalKey.ArrowRight), (Key.LeftCtrl, PhysicalKey.ControlLeft) };
+        bool fast = false;
+        while (Frame() < 5000 && window.InNetGame)
+        {
+            var (k, pk) = dirs[rnd.Next(dirs.Length)]; Key1(k, pk, 160);
+            // the speed of the host goes to the guest
+            if (!fast && Frame() >= 4500) { window.SetSpeed(150); fast = true; }
+        }
+        window.KeyPress(Key.F8, RawInputModifiers.None, PhysicalKey.F8, null); window.KeyRelease(Key.F8, RawInputModifiers.None, PhysicalKey.F8, null);
+        // F9 (maximum speed) refused; a restart of the machine (as a cartridge or a snapshot): sent again to the guest
+        window.KeyPress(Key.F9, RawInputModifiers.None, PhysicalKey.F9, null); window.KeyRelease(Key.F9, RawInputModifiers.None, PhysicalKey.F9, null);
+        Pump(300);
+        Console.WriteLine($"host : F9 -> turbo {window.Runner.Turbo}, fenêtres {window.OwnedWindows.Count}");
+        foreach (var w in window.OwnedWindows.ToList()) w.Close();
+        Pump(200);
+        var ap = window.ApplyProfile(window.ProfileForTest.Clone()); while (!ap.IsCompleted) Pump(10);
+        Console.WriteLine($"host : machine relancée, renvoyée ({ap.Result})");
+    }
+    else
+    {
+        At(3400); Key1(Key.D2, PhysicalKey.Digit2);
+        // the keys A Q O P of a French keyboard: the places Q A O P of a PC keyboard (QWERTY names)
+        var keys = new[] { (Key.Q, PhysicalKey.Q), (Key.A, PhysicalKey.A), (Key.O, PhysicalKey.O), (Key.P, PhysicalKey.P), (Key.Space, PhysicalKey.Space) };
+        while (Frame() < 4990 && window.InNetGame) { var (k, pk) = keys[rnd.Next(keys.Length)]; Key1(k, pk, 140); }
+        Console.WriteLine($"guest : vitesse {window.Runner.SpeedFactor * 100:F0} %");
+    }
+    // the machine of the host again: the frames count from 0
+    while (Frame() > 1000 && window.InNetGame) Pump(20);
+    Console.WriteLine($"{netRole} : nouvelle partie à l'image {Frame()}");
+    At(800);
+    var hh = window.Runner.InvokeAsync(m => m.StateHash()); while (!hh.IsCompleted) Pump(5);
+    Console.WriteLine($"{netRole} : image {Frame()}, désynchronisé à {window.NetLinkForTest?.DesyncFrame}, empreinte {hh.Result:X16}");
+    window.CaptureRenderedFrame()?.Save(netShot);
+    if (host) { Pump(3000); window.LeaveNetGame(); Pump(500); }
+    else
+    {
+        for (int i = 0; i < 300 && window.InNetGame; i++) Pump(50);
+        Console.WriteLine($"guest : partie finie {!window.InNetGame}, vitesse {window.Runner.SpeedFactor * 100:F0} %");
+    }
+}
+
+if (Environment.GetEnvironmentVariable("NETDIALOG") is string netDialogShot)
+{
+    // the two boxes of the Réseau menu
+    foreach (var (name, file) in new[] { ("OnNetHost", "_creer"), ("OnNetJoin", "_rejoindre") })
+    {
+        typeof(MainWindow).GetMethod(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(window, new object[] { null, null });
+        Pump(600);
+        var dlg = window.OwnedWindows.Last();
+        dlg.CaptureRenderedFrame()?.Save(netDialogShot.Replace(".png", file + ".png"));
+        dlg.Close();
+        Pump(300);
+    }
+}
+
 if (Environment.GetEnvironmentVariable("DISKMENU") is string diskMenuShot)
 {
     var e = window.Runner.InvokeAsync(m => { m.SetDiskWriteProtected(CapriceForever.Core.Host.DiskDrive.A, true); return 0; }); while (!e.IsCompleted) Pump(5);

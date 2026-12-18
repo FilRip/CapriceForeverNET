@@ -22,6 +22,7 @@ public partial class MainWindow
         percent = Math.Clamp(percent, (int)(Emulation.EmulatorRunner.MinSpeed * 100), (int)(Emulation.EmulatorRunner.MaxSpeed * 100));
         _settings.SpeedPercent = percent;
         _runner.SpeedFactor = percent / 100.0;
+        if (_net?.IsHost == true) _net.SendSpeed(percent);
         bool preset = SpeedPresets.Contains(percent);
         foreach (var item in SpeedMenu.Items.OfType<MenuItem>())
             if (item.Tag is string tag) item.IsChecked = tag == percent.ToString();
@@ -32,12 +33,14 @@ public partial class MainWindow
 
     void OnSpeed(object sender, RoutedEventArgs e)
     {
+        if (NetRefuses()) { SetSpeed(_settings.SpeedPercent); return; }
         if (sender is MenuItem { Tag: string tag } && int.TryParse(tag, out int percent)) SetSpeed(percent);
         Screen.Focus();
     }
 
     async void OnSpeedCustom(object sender, RoutedEventArgs e)
     {
+        if (NetRefuses()) { SetSpeed(_settings.SpeedPercent); return; }
         // the radio mark stays on the speed in use until a value is validated
         SetSpeed(_settings.SpeedPercent);
         var input = new NumericUpDown

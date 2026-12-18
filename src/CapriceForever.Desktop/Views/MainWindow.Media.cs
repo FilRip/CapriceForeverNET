@@ -183,6 +183,7 @@ public partial class MainWindow
     // ------------------------------------------------------------------ disks
     async Task InsertDisk(DiskDrive drive, string path, bool run)
     {
+        if (NetRefuses()) return;
         path = await ResolveArchive(path, MediaKind.Disk);
         if (path == null) return;
         if (!await ConfirmSaveDisk(drive)) return;
@@ -206,7 +207,7 @@ public partial class MainWindow
             try
             {
                 m.InsertDisk(drive, data, name, readOnly);
-                if (run && drive == DiskDrive.A) RunDisk(m);
+                if (run && drive == DiskDrive.A) m.RunDisk();
                 return null;
             }
             catch (Exception ex) { return ex.Message; }
@@ -215,15 +216,6 @@ public partial class MainWindow
         _diskPaths[(int)drive] = path;
         (drive == DiskDrive.A ? WriteProtectAItem : WriteProtectBItem).IsChecked = readOnly;
         UpdateStatus();
-    }
-
-    /// <summary>Starts the program of the disk in drive A (TEmulator::DetectAutoStart + auto-type).</summary>
-    static void RunDisk(CpcMachine m)
-    {
-        string cmd = m.DetectAutoStart(DiskDrive.A);
-        m.Reset();
-        // wait for the BASIC prompt (TEmulator: AUTOTYPERESETTIME_MS = 2 s)
-        m.AutoType(m.AutoTypeStartBasic + (cmd != null ? cmd + "\n" : "cat\n"), 100);
     }
 
     async Task<bool> SaveDisk(DiskDrive drive, string path)
@@ -261,7 +253,7 @@ public partial class MainWindow
 
     async Task EjectDisk(DiskDrive drive)
     {
-        if (!await ConfirmSaveDisk(drive)) return;
+        if (NetRefuses() || !await ConfirmSaveDisk(drive)) return;
         _runner.Post(m => m.EjectDisk(drive));
         _diskPaths[(int)drive] = null;
         UpdateStatus();
@@ -276,7 +268,7 @@ public partial class MainWindow
     async void OnSaveDiskBAs(object s, RoutedEventArgs e) => await SaveDiskMenu(DiskDrive.B, true);
     async void OnEjectDiskA(object s, RoutedEventArgs e) => await EjectDisk(DiskDrive.A);
     async void OnEjectDiskB(object s, RoutedEventArgs e) => await EjectDisk(DiskDrive.B);
-    void OnRunDiskA(object s, RoutedEventArgs e) { _runner.Post(RunDisk); Screen.Focus(); }
+    void OnRunDiskA(object s, RoutedEventArgs e) { if (NetRefuses()) return; _runner.Post(m => m.RunDisk()); Screen.Focus(); }
 
     /// <summary>Saves the disk (a disk read from an archive is saved as a new .dsk file).</summary>
     async Task<bool> SaveDiskMenu(DiskDrive drive, bool saveAs)
@@ -315,6 +307,7 @@ public partial class MainWindow
     /// </summary>
     async void ToggleWriteProtect(DiskDrive drive, MenuItem item)
     {
+        if (NetRefuses()) { item.IsChecked = !item.IsChecked; return; }
         bool value = await _runner.InvokeAsync(m =>
         {
             bool v = !m.IsDiskWriteProtected(drive);
@@ -328,6 +321,7 @@ public partial class MainWindow
     // ------------------------------------------------------------------ tapes
     async Task InsertTape(string path, bool run)
     {
+        if (NetRefuses()) return;
         path = await ResolveArchive(path, MediaKind.Tape);
         if (path == null) return;
         byte[] data;
@@ -361,24 +355,28 @@ public partial class MainWindow
     // while a new tape is recorded, Play, Stop and Rewind end the recording (the tape is then read from its start)
     async void OnTapePlay(object s, RoutedEventArgs e)
     {
+        if (NetRefuses()) return;
         await FinishTapeRecording(reinsert: true);
         _runner.Post(m => { if (m.IsTapeInserted) m.PlayTape(); });
         Screen.Focus();
     }
     async void OnTapeStop(object s, RoutedEventArgs e)
     {
+        if (NetRefuses()) return;
         if (_tapeRecording) await FinishTapeRecording(reinsert: true);
         else _runner.Post(m => m.StopTape());
         Screen.Focus();
     }
     async void OnTapeRewind(object s, RoutedEventArgs e)
     {
+        if (NetRefuses()) return;
         await FinishTapeRecording(reinsert: true);
         _runner.Post(m => { if (m.IsTapeInserted) m.RewindTape(); });
         Screen.Focus();
     }
     async void OnTapeEject(object s, RoutedEventArgs e)
     {
+        if (NetRefuses()) return;
         await FinishTapeRecording(reinsert: false);
         _runner.Post(m => m.EjectTape());
         _tapePath = null;
@@ -388,6 +386,7 @@ public partial class MainWindow
     // ------------------------------------------------------------------ snapshots
     async Task LoadSnapshot(string path)
     {
+        if (NetRefuses()) return;
         path = await ResolveArchive(path, MediaKind.Snapshot);
         if (path == null) return;
         byte[] data;
@@ -472,13 +471,13 @@ public partial class MainWindow
         _tapePath = null;
         _lastSnapshotPath = path;
         beforeRestart?.Invoke();
-        _runner.Restart(settings, m =>
+        _runner.Restart(settings, NetResyncAfter(m =>
         {
             m.RunFrame();
             m.RunFrame();
             m.LoadSnapshot(data);
             after?.Invoke(m);
-        });
+        }));
         UpdateStatus();
         return true;
     }
@@ -526,6 +525,7 @@ public partial class MainWindow
     /// <summary>Inserts a cartridge: the machine becomes a CPC+ if needed and restarts on the cartridge.</summary>
     async Task InsertCartridge(string path)
     {
+        if (NetRefuses()) return;
         path = await ResolveArchive(path, MediaKind.Cartridge);
         if (path == null) return;
         try { Cartridge.Read(await Task.Run(() => MediaArchive.Read(path))); }

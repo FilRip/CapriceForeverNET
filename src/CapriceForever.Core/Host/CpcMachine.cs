@@ -360,6 +360,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
     public void PressMatrixKey(ushort key)
     {
         if (InputLocked) return;               // a session is played: the keyboard is that of the session
+        if (_netLocal != null) { _netLocal[(byte)key >> 4] &= (byte)~(1 << ((byte)key & 7)); return; }   // network game
         NativeCPC->keyboard_matrix[(byte)key >> 4] &= (byte)~(1 << ((byte)key & 7));
     }
 
@@ -367,6 +368,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
     public void ReleaseMatrixKey(ushort key)
     {
         if (InputLocked) return;
+        if (_netLocal != null) { _netLocal[(byte)key >> 4] |= (byte)(1 << ((byte)key & 7)); return; }
         NativeCPC->keyboard_matrix[(byte)key >> 4] |= (byte)(1 << ((byte)key & 7));
     }
 
@@ -501,6 +503,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         _running = this;           // the hooks of the engine (head steps of the FDC) go to this machine
         UpdateDriveMotor();
         HandleAutoType();
+        NetFrame();
         RecordSnrFrame();
         RecordSnr2Keys();
         do

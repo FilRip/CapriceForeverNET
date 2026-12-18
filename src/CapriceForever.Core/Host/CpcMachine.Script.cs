@@ -30,6 +30,7 @@ public sealed unsafe partial class CpcMachine
     public void ReleaseAllMatrixKeys()
     {
         if (InputLocked) return;
+        if (_netLocal != null) { Array.Fill(_netLocal, (byte)0xFF); return; }
         for (int i = 0; i < Native.NATIVECPC_KEYBOARD_MATRIX_NBLINES; i++) NativeCPC->keyboard_matrix[i] = 0xFF;
     }
 

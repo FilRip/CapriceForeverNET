@@ -105,6 +105,12 @@ public partial class MainWindow
 
     void OnTurbo(object sender, RoutedEventArgs e)
     {
+        if (InNetGame)
+        {
+            TurboItem.IsChecked = false;
+            ShowMessage(Lang.T("Menu.Network"), Lang.T("Net.NoTurbo"));
+            return;
+        }
         _runner.Turbo = !_runner.Turbo;
         TurboItem.IsChecked = _runner.Turbo;
         UpdateStatus();

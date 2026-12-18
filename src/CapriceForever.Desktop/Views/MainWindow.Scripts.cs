@@ -132,6 +132,7 @@ public partial class MainWindow : IScriptHost
 
     void IScriptHost.SetTurbo(bool on)
     {
+        if (InNetGame) return;
         _runner.Turbo = on;
         Dispatcher.UIThread.Post(() => { TurboItem.IsChecked = on; UpdateStatus(); });
     }

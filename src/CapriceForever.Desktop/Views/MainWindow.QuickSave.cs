@@ -119,6 +119,7 @@ public partial class MainWindow
 
     async Task QuickLoad()
     {
+        if (NetRefuses()) return;
         int slot = _settings.QuickSaveSlot;
         string path = QuickSavePath(slot);
         if (!File.Exists(path))
@@ -141,7 +142,7 @@ public partial class MainWindow
             ReleaseAllKeys();
             string error = await _runner.InvokeAsync(m =>
             {
-                try { m.LoadSnapshot(data); return null; }
+                try { m.LoadSnapshot(data); NetResyncNow(m); return null; }
                 catch (Exception ex) { return ex.Message; }
             });
             if (error != null) { ShowMessage(Lang.T("Main.QuickLoad"), error); return; }

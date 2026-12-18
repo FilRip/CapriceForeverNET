@@ -19,6 +19,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CapriceForever.Android", "s
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CapriceForever.MobileTest", "tests\CapriceForever.MobileTest\CapriceForever.MobileTest.csproj", "{2643010C-6691-4136-BAC0-FF9829397953}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CapriceForever.NetTest", "tests\CapriceForever.NetTest\CapriceForever.NetTest.csproj", "{7CDC5EDE-5780-4A02-A525-D9E88ACF501B}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -54,6 +56,10 @@ Global
 		{2643010C-6691-4136-BAC0-FF9829397953}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{2643010C-6691-4136-BAC0-FF9829397953}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{2643010C-6691-4136-BAC0-FF9829397953}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7CDC5EDE-5780-4A02-A525-D9E88ACF501B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7CDC5EDE-5780-4A02-A525-D9E88ACF501B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7CDC5EDE-5780-4A02-A525-D9E88ACF501B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7CDC5EDE-5780-4A02-A525-D9E88ACF501B}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{7F49E56D-85D2-43CF-ABE6-439A5DA04F69} = {8A562662-4705-40D4-B469-639624D91C73}
@@ -62,5 +68,6 @@ Global
 		{18F224CD-1BC9-43DF-A6A4-9B0DA91B0333} = {A61E9A4A-C84E-4682-9E39-5FFE4DC45F50}
 		{8210D0B8-A995-4868-9A70-5057AF36549C} = {8A562662-4705-40D4-B469-639624D91C73}
 		{2643010C-6691-4136-BAC0-FF9829397953} = {A61E9A4A-C84E-4682-9E39-5FFE4DC45F50}
+		{7CDC5EDE-5780-4A02-A525-D9E88ACF501B} = {A61E9A4A-C84E-4682-9E39-5FFE4DC45F50}
 	EndGlobalSection
 EndGlobal

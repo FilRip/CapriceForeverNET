@@ -81,7 +81,7 @@ public sealed unsafe class JoystickInput : IDisposable
             }
             _controllers.Add((nint)c);
             _joysticks.Add((nint)j);
-            names.Add(string.IsNullOrEmpty(name) ? "Manette" : name);
+            names.Add(string.IsNullOrEmpty(name) ? Lang.T("JoystickInput.Gamepad") : name);
         }
         ControllerNames = names.ToArray();
     }
@@ -155,14 +155,14 @@ public sealed unsafe class JoystickInput : IDisposable
             }
             if (diag != null)
             {
-                diag.Append($"Manette {index + 1} : {ControllerNames[index]} ({(c != null ? "reconnue" : "joystick générique")})\n");
-                diag.Append("  Axes :");
+                diag.Append(Lang.F("JoystickInput.GamepadN", index + 1, ControllerNames[index], (c != null ? Lang.T("JoystickInput.Recognized") : Lang.T("JoystickInput.GenericJoystick"))));
+                diag.Append(Lang.T("JoystickInput.Axes"));
                 for (int a = 0; a < axes; a++) diag.Append($" {_sdl.JoystickGetAxis(j, a),6}");
-                diag.Append("\n  Chapeaux (croix) :");
+                diag.Append(Lang.T("JoystickInput.NHatsDPad"));
                 for (int a = 0; a < hats; a++) diag.Append($" {_sdl.JoystickGetHat(j, a)}");
-                diag.Append("\n  Boutons appuyés :");
+                diag.Append(Lang.T("JoystickInput.NButtonsPressed"));
                 for (int b = 0; b < buttons; b++) if (_sdl.JoystickGetButton(j, b) != 0) diag.Append($" {b}");
-                diag.Append("\n  Vers le CPC : " + Describe(mask) + "\n\n");
+                diag.Append(Lang.T("JoystickInput.NCPC") + Describe(mask) + "\n\n");
             }
         }
         return mask;
@@ -196,7 +196,7 @@ public sealed unsafe class JoystickInput : IDisposable
                 int mask = ReadDevice(i, out bool st, diag);
                 if (i < 2) { masks[i] = mask; start[i] = st; }
             }
-            if (diag != null) Diagnostic = _joysticks.Count == 0 ? "Aucune manette détectée." : diag.ToString();
+            if (diag != null) Diagnostic = _joysticks.Count == 0 ? Lang.T("JoystickInput.NoGamepadDetected") : diag.ToString();
         }
         masks[0] |= KeyboardMask | TouchMask;
 
@@ -234,12 +234,12 @@ public sealed unsafe class JoystickInput : IDisposable
     static string Describe(int mask)
     {
         var parts = new List<string>();
-        if ((mask & Up) != 0) parts.Add("HAUT");
-        if ((mask & Down) != 0) parts.Add("BAS");
-        if ((mask & Left) != 0) parts.Add("GAUCHE");
-        if ((mask & Right) != 0) parts.Add("DROITE");
-        if ((mask & Fire1) != 0) parts.Add("FEU 1");
-        if ((mask & Fire2) != 0) parts.Add("FEU 2");
+        if ((mask & Up) != 0) parts.Add(Lang.T("JoystickInput.UP"));
+        if ((mask & Down) != 0) parts.Add(Lang.T("Main.DOWN"));
+        if ((mask & Left) != 0) parts.Add(Lang.T("JoystickInput.LEFT"));
+        if ((mask & Right) != 0) parts.Add(Lang.T("JoystickInput.RIGHT"));
+        if ((mask & Fire1) != 0) parts.Add(Lang.T("JoystickInput.FIRE1"));
+        if ((mask & Fire2) != 0) parts.Add(Lang.T("JoystickInput.FIRE2"));
         return parts.Count == 0 ? "-" : string.Join(" ", parts);
     }
 

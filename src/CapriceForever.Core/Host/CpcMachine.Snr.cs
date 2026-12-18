@@ -138,8 +138,8 @@ public unsafe partial class CpcMachine
         public static SnrFile Read(byte[] f)
         {
             if (f.Length < 0x100 || Encoding.ASCII.GetString(f, 0, 8) != "RW - SNR")
-                throw new System.IO.InvalidDataException("Ce fichier n'est pas une session CPC (.snr).");
-            if (f[0x10] < 3) throw new System.IO.InvalidDataException("Session .snr d'une version non prise en charge.");
+                throw new System.IO.InvalidDataException(Lang.T("Snr.ThisFileNotCPCSessionSnr"));
+            if (f[0x10] < 3) throw new System.IO.InvalidDataException(Lang.T("Snr.SnrSessionVersionNotSupported"));
             var r = new SnrFile { Data = f };
             int ramKB = (f[0x6B] + f[0x6C] * 256) & ~0x3F;
             int p = 0x100 + ramKB * 1024;
@@ -163,8 +163,8 @@ public unsafe partial class CpcMachine
                 else snapshot.AddRange(f.AsSpan(p, 8 + size).ToArray());       // MEM, CPC+... : part of the snapshot
                 p += 8 + size;
             }
-            if (r.StreamStart == 0 || r.StreamStart > f.Length) throw new System.IO.InvalidDataException("Session .snr sans données de jeu.");
-            if (version > 1) throw new System.IO.InvalidDataException($"Session .snr de version {version} non prise en charge.");
+            if (r.StreamStart == 0 || r.StreamStart > f.Length) throw new System.IO.InvalidDataException(Lang.T("Snr.SnrSessionWithoutGameData"));
+            if (version > 1) throw new System.IO.InvalidDataException(Lang.F("Snr.SnrSessionVersionNotSupported2", version));
             var sna = snapshot.ToArray();
             Encoding.ASCII.GetBytes("MV - SNA").CopyTo(sna, 0);
             r.Snapshot = sna;

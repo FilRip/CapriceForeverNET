@@ -251,7 +251,7 @@ public sealed unsafe class AlbireoHost : IDisposable
                     int n = a->ch376_nb_bytes_in_cmd_data;
                     if (_file == null) { a->ch376_nb_bytes_in_cmd_data = 0; status = (byte)Native.CH376_CMD_RET_ABORT; break; }
                     _file.Write(new ReadOnlySpan<byte>(a->ch376_cmd_data.CMD_IOBuffer, n));
-                    detail = $"{n} octets";
+                    detail = Lang.F("AlbireoHost.Bytes", n);
                     a->ch376_bytes_to_read_write -= (ushort)n;
                     a->ch376_nb_bytes_in_cmd_data = 0;
                     if (a->ch376_bytes_to_read_write > 0)
@@ -272,7 +272,7 @@ public sealed unsafe class AlbireoHost : IDisposable
                     uint now = (uint)Math.Min(_file.Position, uint.MaxValue);
                     for (int i = 0; i < 4; i++) seek[i] = (byte)(now >> (8 * i));
                     a->ch376_nb_bytes_in_cmd_data = 4;
-                    detail = $"position {now}";
+                    detail = Lang.F("AlbireoHost.Position", now);
                     break;
                 }
 
@@ -284,7 +284,7 @@ public sealed unsafe class AlbireoHost : IDisposable
                     int read = _file.Read(new Span<byte>(a->ch376_cmd_data.CMD_IOBuffer, wanted));
                     a->ch376_bytes_to_read_write -= (ushort)read;
                     a->ch376_nb_bytes_in_cmd_data = (byte)read;
-                    detail = $"{read} octets";
+                    detail = Lang.F("AlbireoHost.Bytes", read);
                     // the original returns an empty buffer with INT_SUCCESS (CH376 rev. 4 behaviour, expected by the routines)
                     status = (byte)(wanted == 0 || read == 0 ? Native.CH376_USB_INT_SUCCESS : Native.CH376_USB_INT_DISK_READ);
                     break;
@@ -493,7 +493,7 @@ public sealed unsafe class AlbireoHost : IDisposable
         {
             // the operations on the files are written by Execute; the mounting of the card here
             if (a->signal_write_command != 0 && a->ch376_command == Native.CH376_CMD_DISK_MOUNT && _lastCommand != a->ch376_command)
-                Log?.Invoke("DISK_MOUNT        carte montée");
+                Log?.Invoke(Lang.T("AlbireoHost.DISKMOUNTCardMounted"));
             if (a->signal_write_command != 0) _lastCommand = a->ch376_command;
             return;
         }
@@ -505,7 +505,7 @@ public sealed unsafe class AlbireoHost : IDisposable
             FlushCounts();
             byte c = a->ch376_command;
             // the operations given to the PC are written with their result (Execute)
-            if (!IsHostCommand(c) || c != _lastCommand) Log?.Invoke($"Commande &{c:X2}  {CommandName(c)}");
+            if (!IsHostCommand(c) || c != _lastCommand) Log?.Invoke(Lang.F("AlbireoHost.Command", c, CommandName(c)));
             _lastCommand = c;
         }
         if (a->signal_finish_operation != 0) FlushCounts();
@@ -514,9 +514,9 @@ public sealed unsafe class AlbireoHost : IDisposable
     void FlushCounts()
     {
         var parts = new List<string>();
-        if (_dataWrites > 0) parts.Add($"{_dataWrites} octet{(_dataWrites > 1 ? "s" : "")} écrit{(_dataWrites > 1 ? "s" : "")}");
-        if (_dataReads > 0) parts.Add($"{_dataReads} octet{(_dataReads > 1 ? "s" : "")} lu{(_dataReads > 1 ? "s" : "")}");
-        if (_statusReads > 0) parts.Add($"état lu {_statusReads} fois");
+        if (_dataWrites > 0) parts.Add(Lang.F("AlbireoHost.ByteWritten", _dataWrites, (_dataWrites > 1 ? "s" : ""), (_dataWrites > 1 ? "s" : "")));
+        if (_dataReads > 0) parts.Add(Lang.F("AlbireoHost.ByteRead", _dataReads, (_dataReads > 1 ? "s" : ""), (_dataReads > 1 ? "s" : "")));
+        if (_statusReads > 0) parts.Add(Lang.F("AlbireoHost.StateReadTimes", _statusReads));
         if (parts.Count > 0) Log?.Invoke("    " + string.Join(", ", parts));
         _statusReads = _dataReads = _dataWrites = 0;
     }
@@ -560,12 +560,12 @@ public sealed unsafe class AlbireoHost : IDisposable
     static string StatusName(byte s) => s switch
     {
         (byte)Native.CH376_USB_INT_SUCCESS => "OK",
-        (byte)Native.CH376_USB_INT_DISK_READ => "données à lire",
-        (byte)Native.CH376_USB_INT_DISK_WRITE => "données à écrire",
-        (byte)Native.CH376_ERR_OPEN_DIR => "dossier ouvert",
-        (byte)Native.CH376_ERR_MISS_FILE => "introuvable",
-        (byte)Native.CH376_ERR_FOUND_NAME => "existe déjà",
-        (byte)Native.CH376_CMD_RET_ABORT => "échec",
+        (byte)Native.CH376_USB_INT_DISK_READ => Lang.T("AlbireoHost.DataRead"),
+        (byte)Native.CH376_USB_INT_DISK_WRITE => Lang.T("AlbireoHost.DataWrite"),
+        (byte)Native.CH376_ERR_OPEN_DIR => Lang.T("AlbireoHost.FolderOpened"),
+        (byte)Native.CH376_ERR_MISS_FILE => Lang.T("AlbireoHost.NotFound"),
+        (byte)Native.CH376_ERR_FOUND_NAME => Lang.T("AlbireoHost.AlreadyExists"),
+        (byte)Native.CH376_CMD_RET_ABORT => Lang.T("AlbireoHost.Failed"),
         _ => $"&{s:X2}",
     };
 }

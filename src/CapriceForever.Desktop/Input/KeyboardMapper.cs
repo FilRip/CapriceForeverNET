@@ -210,18 +210,18 @@ public static class KeyboardMapper
     {
         string fixedName = key switch
         {
-            PhysicalKey.ArrowUp => "Flèche haut", PhysicalKey.ArrowDown => "Flèche bas",
-            PhysicalKey.ArrowLeft => "Flèche gauche", PhysicalKey.ArrowRight => "Flèche droite",
-            PhysicalKey.ShiftLeft => "Maj gauche", PhysicalKey.ShiftRight => "Maj droite",
-            PhysicalKey.ControlLeft => "Ctrl gauche", PhysicalKey.ControlRight => "Ctrl droite",
+            PhysicalKey.ArrowUp => Lang.T("KeyboardMapper.UpArrow"), PhysicalKey.ArrowDown => Lang.T("KeyboardMapper.DownArrow"),
+            PhysicalKey.ArrowLeft => Lang.T("KeyboardMapper.LeftArrow"), PhysicalKey.ArrowRight => Lang.T("KeyboardMapper.RightArrow"),
+            PhysicalKey.ShiftLeft => Lang.T("KeyboardMapper.LeftShift"), PhysicalKey.ShiftRight => Lang.T("KeyboardMapper.RightShift"),
+            PhysicalKey.ControlLeft => Lang.T("KeyboardMapper.LeftCtrl"), PhysicalKey.ControlRight => Lang.T("KeyboardMapper.RightCtrl"),
             PhysicalKey.AltLeft => "Alt", PhysicalKey.AltRight => "Alt Gr",
-            PhysicalKey.MetaLeft => "Windows", PhysicalKey.MetaRight => "Windows droite",
-            PhysicalKey.Space => "Espace", PhysicalKey.Enter => "Entrée", PhysicalKey.NumPadEnter => "Entrée (pavé)",
-            PhysicalKey.Backspace => "Retour arrière", PhysicalKey.Escape => "Échap", PhysicalKey.Tab => "Tab",
-            PhysicalKey.CapsLock => "Verr. Maj", PhysicalKey.Delete => "Suppr", PhysicalKey.Insert => "Inser",
-            PhysicalKey.Home => "Début", PhysicalKey.End => "Fin", PhysicalKey.PageUp => "Page haut", PhysicalKey.PageDown => "Page bas",
-            PhysicalKey.NumLock => "Verr. Num", PhysicalKey.NumPadDecimal => ". (pavé)", PhysicalKey.NumPadAdd => "+ (pavé)",
-            PhysicalKey.NumPadSubtract => "- (pavé)", PhysicalKey.NumPadMultiply => "* (pavé)", PhysicalKey.NumPadDivide => "/ (pavé)",
+            PhysicalKey.MetaLeft => "Windows", PhysicalKey.MetaRight => Lang.T("KeyboardMapper.RightWindows"),
+            PhysicalKey.Space => Lang.T("KeyboardMapper.Space"), PhysicalKey.Enter => Lang.T("KeyboardMapper.Enter"), PhysicalKey.NumPadEnter => Lang.T("KeyboardMapper.EnterKeypad"),
+            PhysicalKey.Backspace => Lang.T("KeyboardMapper.Backspace"), PhysicalKey.Escape => Lang.T("KeyboardMapper.Esc"), PhysicalKey.Tab => "Tab",
+            PhysicalKey.CapsLock => Lang.T("KeyboardMapper.CapsLock"), PhysicalKey.Delete => Lang.T("KeyboardMapper.Delete"), PhysicalKey.Insert => Lang.T("KeyboardMapper.Insert"),
+            PhysicalKey.Home => Lang.T("KeyboardMapper.Home"), PhysicalKey.End => Lang.T("KeyboardMapper.End"), PhysicalKey.PageUp => Lang.T("KeyboardMapper.PageUp"), PhysicalKey.PageDown => Lang.T("KeyboardMapper.PageDown"),
+            PhysicalKey.NumLock => Lang.T("KeyboardMapper.NumLock"), PhysicalKey.NumPadDecimal => Lang.T("KeyboardMapper.Keypad"), PhysicalKey.NumPadAdd => Lang.T("KeyboardMapper.Keypad2"),
+            PhysicalKey.NumPadSubtract => Lang.T("KeyboardMapper.Keypad3"), PhysicalKey.NumPadMultiply => Lang.T("KeyboardMapper.Keypad4"), PhysicalKey.NumPadDivide => Lang.T("KeyboardMapper.Keypad5"),
             PhysicalKey.ContextMenu => "Menu",
             _ when _symbols.ContainsKey(key) => null,
             // French AZERTY keyboard (PC): the keys that differ from QWERTY
@@ -239,7 +239,7 @@ public static class KeyboardMapper
             PhysicalKey.Minus => "-", PhysicalKey.Equal => "=", PhysicalKey.BracketLeft => "[", PhysicalKey.BracketRight => "]",
             PhysicalKey.Backslash => "\\", PhysicalKey.Semicolon => ";", PhysicalKey.Quote => "'", PhysicalKey.Comma => ",",
             PhysicalKey.Period => ".", PhysicalKey.Slash => "/", PhysicalKey.Backquote => "`", PhysicalKey.IntlBackslash => "< >",
-            >= PhysicalKey.NumPad0 and <= PhysicalKey.NumPad9 => $"{key - PhysicalKey.NumPad0} (pavé)",
+            >= PhysicalKey.NumPad0 and <= PhysicalKey.NumPad9 => Lang.F("KeyboardMapper.Keypad6", key - PhysicalKey.NumPad0),
             >= PhysicalKey.F1 and <= PhysicalKey.F24 => $"F{key - PhysicalKey.F1 + 1}",
             _ => null,
         };

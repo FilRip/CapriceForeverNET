@@ -863,6 +863,27 @@ if (Environment.GetEnvironmentVariable("CONVERT") is string convDir)
     window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(convDir, "load.png"));
 }
 
+if (Environment.GetEnvironmentVariable("LANG_TEST") is string langShot)
+{
+    // File > Language: the menus, the status bar and the tool windows open change at once
+    string Menus() => string.Join(" | ", window.MainMenuForTest.Items.OfType<Avalonia.Controls.MenuItem>().Select(i => i.Header?.ToString()));
+    window.OpenDebugger();
+    Pump(800);
+    Console.WriteLine("Langues : " + window.LanguageMenuForTest);
+    Console.WriteLine("Menus : " + Menus());
+    foreach (var code in new[] { "en", "de", "es", "fr" })
+    {
+        window.SetLanguage(code);
+        Pump(1200);
+        var dbg = CapriceForever.Desktop.Views.WindowPlacement.Find("Debogueur");
+        Console.WriteLine($"{code} : {Menus()}");
+        Console.WriteLine($"     état : {window.StatusForTest} ; débogueur : {(dbg as Avalonia.Controls.Window)?.Title}");
+        window.CaptureRenderedFrame()?.Save(langShot.Replace(".png", $"_{code}.png"));
+        (dbg as Avalonia.Controls.Window)?.CaptureRenderedFrame()?.Save(langShot.Replace(".png", $"_{code}_debogueur.png"));
+    }
+    WindowPlacement.Find("Debogueur")?.Close();
+}
+
 if (Environment.GetEnvironmentVariable("TOUCH") is string touchShot)
 {
     void W9(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }

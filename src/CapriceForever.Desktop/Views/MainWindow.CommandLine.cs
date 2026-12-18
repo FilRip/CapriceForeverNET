@@ -53,11 +53,11 @@ public partial class MainWindow
                 if (!string.IsNullOrEmpty(other?.RomsDirectory)) _settings.RomsDirectory = other.RomsDirectory;
             }
             else _settings.Profile = MachineProfile.Load(c.Settings);
-            Flash("Réglages remplacés par " + Path.GetFileName(c.Settings) + " : ils ne seront pas enregistrés à la fermeture");
+            Flash(Lang.T("Main.SettingsReplaced") + Path.GetFileName(c.Settings) + Lang.T("Main.TheyWillNotSavedWhenClosing"));
         }
         catch (Exception ex)
         {
-            ShowMessage("Ligne de commande", $"Réglages illisibles ({c.Settings}) :\n{ex.Message}");
+            ShowMessage(Lang.T("Main.CommandLine"), Lang.F("Main.UnreadableSettingsN", c.Settings, ex.Message));
         }
     }
 
@@ -90,7 +90,7 @@ public partial class MainWindow
     {
         bool autoRun = c.Command == null;            // a BASIC command given: it is the one typed
         if (c.Cartridge != null) await InsertCartridge(c.Cartridge);
-        if (c.NewDiskData) await MakeDisk("NEWDISK", Array.Empty<(string, string, byte[])>(), null, "Nouvelle disquette", start: false);
+        if (c.NewDiskData) await MakeDisk("NEWDISK", Array.Empty<(string, string, byte[])>(), null, Lang.T("Main.NewDisk"), start: false);
         else if (c.DriveA != null) await InsertDisk(Core.Host.DiskDrive.A, c.DriveA, run: autoRun);
         if (c.DriveB != null) await InsertDisk(Core.Host.DiskDrive.B, c.DriveB, run: false);
         // files given without a parameter: the first disk in A, the second in B, a tape, a snapshot, a program...
@@ -119,7 +119,7 @@ public partial class MainWindow
         if (c.Minimized) WindowState = Avalonia.Controls.WindowState.Minimized;
         else if (c.Fullscreen && WindowState != Avalonia.Controls.WindowState.FullScreen) OnFullScreen(null, null);
         else if (c.Windowed && WindowState == Avalonia.Controls.WindowState.FullScreen) OnFullScreen(null, null);
-        if (c.Unknown.Count > 0) ShowMessage("Ligne de commande", "Paramètres non reconnus : " + string.Join(" ", c.Unknown));
+        if (c.Unknown.Count > 0) ShowMessage(Lang.T("Main.CommandLine"), Lang.T("Main.UnknownParameters") + string.Join(" ", c.Unknown));
         UpdateStatus();
         Screen.Focus();
     }
@@ -129,7 +129,7 @@ public partial class MainWindow
     {
         string text;
         try { text = await File.ReadAllTextAsync(path); }
-        catch (Exception ex) { ShowMessage("Script", $"{path} :\n{ex.Message}"); return; }
+        catch (Exception ex) { ShowMessage(Lang.T("Main.Script"), $"{path} :\n{ex.Message}"); return; }
         RunScript(text, Path.GetDirectoryName(Path.GetFullPath(path)), msg => { if (!string.IsNullOrEmpty(msg)) Flash(msg); });
     }
 
@@ -141,7 +141,7 @@ public partial class MainWindow
     {
         byte[] data;
         try { data = await File.ReadAllBytesAsync(path); }
-        catch (Exception ex) { ShowMessage("Importer un fichier", $"{path} :\n{ex.Message}"); return; }
+        catch (Exception ex) { ShowMessage(Lang.T("Main.ImportFile"), $"{path} :\n{ex.Message}"); return; }
         string name = AmsdosName(Path.GetFileNameWithoutExtension(path));
         string ext = AmsdosName(Path.GetExtension(path), 3, "");
         if (AmsdosHeader.Read(data) != null)
@@ -155,7 +155,7 @@ public partial class MainWindow
             try
             {
                 var fs = m.OpenFileSystem(Core.Host.DiskDrive.A);
-                if (fs == null) return "Pas de disquette AMSDOS dans le lecteur A (/DriveA= ou /NewDiskData).";
+                if (fs == null) return Lang.T("Main.NoAMSDOSDiskDriveDriveANewDiskData");
                 if (fs.Find(0, name, ext) is AmsdosFile old) fs.Delete(old);
                 fs.Write(0, name, ext, data);
                 if (tempDisk != null)
@@ -169,8 +169,8 @@ public partial class MainWindow
             }
             catch (Exception ex) { return ex.Message; }
         });
-        if (error != null) ShowMessage("Importer un fichier", error);
-        else Flash($"{Path.GetFileName(path)} importé sur la disquette A : {(ext.Length > 0 ? $"{name}.{ext}" : name)}");
+        if (error != null) ShowMessage(Lang.T("Main.ImportFile"), error);
+        else Flash(Lang.F("Main.ImportedDisk", Path.GetFileName(path), (ext.Length > 0 ? $"{name}.{ext}" : name)));
     }
 
     static string TempDisksFolder => Path.Combine(Path.GetTempPath(), "CapriceForever");
@@ -179,7 +179,7 @@ public partial class MainWindow
     static string ProgramExtension(string path) => Path.GetExtension(path).ToLowerInvariant() switch
     {
         ".bin" => "BIN",
-        ".bas" => "BAS",
+        ".bas" => Lang.T("Main.DOWN"),
         "" => "",
         _ => null,
     };
@@ -223,7 +223,7 @@ public partial class MainWindow
         if (Directory.Exists(path)) { await RunFolder(path); return; }
         if (!File.Exists(path) && !MediaArchive.Exists(path))
         {
-            ShowMessage("Ligne de commande", $"Fichier introuvable :\n{path}");
+            ShowMessage(Lang.T("Main.CommandLine"), Lang.F("Main.FileNotFoundN", path));
             return;
         }
         if (ProgramExtension(path) is string ext) { await RunBinary(path, ext); return; }
@@ -236,9 +236,9 @@ public partial class MainWindow
             case MediaKind.Snapshot: await LoadSnapshot(path); break;
             case MediaKind.Cartridge: await InsertCartridge(path); break;
             default:
-                ShowMessage("Ligne de commande", $"Format non reconnu : {Path.GetFileName(path)}\n"
-                    + "Formats pris en charge : .dsk, .ipf, .raw, .cdt, .tzx, .csw, .wav, .sna, .cpr, .zip, "
-                    + ".bin, .bas, un fichier sans extension ou un dossier.");
+                ShowMessage(Lang.T("Main.CommandLine"), Lang.F("Main.UnknownFormatN", Path.GetFileName(path))
+                    + Lang.T("Main.SupportedFormatsDskIpfRawCdtTzxCsw")
+                    + Lang.T("Main.BinBasFileWithoutExtensionFolder"));
                 break;
         }
         UpdateStatus();
@@ -284,17 +284,17 @@ public partial class MainWindow
     {
         byte[] data;
         try { data = await File.ReadAllBytesAsync(path); }
-        catch (Exception ex) { ShowMessage("Lecture impossible", ex.Message); return; }
+        catch (Exception ex) { ShowMessage(Lang.T("Main.CannotRead"), ex.Message); return; }
         string name = AmsdosName(Path.GetFileNameWithoutExtension(path));
         var file = DiskFile(name, ext, data);
         if (DiskSpace(new[] { data }).KB > DataDiskKB)
         {
-            ShowMessage(Path.GetFileName(path), $"Le fichier ne tient pas sur une disquette ({DataDiskKB} Ko au plus).");
+            ShowMessage(Path.GetFileName(path), Lang.F("Main.FileDoesNotFitDiskKBMost", DataDiskKB));
             return;
         }
         string run = ext.Length > 0 ? $"{name}.{ext}" : name;
         if (await MakeDisk(name, new[] { (file.Name, file.Ext, file.Data) }, run, Path.GetFileName(path)) && !file.Header)
-            Flash($"{Path.GetFileName(path)} n'a pas d'en-tête AMSDOS : lu comme un fichier ASCII");
+            Flash(Lang.F("Main.HasNoAMSDOSHeaderReadAsASCIIFile", Path.GetFileName(path)));
     }
 
     /// <summary>
@@ -305,14 +305,14 @@ public partial class MainWindow
     {
         string[] paths;
         try { paths = Directory.GetFiles(folder).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToArray(); }
-        catch (Exception ex) { ShowMessage("Lecture impossible", ex.Message); return; }
+        catch (Exception ex) { ShowMessage(Lang.T("Main.CannotRead"), ex.Message); return; }
         var files = new List<(string Name, string Ext, byte[] Data)>();
         var names = new HashSet<string>();
         foreach (string p in paths)
         {
             byte[] data;
             try { data = await File.ReadAllBytesAsync(p); }
-            catch (Exception ex) { ShowMessage("Lecture impossible", $"{Path.GetFileName(p)} : {ex.Message}"); return; }
+            catch (Exception ex) { ShowMessage(Lang.T("Main.CannotRead"), $"{Path.GetFileName(p)} : {ex.Message}"); return; }
             string name = AmsdosName(Path.GetFileNameWithoutExtension(p));
             string ext = AmsdosName(Path.GetExtension(p), 3, "");
             // two files of the PC can give the same AMSDOS name: a number at the end of the second one
@@ -325,12 +325,12 @@ public partial class MainWindow
             files.Add((f.Name, f.Ext, f.Data));
         }
         string folderName = Path.GetFileName(folder);
-        if (files.Count == 0) { ShowMessage(folderName, "Le dossier ne contient aucun fichier."); return; }
+        if (files.Count == 0) { ShowMessage(folderName, Lang.T("Main.FolderContainsNoFile")); return; }
         var (kb, entries) = DiskSpace(files.Select(f => f.Data));
         if (kb > DataDiskKB || entries > DataDiskEntries)
         {
-            ShowMessage(folderName, $"Les fichiers du dossier ne tiennent pas sur une disquette : {kb} Ko et {entries} entrées "
-                + $"({DataDiskKB} Ko et {DataDiskEntries} entrées au plus). Rien n'est fait.");
+            ShowMessage(folderName, Lang.F("Main.FilesFolderDoNotFitDiskKBEntries", kb, entries)
+                + Lang.F("Main.KBEntriesMostNothingDone", DataDiskKB, DataDiskEntries));
             return;
         }
         await MakeDisk(AmsdosName(folderName, 8, "DOSSIER"), files, null, folderName);
@@ -344,7 +344,7 @@ public partial class MainWindow
     {
         if (_profile != null && !_profile.FloppyDrive)
         {
-            ShowMessage(what, "La machine n'a pas de lecteur de disquette (CPC 464 sans DDI-1) : choisissez une machine avec AMSDOS.");
+            ShowMessage(what, Lang.T("Main.MachineHasNoDiskDriveCPC464Without"));
             return false;
         }
         if (!await ConfirmSaveDisk(Core.Host.DiskDrive.A)) return false;

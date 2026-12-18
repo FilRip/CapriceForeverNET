@@ -21,17 +21,17 @@ public partial class MainWindow
         {
             if (string.IsNullOrEmpty(disks[d])) continue;
             if (MediaArchive.Exists(disks[d])) found[d] = disks[d];
-            else missing.Add($"Lecteur {(DiskDrive)d} : {disks[d].Replace('|', '\\')}");
+            else missing.Add(Lang.F("Main.Drive2", (DiskDrive)d, disks[d].Replace('|', '\\')));
         }
         string foundTape = null;
         if (!string.IsNullOrEmpty(tape))
         {
             if (MediaArchive.Exists(tape)) foundTape = tape;
-            else missing.Add($"Cassette : {tape.Replace('|', '\\')}");
+            else missing.Add(Lang.F("Main.Tape4", tape.Replace('|', '\\')));
         }
         if (missing.Count > 0)
-            Dispatcher.UIThread.Post(() => ShowMessage("Disquettes et cassette",
-                "Ces fichiers, insérés à la dernière fermeture, n'ont pas été retrouvés :\n" + string.Join("\n", missing)),
+            Dispatcher.UIThread.Post(() => ShowMessage(Lang.T("Main.DisksTape"),
+                Lang.T("Main.TheseFilesInsertedLastClosingWereNot") + string.Join("\n", missing)),
                 DispatcherPriority.Background);
         if (found[0] == null && found[1] == null && foundTape == null) return null;
 
@@ -49,7 +49,7 @@ public partial class MainWindow
                     m.InsertDisk((DiskDrive)d, MediaArchive.Read(found[d]), MediaArchive.DisplayName(found[d]), readOnly[d]);
                     inserted[d] = found[d];
                 }
-                catch (Exception ex) { errors.Add($"Lecteur {(DiskDrive)d} : {ex.Message}"); }
+                catch (Exception ex) { errors.Add(Lang.F("Main.Drive2", (DiskDrive)d, ex.Message)); }
             }
             string insertedTape = null;
             if (foundTape != null)
@@ -59,7 +59,7 @@ public partial class MainWindow
                     m.InsertTape(MediaArchive.Read(foundTape), MediaArchive.DisplayName(foundTape));
                     insertedTape = foundTape;
                 }
-                catch (Exception ex) { errors.Add($"Cassette : {ex.Message}"); }
+                catch (Exception ex) { errors.Add(Lang.F("Main.Tape4", ex.Message)); }
             }
             Dispatcher.UIThread.Post(() =>
             {
@@ -71,7 +71,7 @@ public partial class MainWindow
                     }
                 if (insertedTape != null && _tapePath == null) _tapePath = insertedTape;
                 UpdateStatus();
-                if (errors.Count > 0) ShowMessage("Disquettes et cassette", "Lecture impossible :\n" + string.Join("\n", errors));
+                if (errors.Count > 0) ShowMessage(Lang.T("Main.DisksTape"), Lang.T("Main.CannotReadN2") + string.Join("\n", errors));
             });
         };
     }

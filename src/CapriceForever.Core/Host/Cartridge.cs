@@ -23,9 +23,9 @@ public static class Cartridge
     /// <summary>Name of a built-in cartridge, as shown ("Système CPC+ français (intégrée)").</summary>
     public static string BuiltInLabel(string name) => BuiltInResource(name) switch
     {
-        "CPC_PLUS_FR" => "Système CPC+ français (intégrée)",
-        "CPC_PLUS_SP" => "Système CPC+ espagnol (intégrée)",
-        "CPC_PLUS_UK" => "Système CPC+ anglais (intégrée)",
+        "CPC_PLUS_FR" => Lang.T("Cartridge.FrenchCPCSystemBuilt"),
+        "CPC_PLUS_SP" => Lang.T("Cartridge.SpanishCPCSystemBuilt"),
+        "CPC_PLUS_UK" => Lang.T("Cartridge.EnglishCPCSystemBuilt"),
         _ => null,
     };
 
@@ -44,9 +44,9 @@ public static class Cartridge
     /// <summary>The file of a built-in cartridge (.cpr).</summary>
     public static byte[] ReadBuiltIn(string name)
     {
-        string resource = BuiltInResource(name) ?? throw new ArgumentException("Cartouche interne inconnue : " + name);
+        string resource = BuiltInResource(name) ?? throw new ArgumentException(Lang.T("Cartridge.UnknownInternalCartridge") + name);
         using var st = typeof(Cartridge).Assembly.GetManifestResourceStream("Roms." + resource + ".cpr")
-            ?? throw new FileNotFoundException("Cartouche interne absente : " + resource);
+            ?? throw new FileNotFoundException(Lang.T("Cartridge.InternalCartridgeMissing") + resource);
         var data = new byte[st.Length];
         st.ReadExactly(data);
         return data;
@@ -72,7 +72,7 @@ public static class Cartridge
     /// </summary>
     public static byte[][] Read(byte[] data)
     {
-        if (data == null || data.Length < CPR_HEADER_SIZE) throw new InvalidDataException("Cartouche invalide.");
+        if (data == null || data.Length < CPR_HEADER_SIZE) throw new InvalidDataException(Lang.T("Cartridge.InvalidCartridge"));
         var pages = new List<byte[]>();
         if (data.AsSpan(0, 4).SequenceEqual("RIFF"u8) && data.AsSpan(8, 4).SequenceEqual("AMS!"u8))
         {
@@ -102,7 +102,7 @@ public static class Cartridge
                 pages.Add(page);
             }
         }
-        if (pages.Count == 0) throw new InvalidDataException("Cartouche vide.");
+        if (pages.Count == 0) throw new InvalidDataException(Lang.T("Cartridge.EmptyCartridge"));
         return pages.ToArray();
     }
 

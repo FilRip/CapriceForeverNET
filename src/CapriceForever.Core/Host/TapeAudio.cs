@@ -18,7 +18,7 @@ public static class TapeAudio
     public static (List<uint> pulses, uint sampleRate, bool startHigh) WavToPulses(byte[] wav)
     {
         if (wav.Length < 12 || Encoding.ASCII.GetString(wav, 0, 4) != "RIFF" || Encoding.ASCII.GetString(wav, 8, 4) != "WAVE")
-            throw new InvalidDataException("Ce fichier n'est pas un fichier audio WAV.");
+            throw new InvalidDataException(Lang.T("TapeAudio.ThisFileNotWAVAudioFile"));
         int pos = 12, format = 0, channels = 0, bits = 0, dataPos = -1, dataLen = 0;
         uint rate = 0;
         while (pos + 8 <= wav.Length)
@@ -42,7 +42,7 @@ public static class TapeAudio
             pos += 8 + len + (len & 1);
         }
         if (dataPos < 0 || channels == 0 || rate == 0 || (format != 1 && format != 3))
-            throw new InvalidDataException("Format WAV non pris en charge (PCM ou flottant attendu).");
+            throw new InvalidDataException(Lang.T("TapeAudio.WAVFormatNotSupportedPCMFloat"));
         int frame = channels * bits / 8;
         int count = dataLen / frame;
         var pulses = new List<uint>(count / 8);
@@ -59,7 +59,7 @@ public static class TapeAudio
                 (1, 32) => BitConverter.ToInt32(wav, o) / 65536.0,
                 (3, 32) => BitConverter.ToSingle(wav, o) * 32767.0,
                 (3, 64) => BitConverter.ToDouble(wav, o) * 32767.0,
-                _ => throw new InvalidDataException($"Format WAV non pris en charge ({bits} bits)."),
+                _ => throw new InvalidDataException(Lang.F("TapeAudio.WAVFormatNotSupportedBits", bits)),
             };
             bool level = s > 0;
             if (first) { startHigh = level; last = level; first = false; continue; }
@@ -74,7 +74,7 @@ public static class TapeAudio
     public static (List<uint> pulses, uint sampleRate, bool startHigh) ReadCsw(byte[] f)
     {
         if (f.Length < 0x20 || Encoding.ASCII.GetString(f, 0, 22) != "Compressed Square Wave")
-            throw new InvalidDataException("Ce fichier n'est pas un fichier CSW.");
+            throw new InvalidDataException(Lang.T("TapeAudio.ThisFileNotCSWFile"));
         int major = f[0x17];
         uint rate;
         int compression, flags, dataStart;

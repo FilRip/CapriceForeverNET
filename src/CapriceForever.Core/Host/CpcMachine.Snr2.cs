@@ -328,9 +328,9 @@ public unsafe partial class CpcMachine
         public static Snr2File Read(byte[] file)
         {
             if (file.Length < 8 || !file.AsSpan(0, 7).SequenceEqual(Snr2Magic))
-                throw new InvalidDataException("Ce fichier n'est pas une session SNR 2 (.snr2).");
+                throw new InvalidDataException(Lang.T("Snr2.ThisFileNotSNR2SessionSnr2"));
             if (file[7] > Snr2Version)
-                throw new InvalidDataException("Cette session SNR 2 vient d'une version plus récente de l'émulateur.");
+                throw new InvalidDataException(Lang.T("Snr2.ThisSNR2SessionComesFromNewerVersion"));
             var data = new MemoryStream();
             using (var gz = new GZipStream(new MemoryStream(file, 8, file.Length - 8), CompressionMode.Decompress))
                 gz.CopyTo(data);
@@ -341,12 +341,12 @@ public unsafe partial class CpcMachine
             {
                 string id = Encoding.ASCII.GetString(all, p, 4);
                 int size = BitConverter.ToInt32(all, p + 4);
-                if (size < 0 || p + 8 + size > all.Length) throw new InvalidDataException("Session SNR 2 abîmée.");
+                if (size < 0 || p + 8 + size > all.Length) throw new InvalidDataException(Lang.T("Snr2.DamagedSNR2Session"));
                 f.Chunks[id] = all.AsSpan(p + 8, size).ToArray();
                 p += 8 + size;
             }
             if (!f.Chunks.ContainsKey("MACH") || !f.Chunks.ContainsKey("SNAP") || !f.Chunks.ContainsKey("EVNT"))
-                throw new InvalidDataException("Session SNR 2 incomplète.");
+                throw new InvalidDataException(Lang.T("Snr2.IncompleteSNR2Session"));
             f.Settings = JsonSerializer.Deserialize<CpcSettings>(f.Chunks["MACH"], JsonOptions);
             return f;
         }
@@ -468,7 +468,7 @@ public unsafe partial class CpcMachine
             case Ev.AsicWrite: WriteAsic(r.ReadUInt16(), r.ReadByte()); break;
             case Ev.DiskSector: { var d = (DiskDrive)r.ReadByte(); int t = r.ReadByte(), sd = r.ReadByte(), i = r.ReadByte(); WriteDiskSector(d, t, sd, i, r.ReadBytes(r.ReadInt32())); break; }
             case Ev.DiskByte: { var d = (DiskDrive)r.ReadByte(); int t = r.ReadByte(), sd = r.ReadByte(), i = r.ReadByte(); WriteDiskSectorByte(d, t, sd, i, r.ReadInt32(), r.ReadByte()); break; }
-            default: throw new InvalidDataException($"Événement inconnu dans la session SNR 2 ({(int)type}).");
+            default: throw new InvalidDataException(Lang.F("Snr2.UnknownEventSNR2Session", (int)type));
         }
     }
 

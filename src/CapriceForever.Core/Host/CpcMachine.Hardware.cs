@@ -70,29 +70,28 @@ public unsafe partial class CpcMachine
         return sb.ToString();
     }
 
-    static string YesNo(bool b) => b ? "oui" : "non";
+    static string YesNo(bool b) => b ? Lang.T("Hardware.Yes") : Lang.T("Hardware.No");
 
     // ------------------------------------------------------------------ CRTC
-    static readonly (string Name, string Detail)[] CrtcRegisters =
-    {
-        ("R0", "Nombre total de caractères par ligne - 1"),
-        ("R1", "Caractères affichés par ligne"),
-        ("R2", "Position de la synchro horizontale"),
-        ("R3", "Largeurs des synchros (VSYNC : bits 7-4, HSYNC : bits 3-0)"),
-        ("R4", "Nombre total de lignes de caractères - 1"),
-        ("R5", "Ajustement vertical (lignes de balayage)"),
-        ("R6", "Lignes de caractères affichées"),
-        ("R7", "Position de la synchro verticale"),
-        ("R8", "Entrelacement et décalage"),
-        ("R9", "Lignes de balayage par caractère - 1"),
-        ("R10", "Début du curseur"),
-        ("R11", "Fin du curseur"),
-        ("R12", "Adresse de début (poids fort)"),
-        ("R13", "Adresse de début (poids faible)"),
-        ("R14", "Position du curseur (poids fort)"),
-        ("R15", "Position du curseur (poids faible)"),
-        ("R16", "Crayon optique (poids fort)"),
-        ("R17", "Crayon optique (poids faible)"),
+    static (string Name, string Detail)[] CrtcRegisters => new (string Name, string Detail)[] {
+        ("R0", Lang.T("Hardware.TotalNumberCharactersPerLine1")),
+        ("R1", Lang.T("Hardware.CharactersDisplayedPerLine")),
+        ("R2", Lang.T("Hardware.HorizontalSyncPosition")),
+        ("R3", Lang.T("Hardware.SyncWidthsVSYNCBits74HSYNCBits30")),
+        ("R4", Lang.T("Hardware.TotalNumberCharacterLines1")),
+        ("R5", Lang.T("Hardware.VerticalAdjustmentScanLines")),
+        ("R6", Lang.T("Hardware.CharacterLinesDisplayed")),
+        ("R7", Lang.T("Hardware.VerticalSyncPosition")),
+        ("R8", Lang.T("Hardware.InterlaceSkew")),
+        ("R9", Lang.T("Hardware.ScanLinesPerCharacter1")),
+        ("R10", Lang.T("Hardware.CursorStart")),
+        ("R11", Lang.T("Hardware.CursorEnd")),
+        ("R12", Lang.T("Hardware.StartAddressHigh")),
+        ("R13", Lang.T("Hardware.StartAddressLow")),
+        ("R14", Lang.T("Hardware.CursorPositionHigh")),
+        ("R15", Lang.T("Hardware.CursorPositionLow")),
+        ("R16", Lang.T("Hardware.LightPenHigh")),
+        ("R17", Lang.T("Hardware.LightPenLow")),
     };
 
     static readonly string[] CrtcTypes =
@@ -150,30 +149,30 @@ public unsafe partial class CpcMachine
         double frameUs = (double)totalLines * lineUs;
         var derived = new List<HardwareRow>
         {
-            new("Type", $"{NativeCPC->crtc_type}", NativeCPC->crtc_type < CrtcTypes.Length ? CrtcTypes[NativeCPC->crtc_type][4..] : "CRTC émulé"),
-            new("Registre choisi", $"R{c->reg_select}", "Dernier registre sélectionné par &BCxx"),
-            new("Écran", $"&{screen:X4}", $"Adresse de début de l'écran (bloc &{page << 14:X4}{(overscan ? ", 32 Ko : overscan" : "")})"),
-            new("Taille visible", $"{R(1)} x {R(6)} car.", $"{R(1) * 2} octets par ligne, {R(6) * linesPerChar} lignes de balayage"),
-            new("Image", $"{totalLines} lignes", frameUs > 0 ? $"{lineUs} µs par ligne, {frameUs:F0} µs par image ({1e6 / frameUs:F2} Hz)" : ""),
-            new("Curseur", $"&{((R(14) & 0x3F) << 8) | R(15):X4}", $"Lignes {R(10) & 31} à {R(11) & 31}"),
+            new(Lang.T("BasicDebugger.Type"), $"{NativeCPC->crtc_type}", NativeCPC->crtc_type < CrtcTypes.Length ? CrtcTypes[NativeCPC->crtc_type][4..] : Lang.T("Hardware.EmulatedCRTC")),
+            new(Lang.T("Hardware.SelectedRegister"), $"R{c->reg_select}", Lang.T("Hardware.LastRegisterSelectedBCxx")),
+            new(Lang.T("GraphicsExplorer.Screen"), $"&{screen:X4}", Lang.F("Hardware.StartAddressScreenBlock", page << 14, (overscan ? Lang.T("Hardware.32KBOverscan") : ""))),
+            new(Lang.T("Hardware.VisibleSize"), Lang.F("Hardware.XChar", R(1), R(6)), Lang.F("Hardware.BytesPerLineScanLines", R(1) * 2, R(6) * linesPerChar)),
+            new(Lang.T("Settings.Image"), Lang.F("Hardware.Lines", totalLines), frameUs > 0 ? Lang.F("Hardware.SPerLineSPerFrameHz", lineUs, frameUs, 1e6 / frameUs) : ""),
+            new(Lang.T("Hardware.Cursor"), $"&{((R(14) & 0x3F) << 8) | R(15):X4}", Lang.F("Hardware.Lines2", R(10) & 31, R(11) & 31)),
         };
 
         var counters = new List<HardwareRow>
         {
-            new("HCC", $"{c->char_count}", "Compteur de caractères (position horizontale)"),
-            new("VCC", $"{c->line_count}", "Compteur de lignes de caractères"),
-            new("VLC", $"{c->raster_count}", "Ligne de balayage dans le caractère"),
-            new("Ajust. vertical", c->flag_invta != 0 ? $"{c->vt_adjust_count}" : "-", "Compteur de l'ajustement vertical (R5)"),
-            new("HSYNC", c->flags1.inHSYNC != 0 ? $"en cours ({c->hsw_count}/{c->hsw})" : "non", "Synchro horizontale"),
-            new("VSYNC", c->flag_invsync != 0 ? $"en cours ({c->vsw_count}/{c->vsw})" : "non", "Synchro verticale (VBL)"),
-            new("Affichage", c->flags1.dt.DISPTIMG != 0 && c->flags1.dt.HDSPTIMG != 0 ? "oui" : "bord", "Zone affichée ou bord"),
-            new("MA", $"&{c->addr & 0x3FFF:X4}", "Adresse mémoire du CRTC en cours"),
+            new("HCC", $"{c->char_count}", Lang.T("Hardware.CharacterCounterHorizontalPosition")),
+            new("VCC", $"{c->line_count}", Lang.T("Hardware.CharacterLineCounter")),
+            new("VLC", $"{c->raster_count}", Lang.T("Hardware.ScanLineCharacter")),
+            new(Lang.T("Hardware.VertAdjust"), c->flag_invta != 0 ? $"{c->vt_adjust_count}" : "-", Lang.T("Hardware.VerticalAdjustmentCounterR5")),
+            new("HSYNC", c->flags1.inHSYNC != 0 ? Lang.F("Hardware.Running", c->hsw_count, c->hsw) : Lang.T("Hardware.No"), Lang.T("Hardware.HorizontalSync")),
+            new("VSYNC", c->flag_invsync != 0 ? Lang.F("Hardware.Running", c->vsw_count, c->vsw) : Lang.T("Hardware.No"), Lang.T("Hardware.VerticalSyncVBL")),
+            new(Lang.T("Hardware.Display"), c->flags1.dt.DISPTIMG != 0 && c->flags1.dt.HDSPTIMG != 0 ? Lang.T("Hardware.Yes") : Lang.T("Hardware.Border2"), Lang.T("Hardware.DisplayedAreaBorder")),
+            new("MA", $"&{c->addr & 0x3FFF:X4}", Lang.T("Hardware.CurrentMemoryAddressCRTC")),
         };
-        return new() { new("Registres", regs), new("Configuration", derived), new("Position du balayage", counters) };
+        return new() { new(Lang.T("Hardware.Registers"), regs), new("Configuration", derived), new(Lang.T("Hardware.ScanPosition"), counters) };
     }
 
     // ------------------------------------------------------------------ Gate Array
-    static readonly string[] ModeNames = { "160 x 200, 16 couleurs", "320 x 200, 4 couleurs", "640 x 200, 2 couleurs", "160 x 200, 4 couleurs (non documenté)" };
+    static string[] ModeNames => new string[] { Lang.T("Hardware.160X20016Colours"), Lang.T("Hardware.320X2004Colours"), Lang.T("Hardware.640X2002Colours"), Lang.T("Hardware.160X2004ColoursUndocumented") };
 
     static readonly string[] RamConfigs =
     {
@@ -249,36 +248,36 @@ public unsafe partial class CpcMachine
         uint rom = ga->ROM_config, ram = ga->RAM_config;
         var config = new List<HardwareRow>
         {
-            new("Mode écran", $"{ga->scr_mode}", ModeNames[ga->scr_mode & 3]
-                + (ga->requested_scr_mode != ga->scr_mode ? $" (mode {ga->requested_scr_mode} à la prochaine HSYNC)" : "")),
-            new("&7Fxx RMR", $"&{rom & 0xFF:X2}  %{Bin(rom & 0xFF, 8)}", "Mode, ROM basse (bit 2), ROM haute (bit 3), remise à zéro interruptions (bit 4)"),
-            new("ROM basse", (rom & 4) == 0 ? "active" : "coupée", "&0000-&3FFF"),
-            new("ROM haute", (rom & 8) == 0 ? $"active (ROM {ga->upper_ROM})" : $"coupée (ROM {ga->upper_ROM} choisie)", "&C000-&FFFF, choix par &DFxx"),
-            new("&7Fxx MMR", $"&{ram & 0xFF:X2}", $"Configuration RAM {ram & 7} : blocs {RamConfigs[ram & 7]}"
-                + ((ram >> 3 & 7) != 0 ? $", banque de 64 Ko n° {ram >> 3 & 7}" : "")),
-            new("Stylo choisi", ga->pen == 16 ? "bord" : $"{ga->pen}", "Dernier stylo sélectionné par &7Fxx"),
+            new(Lang.T("Hardware.ScreenMode"), $"{ga->scr_mode}", ModeNames[ga->scr_mode & 3]
+                + (ga->requested_scr_mode != ga->scr_mode ? Lang.F("Hardware.ModeNextHSYNC", ga->requested_scr_mode) : "")),
+            new("&7Fxx RMR", $"&{rom & 0xFF:X2}  %{Bin(rom & 0xFF, 8)}", Lang.T("Hardware.ModeLowerROMBit2UpperROMBit3")),
+            new(Lang.T("Hardware.LowerROM"), (rom & 4) == 0 ? Lang.T("Hardware.On3") : Lang.T("Hardware.Off2"), "&0000-&3FFF"),
+            new(Lang.T("Hardware.UpperROM"), (rom & 8) == 0 ? Lang.F("Hardware.ROM", ga->upper_ROM) : Lang.F("Hardware.OffROMChosen", ga->upper_ROM), Lang.T("Hardware.C000FFFFChosenDFxx")),
+            new("&7Fxx MMR", $"&{ram & 0xFF:X2}", Lang.F("Hardware.RAMConfigurationBlocks", ram & 7, RamConfigs[ram & 7])
+                + ((ram >> 3 & 7) != 0 ? Lang.F("Hardware.64KBBankNo", ram >> 3 & 7) : "")),
+            new(Lang.T("Hardware.SelectedPen"), ga->pen == 16 ? Lang.T("Hardware.Border2") : $"{ga->pen}", Lang.T("Hardware.LastPenSelected7Fxx")),
         };
         var mapping = new List<HardwareRow>();
-        for (int b = 0; b < 4; b++) mapping.Add(new($"&{b << 14:X4}", MappingAt((ushort)(b << 14)), $"Lecture par le Z80 de &{b << 14:X4} à &{(b << 14) + 0x3FFF:X4}"));
+        for (int b = 0; b < 4; b++) mapping.Add(new($"&{b << 14:X4}", MappingAt((ushort)(b << 14)), Lang.F("Hardware.ReadZ80From", b << 14, (b << 14) + 0x3FFF)));
 
         var interrupts = new List<HardwareRow>
         {
-            new("Compteur R52", $"{ga->sl_count}", "Lignes depuis la dernière interruption (interruption à 52)"),
-            new("HSYNC après VSYNC", $"{ga->hs_count}", "Resynchronisation des interruptions sur le VBL"),
+            new(Lang.T("Hardware.R52Counter"), $"{ga->sl_count}", Lang.T("Hardware.LinesSinceLastInterruptInterrupt52")),
+            new(Lang.T("Hardware.HSYNCAfterVSYNC"), $"{ga->hs_count}", Lang.T("Hardware.ResynchronizationInterruptsVBL")),
         };
 
         var inks = new List<HardwareRow>();
         for (int i = 0; i < 17; i++)
         {
             uint hw = ga->ink_values[i] & 31;
-            inks.Add(new(i == 16 ? "Bord" : $"Stylo {i}", $"&{hw:X2}", $"couleur matérielle {hw}, INK {HardwareToFirmware[hw]}", HardwareColors[hw]) { Ink = i });
+            inks.Add(new(i == 16 ? Lang.T("Hardware.Border") : Lang.F("Hardware.Pen", i), $"&{hw:X2}", Lang.F("Hardware.HardwareColourINK", hw, HardwareToFirmware[hw]), HardwareColors[hw]) { Ink = i });
         }
-        return new() { new("Configuration", config), new("Mémoire vue par le Z80", mapping), new("Interruptions", interrupts), new("Couleurs", inks) };
+        return new() { new("Configuration", config), new(Lang.T("Debugger.MemorySeenZ802"), mapping), new(Lang.T("Hardware.Interrupts"), interrupts), new(Lang.T("Hardware.Colours"), inks) };
     }
 
     // ------------------------------------------------------------------ PPI 8255
     static readonly string[] Brands = { "Isp", "Triumph", "Saisho", "Solavox", "Awa", "Schneider", "Orion", "Amstrad" };
-    static readonly string[] PsgFunctions = { "inactif", "lecture", "écriture", "choix du registre" };
+    static string[] PsgFunctions => new string[] { Lang.T("Hardware.Inactive"), Lang.T("Hardware.Read"), Lang.T("Hardware.Write"), Lang.T("Hardware.RegisterSelect") };
 
     List<HardwareSection> PpiInfo()
     {
@@ -289,37 +288,36 @@ public unsafe partial class CpcMachine
                         | (NativeCPC->jumpers & 0x1E) | (NativeCPC->CRTC->flag_invsync != 0 ? 1 : 0));
         var ports = new List<HardwareRow>
         {
-            new("Port A (&F4xx)", $"&{p->portA & 0xFF:X2}  %{Bin(p->portA & 0xFF, 8)}", "Bus de données du PSG" + ((ctrl & 0x10) != 0 ? " (entrée)" : " (sortie)")),
-            new("Port B (&F5xx)", $"&{b & 0xFF:X2}  %{Bin(b & 0xFF, 8)}", "Entrée : VBL, marque, 50/60 Hz, imprimante, cassette"),
-            new("Port C (&F6xx)", $"&{cc & 0xFF:X2}  %{Bin(cc & 0xFF, 8)}", "Sortie : clavier, moteur, cassette, PSG"),
-            new("Contrôle (&F7xx)", $"&{ctrl & 0xFF:X2}  %{Bin(ctrl & 0xFF, 8)}",
-                (ctrl & 0x80) != 0 ? $"Port A en {((ctrl & 0x10) != 0 ? "entrée" : "sortie")}, port B en {((ctrl & 2) != 0 ? "entrée" : "sortie")}, port C en sortie" : ""),
+            new("Port A (&F4xx)", $"&{p->portA & 0xFF:X2}  %{Bin(p->portA & 0xFF, 8)}", Lang.T("Hardware.DataBusPSG") + ((ctrl & 0x10) != 0 ? Lang.T("Hardware.Input") : Lang.T("Hardware.Output2"))),
+            new("Port B (&F5xx)", $"&{b & 0xFF:X2}  %{Bin(b & 0xFF, 8)}", Lang.T("Hardware.InputVBLBrand5060HzPrinterTape")),
+            new("Port C (&F6xx)", $"&{cc & 0xFF:X2}  %{Bin(cc & 0xFF, 8)}", Lang.T("Hardware.OutputKeyboardMotorTapePSG")),
+            new(Lang.T("Hardware.ControlF7xx"), $"&{ctrl & 0xFF:X2}  %{Bin(ctrl & 0xFF, 8)}",
+                (ctrl & 0x80) != 0 ? Lang.F("Hardware.PortAsPortBAsPortCAsOutput", ((ctrl & 0x10) != 0 ? Lang.T("Hardware.Input2") : Lang.T("Hardware.Output")), ((ctrl & 2) != 0 ? Lang.T("Hardware.Input2") : Lang.T("Hardware.Output"))) : ""),
         };
         var portB = new List<HardwareRow>
         {
-            new("Bit 0 VSYNC", (b & 1) != 0 ? "1" : "0", "Synchro verticale du CRTC en cours"),
-            new("Bits 1-3 marque", $"{(b >> 1) & 7}", Brands[(b >> 1) & 7] + " (cavaliers LK1-LK3)"),
-            new("Bit 4 fréquence", (b & 0x10) != 0 ? "1" : "0", (b & 0x10) != 0 ? "50 Hz" : "60 Hz"),
-            new("Bit 5 /EXP", (b & 0x20) != 0 ? "1" : "0", "Connecteur d'extension"),
-            new("Bit 6 imprimante", (b & 0x40) != 0 ? "1" : "0", (b & 0x40) != 0 ? "occupée ou absente" : "prête"),
-            new("Bit 7 cassette", (b & 0x80) != 0 ? "1" : "0", "Lecture cassette"),
+            new("Bit 0 VSYNC", (b & 1) != 0 ? "1" : "0", Lang.T("Hardware.VerticalSyncCRTCProgress")),
+            new(Lang.T("Hardware.Bits13Brand"), $"{(b >> 1) & 7}", Brands[(b >> 1) & 7] + Lang.T("Hardware.LK1LK3Jumpers")),
+            new(Lang.T("Hardware.Bit4Frequency"), (b & 0x10) != 0 ? "1" : "0", (b & 0x10) != 0 ? "50 Hz" : "60 Hz"),
+            new("Bit 5 /EXP", (b & 0x20) != 0 ? "1" : "0", Lang.T("Hardware.ExpansionConnector")),
+            new(Lang.T("Hardware.Bit6Printer"), (b & 0x40) != 0 ? "1" : "0", (b & 0x40) != 0 ? Lang.T("Hardware.BusyAbsent") : Lang.T("Hardware.Ready")),
+            new(Lang.T("Hardware.Bit7Tape"), (b & 0x80) != 0 ? "1" : "0", Lang.T("Hardware.TapeRead")),
         };
         var portC = new List<HardwareRow>
         {
-            new("Bits 0-3 clavier", $"{cc & 15}", "Ligne de la matrice du clavier lue par le PSG"),
-            new("Bit 4 moteur", (cc & 0x10) != 0 ? "1" : "0", (cc & 0x10) != 0 ? "moteur cassette en marche" : "moteur cassette arrêté"),
-            new("Bit 5 cassette", (cc & 0x20) != 0 ? "1" : "0", "Écriture cassette"),
+            new(Lang.T("Hardware.Bits03Keyboard"), $"{cc & 15}", Lang.T("Hardware.LineKeyboardMatrixReadPSG")),
+            new(Lang.T("Hardware.Bit4Motor"), (cc & 0x10) != 0 ? "1" : "0", (cc & 0x10) != 0 ? Lang.T("Hardware.TapeMotorRunning") : Lang.T("Hardware.TapeMotorStopped")),
+            new(Lang.T("Hardware.Bit5Tape"), (cc & 0x20) != 0 ? "1" : "0", Lang.T("Hardware.TapeWrite")),
             new("Bits 6-7 PSG", $"{(cc >> 6) & 3}", "BC1/BDIR : " + PsgFunctions[(cc >> 6) & 3]),
         };
         return new() { new("Ports", ports), new("Port B", portB), new("Port C", portC) };
     }
 
     // ------------------------------------------------------------------ PSG AY-3-8912
-    static readonly string[] PsgRegisterNames =
-    {
-        "Période A (fin)", "Période A (grossier)", "Période B (fin)", "Période B (grossier)", "Période C (fin)", "Période C (grossier)",
-        "Période du bruit", "Mixeur", "Volume A", "Volume B", "Volume C", "Enveloppe (fin)", "Enveloppe (grossier)",
-        "Forme d'enveloppe", "Port A (clavier)", "Port B",
+    static string[] PsgRegisterNames => new string[] {
+        Lang.T("Hardware.PeriodFine"), Lang.T("Hardware.PeriodCoarse"), Lang.T("Hardware.PeriodBFine"), Lang.T("Hardware.PeriodBCoarse"), Lang.T("Hardware.PeriodCFine"), Lang.T("Hardware.PeriodCCoarse"),
+        Lang.T("Hardware.NoisePeriod"), Lang.T("Hardware.Mixer"), "Volume A", "Volume B", "Volume C", Lang.T("Hardware.EnvelopeFine"), Lang.T("Hardware.EnvelopeCoarse"),
+        Lang.T("Hardware.EnvelopeShape"), Lang.T("Hardware.PortKeyboard"), "Port B",
     };
 
     static readonly string[] EnvelopeShapes =
@@ -344,20 +342,20 @@ public unsafe partial class CpcMachine
             int period = Reg(ch * 2) | (Reg(ch * 2 + 1) & 15) << 8;
             byte vol = Reg(8 + ch);
             bool tone = (mixer & (1 << ch)) == 0, noise = (mixer & (8 << ch)) == 0;
-            string volume = (vol & 0x10) != 0 ? "enveloppe" : $"{vol & 15}";
-            channels.Add(new($"Voie {(char)('A' + ch)}", $"période {period,4}",
-                $"{(period > 0 ? $"{clock / (16 * period):F1} Hz" : "-")}, son {(tone ? "oui" : "non")}, bruit {(noise ? "oui" : "non")}, volume {volume}") { Channel = ch });
+            string volume = (vol & 0x10) != 0 ? Lang.T("Hardware.Envelope2") : $"{vol & 15}";
+            channels.Add(new(Lang.F("Hardware.Channel3", (char)('A' + ch)), Lang.F("Hardware.Period", period),
+                Lang.F("Hardware.ToneNoiseVolume", (period > 0 ? $"{clock / (16 * period):F1} Hz" : "-"), (tone ? Lang.T("Hardware.Yes") : Lang.T("Hardware.No")), (noise ? Lang.T("Hardware.Yes") : Lang.T("Hardware.No")), volume)) { Channel = ch });
         }
         int noisePeriod = Reg(6) & 31;
         int envPeriod = Reg(11) | Reg(12) << 8;
         var other = new List<HardwareRow>
         {
-            new("Bruit", $"période {noisePeriod}", noisePeriod > 0 ? $"{clock / (16 * noisePeriod):F0} Hz" : ""),
-            new("Enveloppe", $"période {envPeriod}", (envPeriod > 0 ? $"{clock / (256.0 * envPeriod):F2} Hz" : "-") + $", forme {Reg(13) & 15} {EnvelopeShapes[Reg(13) & 15]}"),
-            new("Port A", (mixer & 0x40) != 0 ? "sortie" : "entrée", "Lecture du clavier (R14)"),
-            new("Fonction", PsgFunctions[p->control & 3], "Commande BC1/BDIR venant du PPI"),
+            new(Lang.T("Hardware.Noise"), Lang.F("Hardware.Period2", noisePeriod), noisePeriod > 0 ? $"{clock / (16 * noisePeriod):F0} Hz" : ""),
+            new(Lang.T("Hardware.Envelope"), Lang.F("Hardware.Period2", envPeriod), (envPeriod > 0 ? $"{clock / (256.0 * envPeriod):F2} Hz" : "-") + Lang.F("Hardware.Shape", Reg(13) & 15, EnvelopeShapes[Reg(13) & 15])),
+            new("Port A", (mixer & 0x40) != 0 ? Lang.T("Hardware.Output") : Lang.T("Hardware.Input2"), Lang.T("Hardware.KeyboardReadR14")),
+            new(Lang.T("Hardware.Function"), PsgFunctions[p->control & 3], Lang.T("Hardware.BC1BDIRCommandFromPPI")),
         };
-        return new() { new("Registres", regs), new("Voies", channels), new("Bruit et enveloppe", other) };
+        return new() { new(Lang.T("Hardware.Registers"), regs), new(Lang.T("Hardware.Channels"), channels), new(Lang.T("Hardware.NoiseEnvelope"), other) };
     }
 
     // ------------------------------------------------------------------ FDC µPD765
@@ -366,7 +364,7 @@ public unsafe partial class CpcMachine
         2 => "Read Track", 3 => "Specify", 4 => "Sense Drive Status", 5 => "Write Data", 6 => "Read Data",
         7 => "Recalibrate", 8 => "Sense Interrupt Status", 9 => "Write Deleted Data", 10 => "Read ID",
         12 => "Read Deleted Data", 13 => "Format Track", 15 => "Seek", 17 => "Scan Equal",
-        25 => "Scan Low or Equal", 30 => "Scan High or Equal", _ => "Invalide",
+        25 => "Scan Low or Equal", 30 => "Scan High or Equal", _ => Lang.T("Hardware.Invalid"),
     };
 
     static string Flags(uint value, params (int Bit, string Name)[] flags)
@@ -382,74 +380,74 @@ public unsafe partial class CpcMachine
         uint msr = f->main_status_register;
         string phase = f->phase switch
         {
-            Native.CMD_PHASE => "commande", Native.EXEC_PHASE => "exécution", Native.RESULT_PHASE => "résultat", _ => $"{f->phase}",
+            Native.CMD_PHASE => Lang.T("Hardware.Command2"), Native.EXEC_PHASE => Lang.T("Hardware.Execution"), Native.RESULT_PHASE => Lang.T("Hardware.Result"), _ => $"{f->phase}",
         };
         var state = new List<HardwareRow>
         {
-            new("Phase", phase, f->phase == Native.CMD_PHASE ? $"{f->byte_count} octet(s) de commande reçu(s)" : ""),
-            new("Moteur", f->motor != 0 ? "en marche" : "arrêté", "&FA7E"),
+            new("Phase", phase, f->phase == Native.CMD_PHASE ? Lang.F("Hardware.CommandByteSReceived", f->byte_count) : ""),
+            new(Lang.T("Hardware.Motor"), f->motor != 0 ? Lang.T("Hardware.Running2") : Lang.T("Scripts.Stopped"), "&FA7E"),
             new("MSR (&FB7E)", $"&{msr & 0xFF:X2}  %{Bin(msr & 0xFF, 8)}",
-                Flags(msr, (7, "RQM"), (6, "DIO"), (5, "EXM"), (4, "CB"), (1, "B occupé"), (0, "A occupé"))),
-            new("Commande", $"&{f->command[0] & 0xFF:X2}", FdcCommandName(f->command[0])
+                Flags(msr, (7, "RQM"), (6, "DIO"), (5, "EXM"), (4, "CB"), (1, Lang.T("Hardware.BBusy")), (0, Lang.T("Hardware.Busy")))),
+            new(Lang.T("Hardware.Command"), $"&{f->command[0] & 0xFF:X2}", FdcCommandName(f->command[0])
                 + ((f->command[0] & 0xE0) != 0 ? " " + Flags(f->command[0], (7, "MT"), (6, "MFM"), (5, "SK")) : "")),
         };
         var cmd = new StringBuilder();
         for (int i = 0; i < 9; i++) cmd.Append($"{f->command[i] & 0xFF:X2} ");
         var res = new StringBuilder();
         for (int i = 0; i < 7; i++) res.Append($"{f->result[i] & 0xFF:X2} ");
-        state.Add(new("Octets de commande", cmd.ToString().Trim(), "Commande et paramètres (Read Data : cmd lecteur C H R N EOT GPL DTL)"));
-        state.Add(new("Octets de résultat", res.ToString().Trim(), "Selon la commande (Read Data : ST0 ST1 ST2 C H R N)"));
+        state.Add(new(Lang.T("Hardware.CommandBytes"), cmd.ToString().Trim(), Lang.T("Hardware.CommandParametersReadDataCmdDriveCHR")));
+        state.Add(new(Lang.T("Hardware.ResultBytes"), res.ToString().Trim(), Lang.T("Hardware.DependsCommandReadDataST0ST1ST2CHRN")));
 
         uint st0 = f->ST0_register, st1 = f->ST1_register, st2 = f->ST2_register, st3 = f->ST3_register;
-        string[] ic = { "normal", "anormal", "commande invalide", "lecteur changé" };
+        string[] ic = { Lang.T("Hardware.Normal"), Lang.T("Hardware.Abnormal"), Lang.T("Hardware.InvalidCommand"), Lang.T("Hardware.DriveChanged") };
         var status = new List<HardwareRow>
         {
-            new("ST0", $"&{st0 & 0xFF:X2}", $"fin : {ic[(st0 >> 6) & 3]}, " + ((st0 & 0x3C) != 0 ? Flags(st0, (5, "SE"), (4, "EC"), (3, "NR"), (2, "HD")) + ", " : "") + $"lecteur {(char)('A' + (st0 & 3))}"),
-            new("ST1", $"&{st1 & 0xFF:X2}", Flags(st1, (7, "EN fin de piste"), (5, "DE erreur CRC"), (4, "OR"), (2, "ND pas de données"), (1, "NW protégé"), (0, "MA pas de marque"))),
-            new("ST2", $"&{st2 & 0xFF:X2}", Flags(st2, (6, "CM effacé"), (5, "DD erreur CRC données"), (4, "WC mauvaise piste"), (3, "SH"), (2, "SN"), (1, "BC"), (0, "MD"))),
-            new("ST3", $"&{st3 & 0xFF:X2}", Flags(st3, (7, "FT"), (6, "WP protégé"), (5, "RY prêt"), (4, "T0 piste 0"), (3, "TS double face"), (2, "HD"))),
+            new("ST0", $"&{st0 & 0xFF:X2}", Lang.F("Hardware.End", ic[(st0 >> 6) & 3]) + ((st0 & 0x3C) != 0 ? Flags(st0, (5, "SE"), (4, "EC"), (3, "NR"), (2, "HD")) + ", " : "") + Lang.F("Hardware.Drive", (char)('A' + (st0 & 3)))),
+            new("ST1", $"&{st1 & 0xFF:X2}", Flags(st1, (7, Lang.T("Hardware.ENEndTrack")), (5, Lang.T("Hardware.DECRCError")), (4, "OR"), (2, Lang.T("Hardware.NDNoData")), (1, Lang.T("Hardware.NWProtected")), (0, Lang.T("Hardware.MANoMark")))),
+            new("ST2", $"&{st2 & 0xFF:X2}", Flags(st2, (6, Lang.T("Hardware.CMDeleted")), (5, Lang.T("Hardware.DDDataCRCError")), (4, Lang.T("Hardware.WCWrongTrack")), (3, "SH"), (2, "SN"), (1, "BC"), (0, "MD"))),
+            new("ST3", $"&{st3 & 0xFF:X2}", Flags(st3, (7, "FT"), (6, Lang.T("Hardware.WPProtected")), (5, Lang.T("Hardware.RYReady")), (4, Lang.T("Hardware.T0Track0")), (3, Lang.T("Hardware.TSDoubleSided")), (2, "HD"))),
         };
         var drives = new List<HardwareRow>();
         for (int n = 0; n < 2; n++)
         {
             tDrive* d = n == 0 ? f->DriveA : f->DriveB;
-            string name = n == 0 ? "Lecteur A" : "Lecteur B";
+            string name = n == 0 ? Lang.T("Main.Drive") : Lang.T("Main.DriveB");
             if (d == null) continue;
             bool present = d->tracks > 0;
             drives.Add(new(name + (f->active_drive == d ? " ◄" : ""),
-                present ? $"piste {d->current_track,2}, face {d->current_side}" : "vide",
-                present ? $"{d->tracks} pistes, {d->sides + (d->sides <= 1 ? 1 : 0)} face(s){(d->write_protected != 0 ? ", protégée" : "")}{(d->altered != 0 ? ", modifiée" : "")}" : "pas de disquette"));
+                present ? Lang.F("Hardware.TrackSide", d->current_track, d->current_side) : Lang.T("Hardware.Empty"),
+                present ? Lang.F("Hardware.TracksSideS", d->tracks, d->sides + (d->sides <= 1 ? 1 : 0), (d->write_protected != 0 ? Lang.T("Hardware.Protected") : ""), (d->altered != 0 ? Lang.T("Hardware.Modified") : "")) : Lang.T("Hardware.NoDisk")));
         }
-        return new() { new("État", state), new("Registres d'état", status), new("Lecteurs", drives) };
+        return new() { new(Lang.T("Disk.State"), state), new(Lang.T("Hardware.StatusRegisters"), status), new(Lang.T("Hardware.Drives"), drives) };
     }
 
     // ------------------------------------------------------------------ ASIC (CPC+)
     List<HardwareSection> AsicInfo()
     {
         if (!IsPlus || NativeCPC->ASIC == null || NativeCPC->ASIC->RegisterPage == null)
-            return new() { new("ASIC", new() { new("Absent", "", "L'ASIC n'existe que sur les CPC+ et la GX4000.") }) };
+            return new() { new("ASIC", new() { new(Lang.T("Hardware.Absent"), "", Lang.T("Hardware.ASICExistsOnlyCPCGX4000")) }) };
         tASIC* a = NativeCPC->ASIC;
         byte* page = a->RegisterPage;          // &4000-&7FFF when the register page is connected
         byte P(int addr) => page[addr - 0x4000];
 
         var state = new List<HardwareRow>
         {
-            new("Verrou", a->locked != 0 ? "verrouillé" : "déverrouillé", "Fonctions CPC+ accessibles après la séquence de déverrouillage"),
-            new("Page de registres", a->registerPageOn != 0 ? "connectée" : "non connectée", "&4000-&7FFF (RMR2 &7FB8)"),
-            new("PRI (&6800)", $"{P(0x6800)}", P(0x6800) != 0 ? $"Interruption à la ligne {P(0x6800)}" : "Interruptions normales (toutes les 52 lignes)"),
-            new("SPLT (&6801)", $"{P(0x6801)}", P(0x6801) != 0 ? $"Écran coupé à la ligne {P(0x6801)}" : "Pas de coupure d'écran"),
-            new("SSA (&6802)", $"&{P(0x6802) << 8 | P(0x6803):X4}", "Adresse de la seconde partie de l'écran (format R12/R13)"),
-            new("SSCR (&6804)", $"&{P(0x6804):X2}", $"Défilement fin : horizontal {P(0x6804) & 15}, vertical {(P(0x6804) >> 4) & 7}{((P(0x6804) & 0x80) != 0 ? ", bord étendu" : "")}"),
-            new("IVR (&6805)", $"&{P(0x6805):X2}", "Vecteur d'interruption (IM 2)"),
+            new(Lang.T("Hardware.Lock"), a->locked != 0 ? Lang.T("Hardware.Locked") : Lang.T("Hardware.Unlocked"), Lang.T("Hardware.CPCFunctionsAvailableAfterUnlocking")),
+            new(Lang.T("Hardware.RegisterPage"), a->registerPageOn != 0 ? Lang.T("Hardware.Connected") : Lang.T("Hardware.NotConnected"), "&4000-&7FFF (RMR2 &7FB8)"),
+            new("PRI (&6800)", $"{P(0x6800)}", P(0x6800) != 0 ? Lang.F("Hardware.InterruptLine", P(0x6800)) : Lang.T("Hardware.NormalInterruptsEvery52Lines")),
+            new("SPLT (&6801)", $"{P(0x6801)}", P(0x6801) != 0 ? Lang.F("Hardware.ScreenSplitLine", P(0x6801)) : Lang.T("Hardware.NoScreenSplit")),
+            new("SSA (&6802)", $"&{P(0x6802) << 8 | P(0x6803):X4}", Lang.T("Hardware.AddressSecondPartScreenR12R13Format")),
+            new("SSCR (&6804)", $"&{P(0x6804):X2}", Lang.F("Hardware.FineScrollingHorizontalVertical", P(0x6804) & 15, (P(0x6804) >> 4) & 7, ((P(0x6804) & 0x80) != 0 ? Lang.T("Hardware.ExtendedBorder") : ""))),
+            new("IVR (&6805)", $"&{P(0x6805):X2}", Lang.T("Hardware.InterruptVectorIM2")),
         };
 
         var dma = new List<HardwareRow>();
         byte dcsr = P(0x6C0F);
         tDMAChannel* ch = &a->dma_ch_0;
         for (int i = 0; i < 3; i++, ch++)
-            dma.Add(new($"Canal {i}", (dcsr & (1 << i)) != 0 ? $"actif &{ch->current_address:X4}" : $"arrêté &{P(0x6C00 + i * 4 + 1) << 8 | P(0x6C00 + i * 4):X4}",
-                $"diviseur {P(0x6C02 + i * 4)}, boucles {ch->loops}, pause {ch->pause_ticks}{((dcsr & (0x40 >> i)) != 0 ? ", interruption demandée" : "")}") { Dma = i });
-        dma.Add(new("DCSR (&6C0F)", $"&{dcsr:X2}  %{Bin(dcsr, 8)}", "Contrôle et état des canaux DMA"));
+            dma.Add(new(Lang.F("Hardware.Channel2", i), (dcsr & (1 << i)) != 0 ? Lang.F("Hardware.On2", ch->current_address) : Lang.F("Hardware.Stopped", P(0x6C00 + i * 4 + 1) << 8 | P(0x6C00 + i * 4)),
+                Lang.F("Hardware.DividerLoopsPause", P(0x6C02 + i * 4), ch->loops, ch->pause_ticks, ((dcsr & (0x40 >> i)) != 0 ? Lang.T("Hardware.InterruptRequested") : ""))) { Dma = i });
+        dma.Add(new("DCSR (&6C0F)", $"&{dcsr:X2}  %{Bin(dcsr, 8)}", Lang.T("Hardware.ControlStateDMAChannels")));
 
         var sprites = new List<HardwareRow>();
         for (int s = 0; s < 16; s++)
@@ -458,7 +456,7 @@ public unsafe partial class CpcMachine
             short x = (short)(P(baseAddr) | P(baseAddr + 1) << 8), y = (short)(P(baseAddr + 2) | P(baseAddr + 3) << 8);
             byte mag = P(baseAddr + 4);
             int mx = (mag >> 2) & 3, my = mag & 3;
-            sprites.Add(new($"Sprite {s}", mx == 0 || my == 0 ? "invisible" : $"x {x,4}  y {y,4}", $"agrandissement x{(mx == 0 ? 0 : 1 << (mx - 1))} / y{(my == 0 ? 0 : 1 << (my - 1))}") { Sprite = s });
+            sprites.Add(new($"Sprite {s}", mx == 0 || my == 0 ? Lang.T("Hardware.Invisible") : $"x {x,4}  y {y,4}", Lang.F("Hardware.MagnificationXY", (mx == 0 ? 0 : 1 << (mx - 1)), (my == 0 ? 0 : 1 << (my - 1)))) { Sprite = s });
         }
 
         var colours = new List<HardwareRow>();
@@ -466,9 +464,9 @@ public unsafe partial class CpcMachine
         {
             int lo = P(0x6400 + i * 2), hi = P(0x6401 + i * 2);
             int r = lo >> 4, b = lo & 15, g = hi & 15;
-            string name = i < 16 ? $"Stylo {i}" : i == 16 ? "Bord" : $"Sprite, couleur {i - 16}";
-            colours.Add(new(name, $"&{(g << 8) | (r << 4) | b:X3}", $"vert {g}, rouge {r}, bleu {b}", (r * 17) << 16 | (g * 17) << 8 | b * 17) { AsicColour = i });
+            string name = i < 16 ? Lang.F("Hardware.Pen", i) : i == 16 ? Lang.T("Hardware.Border") : Lang.F("Hardware.SpriteColour", i - 16);
+            colours.Add(new(name, $"&{(g << 8) | (r << 4) | b:X3}", Lang.F("Hardware.GreenRedBlue", g, r, b), (r * 17) << 16 | (g * 17) << 8 | b * 17) { AsicColour = i });
         }
-        return new() { new("Registres", state), new("DMA (son)", dma), new("Sprites", sprites) { ShowSprites = true }, new("Palette (12 bits)", colours) };
+        return new() { new(Lang.T("Hardware.Registers"), state), new(Lang.T("Hardware.DMASound"), dma), new("Sprites", sprites) { ShowSprites = true }, new(Lang.T("Hardware.Palette12Bits"), colours) };
     }
 }

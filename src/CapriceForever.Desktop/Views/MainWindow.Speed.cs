@@ -26,7 +26,7 @@ public partial class MainWindow
         foreach (var item in SpeedMenu.Items.OfType<MenuItem>())
             if (item.Tag is string tag) item.IsChecked = tag == percent.ToString();
         SpeedCustomItem.IsChecked = !preset;
-        SpeedCustomItem.Header = preset ? "_Choisir la vitesse..." : $"_Choisir la vitesse... ({percent} %)";
+        SpeedCustomItem.Header = preset ? Lang.T("Main.ChooseSpeed") : Lang.F("Main.ChooseSpeed2", percent);
         if (IsVisible) UpdateStatus();
     }
 
@@ -46,11 +46,11 @@ public partial class MainWindow
             Increment = 10, Value = _settings.SpeedPercent, FormatString = "0", Width = 140,
         };
         var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 90 };
-        var cancel = new Button { Content = "Annuler", IsCancel = true, MinWidth = 90 };
+        var cancel = new Button { Content = Lang.T("Main.Cancel"), IsCancel = true, MinWidth = 90 };
         var dlg = new Window
         {
             Icon = Icon,
-            Title = "Vitesse",
+            Title = Lang.T("Main.Speed2"),
             SizeToContent = SizeToContent.WidthAndHeight,
             CanResize = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -60,11 +60,11 @@ public partial class MainWindow
                 Spacing = 10,
                 Children =
                 {
-                    new TextBlock { Text = "Vitesse de l'émulation, en % de celle du vrai CPC (100 %) :" },
+                    new TextBlock { Text = Lang.T("Main.SpeedEmulationThatRealCPC100") },
                     new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { input, new TextBlock { Text = "%", VerticalAlignment = VerticalAlignment.Center } } },
                     new TextBlock
                     {
-                        Text = $"De {Emulation.EmulatorRunner.MinSpeed * 100:0} % à {Emulation.EmulatorRunner.MaxSpeed * 100:0} %. Le son suit la vitesse (plus grave ou plus aigu).\nAu-delà de ce que le PC peut faire, l'émulateur va aussi vite qu'il peut.",
+                        Text = Lang.F("Main.FromSoundFollowsSpeedLowerHigher", Emulation.EmulatorRunner.MinSpeed * 100, Emulation.EmulatorRunner.MaxSpeed * 100),
                         FontSize = 12, Opacity = 0.75, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 380,
                     },
                     new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { ok, cancel } },

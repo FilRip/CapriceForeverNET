@@ -16,10 +16,10 @@ public sealed record DebugBreakpoint(BreakpointKind Kind, ushort Address, bool L
 {
     public string Description => Kind switch
     {
-        BreakpointKind.Execute => $"Exécution &{Address:X4}",
-        BreakpointKind.Read => $"Lecture &{Address:X4}",
-        _ => $"Écriture &{Address:X4}",
-    } + (LowerRom && Address < 0x4000 ? " (ROM basse)" : UpperRom && Address >= 0xC000 ? $" (ROM {UpperRomIndex})" : "");
+        BreakpointKind.Execute => Lang.F("Debug.Execution", Address),
+        BreakpointKind.Read => Lang.F("Debug.Read", Address),
+        _ => Lang.F("Debug.Write", Address),
+    } + (LowerRom && Address < 0x4000 ? Lang.T("Debug.LowerROM") : UpperRom && Address >= 0xC000 ? $" (ROM {UpperRomIndex})" : "");
 }
 
 /// <summary>Z80 registers (copy).</summary>
@@ -70,7 +70,7 @@ public sealed unsafe partial class CpcMachine
     public string MappingAt(ushort address)
     {
         tGateArray* ga = NativeCPC->GateArray;
-        if (address < 0x4000 && (ga->ROM_config & 0x04) == 0) return "ROM basse";
+        if (address < 0x4000 && (ga->ROM_config & 0x04) == 0) return Lang.T("Hardware.LowerROM");
         if (address >= 0xC000 && (ga->ROM_config & 0x08) == 0) return $"ROM {ga->upper_ROM}";
         return "RAM";
     }

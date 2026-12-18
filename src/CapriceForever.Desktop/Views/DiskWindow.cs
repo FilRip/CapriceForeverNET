@@ -24,8 +24,8 @@ public sealed class DiskWindow : Window
     static readonly IBrush Warning = new SolidColorBrush(Color.FromRgb(0xFF, 0xB0, 0x40));
 
     readonly EmulatorRunner _runner;
-    readonly ToggleButton _driveA = new() { Content = "Lecteur A:", MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center };
-    readonly ToggleButton _driveB = new() { Content = "Lecteur B:", MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center };
+    readonly ToggleButton _driveA = new() { Content = Lang.T("Disk.Drive"), MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center };
+    readonly ToggleButton _driveB = new() { Content = Lang.T("Disk.DriveB"), MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center };
     readonly Grid _info = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(0, 10, 0, 0) };
     readonly ComboBox _tracks = new() { MinWidth = 220, MaxDropDownHeight = 400 };
     readonly ComboBox _sectors = new() { MinWidth = 260, MaxDropDownHeight = 400 };
@@ -42,13 +42,13 @@ public sealed class DiskWindow : Window
     (int Track, int Side, int Index)? _pending;   // selection asked before the lists of the disk are built
 
     // search
-    readonly Button _searchButton = new() { Content = "Rechercher", HorizontalAlignment = HorizontalAlignment.Right };
+    readonly Button _searchButton = new() { Content = Lang.T("Disk.Search"), HorizontalAlignment = HorizontalAlignment.Right };
     readonly Border _searchPanel = new() { IsVisible = false, Margin = new Thickness(0, 10, 0, 0), Padding = new Thickness(10, 8),
         Background = new SolidColorBrush(Color.FromRgb(0x24, 0x24, 0x24)), CornerRadius = new CornerRadius(4) };
-    readonly TextBox _searchBox = new() { Width = 280, Watermark = "Texte, ou octets en hexa (C3 00 BE, ?? = n'importe lequel)" };
-    readonly RadioButton _searchText = new() { Content = "Texte", GroupName = "DiskSearch", IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
-    readonly RadioButton _searchHex = new() { Content = "Hexa", GroupName = "DiskSearch", VerticalAlignment = VerticalAlignment.Center };
-    readonly CheckBox _searchCase = new() { Content = "Respecter la casse", VerticalAlignment = VerticalAlignment.Center };
+    readonly TextBox _searchBox = new() { Width = 280, Watermark = Lang.T("Disk.TextBytesHexC300Any") };
+    readonly RadioButton _searchText = new() { Content = Lang.T("Disk.Text"), GroupName = "DiskSearch", IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
+    readonly RadioButton _searchHex = new() { Content = Lang.T("Disk.Hex"), GroupName = "DiskSearch", VerticalAlignment = VerticalAlignment.Center };
+    readonly CheckBox _searchCase = new() { Content = Lang.T("Disk.MatchCase"), VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock _searchStatus = new() { Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap };
     DiskPosition? _lastFound;     // place of the last result (the next search goes on from there)
     (DiskPosition Position, int Length)? _foundToShow;
@@ -56,7 +56,7 @@ public sealed class DiskWindow : Window
     public DiskWindow(MainWindow main, EmulatorRunner runner)
     {
         _runner = runner;
-        Title = "Disquette";
+        Title = Lang.T("Main.Disk2");
         Icon = main.Icon;
         Width = 720;
         Height = 760;
@@ -82,8 +82,8 @@ public sealed class DiskWindow : Window
         Grid.SetColumn(_searchButton, 1);
         drives.Children.Add(_searchButton);
         _searchButton.Click += (_, _) => ToggleSearch();
-        var previous = new Button { Content = "◀ Précédent" };
-        var next = new Button { Content = "Suivant ▶" };
+        var previous = new Button { Content = Lang.T("Disk.Previous") };
+        var next = new Button { Content = Lang.T("Disk.Next") };
         previous.Click += async (_, _) => await Search(true);
         next.Click += async (_, _) => await Search(false);
         _searchBox.KeyDown += async (_, e) =>
@@ -121,8 +121,8 @@ public sealed class DiskWindow : Window
             Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 12, 0, 0),
             Children =
             {
-                new TextBlock { Text = "Piste :", VerticalAlignment = VerticalAlignment.Center }, _tracks,
-                new TextBlock { Text = "Secteur :", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) }, _sectors,
+                new TextBlock { Text = Lang.T("Disk.Track"), VerticalAlignment = VerticalAlignment.Center }, _tracks,
+                new TextBlock { Text = Lang.T("Disk.Sector"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) }, _sectors,
             },
         };
         _scroll = new ScrollViewer
@@ -132,8 +132,8 @@ public sealed class DiskWindow : Window
         };
         var hint = new TextBlock
         {
-            Text = "Double-clic sur un octet ou sur son texte : modification (Tab change de colonne, Entrée ou Échap termine). "
-                 + "La disquette devient modifiée, comme si le CPC l'avait écrite.",
+            Text = Lang.T("Disk.DoubleClickByteTextModificationTab")
+                 + Lang.T("Disk.DiskBecomesModifiedAsIfCPCHadWritten"),
             Foreground = Dim, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0),
         };
         var top = new StackPanel { Children = { drives, _searchPanel, _info, lists, _sectorInfo } };
@@ -244,8 +244,8 @@ public sealed class DiskWindow : Window
         _pending = null;
         _filling = true;
         _tracks.ItemsSource = disk?.TrackList.Select(t =>
-            (disk.Sides > 1 ? $"Piste {t.Track:D2}, face {t.Side}" : $"Piste {t.Track:D2}")
-            + (t.Sectors.Length == 0 ? "  (non formatée)" : $"  ({t.Sectors.Length} secteur{(t.Sectors.Length > 1 ? "s" : "")})")).ToList();
+            (disk.Sides > 1 ? Lang.F("Disk.TrackSide", t.Track, t.Side) : Lang.F("Disk.Track2", t.Track))
+            + (t.Sectors.Length == 0 ? Lang.T("Disk.NotFormatted") : Lang.F("Disk.Sector2", t.Sectors.Length, (t.Sectors.Length > 1 ? "s" : "")))).ToList();
         _tracks.SelectedIndex = disk == null || disk.TrackList.Length == 0 ? -1 : Math.Clamp(track, 0, disk.TrackList.Length - 1);
         _filling = false;
         FillSectors(Math.Max(0, sector));
@@ -256,7 +256,7 @@ public sealed class DiskWindow : Window
         _filling = true;
         var t = _disk != null && _tracks.SelectedIndex >= 0 && _tracks.SelectedIndex < _disk.TrackList.Length
             ? _disk.TrackList[_tracks.SelectedIndex] : null;
-        _sectors.ItemsSource = t?.Sectors.Select(s => $"&{s.R:X2}   (n° {s.Index + 1}, {s.Size} octets)").ToList();
+        _sectors.ItemsSource = t?.Sectors.Select(s => Lang.F("Disk.NoBytes", s.R, s.Index + 1, s.Size)).ToList();
         _sectors.SelectedIndex = t == null || t.Sectors.Length == 0 ? -1 : Math.Clamp(select, 0, t.Sectors.Length - 1);
         _filling = false;
     }
@@ -277,20 +277,20 @@ public sealed class DiskWindow : Window
         }
         if (disk == null)
         {
-            Row("Lecteur", $"{_drive}: vide (aucune disquette)");
+            Row(Lang.T("Mixer.Drive"), Lang.F("Disk.EmptyNoDisk", _drive));
             return;
         }
-        Row("Disquette", string.IsNullOrEmpty(disk.Name) ? "(sans nom)" : disk.Name);
-        Row("Image", disk.Extended ? "DSK étendu (EXTENDED CPC DSK)" : "DSK standard (MV - CPC)");
-        Row("Géométrie", $"{disk.Tracks} pistes, {disk.Sides} face{(disk.Sides > 1 ? "s" : "")}");
-        Row("Format", disk.Format);
+        Row(Lang.T("Main.Disk2"), string.IsNullOrEmpty(disk.Name) ? Lang.T("Disk.NoName") : disk.Name);
+        Row(Lang.T("Settings.Image"), disk.Extended ? Lang.T("Disk.ExtendedDSKEXTENDEDCPCDSK") : Lang.T("Disk.StandardDSKMVCPC"));
+        Row(Lang.T("Disk.Geometry"), Lang.F("Disk.TracksSide", disk.Tracks, disk.Sides, (disk.Sides > 1 ? "s" : "")));
+        Row(Lang.T("Disk.Format"), disk.Format);
         int free = 0, total = 0;
         foreach (var t in disk.TrackList) foreach (var s in t.Sectors) { total++; free += s.Size; }
-        Row("Contenu", $"{total} secteurs, {free / 1024.0:0.#} Ko de données");
+        Row(Lang.T("Disk.Content"), Lang.F("Disk.SectorsKBData", total, free / 1024.0));
         var state = new StringBuilder();
-        state.Append(disk.WriteProtected ? "protégée en écriture" : "écriture autorisée");
-        if (disk.Modified) state.Append(", modifiée (non enregistrée)");
-        Row("État", state.ToString(), disk.Modified ? Warning : null);
+        state.Append(disk.WriteProtected ? Lang.T("Disk.WriteProtected") : Lang.T("Disk.WritingAllowed"));
+        if (disk.Modified) state.Append(Lang.T("Disk.ModifiedNotSaved"));
+        Row(Lang.T("Disk.State"), state.ToString(), disk.Modified ? Warning : null);
     }
 
     void ShowSector((int Track, int Side, int Index) sel, byte[] data)
@@ -299,17 +299,17 @@ public sealed class DiskWindow : Window
         _shown = sel;
         if (sel.Track < 0 || _disk == null)
         {
-            _sectorInfo.Text = _disk == null ? "" : "Aucun secteur sur cette piste.";
+            _sectorInfo.Text = _disk == null ? "" : Lang.T("Disk.NoSectorThisTrack");
             _view.SetContent(null, false);
             return;
         }
         var s = _disk.TrackList.First(t => t.Track == sel.Track && t.Side == sel.Side).Sectors[sel.Index];
         var text = new StringBuilder();
-        text.Append($"ID : C={s.C:X2} H={s.H:X2} R={s.R:X2} N={s.N:X2}    ST1={s.St1:X2} ST2={s.St2:X2}    {s.Size} octets");
-        if (s.DeclaredSize != s.Size) text.Append($" (taille déclarée {s.DeclaredSize})");
-        if (s.Copies > 1) text.Append($"    secteur faible : {s.Copies} versions, la première est affichée");
-        if ((s.St1 & 0x20) != 0 || (s.St2 & 0x20) != 0) text.Append("    erreur de CRC");
-        if ((s.St2 & 0x40) != 0) text.Append("    données effacées");
+        text.Append(Lang.F("Disk.IDCHRNST1ST2Bytes", s.C, s.H, s.R, s.N, s.St1, s.St2, s.Size));
+        if (s.DeclaredSize != s.Size) text.Append(Lang.F("Disk.DeclaredSize", s.DeclaredSize));
+        if (s.Copies > 1) text.Append(Lang.F("Disk.WeakSectorVersionsFirstOneShown", s.Copies));
+        if ((s.St1 & 0x20) != 0 || (s.St2 & 0x20) != 0) text.Append(Lang.T("Disk.CRCError"));
+        if ((s.St2 & 0x40) != 0) text.Append(Lang.T("Disk.DeletedData"));
         _sectorInfo.Text = text.ToString();
         if (!same) _scroll.Offset = default;
         // the edited byte is shown by the view at once; the refresh confirms it
@@ -350,13 +350,13 @@ public sealed class DiskWindow : Window
     (byte?[] Pattern, string Error) ParsePattern()
     {
         string s = _searchBox.Text ?? "";
-        if (s.Length == 0) return (null, "Tapez le texte ou les octets à rechercher.");
+        if (s.Length == 0) return (null, Lang.T("Disk.TypeTextBytesSearch"));
         if (_searchText.IsChecked == true)
         {
             var bytes = new byte?[s.Length];
             for (int i = 0; i < s.Length; i++)
             {
-                if (s[i] > 255) return (null, $"Le caractère « {s[i]} » n'existe pas sur le CPC.");
+                if (s[i] > 255) return (null, Lang.F("Disk.CharacterDoesNotExistCPC", s[i]));
                 bytes[i] = (byte)s[i];
             }
             return (bytes, null);
@@ -368,7 +368,7 @@ public sealed class DiskWindow : Window
             string p = part.TrimStart('&', '#', '$');
             if (p.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) p = p[2..];
             if (p.Length == 1) p = "0" + p;
-            if (p.Length % 2 != 0) return (null, $"« {part} » : il faut deux chiffres hexadécimaux par octet.");
+            if (p.Length % 2 != 0) return (null, Lang.F("Disk.TwoHexadecimalDigitsAreNeededPerByte", part));
             for (int i = 0; i < p.Length; i += 2) tokens.Add(p.Substring(i, 2));
         }
         var result = new byte?[tokens.Count];
@@ -376,10 +376,10 @@ public sealed class DiskWindow : Window
         {
             if (tokens[i] == "??") continue;
             if (!byte.TryParse(tokens[i], System.Globalization.NumberStyles.HexNumber, null, out byte b))
-                return (null, $"« {tokens[i]} » n'est pas un octet en hexadécimal.");
+                return (null, Lang.F("Disk.NotHexadecimalByte", tokens[i]));
             result[i] = b;
         }
-        if (result.Length == 0 || Array.TrueForAll(result, b => b == null)) return (null, "Donnez au moins un octet.");
+        if (result.Length == 0 || Array.TrueForAll(result, b => b == null)) return (null, Lang.T("Disk.GiveLeastOneByte"));
         return (result, null);
     }
 
@@ -401,7 +401,7 @@ public sealed class DiskWindow : Window
         if (res == null)
         {
             _lastFound = null;
-            _searchStatus.Text = _disk == null ? "Pas de disquette dans ce lecteur." : "Introuvable sur la disquette.";
+            _searchStatus.Text = _disk == null ? Lang.T("Disk.NoDiskThisDrive") : Lang.T("Disk.NotFoundDisk");
             _searchStatus.Foreground = Warning;
             return;
         }
@@ -409,9 +409,9 @@ public sealed class DiskWindow : Window
         _lastFound = pos;
         var sector = _disk?.TrackList.FirstOrDefault(t => t.Track == pos.Track && t.Side == pos.Side)?.Sectors.ElementAtOrDefault(pos.Index);
         _searchStatus.Foreground = Brushes.White;
-        _searchStatus.Text = $"Trouvé piste {pos.Track:D2}" + (_disk?.Sides > 1 ? $", face {pos.Side}" : "")
-            + (sector != null ? $", secteur &{sector.R:X2}" : "") + $", octet &{pos.Offset:X4}"
-            + (wrapped ? (backward ? "  (recherche reprise depuis la fin)" : "  (recherche reprise depuis le début)") : "");
+        _searchStatus.Text = Lang.F("Disk.FoundTrack", pos.Track) + (_disk?.Sides > 1 ? Lang.F("Disk.Side", pos.Side) : "")
+            + (sector != null ? Lang.F("Disk.Sector3", sector.R) : "") + Lang.F("Disk.Byte", pos.Offset)
+            + (wrapped ? (backward ? Lang.T("Disk.SearchStartedAgainFromEnd") : Lang.T("Disk.SearchStartedAgainFromStart")) : "");
         _foundToShow = (pos, pattern.Length);
         var cur = Selected();
         if (cur == (pos.Track, pos.Side, pos.Index)) { _shown = (-1, -1, -1); await RefreshAsync(); }

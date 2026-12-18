@@ -20,9 +20,8 @@ public sealed class MachineProfile
     public const string DefaultDkSpeech = "Default DK'Tronics Speech";
 
     /// <summary>Upper ROMs built into the emulator, with their label (Réglages de la machine, "Intégrée").</summary>
-    public static readonly (string Name, string Label)[] BuiltInUpperRoms =
-    {
-        (DefaultBASIC, "BASIC de la machine"),
+    public static (string Name, string Label)[] BuiltInUpperRoms => new (string Name, string Label)[] {
+        (DefaultBASIC, Lang.T("MachineProfile.BASICMachine")),
         (DefaultAMSDOS, "AMSDOS"),
         (DefaultSiliconDisc, "Silicon Disc 1.3"),
         (DefaultDkSpeech, "Speech dk'tronics"),
@@ -34,12 +33,11 @@ public sealed class MachineProfile
         "PLUS_464_UK", "PLUS_464_FR", "PLUS_464_SP", "PLUS_6128_UK", "PLUS_6128_FR", "PLUS_6128_SP",
     };
 
-    public static readonly string[] DeviceLabels =
-    {
-        "CPC 464 (anglais)", "CPC 664 (anglais)", "CPC 6128 (anglais)", "CPC 464 (français)", "CPC 664 (français)",
-        "CPC 6128 (français)", "CPC 464 (espagnol)", "CPC 6128 (espagnol)",
-        "464 Plus (anglais)", "464 Plus (français)", "464 Plus (espagnol)",
-        "6128 Plus (anglais)", "6128 Plus (français)", "6128 Plus (espagnol)",
+    public static string[] DeviceLabels => new string[] {
+        Lang.T("MachineProfile.CPC464English"), Lang.T("MachineProfile.CPC664English"), Lang.T("MachineProfile.CPC6128English"), Lang.T("MachineProfile.CPC464French"), Lang.T("MachineProfile.CPC664French"),
+        Lang.T("MachineProfile.CPC6128French"), Lang.T("MachineProfile.CPC464Spanish"), Lang.T("MachineProfile.CPC6128Spanish"),
+        Lang.T("MachineProfile.464PlusEnglish"), Lang.T("MachineProfile.464PlusFrench"), Lang.T("MachineProfile.464PlusSpanish"),
+        Lang.T("MachineProfile.6128PlusEnglish"), Lang.T("MachineProfile.6128PlusFrench"), Lang.T("MachineProfile.6128PlusSpanish"),
     };
 
     public static readonly string[] Brands = { "Amstrad", "Orion", "Schneider", "Awa", "Solavox", "Saisho", "Triumph", "Isp" };
@@ -339,7 +337,7 @@ public sealed class MachineProfile
     public static byte[] BuiltInRom(string name)
     {
         using var st = typeof(MachineProfile).Assembly.GetManifestResourceStream("Roms." + name + ".bin")
-            ?? throw new FileNotFoundException("ROM interne absente : " + name);
+            ?? throw new FileNotFoundException(Lang.T("MachineProfile.InternalROMMissing") + name);
         var data = new byte[st.Length];
         st.ReadExactly(data);
         return data;
@@ -372,7 +370,7 @@ public sealed class MachineProfile
                     if (cartridgePath == null)
                     {
                         string builtIn = Cartridge.BuiltInFor(Device);
-                        if (!system) warnings.Add($"Cartouche introuvable : {CartridgeFilename} ({Cartridge.BuiltInLabel(builtIn)} utilisée).");
+                        if (!system) warnings.Add(Lang.F("MachineProfile.CartridgeNotFoundUsed", CartridgeFilename, Cartridge.BuiltInLabel(builtIn)));
                         cartridgePath = builtIn;
                     }
                 }
@@ -419,7 +417,7 @@ public sealed class MachineProfile
                 try { s.Multiface2ROM = ReadMultiface2Rom(romsDirectory, Multiface2ROM); }
                 catch (FileNotFoundException)
                 {
-                    warnings.Add($"ROM du Multiface 2 introuvable : {Multiface2ROM} (ROM intégrée utilisée).");
+                    warnings.Add(Lang.F("MachineProfile.Multiface2ROMNotFoundBuiltROMUsed", Multiface2ROM));
                     s.Multiface2ROM = BuiltInRom("ROMMULTIFACE2");
                 }
             }
@@ -431,7 +429,7 @@ public sealed class MachineProfile
             try
             {
                 var data = File.ReadAllBytes(path);
-                if (data.Length != Native.XMEM_ROM_SIZE) throw new InvalidDataException($"taille {data.Length} octets au lieu de 512 Ko");
+                if (data.Length != Native.XMEM_ROM_SIZE) throw new InvalidDataException(Lang.F("MachineProfile.SizeBytesInstead512KB", data.Length));
                 s.XMemRom = data;
                 s.XMemPath = path;
                 s.XMemSST = XMemSST;
@@ -439,7 +437,7 @@ public sealed class MachineProfile
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                warnings.Add($"X-Mem désactivée : fichier {path} {(ex is FileNotFoundException or DirectoryNotFoundException ? "introuvable (bouton « Créer » des réglages de la machine)" : ex.Message)}.");
+                warnings.Add(Lang.F("MachineProfile.XMemDisabledFile", path, (ex is FileNotFoundException or DirectoryNotFoundException ? Lang.T("MachineProfile.NotFoundCreateButtonMachineSettings") : ex.Message)));
             }
         }
         // X-Mass: its disk image
@@ -447,20 +445,20 @@ public sealed class MachineProfile
         {
             string path = XMassPath;
             if (File.Exists(path)) s.XMassPath = path;
-            else warnings.Add($"X-Mass désactivée : image {path} introuvable (bouton « Créer » des réglages de la machine).");
+            else warnings.Add(Lang.F("MachineProfile.XMassDisabledImageNotFoundCreate", path));
         }
         // Albireo: the shared folder (made if needed)
         if (Albireo)
         {
             string path = SharedPath;
             try { Directory.CreateDirectory(path); s.AlbireoFolder = path; }
-            catch (Exception ex) { warnings.Add($"Albireo désactivée : dossier partagé {path} ({ex.Message})."); }
+            catch (Exception ex) { warnings.Add(Lang.F("MachineProfile.AlbireoDisabledSharedFolder", path, ex.Message)); }
         }
         s.LowerROM = sys.AsSpan(0, Native.ROM_SIZE).ToArray();
         if (LowerROM != DefaultOS && !string.IsNullOrEmpty(LowerROM) && LowerROM != EmptyRom)
         {
             try { s.LowerROM = ReadRom(romsDirectory, LowerROM); }
-            catch (FileNotFoundException) { warnings.Add("ROM basse introuvable : " + LowerROM + " (ROM d'origine utilisée)"); }
+            catch (FileNotFoundException) { warnings.Add(Lang.T("MachineProfile.LowerROMNotFound") + LowerROM + Lang.T("MachineProfile.OriginalROMUsed")); }
         }
         s.UpperROMs = new byte[Native.NB_UPPER_ROMS][];
         for (int i = 0; i < Native.NB_UPPER_ROMS; i++)
@@ -472,11 +470,11 @@ public sealed class MachineProfile
             else if (r == DefaultSiliconDisc) s.UpperROMs[i] = BuiltInRom("ROMSILICONDISK13");
             else if (r.Equals(DefaultDkSpeech, StringComparison.OrdinalIgnoreCase)) s.UpperROMs[i] = BuiltInRom("ROMDKSPEECH");
             else if (r.StartsWith("Default", StringComparison.OrdinalIgnoreCase))
-                warnings.Add($"ROM {i} « {r} » : non disponible dans cette version, ignorée.");
+                warnings.Add(Lang.F("MachineProfile.ROMNotAvailableThisVersionIgnored", i, r));
             else
             {
                 try { s.UpperROMs[i] = ReadRom(romsDirectory, r); }
-                catch (FileNotFoundException) { warnings.Add($"ROM {i} introuvable : {r}"); }
+                catch (FileNotFoundException) { warnings.Add(Lang.F("MachineProfile.ROMNotFound", i, r)); }
             }
         }
         // ROM 0 is always mapped (BASIC by default)
@@ -511,7 +509,7 @@ public sealed class MachineProfile
         // a whole path of Windows (C:\...) or a folder that is not there: the file alone, in the ROMs folder
         if (path == null && (PathCase.IsWindowsRooted(name) || Path.IsPathRooted(PathCase.Normalize(name))))
             path = FindFile(dir, Path.GetFileName(PathCase.Normalize(name)));
-        if (path == null) throw new FileNotFoundException("ROM introuvable : " + name, name);
+        if (path == null) throw new FileNotFoundException(Lang.T("MachineProfile.ROMNotFound2") + name, name);
         var data = File.ReadAllBytes(path);
         // AMSDOS header (128 bytes) in front of some ROM files
         if (data.Length == Native.ROM_SIZE + 128) data = data.AsSpan(128).ToArray();

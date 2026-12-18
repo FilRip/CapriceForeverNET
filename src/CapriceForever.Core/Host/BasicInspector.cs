@@ -299,7 +299,7 @@ public static class BasicInspector
         if (snap.VariablesStart < snap.ProgramStart || snap.ArraysStart < snap.VariablesStart || snap.FreeStart < snap.ArraysStart
             || snap.FreeStart > 0xC000)
         {
-            snap.Error = "Les pointeurs du BASIC ne sont pas valides (BASIC pas encore démarré, ou programme en langage machine).";
+            snap.Error = Lang.T("BasicInspector.BASICPointersAreNotValidBASICNot");
             return snap;
         }
         try
@@ -331,7 +331,7 @@ public static class BasicInspector
     }
 
     static string Suffix(int type) => (type & 0x07) switch { 1 => "%", 2 => "$", _ => "" };   // a real: no suffix (A = A!)
-    static string TypeName(int type) => (type & 0x07) switch { 1 => "entier", 2 => "chaîne", 4 => "réel", _ => $"type &{type:X2}" };
+    static string TypeName(int type) => (type & 0x07) switch { 1 => Lang.T("BasicInspector.Integer"), 2 => Lang.T("BasicInspector.String"), 4 => Lang.T("BasicInspector.Real"), _ => Lang.F("CdtViewer.Type2", type) };
 
     /// <summary>A number from 0 to 255 also as its character (65 → 'A'), when it is printable.</summary>
     static string WithChar(double v, string text, BasicCharset charset)
@@ -388,11 +388,11 @@ public static class BasicInspector
                 int line = -1;
                 foreach (var l in lines) if (l.Address <= def) line = l.Number; else break;
                 snap.Variables.Add(new BasicVariable("FN " + name + Suffix(type), "DEF FN " + TypeName(type),
-                    line >= 0 ? $"définie ligne {line}" : $"définie en &{def:X4}", entry));
+                    line >= 0 ? Lang.F("BasicInspector.DefinedLine", line) : Lang.F("BasicInspector.Defined", def), entry));
                 continue;
             }
             int size = ValueSize(type);
-            if (size == 0) throw new InvalidOperationException($"Variable inconnue en &{entry:X4} (type &{type:X2}).");
+            if (size == 0) throw new InvalidOperationException(Lang.F("BasicInspector.UnknownVariableType", entry, type));
             snap.Variables.Add(new BasicVariable(name + Suffix(type), TypeName(type), Value(peek, type, a, charset), entry));
             a += size;
         }
@@ -414,7 +414,7 @@ public static class BasicInspector
             var dims = new int[dimsCount];               // in the order of the DIM: stored last first
             for (int i = 0; i < dimsCount; i++) dims[i] = stored[dimsCount - 1 - i];
             int elemSize = ValueSize(type);
-            if (elemSize == 0 || dimsCount == 0) throw new InvalidOperationException($"Tableau inconnu en &{entry:X4} (type &{type:X2}).");
+            if (elemSize == 0 || dimsCount == 0) throw new InvalidOperationException(Lang.F("BasicInspector.UnknownArrayType", entry, type));
             long count = 1;
             foreach (int d in dims) count *= Math.Max(1, d);
             var elements = new List<(string, string)>();

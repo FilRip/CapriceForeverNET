@@ -135,7 +135,7 @@ public class MobileWindow : UserControl
         Owner = owner;
         IsOpen = true;
         IsVisible = true;
-        if (Host == null) throw new InvalidOperationException("Pas de vue principale pour afficher la fenêtre.");
+        if (Host == null) throw new InvalidOperationException(Lang.T("Mobile.NoMainViewShowWindow"));
         Host.ShowWindow(this);
         if (!_openedRaised && VisualRoot != null)
         {

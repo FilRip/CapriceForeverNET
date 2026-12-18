@@ -80,7 +80,7 @@ public partial class MainWindow : IScriptHost
 
     void IScriptHost.InsertDisk(CpcMachine m, DiskDrive drive, string path)
     {
-        if (!MediaArchive.Exists(path)) throw new FileNotFoundException($"disquette introuvable : {path}.");
+        if (!MediaArchive.Exists(path)) throw new FileNotFoundException(Lang.F("Main.DiskNotFound", path));
         bool readOnly = MediaArchive.IsReadOnly(path);
         m.InsertDisk(drive, MediaArchive.Read(path), MediaArchive.DisplayName(path), readOnly);
         _diskPaths[(int)drive] = path;          // at once: the next commands of the same frame see it
@@ -111,7 +111,7 @@ public partial class MainWindow : IScriptHost
 
     void IScriptHost.InsertTape(CpcMachine m, string path)
     {
-        if (!MediaArchive.Exists(path)) throw new FileNotFoundException($"cassette introuvable : {path}.");
+        if (!MediaArchive.Exists(path)) throw new FileNotFoundException(Lang.F("Main.TapeNotFound", path));
         m.InsertTape(MediaArchive.Read(path), MediaArchive.DisplayName(path));
         Dispatcher.UIThread.Post(() => { _tapeRecording = false; _tapePath = path; UpdateStatus(); });
     }
@@ -150,14 +150,14 @@ public partial class MainWindow : IScriptHost
 
     void IScriptHost.LoadSnapshot(string path)
     {
-        if (!File.Exists(path)) throw new FileNotFoundException($"snapshot introuvable : {path}.");
+        if (!File.Exists(path)) throw new FileNotFoundException(Lang.F("Main.SnapshotNotFound", path));
         var data = File.ReadAllBytes(path);
         Dispatcher.UIThread.Post(async () => await LoadSnapshotData(data, path));
     }
 
     void IScriptHost.SetMouseDevice(CpcMouseDevice device) => Dispatcher.UIThread.Post(() => SetMouseDevice(device));
 
-    void IScriptHost.Message(string text) => Dispatcher.UIThread.Post(() => ShowMessage("Script", text));
+    void IScriptHost.Message(string text) => Dispatcher.UIThread.Post(() => ShowMessage(Lang.T("Main.Script"), text));
 
     void IScriptHost.LoadProfile(string name) => Dispatcher.UIThread.Post(() =>
     {
@@ -169,19 +169,19 @@ public partial class MainWindow : IScriptHost
             if (!Path.IsPathRooted(file) && ProfilesDirectory is string dir) file = Path.Combine(dir, file);
             if (File.Exists(file)) { try { profile = MachineProfile.Load(file); } catch (Exception) { } }
         }
-        if (profile == null) { StopScript(); ShowMessage("Script", $"loadprofile : le profil « {name} » est introuvable. Script arrêté."); return; }
+        if (profile == null) { StopScript(); ShowMessage(Lang.T("Main.Script"), Lang.F("Main.LoadprofileProfileCannotFoundScript", name)); return; }
         ChangeModel(profile);
     });
 
     void IScriptHost.SaveDisk(CpcMachine m, DiskDrive drive, string path)
     {
-        if (!m.IsDiskInserted(drive)) throw new IOException($"savedrive{(drive == DiskDrive.A ? "a" : "b")} : pas de disquette dans le lecteur {drive}.");
+        if (!m.IsDiskInserted(drive)) throw new IOException(Lang.F("Main.SavedriveNoDiskDrive", (drive == DiskDrive.A ? "a" : "b"), drive));
         string current = _diskPaths[(int)drive];
         if (path == null)
         {
             // its own file; an archive, an IPF or a RAW image is never overwritten: a name is needed
             if (current == null || MediaArchive.IsInArchive(current) || CpcMachine.IsConvertedDiskImage(MediaArchive.DisplayName(current)))
-                throw new IOException($"savedrive{(drive == DiskDrive.A ? "a" : "b")} : la disquette vient d'une archive ou d'une image IPF/RAW, donnez un nom de fichier (savedrive{(drive == DiskDrive.A ? "a" : "b")}=nom.dsk).");
+                throw new IOException(Lang.F("Main.SavedriveDiskComesFromArchiveIPFRAW", (drive == DiskDrive.A ? "a" : "b"), (drive == DiskDrive.A ? "a" : "b")));
             path = current;
         }
         File.WriteAllBytes(path, m.GetDiskImage(drive));

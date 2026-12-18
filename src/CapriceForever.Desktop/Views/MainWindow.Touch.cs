@@ -190,5 +190,5 @@ public partial class MainWindow
     public Control ShowChromeButtonForTest => ShowChromeButton;
     public string KeyboardPlacementForTest => VirtualKeyboardHost.IsVisible
         ? $"{DockPanel.GetDock(VirtualKeyboardHost)} {VirtualKeyboardHost.Bounds.Width:0}x{VirtualKeyboardHost.Bounds.Height:0}, écran {Screen.Bounds.Width:0}x{Screen.Bounds.Height:0}"
-        : "caché";
+        : Lang.T("Main.Hidden");
 }

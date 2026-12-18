@@ -40,6 +40,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- the languages of the interface, next to the program (languages/fr.ini, en.ini...) -->
+    <Content Include="..\CapriceForever.Core\Languages\*.ini" Link="languages\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\CapriceForever.Core\CapriceForever.Core.csproj" />
   </ItemGroup>
 

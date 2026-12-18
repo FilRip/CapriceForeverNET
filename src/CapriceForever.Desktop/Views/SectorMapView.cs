@@ -29,8 +29,8 @@ public sealed class SectorMapView : Control
 
     public static (IBrush Brush, string Text)[] Legend => new[]
     {
-        (FreeBrush, "libre"), (FileBrush, "fichier"), (SelectedBrush, "fichier sélectionné"),
-        (DirectoryBrush, "catalogue"), (ReservedBrush, "pistes réservées"), (MissingBrush, "secteur absent"),
+        (FreeBrush, Lang.T("SectorMapView.Free")), (FileBrush, Lang.T("SectorMapView.File")), (SelectedBrush, Lang.T("SectorMapView.SelectedFile")),
+        (DirectoryBrush, Lang.T("SectorMapView.Catalogue")), (ReservedBrush, Lang.T("SectorMapView.ReservedTracks")), (MissingBrush, Lang.T("SectorMapView.MissingSector")),
     };
 
     SectorUse[] _map = Array.Empty<SectorUse>();

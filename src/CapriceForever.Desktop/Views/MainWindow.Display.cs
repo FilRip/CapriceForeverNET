@@ -8,16 +8,14 @@ namespace CapriceForever.Desktop.Views;
 
 public partial class MainWindow
 {
-    static readonly (string Label, int Value)[] Monitors =
-    {
-        ("Couleur (CTM644)", 0),
-        ("Vert (GT65)", 1),
-        ("Mode nuit (rouge)", 2),
+    static (string Label, int Value)[] Monitors => new (string Label, int Value)[] {
+        (Lang.T("Main.ColourCTM644"), 0),
+        (Lang.T("Main.GreenGT65"), 1),
+        (Lang.T("Main.NightModeRed"), 2),
     };
     static readonly int[] BrightnessLevels = { 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
-    static readonly (string Label, int Value)[] ScanlineLevels =
-    {
-        ("Aucune", 0), ("Légères (25 %)", 25), ("Moyennes (50 %)", 50), ("Fortes (75 %)", 75),
+    static (string Label, int Value)[] ScanlineLevels => new (string Label, int Value)[] {
+        (Lang.T("Main.None"), 0), (Lang.T("Main.Light25"), 25), (Lang.T("Main.Medium50"), 50), (Lang.T("Main.Strong75"), 75),
     };
 
     void InitDisplay()
@@ -49,7 +47,7 @@ public partial class MainWindow
         {
             var item = new MenuItem
             {
-                Header = level == 10 ? "100 % (normale)" : $"{level * 10} %",
+                Header = level == 10 ? Lang.T("Main.100Normal") : $"{level * 10} %",
                 ToggleType = MenuItemToggleType.Radio, GroupName = "brightness", IsChecked = level == _settings.Brightness,
             };
             item.Click += (_, _) => { _settings.Brightness = level; ApplyDisplay(); BuildDisplayMenus(); };

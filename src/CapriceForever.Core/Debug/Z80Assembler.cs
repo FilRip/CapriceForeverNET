@@ -205,7 +205,7 @@ public static unsafe class Z80Assembler
         string source = line;
         int comment = source.IndexOf(';');
         if (comment >= 0) source = source[..comment];
-        if (string.IsNullOrWhiteSpace(source)) throw new Z80AssemblerException("Instruction vide.");
+        if (string.IsNullOrWhiteSpace(source)) throw new Z80AssemblerException(Lang.T("Z80Assembler.EmptyInstruction"));
 
         var directive = Regex.Match(source.Trim(), @"^(db|defb|dm|defm|dw|defw)\s+(.+)$", RegexOptions.IgnoreCase);
         if (directive.Success) return Data(directive.Groups[1].Value.ToLowerInvariant(), directive.Groups[2].Value);
@@ -237,10 +237,10 @@ public static unsafe class Z80Assembler
             int d = 0;
             if (m.Groups[2].Success)
             {
-                if (!TryParseNumber(m.Groups[3].Value, out d)) throw new Z80AssemblerException($"Déplacement invalide : {m.Groups[3].Value}");
+                if (!TryParseNumber(m.Groups[3].Value, out d)) throw new Z80AssemblerException(Lang.F("Z80Assembler.InvalidOffset", m.Groups[3].Value));
                 if (m.Groups[2].Value == "-") d = -d;
             }
-            if (d < -128 || d > 127) throw new Z80AssemblerException($"Déplacement hors limites (-128 à +127) : {d}");
+            if (d < -128 || d > 127) throw new Z80AssemblerException(Lang.F("Z80Assembler.OffsetOutRange128127", d));
             displacement = d;
             return $"({m.Groups[1].Value}{{d}})";
         });
@@ -250,10 +250,10 @@ public static unsafe class Z80Assembler
         var values = new List<int>();
         foreach (var n in numbers)
         {
-            if (!TryParseNumber(n.Value, out int v)) throw new Z80AssemblerException($"Nombre invalide : {n.Value}");
+            if (!TryParseNumber(n.Value, out int v)) throw new Z80AssemblerException(Lang.F("Z80Assembler.InvalidNumber", n.Value));
             values.Add(v);
         }
-        if (numbers.Count > 3) throw new Z80AssemblerException("Trop de nombres dans l'instruction.");
+        if (numbers.Count > 3) throw new Z80AssemblerException(Lang.T("Z80Assembler.TooManyNumbersInstruction"));
 
         int combos = 1;
         for (int i = 0; i < numbers.Count; i++) combos *= 4;
@@ -281,7 +281,7 @@ public static unsafe class Z80Assembler
             if (Table.TryGetValue(sb.ToString(), out var t))
                 return Encode(t, operands, displacement, address);
         }
-        throw new Z80AssemblerException($"Instruction inconnue : {source.Trim()}");
+        throw new Z80AssemblerException(Lang.F("Z80Assembler.UnknownInstruction", source.Trim()));
     }
 
     static byte[] Encode(Template t, List<int> operands, int? displacement, ushort address)
@@ -298,14 +298,14 @@ public static unsafe class Z80Assembler
                 case Slot.N:
                 {
                     int v = operands[o++];
-                    if (v < -128 || v > 255) throw new Z80AssemblerException($"Valeur 8 bits hors limites : {v}");
+                    if (v < -128 || v > 255) throw new Z80AssemblerException(Lang.F("Z80Assembler.8BitValueOutRange", v));
                     bytes[offset] = (byte)v;
                     break;
                 }
                 case Slot.NN:
                 {
                     int v = operands[o++];
-                    if (v < -32768 || v > 0xFFFF) throw new Z80AssemblerException($"Valeur 16 bits hors limites : {v}");
+                    if (v < -32768 || v > 0xFFFF) throw new Z80AssemblerException(Lang.F("Z80Assembler.16BitValueOutRange", v));
                     bytes[offset] = (byte)v;
                     bytes[offset + 1] = (byte)(v >> 8);
                     break;
@@ -315,7 +315,7 @@ public static unsafe class Z80Assembler
                     int target = operands[o++];
                     int jump = target - (address + bytes.Length);
                     if (jump < -128 || jump > 127)
-                        throw new Z80AssemblerException($"Saut relatif trop loin : &{target & 0xFFFF:X4} est à {jump} octets (-128 à +127).");
+                        throw new Z80AssemblerException(Lang.F("Z80Assembler.RelativeJumpTooFarBytesAway128127", target & 0xFFFF, jump));
                     bytes[offset] = (byte)(sbyte)jump;
                     break;
                 }
@@ -335,19 +335,19 @@ public static unsafe class Z80Assembler
             if (item.Length == 0) continue;
             if (m.Groups[1].Success || m.Groups[2].Success)
             {
-                if (words) throw new Z80AssemblerException("dw n'accepte pas de texte.");
+                if (words) throw new Z80AssemblerException(Lang.T("Z80Assembler.DwDoesNotAcceptText"));
                 foreach (char ch in m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value) bytes.Add((byte)ch);
                 continue;
             }
-            if (!TryParseNumber(item.ToLowerInvariant(), out int v)) throw new Z80AssemblerException($"Valeur invalide : {item}");
+            if (!TryParseNumber(item.ToLowerInvariant(), out int v)) throw new Z80AssemblerException(Lang.F("Z80Assembler.InvalidValue", item));
             if (words) { bytes.Add((byte)v); bytes.Add((byte)(v >> 8)); }
             else
             {
-                if (v < -128 || v > 255) throw new Z80AssemblerException($"Valeur 8 bits hors limites : {v}");
+                if (v < -128 || v > 255) throw new Z80AssemblerException(Lang.F("Z80Assembler.8BitValueOutRange", v));
                 bytes.Add((byte)v);
             }
         }
-        if (bytes.Count == 0) throw new Z80AssemblerException("Aucune donnée.");
+        if (bytes.Count == 0) throw new Z80AssemblerException(Lang.T("Z80Assembler.NoData"));
         return bytes.ToArray();
     }
 

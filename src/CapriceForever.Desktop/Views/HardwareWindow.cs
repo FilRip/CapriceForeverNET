@@ -30,7 +30,7 @@ public sealed class HardwareWindow : Window
         HardwareComponent.GateArray => "Gate Array",
         HardwareComponent.Ppi => "PPI 8255",
         HardwareComponent.Psg => "PSG AY-3-8912",
-        HardwareComponent.Fdc => "Contrôleur de disquette µPD765",
+        HardwareComponent.Fdc => Lang.T("Hardware.PD765DiskController"),
         _ => "ASIC (CPC+)",
     };
 
@@ -173,7 +173,7 @@ public sealed class HardwareWindow : Window
                 Button All(string text, bool hide)
                 {
                     var b = new Button { Content = text, FontSize = 12, Padding = new Thickness(10, 1), MinHeight = 0, Height = 22, VerticalContentAlignment = VerticalAlignment.Center };
-                    ToolTip.SetTip(b, hide ? "Cacher les 16 sprites sur l'écran du jeu" : "Afficher les 16 sprites sur l'écran du jeu");
+                    ToolTip.SetTip(b, hide ? Lang.T("Hardware.Hide16SpritesGameScreen") : Lang.T("Hardware.Show16SpritesGameScreen"));
                     b.Click += (_, _) => SetAllSpritesHidden(hide);
                     return b;
                 }
@@ -181,7 +181,7 @@ public sealed class HardwareWindow : Window
                 titleCell = new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 8, Margin = title.Margin,
-                    Children = { title, All("Afficher tous", false), All("Cacher tous", true) },
+                    Children = { title, All(Lang.T("Hardware.ShowAll"), false), All(Lang.T("Hardware.HideAll"), true) },
                 };
                 title.Margin = new Thickness(0, 0, 8, 0);
             }
@@ -223,7 +223,7 @@ public sealed class HardwareWindow : Window
                     swatch.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
                     value.Cursor = swatch.Cursor;
                     value.Background = Brushes.Transparent;
-                    ToolTip.SetTip(swatch, "Cliquez pour choisir la couleur");
+                    ToolTip.SetTip(swatch, Lang.T("Hardware.ClickChooseColour"));
                     swatch.PointerPressed += (_, e) => { e.Handled = true; ShowInkPicker(swatch, pen); };
                     value.PointerPressed += (_, e) => { e.Handled = true; ShowInkPicker(swatch, pen); };
                 }
@@ -235,23 +235,23 @@ public sealed class HardwareWindow : Window
                     swatch.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
                     value.Cursor = swatch.Cursor;
                     value.Background = Brushes.Transparent;
-                    ToolTip.SetTip(swatch, "Cliquez pour changer la couleur");
+                    ToolTip.SetTip(swatch, Lang.T("Hardware.ClickChangeColour"));
                     swatch.PointerPressed += (_, e) => { e.Handled = true; ShowRgbPicker(swatch, asicColour); };
                     value.PointerPressed += (_, e) => { e.Handled = true; ShowRgbPicker(swatch, asicColour); };
                 }
                 int? meterChannel = r.Channel ?? r.Dma;
                 if (meterChannel is int channel)
                 {
-                    string what = r.Channel.HasValue ? $"la voie {(char)('A' + channel)}" : $"le canal DMA {channel}";
-                    var toggle = MakeToggle(!_muted[channel], "Active", "Coupée",
-                        r.Channel.HasValue ? $"Couper ou activer {what} (seulement dans le son de l'émulateur)"
-                                           : $"Couper ou activer {what} (ses écritures de volume dans le PSG sont mises à 0)",
+                    string what = r.Channel.HasValue ? Lang.F("Hardware.Channel", (char)('A' + channel)) : Lang.F("Hardware.DMAChannel", channel);
+                    var toggle = MakeToggle(!_muted[channel], Lang.T("Hardware.On"), Lang.T("Hardware.Off"),
+                        r.Channel.HasValue ? Lang.F("Hardware.TurnOffOnlySoundEmulator", what)
+                                           : Lang.F("Hardware.TurnOffVolumeWritesPSGAreSet0", what),
                         on => SetMuted(channel, !on));
                     _muteButtons[channel] = toggle;
                     name.VerticalAlignment = VerticalAlignment.Center;
                     nameCell = new StackPanel { Orientation = Orientation.Horizontal, Children = { toggle, name } };
                     var cell = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-                    var meter = BuildVuMeter(channel, $"Niveau de {what}");
+                    var meter = BuildVuMeter(channel, Lang.F("Hardware.Level", what));
                     Grid.SetColumn(meter, 1);
                     cell.Children.Add(detail);
                     cell.Children.Add(meter);
@@ -259,7 +259,7 @@ public sealed class HardwareWindow : Window
                 }
                 if (r.Sprite is int sprite)
                 {
-                    var toggle = MakeToggle(!_hidden[sprite], "Visible", "Caché", $"Cacher ou afficher le sprite {sprite} sur l'écran du jeu",
+                    var toggle = MakeToggle(!_hidden[sprite], Lang.T("Hardware.Visible"), Lang.T("Hardware.Hidden"), Lang.F("Hardware.HideShowSpriteGameScreen", sprite),
                         on => SetSpriteHidden(sprite, !on));
                     _spriteButtons[sprite] = toggle;
                     name.VerticalAlignment = VerticalAlignment.Center;
@@ -429,7 +429,7 @@ public sealed class HardwareWindow : Window
                     },
                 },
             };
-            ToolTip.SetTip(tile, $"Sprite {sp} : cliquez pour le cacher ou l'afficher sur l'écran du jeu");
+            ToolTip.SetTip(tile, Lang.F("Hardware.SpriteClickHideShowGameScreen", sp));
             int sprite = sp;
             tile.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
             tile.PointerPressed += (_, e) => { e.Handled = true; ToggleSprite(sprite); };
@@ -440,7 +440,7 @@ public sealed class HardwareWindow : Window
         return new StackPanel
         {
             Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top,
-            Children = { grid, new TextBlock { Text = "Images des sprites (16 x 16, couleurs de la palette des sprites)", FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, MaxWidth = 290, Margin = new Thickness(3, 4, 0, 0) } },
+            Children = { grid, new TextBlock { Text = Lang.T("Hardware.SpriteImages16X16ColoursSprite"), FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, MaxWidth = 290, Margin = new Thickness(3, 4, 0, 0) } },
         };
     }
 
@@ -475,7 +475,7 @@ public sealed class HardwareWindow : Window
         var preview = new Border { Width = 64, Height = 64, BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 12, 0) };
         var code = new TextBlock { FontFamily = Mono, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 12, 0) };
         var bars = new (string Name, Slider Slider, TextBlock Value)[3];
-        string[] names = { "Rouge", "Vert", "Bleu" };
+        string[] names = { Lang.T("Hardware.Red"), Lang.T("Hardware.Green"), Lang.T("Hardware.Blue") };
         int[] initial = { ((start >> 16) & 255) / 17, ((start >> 8) & 255) / 17, (start & 255) / 17 };
         void Update()
         {
@@ -504,20 +504,20 @@ public sealed class HardwareWindow : Window
         }
         Update();
         var ok = new Button { Content = "OK", Width = 90, HorizontalContentAlignment = HorizontalAlignment.Center, IsDefault = true };
-        var cancel = new Button { Content = "Annuler", Width = 90, HorizontalContentAlignment = HorizontalAlignment.Center, IsCancel = true };
+        var cancel = new Button { Content = Lang.T("Main.Cancel"), Width = 90, HorizontalContentAlignment = HorizontalAlignment.Center, IsCancel = true };
         ok.Click += async (_, _) =>
         {
             flyout.Hide();
             await SetAsicColourAsync(index, (int)bars[0].Slider.Value, (int)bars[1].Slider.Value, (int)bars[2].Slider.Value);
         };
         cancel.Click += (_, _) => flyout.Hide();
-        string title = index < 16 ? $"Stylo {index}" : index == 16 ? "Bord" : $"Sprite, couleur {index - 16}";
+        string title = index < 16 ? Lang.F("Hardware.Pen", index) : index == 16 ? Lang.T("Hardware.Border") : Lang.F("Hardware.SpriteColour", index - 16);
         flyout.Content = new StackPanel
         {
             Margin = new Thickness(4), Spacing = 8,
             Children =
             {
-                new TextBlock { Text = $"{title} : choisissez la couleur", FontWeight = FontWeight.SemiBold },
+                new TextBlock { Text = Lang.F("Hardware.ChooseColour", title), FontWeight = FontWeight.SemiBold },
                 new StackPanel { Orientation = Orientation.Horizontal, Children = { new StackPanel { Children = { preview, code } }, sliders } },
                 new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { ok, cancel } },
             },
@@ -594,7 +594,7 @@ public sealed class HardwareWindow : Window
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                 },
             };
-            ToolTip.SetTip(b, $"INK {fw} (couleur matérielle {hw})");
+            ToolTip.SetTip(b, Lang.F("Hardware.INKHardwareColour", fw, hw));
             b.Click += async (_, _) =>
             {
                 flyout.Hide();
@@ -606,7 +606,7 @@ public sealed class HardwareWindow : Window
         {
             Children =
             {
-                new TextBlock { Text = (pen == 16 ? "Bord" : $"Stylo {pen}") + " : choisissez une couleur", Margin = new Thickness(6, 2, 6, 2), FontWeight = FontWeight.SemiBold },
+                new TextBlock { Text = (pen == 16 ? Lang.T("Hardware.Border") : Lang.F("Hardware.Pen", pen)) + Lang.T("Hardware.ChooseColour2"), Margin = new Thickness(6, 2, 6, 2), FontWeight = FontWeight.SemiBold },
                 grid,
             },
         };

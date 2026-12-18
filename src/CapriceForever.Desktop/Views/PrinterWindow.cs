@@ -28,7 +28,7 @@ public sealed class PrinterWindow : Window
     public PrinterWindow(MainWindow main)
     {
         _main = main;
-        Title = "Imprimante - sortie";
+        Title = Lang.T("Printer.PrinterOutput");
         Icon = main.Icon;
         MinWidth = 320;
         MinHeight = 200;
@@ -51,9 +51,9 @@ public sealed class PrinterWindow : Window
         Width = Math.Ceiling(probe.Width) + 24 + 20 + 24;
         Height = Math.Ceiling(lineHeight * 10) + 16 + 20 + 24 + 44;
 
-        var clear = new Button { Content = "Effacer" };
+        var clear = new Button { Content = Lang.T("Albireo.Clear") };
         clear.Click += (_, _) => { _main.ClearPrinted(); _text.Text = ""; ShowStatus(); };
-        var copy = new Button { Content = "Copier tout" };
+        var copy = new Button { Content = Lang.T("Printer.CopyAll") };
         copy.Click += async (_, _) => { if (Clipboard != null) await Clipboard.SetTextAsync(_text.Text ?? ""); };
 
         var bottom = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
@@ -90,6 +90,6 @@ public sealed class PrinterWindow : Window
     {
         string t = _text.Text ?? "";
         int lines = t.Length == 0 ? 0 : t.Split('\n').Length - (t.EndsWith('\n') ? 1 : 0);
-        _status.Text = t.Length == 0 ? "Rien d'imprimé pour l'instant (PRINT #8,...)" : $"{lines} ligne{(lines > 1 ? "s" : "")}, {t.Length} caractères";
+        _status.Text = t.Length == 0 ? Lang.T("Printer.NothingPrintedYetPRINT8") : Lang.F("Printer.LineCharacters", lines, (lines > 1 ? "s" : ""), t.Length);
     }
 }

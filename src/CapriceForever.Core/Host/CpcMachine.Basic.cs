@@ -43,11 +43,11 @@ public sealed unsafe partial class CpcMachine
     public string LoadBasicFromDisk(DiskDrive drive, string fileName)
     {
         var fs = OpenFileSystem(drive);
-        if (fs == null) return "Pas de disquette AMSDOS dans le lecteur.";
+        if (fs == null) return Lang.T("Basic.NoAMSDOSDiskDrive");
         AmsdosFile file = null;
         foreach (var f in fs.Files)
             if (string.Equals(f.FullName, fileName, StringComparison.OrdinalIgnoreCase)) { file = f; break; }
-        if (file == null) return $"{fileName} : fichier introuvable.";
+        if (file == null) return Lang.F("Basic.FileNotFound", fileName);
         var header = fs.ReadHeader(file);
         byte[] data = fs.ReadFile(file, false);
         int load = header?.Load ?? 0x0170;
@@ -55,7 +55,7 @@ public sealed unsafe partial class CpcMachine
         bool protectedBasic = header != null && (header.Type & 0x0F) == 1;
         if (protectedBasic) data = TapeToDisk.ProtectForDisk(data);    // the same XOR deciphers a protected program
         length = Math.Min(length, data.Length);
-        if (load + length > 0xA600) return "Le fichier ne tient pas en mémoire.";
+        if (load + length > 0xA600) return Lang.T("Basic.FileDoesNotFitMemory");
         for (int i = 0; i < length; i++) Native.Engine_WriteBankedWrite(NativeCPC, (uint)(load + i), data[i]);
         bool basicFile = header == null || (header.Type & 0x0E) == 0;
         if (basicFile && load == 0x0170)

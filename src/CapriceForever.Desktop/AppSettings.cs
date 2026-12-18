@@ -10,6 +10,8 @@ namespace CapriceForever.Desktop;
 public sealed class AppSettings
 {
     public string Model { get; set; } = "CPC 6128 FR";
+    /// <summary>Language of the interface (File > Language): code of a file languages/&lt;code&gt;.ini; null = that of the system.</summary>
+    public string Language { get; set; }
     /// <summary>Current machine profile (built-in or .ini).</summary>
     public Core.Host.MachineProfile Profile { get; set; }
     public string RomsDirectory { get; set; }

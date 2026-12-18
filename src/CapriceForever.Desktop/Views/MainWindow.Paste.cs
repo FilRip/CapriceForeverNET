@@ -29,7 +29,7 @@ public partial class MainWindow
         catch (Exception) { }
         if (string.IsNullOrEmpty(text))
         {
-            Flash("Le presse-papiers ne contient pas de texte");
+            Flash(Lang.T("Main.ClipboardContainsNoText"));
             return false;
         }
         // converted for the keyboard of the running CPC (its language), on the emulation thread
@@ -37,7 +37,7 @@ public partial class MainWindow
         int count = keys.Length - keys.Split(CpcMachine.AutoTypeShortPause).Length + 1;
         if (count == 0)
         {
-            Flash("Aucun caractère du presse-papiers ne peut être tapé sur le CPC");
+            Flash(Lang.T("Main.NoCharacterClipboardCanTypedCPC"));
             return false;
         }
         _runner.Post(m => m.AutoType(keys));
@@ -50,9 +50,9 @@ public partial class MainWindow
             _pasteTurbo = true;
             TurboItem.IsChecked = true;
         }
-        Flash($"Saisie de {count} caractère{(count > 1 ? "s" : "")}" +
-              (skipped > 0 ? $" ({skipped} caractère{(skipped > 1 ? "s" : "")} sans touche sur le CPC, ignoré{(skipped > 1 ? "s" : "")})" : ""));
-        PasteItem.Header = "Arrêter la _saisie du presse-papiers";
+        Flash(Lang.F("Main.TypingCharacter", count, (count > 1 ? "s" : "")) +
+              (skipped > 0 ? Lang.F("Main.CharacterWithoutKeyCPCIgnored", skipped, (skipped > 1 ? "s" : ""), (skipped > 1 ? "s" : "")) : ""));
+        PasteItem.Header = Lang.T("Main.StopTypingClipboard");
         Screen.Focus();
         return true;
     }
@@ -61,7 +61,7 @@ public partial class MainWindow
     {
         _runner.Post(m => m.CancelAutoType());
         EndPaste();
-        Flash("Saisie du presse-papiers arrêtée");
+        Flash(Lang.T("Main.TypingClipboardStopped"));
     }
 
     void EndPaste()
@@ -69,7 +69,7 @@ public partial class MainWindow
         _pasting = false;
         if (_pasteTurbo && _runner.Turbo) _runner.Turbo = false;
         _pasteTurbo = false;
-        PasteItem.Header = "_Saisir le contenu du presse-papiers";
+        PasteItem.Header = Lang.T("Main.TypeContentClipboard");
         TurboItem.IsChecked = _runner.Turbo;
     }
 
@@ -80,6 +80,6 @@ public partial class MainWindow
         int left = _runner.AutoTypeRemaining;
         // (the typing starts on the emulation thread a little after the click)
         if (!_runner.IsAutoTyping && DateTime.Now - _pasteStart > TimeSpan.FromSeconds(1)) { EndPaste(); return ""; }
-        return $"Saisie : {left} car.   ";
+        return Lang.F("Main.TypingChar", left);
     }
 }

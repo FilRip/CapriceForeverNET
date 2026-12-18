@@ -20,11 +20,11 @@ public partial class MainWindow
         if (_runner.Video != null) { await StopVideo(); return; }
         bool mp4 = VideoRecorder.FindFfmpeg() != null;
         var types = new List<FilePickerFileType>();
-        if (mp4) types.Add(new FilePickerFileType("Vidéo MP4 (H.264 + AAC, compacte)") { Patterns = new[] { "*.mp4" } });
-        types.Add(new FilePickerFileType("Vidéo AVI (Motion JPEG + PCM)") { Patterns = new[] { "*.avi" } });
+        if (mp4) types.Add(new FilePickerFileType(Lang.T("Main.MP4VideoH264AACCompact")) { Patterns = new[] { "*.mp4" } });
+        types.Add(new FilePickerFileType(Lang.T("Main.AVIVideoMotionJPEGPCM")) { Patterns = new[] { "*.avi" } });
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Enregistrer une vidéo",
+            Title = Lang.T("Main.RecordVideo"),
             SuggestedFileName = $"Caprice {DateTime.Now:yyyy-MM-dd HH-mm-ss}.{(mp4 ? "mp4" : "avi")}",
             ShowOverwritePrompt = true,
             DefaultExtension = mp4 ? "mp4" : "avi",
@@ -41,7 +41,7 @@ public partial class MainWindow
     public async Task StartVideo(string path)
     {
         try { await _runner.StartVideo(path); }
-        catch (Exception ex) { ShowMessage("Enregistrement vidéo", $"Impossible de commencer la vidéo :\n{ex.Message}"); return; }
+        catch (Exception ex) { ShowMessage(Lang.T("Main.VideoRecording"), Lang.F("Main.CannotStartVideoN", ex.Message)); return; }
         UpdateVideoStatus();
     }
 
@@ -58,16 +58,16 @@ public partial class MainWindow
         UpdateVideoStatus();
         if (video == null || !showMessage) return;
         if (video.Error != null)
-            ShowMessage("Enregistrement vidéo", $"La vidéo n'a pas pu être terminée :\n{video.Error.Message}");
+            ShowMessage(Lang.T("Main.VideoRecording"), Lang.F("Main.VideoCouldNotFinishedN", video.Error.Message));
         else
-            ShowMessage("Enregistrement vidéo", $"Vidéo enregistrée ({video.Duration:mm\\:ss}) dans :\n{video.Path}");
+            ShowMessage(Lang.T("Main.VideoRecording"), Lang.F("Main.VideoSavedN", video.Duration, video.Path));
     }
 
     /// <summary>The writing failed during the recording (disk full...).</summary>
     void OnVideoFailed(VideoRecorder video) => Dispatcher.UIThread.Post(() =>
     {
         UpdateVideoStatus();
-        ShowMessage("Enregistrement vidéo", $"L'enregistrement de la vidéo s'est arrêté :\n{video.Error?.Message}");
+        ShowMessage(Lang.T("Main.VideoRecording"), Lang.F("Main.VideoRecordingStoppedN", video.Error?.Message));
     });
 
     void UpdateVideoStatus()
@@ -78,7 +78,7 @@ public partial class MainWindow
         VideoItem.IsVisible = !on;
         VideoStopItem.IsVisible = on;
         VideoStopButton.IsEnabled = !_videoStopping;
-        if (_videoStopping) VideoTime.Text = "Finalisation...";
-        else if (video != null) VideoTime.Text = $"VIDÉO {video.Duration:mm\\:ss}";
+        if (_videoStopping) VideoTime.Text = Lang.T("Main.Finishing");
+        else if (video != null) VideoTime.Text = Lang.F("Main.VIDEO", video.Duration);
     }
 }

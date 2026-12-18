@@ -25,36 +25,36 @@ public sealed class SettingsWindow : Window
             "0 : Hitachi HD6845S / UMC UM6845",
             "1 : UMC UM6845R",
             "2 : Motorola MC6845",
-            "3 : Amstrad AMS40489 (ASIC des CPC+)",
-            "4 : Amstrad AMS40226 (pré-ASIC)",
+            Lang.T("Settings.3AmstradAMS40489ASICCPC"),
+            Lang.T("Settings.4AmstradAMS40226PreASIC"),
         },
         MinWidth = 220,
     };
-    readonly CheckBox _floppy = new() { Content = "Lecteur de disquette (contrôleur FDC)" };
-    readonly CheckBox _fastFdc = new() { Content = "Disquette rapide (sans attente du lecteur)" };
-    readonly CheckBox _mem64 = new() { Content = "Extension 64 Ko (128 Ko au total, intégrée au 6128)" };
-    readonly CheckBox _mem256 = new() { Content = "Extension 256 Ko" };
-    readonly CheckBox _silicon = new() { Content = "Silicon Disc 256 Ko" };
-    readonly CheckBox _mem4m = new() { Content = "Extension 4 Mo" };
-    readonly CheckBox _mf2 = new() { Content = "Multiface 2 (bouton STOP : F10)" };
+    readonly CheckBox _floppy = new() { Content = Lang.T("Settings.DiskDriveFDCController") };
+    readonly CheckBox _fastFdc = new() { Content = Lang.T("Settings.FastDiskNoWaitingDrive") };
+    readonly CheckBox _mem64 = new() { Content = Lang.T("Settings.64KBExpansion128KBAllBuilt6128") };
+    readonly CheckBox _mem256 = new() { Content = Lang.T("Settings.256KBExpansion") };
+    readonly CheckBox _silicon = new() { Content = Lang.T("Settings.SiliconDisc256KB") };
+    readonly CheckBox _mem4m = new() { Content = Lang.T("Settings.4MBExpansion") };
+    readonly CheckBox _mf2 = new() { Content = Lang.T("Settings.Multiface2STOPButtonF10") };
     readonly TextBox _mf2Rom = new() { MinWidth = 260 };
-    readonly CheckBox _tmpi = new() { Content = "Techni-Musique : synthétiseur vocal TMPI" };
-    readonly CheckBox _playCity = new() { Content = "PlayCity (2 puces sonores AY supplémentaires, stéréo)" };
-    readonly CheckBox _digiblaster = new() { Content = "Digiblaster (son numérique 8 bits sur le port imprimante)" };
+    readonly CheckBox _tmpi = new() { Content = Lang.T("Settings.TechniMusiqueTMPISpeechSynthesizer") };
+    readonly CheckBox _playCity = new() { Content = Lang.T("Settings.PlayCity2ExtraAYSoundChipsStereo") };
+    readonly CheckBox _digiblaster = new() { Content = Lang.T("Settings.Digiblaster8BitDigitalSoundPrinter") };
     // speech synthesizers with the SP0256: only one of the two (checking one unchecks the other)
-    readonly CheckBox _speechDk = new() { Content = "Speech dk'tronics : synthétiseur vocal SP0256 (port &FBFE)" };
-    readonly CheckBox _speechSsa1 = new() { Content = "Speech Amstrad SSA-1 : synthétiseur vocal SP0256 (port &FBEE)" };
+    readonly CheckBox _speechDk = new() { Content = Lang.T("Settings.DkTronicsSpeechSP0256Speech") };
+    readonly CheckBox _speechSsa1 = new() { Content = Lang.T("Settings.AmstradSSA1SpeechSP0256Speech") };
     // X-Mem, X-Mass, Albireo (TFormEmulatorSettings of the original)
-    readonly CheckBox _xmem = new() { Content = "X-Mem : 512 Ko de flash (ROMs 0 à 31, sauf la 7) + 512 Ko de RAM" };
+    readonly CheckBox _xmem = new() { Content = Lang.T("Settings.XMem512KBFlashROMs031Except7512KBRAM") };
     readonly TextBox _xmemFile = new() { MinWidth = 260 };
     readonly RadioButton _xmemWinbond = new() { Content = "Winbond", GroupName = "xmemchip" };
     readonly RadioButton _xmemSST = new() { Content = "SST", GroupName = "xmemchip" };
-    readonly CheckBox _xmemBoot = new() { Content = "Démarrer sur la X-Mem (système en page 7 et BASIC en page 0 de la flash)" };
-    readonly CheckBox _xmass = new() { Content = "X-Mass : interface IDE avec un disque de 128 ou 512 Mo (fichier image)" };
+    readonly CheckBox _xmemBoot = new() { Content = Lang.T("Settings.StartXMemSystemPage7BASICPage0Flash") };
+    readonly CheckBox _xmass = new() { Content = Lang.T("Settings.XMassIDEInterfaceWith128512MBDisk") };
     readonly TextBox _xmassFile = new() { MinWidth = 260 };
     readonly RadioButton _xmass128 = new() { Content = "128M", GroupName = "xmasssize" };
     readonly RadioButton _xmass512 = new() { Content = "512M", GroupName = "xmasssize" };
-    readonly CheckBox _albireo = new() { Content = "Albireo : carte microSD = dossier du PC (UniDOS et son module Albireo)" };
+    readonly CheckBox _albireo = new() { Content = Lang.T("Settings.AlbireoMicroSDCardFolderPCUniDOS") };
     readonly TextBox _sharedFolder = new() { MinWidth = 260 };
     readonly TextBlock _expansionMessage = new() { FontSize = 12, Foreground = Brushes.Orange, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     readonly TextBox _lower = new() { MinWidth = 260 };
@@ -67,7 +67,7 @@ public sealed class SettingsWindow : Window
     {
         _p = profile.Clone();
         _romsDir = romsDirectory;
-        Title = "Réglages de la machine — " + profile.Name;
+        Title = Lang.T("Settings.MachineSettings") + profile.Name;
         Width = 640;
         Height = 640;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -111,12 +111,12 @@ public sealed class SettingsWindow : Window
         _cartridge.Text = _p.CartridgeFilename;
 
         var machine = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto"), Margin = new Thickness(0, 4, 0, 0) };
-        AddRow(machine, 0, "Modèle", _device);
-        AddRow(machine, 1, "Marque (écran de démarrage)", _brand);
-        AddRow(machine, 2, "Type de CRTC", _crtc);
+        AddRow(machine, 0, Lang.T("Settings.Model"), _device);
+        AddRow(machine, 1, Lang.T("Settings.BrandStartupScreen"), _brand);
+        AddRow(machine, 2, Lang.T("Settings.CRTCType"), _crtc);
 
         var cart = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto,Auto") };
-        AddRomRow(cart, 0, "Cartouche", _cartridge, Cartridge.BuiltInUK, cartridge: true,
+        AddRomRow(cart, 0, Lang.T("Main.Cartridge"), _cartridge, Cartridge.BuiltInUK, cartridge: true,
             defaultFor: () => Cartridge.BuiltInFor(Math.Max(0, _device.SelectedIndex)));
         // another model: its built-in system cartridge (when one was chosen, not a game)
         _device.SelectionChanged += (_, _) =>
@@ -126,19 +126,19 @@ public sealed class SettingsWindow : Window
         };
 
         var mf2 = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto") };
-        AddRomRow(mf2, 0, "ROM du Multiface 2", _mf2Rom, MachineProfile.DefaultMultiface2);
+        AddRomRow(mf2, 0, Lang.T("Settings.Multiface2ROM"), _mf2Rom, MachineProfile.DefaultMultiface2);
 
         var roms = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto,Auto") };
-        AddRomRow(roms, 0, "ROM basse (système)", _lower, MachineProfile.DefaultOS);
+        AddRomRow(roms, 0, Lang.T("Settings.LowerROMSystem"), _lower, MachineProfile.DefaultOS);
         for (int i = 0; i < _upper.Length; i++)
         {
             _upper[i] = new TextBox { Text = _p.UpperROMs != null && i < _p.UpperROMs.Length ? _p.UpperROMs[i] : MachineProfile.EmptyRom };
             string def = i == 0 ? MachineProfile.DefaultBASIC : i == 7 ? MachineProfile.DefaultAMSDOS : null;
-            AddRomRow(roms, i + 1, $"ROM haute {i}", _upper[i], def, builtIns: MachineProfile.BuiltInUpperRoms);
+            AddRomRow(roms, i + 1, Lang.F("Settings.UpperROM", i), _upper[i], def, builtIns: MachineProfile.BuiltInUpperRoms);
         }
 
         var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
-        var cancel = new Button { Content = "Annuler", IsCancel = true, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var cancel = new Button { Content = Lang.T("Main.Cancel"), IsCancel = true, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
         ok.Click += (_, _) => Accept();
         cancel.Click += (_, _) => Close();
 
@@ -162,23 +162,23 @@ public sealed class SettingsWindow : Window
                         Spacing = 6,
                         Children =
                         {
-                            Section("Machine"), machine,
-                            Section("Disquettes"), _floppy, _fastFdc,
-                            Section("Mémoire"), _mem64, _mem256, _silicon, _mem4m,
-                            Section("Périphériques"), _mf2, mf2, _tmpi, _speechDk, _speechSsa1, _playCity, _digiblaster,
-                            Section("Stockage (X-Mem, X-Mass, Albireo)"),
+                            Section(Lang.T("Settings.Machine")), machine,
+                            Section(Lang.T("Settings.Disks")), _floppy, _fastFdc,
+                            Section(Lang.T("Settings.Memory")), _mem64, _mem256, _silicon, _mem4m,
+                            Section(Lang.T("Settings.Peripherals")), _mf2, mf2, _tmpi, _speechDk, _speechSsa1, _playCity, _digiblaster,
+                            Section(Lang.T("Settings.StorageXMemXMassAlbireo")),
                             ExpansionsPanel(),
-                            Section("CPC+ (464 Plus, 6128 Plus)"),
+                            Section(Lang.T("Settings.CPC464Plus6128Plus")),
                             new TextBlock
                             {
-                                Text = "Sur un CPC+, le système (OS, BASIC, AMSDOS) est dans la cartouche. « Défaut » = cartouche système intégrée de la langue du modèle ; « Intégrée » = choix parmi les cartouches système intégrées (français, anglais, espagnol). Choisissez le CRTC 3 (ASIC).",
+                                Text = Lang.T("Settings.CPCSystemOSBASICAMSDOSCartridge"),
                                 TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.8,
                             },
                             cart,
                             Section("ROMs"),
                             new TextBlock
                             {
-                                Text = "« Default ... » = ROM standard du modèle, « Empty » = emplacement vide, « Intégrée » = ROMs intégrées à l'émulateur (BASIC, AMSDOS, Silicon Disc, Speech dk'tronics : placée d'office quand Speech dk'tronics est coché). Les fichiers sont cherchés dans le dossier des ROMs.",
+                                Text = Lang.T("Settings.DefaultStandardROMModelEmptyEmpty"),
                                 TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.8,
                             },
                             roms,
@@ -222,10 +222,10 @@ public sealed class SettingsWindow : Window
     {
         // X-Mem
         var xmemBrowse = new Button { Content = "..." };
-        var xmemCreate = new Button { Content = "Créer" };
+        var xmemCreate = new Button { Content = Lang.T("Settings.Create") };
         xmemBrowse.Click += async (_, _) =>
         {
-            var path = await PickDataFile("Fichier de la X-Mem", "X-Mem", new FilePickerFileType("X-Mem (*.xmem)") { Patterns = new[] { "*.xmem", "*.XMEM" } });
+            var path = await PickDataFile(Lang.T("Settings.XMemFile"), "X-Mem", new FilePickerFileType("X-Mem (*.xmem)") { Patterns = new[] { "*.xmem", "*.XMEM" } });
             if (path != null) _xmemFile.Text = ShortData(path, "X-Mem");
         };
         xmemCreate.Click += async (_, _) => await CreateXMem();
@@ -234,21 +234,21 @@ public sealed class SettingsWindow : Window
             Spacing = 2,
             Children =
             {
-                FileRow("Fichier", _xmemFile, xmemBrowse, xmemCreate),
-                Radios("Puce flash :", _xmemWinbond, _xmemSST),
-                Hint("Winbond et SST sont les deux fabricants de la puce flash montée sur les X-Mem : les logiciels qui écrivent " +
-                     "dans la flash ne la programment pas de la même façon. Choisissez celle de la carte imitée (Winbond si vous ne " +
-                     "savez pas). La flash est réenregistrée dans le fichier quand le CPC la modifie. « Créer » fait une flash vierge."),
+                FileRow(Lang.T("Settings.File"), _xmemFile, xmemBrowse, xmemCreate),
+                Radios(Lang.T("Settings.FlashChip"), _xmemWinbond, _xmemSST),
+                Hint(Lang.T("Settings.WinbondSSTAreTwoMakersFlashChip") +
+                     Lang.T("Settings.FlashDoNotProgramSameWayChooseThat") +
+                     Lang.T("Settings.KnowFlashSavedAgainFileWhenCPC")),
                 new Border { Margin = new Thickness(28, 0, 0, 0), Child = _xmemBoot },
             },
         };
 
         // X-Mass
         var xmassBrowse = new Button { Content = "..." };
-        var xmassCreate = new Button { Content = "Créer" };
+        var xmassCreate = new Button { Content = Lang.T("Settings.Create") };
         xmassBrowse.Click += async (_, _) =>
         {
-            var path = await PickDataFile("Image de la X-Mass", "X-Mass", new FilePickerFileType("X-Mass (*.xmass, *.img)") { Patterns = new[] { "*.xmass", "*.XMASS", "*.img", "*.IMG" } });
+            var path = await PickDataFile(Lang.T("Settings.XMassImage"), "X-Mass", new FilePickerFileType("X-Mass (*.xmass, *.img)") { Patterns = new[] { "*.xmass", "*.XMASS", "*.img", "*.IMG" } });
             if (path != null) _xmassFile.Text = ShortData(path, "X-Mass");
         };
         xmassCreate.Click += async (_, _) => await CreateXMass();
@@ -257,10 +257,10 @@ public sealed class SettingsWindow : Window
             Spacing = 2,
             Children =
             {
-                FileRow("Image", _xmassFile, xmassBrowse, xmassCreate),
-                Radios("Taille de l'image à créer :", _xmass128, _xmass512),
-                Hint("« Créer » fait une nouvelle image de la taille choisie, déjà formatée en FAT32 (comme une carte formatée sur un PC). " +
-                     "Il faut sur le CPC un logiciel pour la X-Mass, par exemple UniDOS avec son module FatFs."),
+                FileRow(Lang.T("Settings.Image"), _xmassFile, xmassBrowse, xmassCreate),
+                Radios(Lang.T("Settings.SizeImageCreate"), _xmass128, _xmass512),
+                Hint(Lang.T("Settings.CreateMakesNewImageChosenSizeAlready") +
+                     Lang.T("Settings.CPCNeedsProgramXMassExampleUniDOS")),
             },
         };
 
@@ -269,7 +269,7 @@ public sealed class SettingsWindow : Window
         sharedBrowse.Click += async (_, _) =>
         {
             var start = await StorageProvider.TryGetFolderFromPathAsync(MachineProfile.DataFolder);
-            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Dossier partagé avec l'Albireo", SuggestedStartLocation = start });
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = Lang.T("Settings.FolderSharedWithAlbireo"), SuggestedStartLocation = start });
             var path = folders.FirstOrDefault()?.LocalPath();
             if (path != null) _sharedFolder.Text = ShortData(path, "");
         };
@@ -278,9 +278,9 @@ public sealed class SettingsWindow : Window
             Spacing = 2,
             Children =
             {
-                FileRow("Dossier partagé", _sharedFolder, sharedBrowse),
-                Hint("Avec les ROMs UniDOS (ROM 7) et son module Albireo, le dossier est le lecteur SD: du CPC : LOAD\"SD:\" puis CAT. " +
-                     "Les noms trop longs pour le CPC lui sont présentés en 8.3 (UNNOMD~1.TXT)."),
+                FileRow(Lang.T("Settings.SharedFolder"), _sharedFolder, sharedBrowse),
+                Hint(Lang.T("Settings.WithUniDOSROMsROM7AlbireoModule") +
+                     Lang.T("Settings.NamesTooLongCPCAreShown83ALONGN1TXT")),
             },
         };
 
@@ -348,7 +348,7 @@ public sealed class SettingsWindow : Window
     /// <summary>TEmulator::CreateNewXMEMROM: a blank flash (512 Ko at &FF).</summary>
     async Task CreateXMem()
     {
-        var path = await PickNewDataFile("Créer le fichier de la X-Mem", "X-Mem", _xmemFile.Text, ".xmem", "X-Mem (*.xmem)");
+        var path = await PickNewDataFile(Lang.T("Settings.CreateXMemFile"), "X-Mem", _xmemFile.Text, ".xmem", "X-Mem (*.xmem)");
         if (path == null) return;
         try
         {
@@ -357,26 +357,26 @@ public sealed class SettingsWindow : Window
             await File.WriteAllBytesAsync(path, data);
             _xmemFile.Text = ShortData(path, "X-Mem");
             _xmem.IsChecked = true;
-            ShowExpansionMessage($"X-Mem vierge créée : {path}");
+            ShowExpansionMessage(Lang.F("Settings.BlankXMemCreated", path));
         }
-        catch (Exception ex) { ShowExpansionMessage($"Impossible de créer {path} : {ex.Message}"); }
+        catch (Exception ex) { ShowExpansionMessage(Lang.F("Settings.CannotCreate", path, ex.Message)); }
     }
 
     /// <summary>A new disk image for the X-Mass, 128 or 512 Mo, formatted FAT32.</summary>
     async Task CreateXMass()
     {
         bool big = _xmass512.IsChecked == true;
-        var path = await PickNewDataFile($"Créer l'image de la X-Mass ({(big ? "512" : "128")} Mo)", "X-Mass", _xmassFile.Text, ".xmass", "X-Mass (*.xmass)");
+        var path = await PickNewDataFile(Lang.F("Settings.CreateXMassImageMB", (big ? "512" : "128")), "X-Mass", _xmassFile.Text, ".xmass", "X-Mass (*.xmass)");
         if (path == null) return;
         try
         {
-            ShowExpansionMessage("Création de l'image...");
+            ShowExpansionMessage(Lang.T("Settings.CreatingImage"));
             await Task.Run(() => XMassImage.Create(path, big));
             _xmassFile.Text = ShortData(path, "X-Mass");
             _xmass.IsChecked = true;
-            ShowExpansionMessage($"Image de {(big ? "512" : "128")} Mo créée (FAT32) : {path}");
+            ShowExpansionMessage(Lang.F("Settings.MBImageCreatedFAT32", (big ? "512" : "128"), path));
         }
-        catch (Exception ex) { ShowExpansionMessage($"Impossible de créer {path} : {ex.Message}"); }
+        catch (Exception ex) { ShowExpansionMessage(Lang.F("Settings.CannotCreate", path, ex.Message)); }
     }
 
     static Control Dock(Control c, Avalonia.Controls.Dock d) { DockPanel.SetDock(c, d); return c; }
@@ -400,8 +400,8 @@ public sealed class SettingsWindow : Window
         g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         var t = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
         var browse = new Button { Content = "...", Margin = new Thickness(4, 2, 0, 2) };
-        var empty = new Button { Content = "Vide", Margin = new Thickness(4, 2, 0, 2) };
-        var def = new Button { Content = "Défaut", Margin = new Thickness(4, 2, 0, 2), IsVisible = defaultName != null };
+        var empty = new Button { Content = Lang.T("Settings.Empty"), Margin = new Thickness(4, 2, 0, 2) };
+        var def = new Button { Content = Lang.T("Preferences.Default"), Margin = new Thickness(4, 2, 0, 2), IsVisible = defaultName != null };
         browse.Click += async (_, _) =>
         {
             var name = await PickRom(cartridge);
@@ -420,7 +420,7 @@ public sealed class SettingsWindow : Window
                 item.Click += (_, _) => box.Text = name;
                 flyout.Items.Add(item);
             }
-            var builtIn = new Button { Content = "Intégrée ▾", Margin = new Thickness(4, 2, 0, 2), Flyout = flyout };
+            var builtIn = new Button { Content = Lang.T("Settings.Built"), Margin = new Thickness(4, 2, 0, 2), Flyout = flyout };
             Grid.SetRow(builtIn, row);
             Grid.SetColumn(builtIn, 5);
             g.Children.Add(builtIn);
@@ -464,10 +464,10 @@ public sealed class SettingsWindow : Window
         var start = _romsDir != null ? await StorageProvider.TryGetFolderFromPathAsync(_romsDir) : null;
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = cartridge ? "Choisir une cartouche" : "Choisir une ROM",
+            Title = cartridge ? Lang.T("Settings.ChooseCartridge") : Lang.T("Settings.ChooseROM"),
             SuggestedStartLocation = start,
             FileTypeFilter = cartridge
-                ? new[] { new FilePickerFileType("Cartouches (*.cpr)") { Patterns = new[] { "*.cpr", "*.CPR" } }, FilePickerFileTypes.All }
+                ? new[] { new FilePickerFileType(Lang.T("Settings.CartridgesCpr")) { Patterns = new[] { "*.cpr", "*.CPR" } }, FilePickerFileTypes.All }
                 : new[] { new FilePickerFileType("ROMs (*.rom, *.bin)") { Patterns = new[] { "*.rom", "*.ROM", "*.bin", "*.BIN" } }, FilePickerFileTypes.All },
         });
         var path = files.FirstOrDefault()?.LocalPath();

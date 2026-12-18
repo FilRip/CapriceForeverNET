@@ -15,8 +15,8 @@ public sealed class PreferencesWindow : Window
     readonly TextBox _roms = new();
     readonly TextBox _snapshots = new();
     readonly string _defaultSnapshots;
-    readonly CheckBox _turboDisk = new() { Content = "Vitesse maximale pendant les accès disquette" };
-    readonly CheckBox _turboTape = new() { Content = "Vitesse maximale pendant le chargement d'une cassette" };
+    readonly CheckBox _turboDisk = new() { Content = Lang.T("Preferences.MaximumSpeedDuringDiskAccesses") };
+    readonly CheckBox _turboTape = new() { Content = Lang.T("Preferences.MaximumSpeedWhileTapeLoading") };
 
     public bool Accepted { get; private set; }
     public string RomsDirectory { get; private set; }
@@ -30,7 +30,7 @@ public sealed class PreferencesWindow : Window
         _turboDisk.IsChecked = turboDisk;
         _turboTape.IsChecked = turboTape;
         _defaultSnapshots = defaultSnapshots;
-        Title = "Préférences";
+        Title = Lang.T("Preferences.Preferences");
         Width = 620;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
@@ -39,12 +39,12 @@ public sealed class PreferencesWindow : Window
         _snapshots.Text = string.IsNullOrWhiteSpace(snapshots) ? defaultSnapshots : snapshots;
 
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto") };
-        AddRow(grid, 0, "Dossier des ROMs", _roms, null);
-        AddRow(grid, 1, "Dossier des snapshots", _snapshots, defaultSnapshots);
+        AddRow(grid, 0, Lang.T("Preferences.ROMsFolder"), _roms, null);
+        AddRow(grid, 1, Lang.T("Preferences.SnapshotsFolder"), _snapshots, defaultSnapshots);
         var help = new TextBlock
         {
-            Text = "Les sauvegardes rapides (F3 : enregistrer, Maj+F3 : recharger) sont rangées dans un sous-dossier " +
-                   "au nom du jeu en cours. Par défaut : le dossier « Snap » à côté de l'application, créé s'il n'existe pas.",
+            Text = Lang.T("Preferences.QuickSavesF3SaveShiftF3ReloadAreKept") +
+                   Lang.T("Preferences.NamedAfterCurrentGameDefaultSnap"),
             TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.8, Margin = new Thickness(0, 6, 0, 0),
         };
         Grid.SetRow(help, 2);
@@ -52,7 +52,7 @@ public sealed class PreferencesWindow : Window
         grid.Children.Add(help);
 
         var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 90 };
-        var cancel = new Button { Content = "Annuler", IsCancel = true, MinWidth = 90 };
+        var cancel = new Button { Content = Lang.T("Main.Cancel"), IsCancel = true, MinWidth = 90 };
         ok.Click += (_, _) =>
         {
             RomsDirectory = string.IsNullOrWhiteSpace(_roms.Text) ? null : _roms.Text.Trim();
@@ -72,14 +72,14 @@ public sealed class PreferencesWindow : Window
             Children =
             {
                 grid,
-                new TextBlock { Text = "Chargements accélérés", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) },
+                new TextBlock { Text = Lang.T("Preferences.FasterLoading"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) },
                 _turboDisk,
                 _turboTape,
                 new TextBlock
                 {
-                    Text = "L'émulateur passe tout seul en vitesse maximale (comme F9) tant que le lecteur travaille ou que la " +
-                           "cassette défile, puis revient à 100 %. Le son est coupé pendant ce temps. Cette option n'existe pas " +
-                           "dans le Caprice Forever d'origine.",
+                    Text = Lang.T("Preferences.EmulatorGoesMaximumSpeedItselfLikeF9") +
+                           Lang.T("Preferences.TapePlayingThenComesBack100SoundOff") +
+                           Lang.T("Preferences.OriginalCapriceForever"),
                     TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.8,
                 },
                 new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { ok, cancel } },
@@ -95,7 +95,7 @@ public sealed class PreferencesWindow : Window
     {
         var t = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
         var browse = new Button { Content = "...", Margin = new Thickness(4, 2, 0, 2) };
-        var def = new Button { Content = "Défaut", Margin = new Thickness(4, 2, 0, 2), IsVisible = defaultValue != null };
+        var def = new Button { Content = Lang.T("Preferences.Default"), Margin = new Thickness(4, 2, 0, 2), IsVisible = defaultValue != null };
         browse.Click += async (_, _) =>
         {
             var p = await PickFolder(label, box.Text);

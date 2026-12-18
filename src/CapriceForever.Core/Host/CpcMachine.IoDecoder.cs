@@ -12,16 +12,15 @@ public readonly record struct IoInstruction(ushort PC, bool IsIo, bool Output, u
 
 public sealed unsafe partial class CpcMachine
 {
-    static readonly string[] CrtcRegisterNames =
-    {
-        "total horizontal", "affiché horizontal", "position de la synchro H", "largeur des synchros",
-        "total vertical", "ajustement vertical", "affiché vertical", "position de la synchro V",
-        "entrelacement et décalage", "dernière ligne de caractère", "début du curseur", "fin du curseur",
-        "adresse de début (poids fort)", "adresse de début (poids faible)", "curseur (poids fort)", "curseur (poids faible)",
-        "crayon optique (poids fort)", "crayon optique (poids faible)",
+    static string[] CrtcRegisterNames => new string[] {
+        Lang.T("IoDecoder.HorizontalTotal"), Lang.T("IoDecoder.HorizontalDisplayed"), Lang.T("IoDecoder.HSyncPosition"), Lang.T("IoDecoder.SyncWidths"),
+        Lang.T("IoDecoder.VerticalTotal"), Lang.T("IoDecoder.VerticalAdjust"), Lang.T("IoDecoder.VerticalDisplayed"), Lang.T("IoDecoder.VSyncPosition"),
+        Lang.T("IoDecoder.InterlaceSkew"), Lang.T("IoDecoder.LastCharacterLine"), Lang.T("IoDecoder.CursorStart"), Lang.T("IoDecoder.CursorEnd"),
+        Lang.T("IoDecoder.StartAddressHigh"), Lang.T("IoDecoder.StartAddressLow"), Lang.T("IoDecoder.CursorHigh"), Lang.T("IoDecoder.CursorLow"),
+        Lang.T("IoDecoder.LightPenHigh"), Lang.T("IoDecoder.LightPenLow"),
     };
 
-    static string CrtcName(uint r) => r < CrtcRegisterNames.Length ? $"({CrtcRegisterNames[r]})" : r == 31 ? "(état)" : "(inconnu)";
+    static string CrtcName(uint r) => r < CrtcRegisterNames.Length ? $"({CrtcRegisterNames[r]})" : r == 31 ? Lang.T("IoDecoder.Status") : Lang.T("IoDecoder.Unknown");
 
     /// <summary>
     /// Value read on a port (as IN would read it). Null for the data register of the FDC, whose reading would
@@ -93,18 +92,18 @@ public sealed unsafe partial class CpcMachine
         {
             switch ((value >> 6) & 3)
             {
-                case 0: Block($"Gate Array : choix du stylo {((value & 0x10) != 0 ? "16 (bord)" : $"{value & 0x0F}")}"); break;
+                case 0: Block(Lang.F("IoDecoder.GateArrayPenSelected", ((value & 0x10) != 0 ? Lang.T("IoDecoder.16Border") : $"{value & 0x0F}"))); break;
                 case 1:
-                    Block($"Gate Array : stylo {cpc->GateArray->pen} = couleur matérielle &{value & 0x1F:X2} (INK {HardwareToFirmware[value & 0x1F]})");
+                    Block(Lang.F("IoDecoder.GateArrayPenHardwareColourINK", cpc->GateArray->pen, value & 0x1F, HardwareToFirmware[value & 0x1F]));
                     break;
                 case 2:
-                    Block($"Gate Array : ROM basse {((value & 0x04) != 0 ? "désactivée" : "activée")}",
-                          $"Gate Array : ROM haute {((value & 0x08) != 0 ? "désactivée" : "activée")}",
-                          $"Gate Array : remise à zéro du compteur d'interruptions = {((value & 0x10) != 0 ? 1 : 0)}",
-                          $"Gate Array : mode {value & 3}");
+                    Block(Lang.F("IoDecoder.GateArrayLowerROM", ((value & 0x04) != 0 ? Lang.T("IoDecoder.Disabled") : Lang.T("IoDecoder.Enabled"))),
+                          Lang.F("IoDecoder.GateArrayUpperROM", ((value & 0x08) != 0 ? Lang.T("IoDecoder.Disabled") : Lang.T("IoDecoder.Enabled"))),
+                          Lang.F("IoDecoder.GateArrayInterruptCounterReset", ((value & 0x10) != 0 ? 1 : 0)),
+                          Lang.F("IoDecoder.GateArrayMode", value & 3));
                     break;
                 case 3:
-                    Block($"Gate Array : banque de RAM {(value >> 3) & 7}", $"Gate Array : configuration de RAM {value & 7} (&{0xC0 | value & 0x3F:X2})");
+                    Block(Lang.F("IoDecoder.GateArrayRAMBank", (value >> 3) & 7), Lang.F("IoDecoder.GateArrayRAMConfiguration", value & 7, 0xC0 | value & 0x3F));
                     break;
             }
         }
@@ -117,26 +116,26 @@ public sealed unsafe partial class CpcMachine
             if (output)
                 Block(fn switch
                 {
-                    0 => $"CRTC : choix du registre R{value} {(value <= 31 ? CrtcName(value) : "(inconnu)")}",
+                    0 => Lang.F("IoDecoder.CRTCRegisterRSelected", value, (value <= 31 ? CrtcName(value) : Lang.T("IoDecoder.Unknown"))),
                     1 => $"CRTC : R{sel} {CrtcName(sel)} = {value} (&{value:X2})",
-                    _ => "CRTC : écriture sans effet (fonction de lecture)",
+                    _ => Lang.T("IoDecoder.CRTCWriteWithoutEffectReadFunction"),
                 });
             else
                 Block(fn switch
                 {
-                    3 => $"CRTC : lecture de R{sel} {CrtcName(sel)} = &{(sel < 18 ? cpc->CRTC->registers[sel] : 0):X2}",
-                    2 => "CRTC : lecture de l'état",
-                    _ => "CRTC : lecture sans effet (fonction d'écriture)",
+                    3 => Lang.F("IoDecoder.CRTCReadR", sel, CrtcName(sel), (sel < 18 ? cpc->CRTC->registers[sel] : 0)),
+                    2 => Lang.T("IoDecoder.CRTCStatusRead"),
+                    _ => Lang.T("IoDecoder.CRTCReadWithoutEffectWriteFunction"),
                 });
         }
 
         // A13 = 0: upper ROM
         if ((port & 0x2000) == 0)
-            Block(output ? $"ROM haute : choix de la ROM {value}" : "ROM haute : lecture sans effet");
+            Block(output ? Lang.F("IoDecoder.UpperROMROMSelected", value) : Lang.T("IoDecoder.UpperROMReadWithoutEffect"));
 
         // A12 = 0: printer
         if ((port & 0x1000) == 0)
-            Block(output ? $"Imprimante : donnée &{value & 0x7F:X2}, strobe {((value & 0x80) != 0 ? "actif" : "inactif")}" : "Imprimante : lecture sans effet");
+            Block(output ? Lang.F("IoDecoder.PrinterDataStrobe", value & 0x7F, ((value & 0x80) != 0 ? Lang.T("IoDecoder.Active") : Lang.T("Hardware.Inactive"))) : Lang.T("IoDecoder.PrinterReadWithoutEffect"));
 
         // A11 = 0: PPI 8255
         if ((port & 0x0800) == 0) DecodePpi(lines, port, value, output);
@@ -146,25 +145,25 @@ public sealed unsafe partial class CpcMachine
 
         // 4 MB extension: bank of 512 KB
         if (cpc->Use4MMemoryExtension != 0 && ((port >> 8) & 0xF8) == 0x78 && (value & 0xC0) == 0xC0 && output)
-            Block($"Mémoire : bloc de 512 Ko n° {7 - ((port >> 8) & 7)}");
+            Block(Lang.F("IoDecoder.Memory512KBBlockNo", 7 - ((port >> 8) & 7)));
 
         if (cpc->UseXMass != 0 && (port & 0xFFF8) == 0xFD08)
         {
             string reg = (port & 7) switch
             {
-                0 => "donnée", 1 => output ? "fonctions" : "erreur", 7 => output ? "commande" : "état", int r => $"registre {r}",
+                0 => Lang.T("IoDecoder.Data"), 1 => output ? Lang.T("IoDecoder.Functions") : Lang.T("IoDecoder.Error"), 7 => output ? Lang.T("Hardware.Command2") : Lang.T("IoDecoder.State"), int r => Lang.F("IoDecoder.Register", r),
             };
-            Block($"X-Mass : {(output ? "écriture" : "lecture")} {reg} = &{value:X2}");
+            Block(Lang.F("IoDecoder.XMass", (output ? Lang.T("Hardware.Write") : Lang.T("Hardware.Read")), reg, value));
         }
         if (cpc->UseAlbireo != 0 && (port & 0xFE80) == 0xFE80)
             Block((port & 1) == 0
-                ? $"Albireo : {(output ? "écriture" : "lecture")} donnée = &{value:X2}"
-                : output ? $"Albireo : commande = &{value:X2}" : $"Albireo : lecture de l'état = &{value:X2}");
+                ? Lang.F("IoDecoder.AlbireoData", (output ? Lang.T("Hardware.Write") : Lang.T("Hardware.Read")), value)
+                : output ? Lang.F("IoDecoder.AlbireoCommand", value) : Lang.F("IoDecoder.AlbireoStatusRead", value));
 
-        if (port == 0xFEE8) Block("Multiface 2 : ROM et RAM présentes (page IN)");
-        else if (port == 0xFEEA) Block("Multiface 2 : ROM et RAM cachées (page OUT)");
+        if (port == 0xFEE8) Block(Lang.T("IoDecoder.Multiface2ROMRAMPresentPage"));
+        else if (port == 0xFEEA) Block(Lang.T("IoDecoder.Multiface2ROMRAMHiddenPageOUT"));
 
-        if (lines.Count == 0) lines.Add("Aucun circuit sélectionné par ce port.");
+        if (lines.Count == 0) lines.Add(Lang.T("IoDecoder.NoChipSelectedThisPort"));
         else lines.RemoveAt(lines.Count - 1);
         return lines;
     }
@@ -182,31 +181,31 @@ public sealed unsafe partial class CpcMachine
                 case 0:
                     if ((ppi->control & 0x10) == 0)
                         lines.Add((psg->control & 0xC0) == 0xC0
-                            ? $"PSG : choix du registre {value}"
-                            : $"PSG : registre {psg->reg_select} = {value} (&{value:X2}), si la fonction du PSG est l'écriture");
-                    else lines.Add("PPI : le port A est en entrée");
+                            ? Lang.F("IoDecoder.PSGRegisterSelected", value)
+                            : Lang.F("IoDecoder.PSGRegisterIfFunctionPSGWrite", psg->reg_select, value, value));
+                    else lines.Add(Lang.T("IoDecoder.PPIPortInput"));
                     break;
-                case 1: lines.Add("PPI : le port B devrait être en entrée"); break;
+                case 1: lines.Add(Lang.T("IoDecoder.PPIPortBShouldInput")); break;
                 case 2:
-                    lines.Add((ppi->control & 1) == 0 ? $"PPI : ligne du clavier = {value & 0x0F}" : "PPI : moitié basse du port C en entrée");
+                    lines.Add((ppi->control & 1) == 0 ? Lang.F("IoDecoder.PPIKeyboardLine", value & 0x0F) : Lang.T("IoDecoder.PPILowerHalfPortCAsInput"));
                     if ((ppi->control & 0x08) == 0)
                     {
-                        lines.Add($"PPI : moteur de la cassette = {((value & 0x10) != 0 ? 1 : 0)}");
-                        lines.Add($"PPI : sortie cassette = {((value & 0x20) != 0 ? 1 : 0)}");
-                        lines.Add("PPI : fonction du PSG = " + ((value >> 6) & 3) switch { 0 => "inactif", 1 => "lecture", 2 => "écriture", _ => "choix du registre" });
+                        lines.Add(Lang.F("IoDecoder.PPITapeMotor", ((value & 0x10) != 0 ? 1 : 0)));
+                        lines.Add(Lang.F("IoDecoder.PPITapeOutput", ((value & 0x20) != 0 ? 1 : 0)));
+                        lines.Add(Lang.T("IoDecoder.PPIFunctionPSG") + ((value >> 6) & 3) switch { 0 => Lang.T("Hardware.Inactive"), 1 => Lang.T("Hardware.Read"), 2 => Lang.T("Hardware.Write"), _ => Lang.T("Hardware.RegisterSelect") });
                     }
-                    else lines.Add("PPI : moitié haute du port C en entrée !");
+                    else lines.Add(Lang.T("IoDecoder.PPIUpperHalfPortCAsInput"));
                     break;
                 case 3:
                     if ((value & 0x80) != 0)
                     {
-                        lines.Add($"PPI : groupe A en mode {(value >> 5) & 3}, groupe B en mode {(value >> 2) & 1}");
-                        lines.Add($"PPI : port A en {((value & 0x10) != 0 ? "entrée" : "sortie")}");
-                        lines.Add($"PPI : port B en {((value & 0x02) != 0 ? "entrée" : "sortie")}");
-                        lines.Add($"PPI : port C haut en {((value & 0x08) != 0 ? "entrée" : "sortie")}");
-                        lines.Add($"PPI : port C bas en {((value & 0x01) != 0 ? "entrée" : "sortie")}");
+                        lines.Add(Lang.F("IoDecoder.PPIGroupModeGroupBMode", (value >> 5) & 3, (value >> 2) & 1));
+                        lines.Add(Lang.F("IoDecoder.PPIPortAs", ((value & 0x10) != 0 ? Lang.T("Hardware.Input2") : Lang.T("Hardware.Output"))));
+                        lines.Add(Lang.F("IoDecoder.PPIPortBAs", ((value & 0x02) != 0 ? Lang.T("Hardware.Input2") : Lang.T("Hardware.Output"))));
+                        lines.Add(Lang.F("IoDecoder.PPIPortCHighAs", ((value & 0x08) != 0 ? Lang.T("Hardware.Input2") : Lang.T("Hardware.Output"))));
+                        lines.Add(Lang.F("IoDecoder.PPIPortCLowAs", ((value & 0x01) != 0 ? Lang.T("Hardware.Input2") : Lang.T("Hardware.Output"))));
                     }
-                    else lines.Add($"PPI : bit {(value >> 1) & 7} du port C = {value & 1}");
+                    else lines.Add(Lang.F("IoDecoder.PPIBitPortC", (value >> 1) & 7, value & 1));
                     break;
             }
         }
@@ -215,25 +214,25 @@ public sealed unsafe partial class CpcMachine
             switch (fn)
             {
                 case 0:
-                    lines.Add($"PPI : port A = &{value:X2}");
+                    lines.Add(Lang.F("IoDecoder.PPIPort", value));
                     if ((ppi->control & 0x10) != 0 && (psg->control & 0xC0) == 0x40 && psg->reg_select == 14
                         && (psg->RegisterAY.Index[7] & 0x40) == 0)
-                        lines.Add($"PPI : ligne {cpc->keyboard_line & 0x0F} de la matrice du clavier = &{value:X2}");
+                        lines.Add(Lang.F("IoDecoder.PPILineKeyboardMatrix", cpc->keyboard_line & 0x0F, value));
                     break;
                 case 1:
-                    lines.Add($"PPI : port B = &{value:X2}");
+                    lines.Add(Lang.F("IoDecoder.PPIPortB", value));
                     if ((ppi->control & 2) != 0)
                     {
-                        lines.Add($"PPI : cassette = {(value >> 7) & 1}, imprimante occupée = {(value >> 6) & 1}, /EXP = {(value >> 5) & 1}");
-                        lines.Add($"PPI : 50 Hz = {(value >> 4) & 1}, marque = {(value >> 1) & 7}, VSYNC = {value & 1}");
+                        lines.Add(Lang.F("IoDecoder.PPITapePrinterBusyEXP", (value >> 7) & 1, (value >> 6) & 1, (value >> 5) & 1));
+                        lines.Add(Lang.F("IoDecoder.PPI50HzBrandVSYNC", (value >> 4) & 1, (value >> 1) & 7, value & 1));
                     }
-                    else lines.Add("PPI : le port B devrait être en entrée !");
+                    else lines.Add(Lang.T("IoDecoder.PPIPortBShouldInput2"));
                     break;
                 case 2:
-                    lines.Add($"PPI : port C = &{value:X2}");
-                    if ((ppi->control & 9) != 0) lines.Add("PPI : le port C devrait être en sortie !");
+                    lines.Add(Lang.F("IoDecoder.PPIPortC", value));
+                    if ((ppi->control & 9) != 0) lines.Add(Lang.T("IoDecoder.PPIPortCShouldOutput"));
                     break;
-                default: lines.Add("PPI : lecture interdite (registre de contrôle) !"); break;
+                default: lines.Add(Lang.T("IoDecoder.PPIReadForbiddenControlRegister")); break;
             }
         }
         lines.Add("");
@@ -242,11 +241,11 @@ public sealed unsafe partial class CpcMachine
     static void DecodeFdc(List<string> lines, ushort port, byte value, bool output)
     {
         if ((port & 0x0100) == 0)
-            lines.Add(output ? $"FDC : moteur des lecteurs = {value & 1}" : "FDC : lecture sans effet (moteur)");
+            lines.Add(output ? Lang.F("IoDecoder.FDCDriveMotor", value & 1) : Lang.T("IoDecoder.FDCReadWithoutEffectMotor"));
         else if ((port & 1) == 0)
-            lines.Add(output ? "FDC : écriture interdite (registre d'état) !" : $"FDC : registre d'état (MSR) = &{value:X2}");
+            lines.Add(output ? Lang.T("IoDecoder.FDCWriteForbiddenStatusRegister") : Lang.F("IoDecoder.FDCStatusRegisterMSR", value));
         else
-            lines.Add(output ? $"FDC : écriture d'une donnée = &{value:X2}" : "FDC : lecture d'une donnée (non faite ici : elle changerait l'état du contrôleur)");
+            lines.Add(output ? Lang.F("IoDecoder.FDCDataWrite", value) : Lang.T("IoDecoder.FDCDataReadNotDoneHereWouldChange"));
         lines.Add("");
     }
 }

@@ -265,7 +265,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
     static void Copy(byte[] src, byte* dst)
     {
         if (src == null) { new Span<byte>(dst, Native.ROM_SIZE).Clear(); return; }
-        if (src.Length < Native.ROM_SIZE) throw new InvalidDataException("ROM trop courte");
+        if (src.Length < Native.ROM_SIZE) throw new InvalidDataException(Lang.T("CpcMachine.ROMTooShort"));
         src.AsSpan(0, Native.ROM_SIZE).CopyTo(new Span<byte>(dst, Native.ROM_SIZE));
     }
 

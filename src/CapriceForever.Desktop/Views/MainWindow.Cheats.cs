@@ -21,7 +21,7 @@ public partial class MainWindow
         // the speed can change from the joystick (emulation thread): read again for the next display
         _ = RefreshCheatPeriod();
         string name = _cheatMode == CheatMode.Decathlon ? "Decathlon" : "Combat School";
-        return _cheatPeriod > 0 ? $"{name} : 1 mouvement / {_cheatPeriod} images" : name;
+        return _cheatPeriod > 0 ? Lang.F("Main.1MoveFrames", name, _cheatPeriod) : name;
     }
 
     async System.Threading.Tasks.Task RefreshCheatPeriod() => _cheatPeriod = await _runner.InvokeAsync(m => m.CheatPeriod);

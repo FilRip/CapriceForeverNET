@@ -44,7 +44,7 @@ public static class MediaArchive
         using var zip = ZipFile.OpenRead(archive);
         var entry = zip.GetEntry(entryName)
             ?? zip.Entries.FirstOrDefault(e => e.FullName.Equals(entryName, StringComparison.OrdinalIgnoreCase))
-            ?? throw new FileNotFoundException($"« {entryName} » est absent de l'archive {Path.GetFileName(archive)}.");
+            ?? throw new FileNotFoundException(Lang.F("MediaArchive.MissingFromArchive", entryName, Path.GetFileName(archive)));
         using var st = entry.Open();
         using var ms = new MemoryStream((int)Math.Min(entry.Length, int.MaxValue));
         st.CopyTo(ms);

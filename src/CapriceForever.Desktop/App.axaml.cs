@@ -14,6 +14,8 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        // the language of the interface, before the first window (languages/*.ini, File > Language)
+        Core.Localization.Lang.Load(AppSettings.Load().Language);
 #if MOBILE
         // Android (iOS): one view, the main window (Mobile/MobileWindow.cs)
         if (ApplicationLifetime is ISingleViewApplicationLifetime singleView)

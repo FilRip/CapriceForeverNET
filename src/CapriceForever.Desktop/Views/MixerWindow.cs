@@ -25,19 +25,19 @@ public sealed class MixerWindow : Window
     // source, name, explanation, setting (get / set)
     (SoundSource? Source, string Name, string Detail, Func<int> Get, Action<int> Set)[] Rows => new (SoundSource?, string, string, Func<int>, Action<int>)[]
     {
-        (SoundSource.Speaker, "Speaker", "Le PSG AY-3-8912 : musique, bruitages, bips (et le DMA du CPC+)", () => _settings.MixSpeaker, v => _settings.MixSpeaker = v),
-        (SoundSource.Drive, "Lecteur", "Bruits du lecteur de disquette : moteur et tête (se coupe aussi par le menu Son)", () => _settings.MixFloppy, v => _settings.MixFloppy = v),
-        (SoundSource.Tape, "Cassette", "Le son du chargement des cassettes et le clac du relais du moteur", () => _settings.MixTape, v => _settings.MixTape = v),
-        (SoundSource.Speech, "Speech", "Synthèse vocale (Techni-Musique, dk'tronics, SSA-1)", () => _settings.MixSpeech, v => _settings.MixSpeech = v),
-        (SoundSource.Digiblaster, "Digiblaster", "Échantillons sur le port imprimante", () => _settings.MixDigiblaster, v => _settings.MixDigiblaster = v),
-        (SoundSource.PlayCity, "PlayCity", "Les deux PSG de la carte PlayCity", () => _settings.MixPlayCity, v => _settings.MixPlayCity = v),
+        (SoundSource.Speaker, "Speaker", Lang.T("Mixer.AY38912PSGMusicSoundEffectsBeepsDMA"), () => _settings.MixSpeaker, v => _settings.MixSpeaker = v),
+        (SoundSource.Drive, Lang.T("Mixer.Drive"), Lang.T("Mixer.NoisesDiskDriveMotorHeadAlsoTurned"), () => _settings.MixFloppy, v => _settings.MixFloppy = v),
+        (SoundSource.Tape, Lang.T("Main.Tape2"), Lang.T("Mixer.SoundTapeLoadingClickMotorRelay"), () => _settings.MixTape, v => _settings.MixTape = v),
+        (SoundSource.Speech, "Speech", Lang.T("Mixer.SpeechSynthesisTechniMusiqueDk"), () => _settings.MixSpeech, v => _settings.MixSpeech = v),
+        (SoundSource.Digiblaster, "Digiblaster", Lang.T("Mixer.SamplesPrinterPort"), () => _settings.MixDigiblaster, v => _settings.MixDigiblaster = v),
+        (SoundSource.PlayCity, "PlayCity", Lang.T("Mixer.TwoPSGsPlayCityCard"), () => _settings.MixPlayCity, v => _settings.MixPlayCity = v),
     };
 
     public MixerWindow(MainWindow main, EmulatorRunner runner, AppSettings settings)
     {
         _runner = runner;
         _settings = settings;
-        Title = "Mixage";
+        Title = Lang.T("Mixer.Mixer");
         Icon = main.Icon;
         SizeToContent = SizeToContent.WidthAndHeight;
         CanResize = false;
@@ -57,7 +57,7 @@ public sealed class MixerWindow : Window
                 Minimum = 0, Maximum = 200, TickFrequency = 10, IsSnapToTickEnabled = true, TickPlacement = TickPlacement.BottomRight,
                 SmallChange = 10, LargeChange = 50, Value = get(), IsEnabled = source != null, VerticalAlignment = VerticalAlignment.Center,
             };
-            ToolTip.SetTip(slider, "0 % : coupé, 100 % : niveau d'origine, 200 % : deux fois plus fort");
+            ToolTip.SetTip(slider, Lang.T("Mixer.0Off100OriginalLevel200TwiceAsLoud"));
             var info = new TextBlock { Text = detail, FontSize = 11, Opacity = 0.65, Margin = new Thickness(0, 0, 0, 6) };
             void Show() => value.Text = $"{(int)slider.Value} %";
             Show();
@@ -82,7 +82,7 @@ public sealed class MixerWindow : Window
 
         // audio output: the devices of the system (OpenAL Soft), the one in use selected
         var (devices, systemDefault) = OpenALAudioOutput.ListDevices();
-        string defaultLabel = "Sortie par défaut du système" + (string.IsNullOrEmpty(systemDefault) ? "" : $" ({systemDefault})");
+        string defaultLabel = Lang.T("Mixer.DefaultOutputSystem") + (string.IsNullOrEmpty(systemDefault) ? "" : $" ({systemDefault})");
         var items = new System.Collections.Generic.List<string> { defaultLabel };
         items.AddRange(devices);
         string chosen = _settings.AudioDevice;
@@ -103,15 +103,15 @@ public sealed class MixerWindow : Window
         {
             Children =
             {
-                Dock(new TextBlock { Text = "Sortie audio", FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) }),
+                Dock(new TextBlock { Text = Lang.T("Mixer.AudioOutput"), FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) }),
                 output,
             },
         };
         _output = output;
 
-        var reset = new Button { Content = "Tout à 100 %" };
+        var reset = new Button { Content = Lang.T("Mixer.All100") };
         reset.Click += (_, _) => { foreach (var s in _sliders) s.Value = 100; };
-        var close = new Button { Content = "Fermer", IsDefault = true };
+        var close = new Button { Content = Lang.T("Mixer.Close"), IsDefault = true };
         close.Click += (_, _) => Close();
         Closed += (_, _) => _settings.Save();
         Content = new StackPanel
@@ -121,7 +121,7 @@ public sealed class MixerWindow : Window
             {
                 outputRow,
                 grid,
-                new TextBlock { Text = "L'amplification générale (menu Son) s'applique en plus.", FontSize = 11, Opacity = 0.65 },
+                new TextBlock { Text = Lang.T("Mixer.GeneralAmplificationSoundMenuApplies"), FontSize = 11, Opacity = 0.65 },
                 new DockPanel { Children = { Dock(reset), new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, Children = { close } } } },
             },
         };

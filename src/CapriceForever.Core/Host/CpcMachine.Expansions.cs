@@ -65,7 +65,7 @@ public sealed unsafe partial class CpcMachine
             _settings.XMemRom = data;
             XMemSaved?.Invoke(null);
         }
-        catch (Exception ex) { XMemSaved?.Invoke($"X-Mem : enregistrement impossible ({ex.Message})"); }
+        catch (Exception ex) { XMemSaved?.Invoke(Lang.F("Expansions.XMemCannotSave", ex.Message)); }
     }
 
     // ------------------------------------------------------------------ X-Mass

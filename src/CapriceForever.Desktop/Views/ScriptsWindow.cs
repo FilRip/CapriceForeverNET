@@ -19,16 +19,16 @@ public sealed class ScriptsWindow : Window
     static readonly FontFamily Mono = new("Cascadia Mono, Consolas, DejaVu Sans Mono, Liberation Mono, monospace");
     static readonly IBrush Dim = new SolidColorBrush(Color.FromRgb(0xA0, 0xA0, 0xA0));
     static readonly IBrush Warning = new SolidColorBrush(Color.FromRgb(0xFF, 0xB0, 0x40));
-    static readonly FilePickerFileType ScriptFiles = new("Scripts (*.txt, *.script)") { Patterns = new[] { "*.txt", "*.script", "*.TXT", "*.SCRIPT" } };
+    static FilePickerFileType ScriptFiles => new FilePickerFileType(Lang.T("Scripts.ScriptsTxtScript")) { Patterns = new[] { "*.txt", "*.script", "*.TXT", "*.SCRIPT" } };
 
     readonly MainWindow _main;
     readonly AppSettings _settings;
     readonly TextBox _editor = new()
     {
         AcceptsReturn = true, AcceptsTab = true, FontFamily = Mono, FontSize = 13, TextWrapping = TextWrapping.NoWrap,
-        Watermark = "; un script : une commande par ligne\nreset\nwait=2000\nautotype=run\"disc\\n",
+        Watermark = Lang.T("Scripts.ScriptOneCommandPerLineNresetNwait"),
     };
-    readonly Button _run = new() { Content = "Exécuter", MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center };
+    readonly Button _run = new() { Content = Lang.T("Scripts.Run"), MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center };
     readonly TextBlock _file = new() { Foreground = Dim, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), FontFamily = Mono, FontSize = 12 };
     readonly DispatcherTimer _timer;
@@ -39,7 +39,7 @@ public sealed class ScriptsWindow : Window
     {
         _main = main;
         _settings = settings;
-        Title = "Scripts";
+        Title = Lang.T("Scripts.Scripts");
         Icon = main.Icon;
         Width = 760;
         Height = 560;
@@ -51,9 +51,9 @@ public sealed class ScriptsWindow : Window
         ShowFile();
         _editor.TextChanged += (_, _) => _settings.ScriptText = _editor.Text;
 
-        var load = new Button { Content = "Charger...", MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center };
-        var save = new Button { Content = "Sauvegarder...", MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center };
-        var help = new Button { Content = "Instructions", MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var load = new Button { Content = Lang.T("Scripts.Load"), MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var save = new Button { Content = Lang.T("Scripts.Save"), MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var help = new Button { Content = Lang.T("Scripts.Instructions"), MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center };
         load.Click += async (_, _) => await Load();
         save.Click += async (_, _) => await Save();
         _run.Click += (_, _) => RunOrStop();
@@ -79,7 +79,7 @@ public sealed class ScriptsWindow : Window
         Closed += (_, _) => { _timer.Stop(); _instructions?.Close(); };
     }
 
-    void ShowFile() => _file.Text = _path != null ? Path.GetFileName(_path) : "(script non enregistré)";
+    void ShowFile() => _file.Text = _path != null ? Path.GetFileName(_path) : Lang.T("Scripts.ScriptNotSaved");
 
     void Status(string text, bool warning = false)
     {
@@ -99,7 +99,7 @@ public sealed class ScriptsWindow : Window
         var script = _main.RunScript(_editor.Text ?? "", _path != null ? Path.GetDirectoryName(_path) : null, msg =>
         {
             // the lines not recognised stay shown with the end of the script
-            Status(warnings + msg, warnings.Length > 0 || msg.Contains("arrêté") || msg.Contains("aucune"));
+            Status(warnings + msg, warnings.Length > 0 || msg.Contains(Lang.T("Scripts.Stopped")) || msg.Contains(Lang.T("Scripts.None")));
             ShowProgress();
         });
         warnings = script.Warnings.Count > 0 ? string.Join("\n", script.Warnings) + "\n" : "";
@@ -111,9 +111,9 @@ public sealed class ScriptsWindow : Window
     void ShowProgress()
     {
         var script = _main.RunningScript;
-        _run.Content = script != null ? "Arrêter" : "Exécuter";
+        _run.Content = script != null ? Lang.T("Scripts.Stop") : Lang.T("Scripts.Run");
         if (script == null) return;
-        string line = $"En cours : ligne {script.CurrentLine}  {script.CurrentText}";
+        string line = Lang.F("Scripts.RunningLine", script.CurrentLine, script.CurrentText);
         var warnings = script.Warnings.Count > 0 ? string.Join("\n", script.Warnings) + "\n" : "";
         Status(warnings + line, warning: false);
     }
@@ -124,7 +124,7 @@ public sealed class ScriptsWindow : Window
         var start = _path != null ? await StorageProvider.TryGetFolderFromPathAsync(Path.GetDirectoryName(_path)) : null;
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Charger un script", AllowMultiple = false, SuggestedStartLocation = start,
+            Title = Lang.T("Scripts.LoadScript"), AllowMultiple = false, SuggestedStartLocation = start,
             FileTypeFilter = new[] { ScriptFiles, FilePickerFileTypes.All },
         });
         string path = files.Count > 0 ? files[0].LocalPath() : null;
@@ -134,7 +134,7 @@ public sealed class ScriptsWindow : Window
         _path = path;
         _settings.ScriptPath = path;
         ShowFile();
-        Status($"Script chargé : {path}");
+        Status(Lang.F("Scripts.ScriptLoaded", path));
     }
 
     async Task Save()
@@ -142,7 +142,7 @@ public sealed class ScriptsWindow : Window
         var start = _path != null ? await StorageProvider.TryGetFolderFromPathAsync(Path.GetDirectoryName(_path)) : null;
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Sauvegarder le script", SuggestedStartLocation = start, ShowOverwritePrompt = true,
+            Title = Lang.T("Scripts.SaveScript"), SuggestedStartLocation = start, ShowOverwritePrompt = true,
             SuggestedFileName = _path != null ? Path.GetFileName(_path) : "script.txt", DefaultExtension = "txt",
             FileTypeChoices = new[] { ScriptFiles },
         });
@@ -153,7 +153,7 @@ public sealed class ScriptsWindow : Window
         _path = path;
         _settings.ScriptPath = path;
         ShowFile();
-        Status($"Script sauvegardé : {path}");
+        Status(Lang.F("Scripts.ScriptSaved", path));
     }
 
     // ------------------------------------------------------------------ instructions
@@ -163,7 +163,7 @@ public sealed class ScriptsWindow : Window
         var text = new SelectableTextBlock { Text = Scripts.ScriptInstructions.Text, FontFamily = Mono, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14) };
         _instructions = new Window
         {
-            Title = "Scripts : instructions", Icon = Icon, Width = 720, Height = 700,
+            Title = Lang.T("Scripts.ScriptsInstructions"), Icon = Icon, Width = 720, Height = 700,
             Content = new ScrollViewer { Content = text },
         };
         WindowPlacement.Attach(_instructions, "ScriptsInstructions", _settings);

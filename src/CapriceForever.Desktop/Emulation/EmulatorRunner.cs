@@ -136,7 +136,7 @@ public sealed unsafe class EmulatorRunner : IDisposable
         _audio?.Stop();
         var m = new CpcMachine(settings);
         uint err = m.Start();
-        if (err != 0) throw new InvalidOperationException($"Le moteur n'a pas démarré (code 0x{err:X8})");
+        if (err != 0) throw new InvalidOperationException(Lang.F("EmulatorRunner.EngineDidNotStartCode0x", err));
         m.AudioOutput = OnAudio;
         m.AudioEnabled = _audio != null || _recorder != null || _video != null;
         _machine = m;

@@ -35,15 +35,15 @@ public sealed class FilesWindow : Window
 
     readonly MainWindow _main;
     readonly EmulatorRunner _runner;
-    readonly ToggleButton _driveA = new() { Content = "Lecteur A:", MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center, IsChecked = true };
-    readonly ToggleButton _driveB = new() { Content = "Lecteur B:", MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center };
+    readonly ToggleButton _driveA = new() { Content = Lang.T("Disk.Drive"), MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center, IsChecked = true };
+    readonly ToggleButton _driveB = new() { Content = Lang.T("Disk.DriveB"), MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center };
     readonly ComboBox _format = new() { ItemsSource = new[] { "AMSDOS DATA (&C1-&C9)", "AMSDOS SYSTEM (&41-&49)" }, SelectedIndex = 0, MinWidth = 210 };
     readonly NumericUpDown _dirTrack = new() { Minimum = 0, Maximum = 79, Value = 0, Increment = 1, FormatString = "0", Width = 110 };
     readonly ListBox _list = new() { FontFamily = Mono, FontSize = 13, MinHeight = 200 };
     readonly TextBlock _free = new() { FontFamily = Mono, Margin = new Thickness(0, 6, 0, 0) };
     readonly TextBlock _info = new() { FontFamily = Mono, FontSize = 12, Foreground = Dim, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), MinHeight = 64 };
     readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
-    readonly CheckBox _keepHeader = new() { Content = "Exporter avec l'en-tête AMSDOS", IsChecked = true };
+    readonly CheckBox _keepHeader = new() { Content = Lang.T("Files.ExportWithAMSDOSHeader"), IsChecked = true };
     readonly SectorMapView _map = new();
     readonly DispatcherTimer _timer;
 
@@ -87,10 +87,10 @@ public sealed class FilesWindow : Window
         });
         _map.FileClicked += i => { if (_view != null && i < _view.Files.Count) _list.SelectedIndex = i; };
 
-        var import = new Button { Content = "Importer..." };
-        var export = new Button { Content = "Exporter..." };
-        var copy = new Button { Content = "Copier..." };
-        var delete = new Button { Content = "Supprimer" };
+        var import = new Button { Content = Lang.T("Files.Import") };
+        var export = new Button { Content = Lang.T("Files.Export") };
+        var copy = new Button { Content = Lang.T("Files.Copy") };
+        var delete = new Button { Content = Lang.T("Debugger.Delete") };
         import.Click += async (_, _) => await Import();
         export.Click += async (_, _) => await Export();
         copy.Click += async (_, _) => await Copy();
@@ -106,13 +106,13 @@ public sealed class FilesWindow : Window
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _driveA, _driveB } },
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children =
                 {
-                    new TextBlock { Text = "Format :", VerticalAlignment = VerticalAlignment.Center, Width = 140 }, _format,
+                    new TextBlock { Text = Lang.T("TapeToDisk.Format"), VerticalAlignment = VerticalAlignment.Center, Width = 140 }, _format,
                 } },
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children =
                 {
-                    new TextBlock { Text = "Piste du catalogue :", VerticalAlignment = VerticalAlignment.Center, Width = 140 }, _dirTrack,
+                    new TextBlock { Text = Lang.T("Files.CatalogueTrack"), VerticalAlignment = VerticalAlignment.Center, Width = 140 }, _dirTrack,
                 } },
-                new TextBlock { Text = "Fichiers :", Margin = new Thickness(0, 6, 0, 0) },
+                new TextBlock { Text = Lang.T("Files.Files"), Margin = new Thickness(0, 6, 0, 0) },
             },
         };
         var bottom = new StackPanel
@@ -146,7 +146,7 @@ public sealed class FilesWindow : Window
                 legend,
                 new TextBlock
                 {
-                    Text = "En colonnes les pistes, en lignes les secteurs (dans l'ordre d'AMSDOS). Un clic sur un secteur choisit son fichier.",
+                    Text = Lang.T("Files.TracksColumnsSectorsRowsOrderAMSDOS"),
                     FontSize = 11, Foreground = Dim, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0),
                 },
             },
@@ -228,11 +228,11 @@ public sealed class FilesWindow : Window
         _list.SelectedIndex = index;
         _filling = false;
         _map.SetMap(view.Map, view.Owner, view.Tracks, view.FirstId);
-        if (!view.Inserted) { _free.Text = $"Lecteur {_drive}: vide (aucune disquette)"; _free.Foreground = Warning; }
-        else if (view.Map == null) { _free.Text = "Pas de catalogue AMSDOS lisible avec ce format et cette piste."; _free.Foreground = Warning; }
+        if (!view.Inserted) { _free.Text = Lang.F("Files.DriveEmptyNoDisk", _drive); _free.Foreground = Warning; }
+        else if (view.Map == null) { _free.Text = Lang.T("Files.NoReadableAMSDOSCatalogueWithThis"); _free.Foreground = Warning; }
         else
         {
-            _free.Text = $"Libre : {view.FreeKB}K   Entrées libres : {view.FreeEntries}/64" + (view.WriteProtected ? "   (protégée)" : "");
+            _free.Text = Lang.F("Files.FreeKFreeEntries64", view.FreeKB, view.FreeEntries) + (view.WriteProtected ? Lang.T("Files.Protected") : "");
             _free.Foreground = Brushes.White;
         }
         ShowSelection();
@@ -251,11 +251,11 @@ public sealed class FilesWindow : Window
         var (file, header) = _view.Files[i];
         _selectedKey = file.Key;
         _map.Selected = i;
-        string attributes = (file.ReadOnly ? "lecture seule  " : "") + (file.Hidden ? "caché  " : "");
-        _info.Text = $"{file.FullName} (utilisateur {file.User}) : {file.Records * 128} octets sur le disque, {file.Blocks.Count} blocs\n" +
+        string attributes = (file.ReadOnly ? Lang.T("Files.ReadOnly") : "") + (file.Hidden ? Lang.T("Files.Hidden") : "");
+        _info.Text = Lang.F("Files.UserBytesDiskBlocksN", file.FullName, file.User, file.Records * 128, file.Blocks.Count) +
             (header != null
-                ? $"En-tête AMSDOS : {header.TypeName}, chargement &{header.Load:X4}, longueur &{header.Length:X4} ({header.Length}), exécution &{header.Entry:X4}"
-                : "Sans en-tête AMSDOS (fichier ASCII)") +
+                ? Lang.F("Files.AMSDOSHeaderLoadLengthExecution", header.TypeName, header.Load, header.Length, header.Length, header.Entry)
+                : Lang.T("Files.WithoutAMSDOSHeaderASCIIFile")) +
             (attributes.Length > 0 ? "\n" + attributes.Trim() : "");
     }
 
@@ -271,7 +271,7 @@ public sealed class FilesWindow : Window
     // ------------------------------------------------------------------ actions
     async Task Export()
     {
-        if (Current is not { } current) { Status("Choisissez un fichier.", true); return; }
+        if (Current is not { } current) { Status(Lang.T("Files.ChooseFile"), true); return; }
         var drive = _drive; var format = _view.Format; int track = _view.DirectoryTrack; bool keep = _keepHeader.IsChecked == true;
         string key = current.File.Key;
         var data = await _runner.InvokeAsync(m =>
@@ -280,24 +280,24 @@ public sealed class FilesWindow : Window
             var f = fs?.Files.FirstOrDefault(x => x.Key == key);
             return f == null ? null : fs.ReadFile(f, keep);
         });
-        if (data == null) { Status("Fichier introuvable (la disquette a changé ?).", true); return; }
+        if (data == null) { Status(Lang.T("Files.FileNotFoundHasDiskChanged"), true); return; }
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = $"Exporter {current.File.FullName}",
+            Title = Lang.F("Files.Export2", current.File.FullName),
             SuggestedFileName = current.File.FullName,
             ShowOverwritePrompt = true,
         });
         string path = file?.LocalPath();
         if (path == null) return;
-        try { await File.WriteAllBytesAsync(path, data); Status($"{current.File.FullName} exporté ({data.Length} octets) dans {path}"); }
+        try { await File.WriteAllBytesAsync(path, data); Status(Lang.F("Files.ExportedBytes", current.File.FullName, data.Length, path)); }
         catch (Exception ex) { Status(ex.Message, true); }
     }
 
     async Task Delete()
     {
-        if (Current is not { } current) { Status("Choisissez un fichier.", true); return; }
-        string msg = $"Supprimer {current.File.FullName} de la disquette du lecteur {_drive} ?" + (current.File.ReadOnly ? "\n\nCe fichier est en lecture seule." : "");
-        if (await Ask("Supprimer un fichier", msg, "Supprimer", "Annuler") != 0) return;
+        if (Current is not { } current) { Status(Lang.T("Files.ChooseFile"), true); return; }
+        string msg = Lang.F("Files.DeleteFromDiskDrive", current.File.FullName, _drive) + (current.File.ReadOnly ? Lang.T("Files.NNThisFileReadOnly") : "");
+        if (await Ask(Lang.T("Files.DeleteFile"), msg, Lang.T("Debugger.Delete"), Lang.T("Main.Cancel")) != 0) return;
         var drive = _drive; var format = _view.Format; int track = _view.DirectoryTrack; string key = current.File.Key;
         string error = await _runner.InvokeAsync(m =>
         {
@@ -305,22 +305,22 @@ public sealed class FilesWindow : Window
             {
                 var fs = m.OpenFileSystem(drive, format, track);
                 var f = fs?.Files.FirstOrDefault(x => x.Key == key);
-                if (f == null) return "Fichier introuvable.";
+                if (f == null) return Lang.T("TapeToDisk.FileNotFound");
                 fs.Delete(f);
                 return null;
             }
             catch (Exception ex) { return ex.Message; }
         });
         if (error != null) { Status(error, true); return; }
-        Status($"{current.File.FullName} supprimé.");
+        Status(Lang.F("Files.Deleted", current.File.FullName));
         _selectedKey = null;
         await RefreshAsync(force: true);
     }
 
     async Task Import()
     {
-        if (_view == null || !_view.Inserted || _view.Map == null) { Status("Pas de disquette AMSDOS dans ce lecteur.", true); return; }
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Importer un fichier sur la disquette", AllowMultiple = false });
+        if (_view == null || !_view.Inserted || _view.Map == null) { Status(Lang.T("Files.NoAMSDOSDiskThisDrive"), true); return; }
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = Lang.T("Files.ImportFileDisk"), AllowMultiple = false });
         string path = files.Count > 0 ? files[0].LocalPath() : null;
         if (path == null) return;
         byte[] data;
@@ -328,18 +328,18 @@ public sealed class FilesWindow : Window
         catch (Exception ex) { Status(ex.Message, true); return; }
         var header = AmsdosHeader.Read(data);
         var (name, ext) = SuggestName(Path.GetFileName(path));
-        var answer = await AskName("Importer " + Path.GetFileName(path), name, ext, 0, drive: null, header: header, newFile: true);
+        var answer = await AskName(Lang.T("Files.Import2") + Path.GetFileName(path), name, ext, 0, drive: null, header: header, newFile: true);
         if (answer == null) return;
         var a = answer.Value;
         byte[] content = data;
         if (header != null) { content = (byte[])data.Clone(); AmsdosHeader.Rename(content, a.Name, a.Ext, a.User); }
         else if (a.AddHeader) content = AmsdosHeader.CreateBinary(a.Name, a.Ext, data.Length, a.Load, a.Entry, a.User).Concat(data).ToArray();
-        await WriteFile(_drive, a.Name, a.Ext, a.User, content, $"{Path.GetFileName(path)} importé");
+        await WriteFile(_drive, a.Name, a.Ext, a.User, content, Lang.F("Files.Imported", Path.GetFileName(path)));
     }
 
     async Task Copy()
     {
-        if (Current is not { } current) { Status("Choisissez un fichier.", true); return; }
+        if (Current is not { } current) { Status(Lang.T("Files.ChooseFile"), true); return; }
         var drive = _drive; var format = _view.Format; int track = _view.DirectoryTrack; string key = current.File.Key;
         var data = await _runner.InvokeAsync(m =>
         {
@@ -347,17 +347,17 @@ public sealed class FilesWindow : Window
             var f = fs?.Files.FirstOrDefault(x => x.Key == key);
             return f == null ? null : fs.ReadFile(f, true);
         });
-        if (data == null) { Status("Fichier introuvable (la disquette a changé ?).", true); return; }
+        if (data == null) { Status(Lang.T("Files.FileNotFoundHasDiskChanged"), true); return; }
         bool otherInserted = await _runner.InvokeAsync(m => m.IsDiskInserted(drive == DiskDrive.A ? DiskDrive.B : DiskDrive.A));
         var target = otherInserted ? (drive == DiskDrive.A ? DiskDrive.B : DiskDrive.A) : drive;
-        var answer = await AskName($"Copier {current.File.FullName}", current.File.Name, current.File.Extension, current.File.User, target, null, newFile: false);
+        var answer = await AskName(Lang.F("Files.Copy2", current.File.FullName), current.File.Name, current.File.Extension, current.File.User, target, null, newFile: false);
         if (answer == null) return;
         var a = answer.Value;
         if (a.Drive == drive && a.Name == current.File.Name && a.Ext == current.File.Extension && a.User == current.File.User)
-        { Status("Sur la même disquette, donnez un autre nom à la copie.", true); return; }
+        { Status(Lang.T("Files.SameDiskGiveAnotherNameCopy"), true); return; }
         var header = AmsdosHeader.Read(data);
         if (header != null) AmsdosHeader.Rename(data, a.Name, a.Ext, a.User);
-        await WriteFile(a.Drive ?? drive, a.Name, a.Ext, a.User, data, $"{current.File.FullName} copié");
+        await WriteFile(a.Drive ?? drive, a.Name, a.Ext, a.User, data, Lang.F("Files.Copied", current.File.FullName));
     }
 
     /// <summary>Writes a file on a drive (with its detected format), after asking before replacing one.</summary>
@@ -366,20 +366,20 @@ public sealed class FilesWindow : Window
         var (format, track) = drive == _drive && _view?.Format != null ? (_view.Format, (int?)_view.DirectoryTrack) : ((AmsdosFormat?)null, (int?)null);
         bool exists = await _runner.InvokeAsync(m => m.OpenFileSystem(drive, format ?? m.DetectAmsdosFormat(drive), track)?.Find(user, name, ext) != null);
         string full = ext.Length > 0 ? $"{name}.{ext}" : name;
-        if (exists && await Ask("Fichier existant", $"{full} existe déjà sur la disquette du lecteur {drive}. Le remplacer ?", "Remplacer", "Annuler") != 0) return;
+        if (exists && await Ask(Lang.T("Files.ExistingFile"), Lang.F("Files.AlreadyExistsDiskDriveReplace", full, drive), Lang.T("TapeToDisk.Replace"), Lang.T("Main.Cancel")) != 0) return;
         string error = await _runner.InvokeAsync(m =>
         {
             try
             {
                 var fs = m.OpenFileSystem(drive, format ?? m.DetectAmsdosFormat(drive), track);
-                if (fs == null) return $"Pas de disquette AMSDOS lisible dans le lecteur {drive}.";
+                if (fs == null) return Lang.F("Files.NoReadableAMSDOSDiskDrive", drive);
                 fs.Write(user, name, ext, content);
                 return null;
             }
             catch (Exception ex) { return ex.Message; }
         });
         if (error != null) { Status(error, true); return; }
-        Status($"{done} : {full} sur la disquette du lecteur {drive} ({content.Length} octets).");
+        Status(Lang.F("Files.DiskDriveBytes", done, full, drive, content.Length));
         if (drive == _drive) { _selectedKey = $"{user}:{full}"; await RefreshAsync(force: true); }
     }
 
@@ -390,7 +390,7 @@ public sealed class FilesWindow : Window
         string ext = Path.GetExtension(fileName).TrimStart('.');
         string name = Path.GetFileNameWithoutExtension(fileName);
         name = Clean(name, 8);
-        return (name.Length > 0 ? name : "FICHIER", Clean(ext, 3));
+        return (name.Length > 0 ? name : Lang.T("Files.FILE"), Clean(ext, 3));
     }
 
     // ------------------------------------------------------------------ popups
@@ -406,10 +406,10 @@ public sealed class FilesWindow : Window
         var nameBox = new TextBox { Text = name, MaxLength = 8, Width = 120, FontFamily = Mono };
         var extBox = new TextBox { Text = ext, MaxLength = 3, Width = 60, FontFamily = Mono };
         var userBox = new NumericUpDown { Minimum = 0, Maximum = 15, Value = user, Increment = 1, FormatString = "0", Width = 100 };
-        var upper = new CheckBox { Content = "Majuscules", IsChecked = true };
+        var upper = new CheckBox { Content = Lang.T("Files.Capitals"), IsChecked = true };
         var error = new TextBlock { Foreground = Warning, TextWrapping = TextWrapping.Wrap, MaxWidth = 460 };
         var panel = new StackPanel { Margin = new Thickness(20), Spacing = 10, MaxWidth = 520 };
-        panel.Children.Add(new TextBlock { Text = "Nom AMSDOS : 8 caractères au plus, extension 3 au plus.", TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = Lang.T("Files.AMSDOSName8CharactersMostExtension3"), TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 6,
@@ -418,19 +418,19 @@ public sealed class FilesWindow : Window
         panel.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8,
-            Children = { new TextBlock { Text = "Utilisateur :", VerticalAlignment = VerticalAlignment.Center }, userBox },
+            Children = { new TextBlock { Text = Lang.T("Files.User"), VerticalAlignment = VerticalAlignment.Center }, userBox },
         });
         ToggleButton toA = null, toB = null;
         if (drive != null)
         {
-            toA = new ToggleButton { Content = "Lecteur A", MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center, IsChecked = drive == DiskDrive.A };
-            toB = new ToggleButton { Content = "Lecteur B", MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center, IsChecked = drive == DiskDrive.B };
+            toA = new ToggleButton { Content = Lang.T("Main.Drive"), MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center, IsChecked = drive == DiskDrive.A };
+            toB = new ToggleButton { Content = Lang.T("Main.DriveB"), MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center, IsChecked = drive == DiskDrive.B };
             toA.Click += (_, _) => { toA.IsChecked = true; toB.IsChecked = false; };
             toB.Click += (_, _) => { toB.IsChecked = true; toA.IsChecked = false; };
             panel.Children.Add(new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = 8,
-                Children = { new TextBlock { Text = "Copier sur :", VerticalAlignment = VerticalAlignment.Center }, toA, toB },
+                Children = { new TextBlock { Text = Lang.T("Files.Copy3"), VerticalAlignment = VerticalAlignment.Center }, toA, toB },
             });
         }
         CheckBox addHeader = null;
@@ -440,12 +440,12 @@ public sealed class FilesWindow : Window
             if (header != null)
                 panel.Children.Add(new TextBlock
                 {
-                    Text = $"Le fichier a déjà un en-tête AMSDOS ({header.TypeName}, chargement &{header.Load:X4}, exécution &{header.Entry:X4}) : il est gardé, avec le nouveau nom.",
+                    Text = Lang.F("Files.FileAlreadyHasAMSDOSHeaderLoad", header.TypeName, header.Load, header.Entry),
                     TextWrapping = TextWrapping.Wrap, Foreground = Dim,
                 });
             else
             {
-                addHeader = new CheckBox { Content = "Ajouter un en-tête AMSDOS binaire (sans lui, le fichier est vu comme un fichier ASCII)", IsChecked = true };
+                addHeader = new CheckBox { Content = Lang.T("Files.AddBinaryAMSDOSHeaderWithoutFileSeen"), IsChecked = true };
                 load = new TextBox { Text = "4000", Width = 80, FontFamily = Mono, MaxLength = 4 };
                 entry = new TextBox { Text = "4000", Width = 80, FontFamily = Mono, MaxLength = 4 };
                 var addresses = new StackPanel
@@ -453,8 +453,8 @@ public sealed class FilesWindow : Window
                     Orientation = Orientation.Horizontal, Spacing = 6,
                     Children =
                     {
-                        new TextBlock { Text = "Chargement &", VerticalAlignment = VerticalAlignment.Center }, load,
-                        new TextBlock { Text = "Exécution &", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) }, entry,
+                        new TextBlock { Text = Lang.T("Files.Load"), VerticalAlignment = VerticalAlignment.Center }, load,
+                        new TextBlock { Text = Lang.T("Files.Execution"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) }, entry,
                     },
                 };
                 addHeader.IsCheckedChanged += (_, _) => addresses.IsEnabled = addHeader.IsChecked == true;
@@ -463,7 +463,7 @@ public sealed class FilesWindow : Window
             }
         }
         var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 90 };
-        var cancel = new Button { Content = "Annuler", IsCancel = true, MinWidth = 90 };
+        var cancel = new Button { Content = Lang.T("Main.Cancel"), IsCancel = true, MinWidth = 90 };
         panel.Children.Add(error);
         panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { ok, cancel } });
         var dlg = new Window
@@ -480,7 +480,7 @@ public sealed class FilesWindow : Window
             if (err == null && addHeader?.IsChecked == true &&
                 (!int.TryParse(load.Text, System.Globalization.NumberStyles.HexNumber, null, out l) || l > 0xFFFF ||
                  !int.TryParse(entry.Text, System.Globalization.NumberStyles.HexNumber, null, out e) || e > 0xFFFF))
-                err = "Adresses en hexadécimal, de 0000 à FFFF.";
+                err = Lang.T("Files.AddressesHexadecimalFrom0000FFFF");
             if (err != null) { error.Text = err; return; }
             DiskDrive? d = drive == null ? null : toB.IsChecked == true ? DiskDrive.B : DiskDrive.A;
             tcs.TrySetResult(new NameAnswer(n, x, (int)(userBox.Value ?? 0), d, addHeader?.IsChecked == true, l, e));

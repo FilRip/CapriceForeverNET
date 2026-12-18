@@ -50,7 +50,7 @@ public sealed class CdtViewerWindow : Window
     public CdtViewerWindow(MainWindow main, EmulatorRunner runner)
     {
         _runner = runner;
-        Title = "Contenu de la cassette";
+        Title = Lang.T("CdtViewer.TapeContent");
         Icon = main.Icon;
         Width = 1000;
         Height = 640;
@@ -70,27 +70,27 @@ public sealed class CdtViewerWindow : Window
         };
         _banner.Child = _bannerText;
 
-        _infoTab = Tab("Infos", _info);
-        _dataTab = Tab("Données", _data);
-        _headerTab = Tab("En-tête", _header);
-        _paramTab = Tab("Paramètres", new ScrollViewer { Content = _params });
+        _infoTab = Tab(Lang.T("CdtViewer.Info"), _info);
+        _dataTab = Tab(Lang.T("CdtViewer.Data"), _data);
+        _headerTab = Tab(Lang.T("CdtViewer.Header"), _header);
+        _paramTab = Tab(Lang.T("CdtViewer.Parameters"), new ScrollViewer { Content = _params });
         _tabs.ItemsSource = null;
         foreach (var t in new[] { _infoTab, _dataTab, _headerTab, _paramTab }) _tabs.Items.Add(t);
         _tabs.SelectionChanged += (_, e) => { if (e.Source == _tabs && _tabs.SelectedItem == _dataTab) ShowData(); };
 
-        var played = new Button { Content = "Bloc lu" };
+        var played = new Button { Content = Lang.T("CdtViewer.BlockRead") };
         played.Click += (_, _) => SelectBlock(_runnerPlayed());
-        ToolTip.SetTip(played, "Sélectionne le bloc en cours de lecture (▶)");
-        var go = new Button { Content = "Aller" };
+        ToolTip.SetTip(played, Lang.T("CdtViewer.SelectsBlockBeingRead"));
+        var go = new Button { Content = Lang.T("Debugger.Go") };
         go.Click += (_, _) => SelectBlock((int)(_goTo.Value ?? 1) - 1);
-        var play = new Button { Content = "Lire à partir de ce bloc" };
+        var play = new Button { Content = Lang.T("CdtViewer.ReadFromThisBlock") };
         play.Click += async (_, _) => await PlayFromSelected();
-        ToolTip.SetTip(play, "Le bloc sélectionné devient le prochain bloc lu (PLAY pour lancer la lecture)");
+        ToolTip.SetTip(play, Lang.T("CdtViewer.SelectedBlockBecomesNextBlockRead"));
 
         _tapePanel = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8,
-            Children = { played, new TextBlock { Text = "Aller au bloc :", VerticalAlignment = VerticalAlignment.Center }, _goTo, go, play },
+            Children = { played, new TextBlock { Text = Lang.T("CdtViewer.GoBlock"), VerticalAlignment = VerticalAlignment.Center }, _goTo, go, play },
         };
         var top = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
         DockPanel.SetDock(_tapePanel, Dock.Right);
@@ -163,19 +163,19 @@ public sealed class CdtViewerWindow : Window
         if (tape == null) return;
         _tape = tape;
         _played = tape.CurrentBlock;
-        Title = tape.Name != null ? $"Contenu de la cassette - {System.IO.Path.GetFileName(tape.Name)}" : "Contenu de la cassette";
+        Title = tape.Name != null ? Lang.F("CdtViewer.TapeContent2", System.IO.Path.GetFileName(tape.Name)) : Lang.T("CdtViewer.TapeContent");
         _tapePanel.IsVisible = tape.IsCdt;
         _filling = true;
         if (!tape.IsCdt)
         {
             _blocks.ItemsSource = null;
-            _tapeInfo.Text = tape.Name == null ? "Pas de cassette insérée."
-                : "Cette cassette n'est pas une image CDT / TZX (WAV, CSW ou cassette enregistrée) : pas de blocs à montrer.";
+            _tapeInfo.Text = tape.Name == null ? Lang.T("CdtViewer.NoTapeInserted")
+                : Lang.T("CdtViewer.ThisTapeNotCDTTZXImageWAVCSWRecorded");
             _banner.IsVisible = _tabs.IsVisible = false;
             _filling = false;
             return;
         }
-        _tapeInfo.Text = $"{tape.Blocks.Count} blocs, durée {Duration(tape.TotalMs)}";
+        _tapeInfo.Text = Lang.F("CdtViewer.BlocksDuration", tape.Blocks.Count, Duration(tape.TotalMs));
         _goTo.Maximum = Math.Max(1, tape.Blocks.Count);
         _blocks.ItemsSource = tape.Blocks.Select(BlockItem).ToList();
         _filling = false;
@@ -221,7 +221,7 @@ public sealed class CdtViewerWindow : Window
         int i = _blocks.SelectedIndex;
         if (i < 0) return;
         await _runner.InvokeAsync(m => { m.SetTapeBlock(i); return 0; });
-        _status.Text = $"Le bloc {i + 1} est le prochain bloc lu (PLAY pour lancer la lecture).";
+        _status.Text = Lang.F("CdtViewer.BlockNextBlockReadPLAYStartReading", i + 1);
         await Poll();
     }
 
@@ -235,7 +235,7 @@ public sealed class CdtViewerWindow : Window
         _detail = detail;
         _goTo.Value = i + 1;
         _banner.Background = Brush(CpcMachine.CdtColour(detail.Id));
-        _bannerText.Text = $"Bloc {i + 1} : {detail.FullLabel}";
+        _bannerText.Text = Lang.F("CdtViewer.Block", i + 1, detail.FullLabel);
         _info.Text = string.Join(Environment.NewLine, detail.Info);
         _dataShown = false;
         _data.Text = "";
@@ -291,11 +291,11 @@ public sealed class CdtViewerWindow : Window
             grid.Children.Add(label); grid.Children.Add(box);
             _paramBoxes.Add(box);
         }
-        var apply = new Button { Content = "Appliquer" };
+        var apply = new Button { Content = Lang.T("CdtViewer.Apply") };
         apply.Click += async (_, _) => await ApplyParams();
         _params.Children.Add(new TextBlock
         {
-            Text = "Durées en cycles du Z80 (3,5 MHz, comme le format TZX). Les changements valent pour la cassette en mémoire.",
+            Text = Lang.T("CdtViewer.DurationsZ80Cycles35MHzLikeTZXFormat"),
             TextWrapping = TextWrapping.Wrap, Foreground = Dim, FontSize = 12,
         });
         _params.Children.Add(grid);
@@ -308,7 +308,7 @@ public sealed class CdtViewerWindow : Window
         int index = _detail.Index;
         int[] values = _paramBoxes.Select(b => (int)(b.Value ?? 0)).ToArray();
         bool ok = await _runner.InvokeAsync(m => m.SetCdtParams(index, values));
-        _status.Text = ok ? "Nouveaux paramètres pris en compte." : "Valeurs invalides.";
+        _status.Text = ok ? Lang.T("CdtViewer.NewParametersTakenIntoAccount") : Lang.T("CdtViewer.InvalidValues");
         if (ok)
         {
             var keep = _tabs.SelectedItem;

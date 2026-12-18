@@ -17,7 +17,7 @@ namespace CapriceForever.Desktop.Views;
 
 public partial class MainWindow
 {
-    static readonly FilePickerFileType WavTapeFiles = new("Cassette WAV (*.wav)") { Patterns = new[] { "*.wav", "*.WAV" } };
+    static FilePickerFileType WavTapeFiles => new FilePickerFileType(Lang.T("Main.WAVTapeWav")) { Patterns = new[] { "*.wav", "*.WAV" } };
 
     bool _tapeRecording;
     long _tapeSavedSamples;
@@ -27,7 +27,7 @@ public partial class MainWindow
     /// <summary>Creates a new tape (asks where) and inserts it, REC pressed. Returns its path, or null.</summary>
     public async Task<string> CreateTape(string path = null)
     {
-        path ??= await PickSaveFile("Créer une cassette", "Nouvelle cassette.wav", WavTapeFiles,
+        path ??= await PickSaveFile(Lang.T("Main.CreateTape"), Lang.T("Main.NewTapeWav"), WavTapeFiles,
             _tapePath != null ? MediaArchive.Folder(_tapePath) : null);
         if (path == null) return null;
         if (!path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)) path += ".wav";
@@ -38,7 +38,7 @@ public partial class MainWindow
             await _runner.InvokeAsync(m => { m.StartTapeRecording(name); return 0; });
             await File.WriteAllBytesAsync(path, await _runner.InvokeAsync(m => m.GetRecordedTapeWav()));   // empty tape
         }
-        catch (Exception ex) { ShowMessage("Créer une cassette", ex.Message); return null; }
+        catch (Exception ex) { ShowMessage(Lang.T("Main.CreateTape"), ex.Message); return null; }
         _tapePath = path;
         _tapeRecording = true;
         _tapeSavedSamples = 0;
@@ -62,17 +62,17 @@ public partial class MainWindow
     /// <summary>REC on the tape inserted: at its position, or after its last data (<paramref name="append"/>).</summary>
     public async Task<bool> RecordOnTape(bool append, string target = null)
     {
-        if (_tapeRecording) { ShowMessage("Cassette", "La cassette est déjà en enregistrement (● REC)."); return false; }
+        if (_tapeRecording) { ShowMessage(Lang.T("Main.Tape2"), Lang.T("Main.TapeAlreadyRecordingREC")); return false; }
         if (_tapePath == null || !await _runner.InvokeAsync(m => m.IsTapeInserted))
         {
-            ShowMessage("Cassette", "Aucune cassette insérée : insérez-en une, ou créez une cassette vierge (Cassette > Créer une cassette).");
+            ShowMessage(Lang.T("Main.Tape2"), Lang.T("Main.NoTapeInsertedInsertOneCreateBlank"));
             return false;
         }
         // a WAV tape is recorded into its own file; a CDT, a CSW or a tape in an archive into a new WAV
         string path = _tapePath;
         if (target == null && (MediaArchive.IsInArchive(path) || !path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)))
         {
-            target = await PickSaveFile("Enregistrer sur la cassette : fichier WAV",
+            target = await PickSaveFile(Lang.T("Main.RecordTapeWAVFile"),
                 Path.ChangeExtension(MediaArchive.DisplayName(path), ".wav"), WavTapeFiles, MediaArchive.Folder(path));
             if (target == null) return false;
             if (!target.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)) target += ".wav";
@@ -84,7 +84,7 @@ public partial class MainWindow
             try
             {
                 var samples = m.GetTapeSamples();
-                if (samples == null) return "Cette cassette ne peut pas être relue pour enregistrer dessus.";
+                if (samples == null) return Lang.T("Main.ThisTapeCannotReadAgainRecord");
                 long position = append ? CpcMachine.EndOfTapeData(samples) : m.TapePositionSamples;
                 m.StopTape();
                 m.StartTapeRecordingAt(samples, position, name);
@@ -92,10 +92,10 @@ public partial class MainWindow
             }
             catch (Exception ex) { return ex.Message; }
         });
-        if (error != null) { ShowMessage("Cassette", error); return false; }
+        if (error != null) { ShowMessage(Lang.T("Main.Tape2"), error); return false; }
         var wav = await _runner.InvokeAsync(m => m.GetRecordedTapeWav());
         try { await File.WriteAllBytesAsync(target, wav); }
-        catch (Exception ex) { ShowMessage("Cassette", $"Impossible d'écrire la cassette :\n{ex.Message}"); }
+        catch (Exception ex) { ShowMessage(Lang.T("Main.Tape2"), Lang.F("Main.CannotWriteTapeN", ex.Message)); }
         _tapePath = target;
         _tapeRecording = true;
         _tapeSavedSamples = await _runner.InvokeAsync(m => m.TapeRecordedSamples);
@@ -115,7 +115,7 @@ public partial class MainWindow
         var wav = await _runner.InvokeAsync(m => m.IsTapeRecording ? m.GetRecordedTapeWav() : null);
         if (wav == null) return;
         try { await File.WriteAllBytesAsync(path, wav); }
-        catch (Exception ex) { ShowMessage("Cassette", $"Impossible d'écrire la cassette :\n{ex.Message}"); }
+        catch (Exception ex) { ShowMessage(Lang.T("Main.Tape2"), Lang.F("Main.CannotWriteTapeN", ex.Message)); }
     }
 
     /// <summary>
@@ -131,7 +131,7 @@ public partial class MainWindow
         if (wav != null && path != null)
         {
             try { await File.WriteAllBytesAsync(path, wav); }
-            catch (Exception ex) { ShowMessage("Cassette", $"Impossible d'écrire la cassette :\n{ex.Message}"); }
+            catch (Exception ex) { ShowMessage(Lang.T("Main.Tape2"), Lang.F("Main.CannotWriteTapeN", ex.Message)); }
         }
         if (reinsert && path != null && wav != null && wav.Length > 44)
         {
@@ -141,7 +141,7 @@ public partial class MainWindow
                 try { m.InsertTape(wav, name); return null; }
                 catch (Exception ex) { return ex.Message; }
             });
-            if (error != null) { _tapePath = null; ShowMessage("Cassette", error); }      // nothing recorded yet
+            if (error != null) { _tapePath = null; ShowMessage(Lang.T("Main.Tape2"), error); }      // nothing recorded yet
         }
         else _tapePath = null;
         UpdateStatus();

@@ -25,17 +25,17 @@ public sealed class BasicDebuggerWindow : Window
 
     readonly MainWindow _main;
     readonly EmulatorRunner _runner;
-    readonly CheckBox _auto = new() { Content = "Rafraîchir en permanence", VerticalAlignment = VerticalAlignment.Center };
+    readonly CheckBox _auto = new() { Content = Lang.T("BasicDebugger.RefreshContinuously"), VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock _line = new() { FontSize = 15, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock _info = new() { Foreground = Dim, TextWrapping = TextWrapping.Wrap };
     readonly TabControl _tabs = new();
     readonly TextBox _variables = Listing();
     readonly TextBox _arrays = Listing();
     readonly TextBox _code = Listing();
-    readonly ComboBox _charset = new() { ItemsSource = new[] { "Anglais", "Français", "Espagnol" }, SelectedIndex = 0, MinWidth = 110 };
-    readonly CheckBox _follow = new() { Content = "Suivre la ligne en cours", IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
-    readonly ComboBox _files = new() { MinWidth = 150, PlaceholderText = "(aucun fichier)" };
-    readonly Button _load = new() { Content = "Charger" };
+    readonly ComboBox _charset = new() { ItemsSource = new[] { Lang.T("BasicDebugger.English"), Lang.T("BasicDebugger.French"), Lang.T("BasicDebugger.Spanish") }, SelectedIndex = 0, MinWidth = 110 };
+    readonly CheckBox _follow = new() { Content = Lang.T("BasicDebugger.FollowCurrentLine"), IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
+    readonly ComboBox _files = new() { MinWidth = 150, PlaceholderText = Lang.T("BasicDebugger.NoFile") };
+    readonly Button _load = new() { Content = Lang.T("BasicDebugger.Load") };
     readonly TextBlock _codeStatus = new() { Foreground = Dim, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
     bool _busy, _charsetSet;
@@ -52,33 +52,33 @@ public sealed class BasicDebuggerWindow : Window
     {
         _main = main;
         _runner = runner;
-        Title = "Débogueur BASIC";
+        Title = Lang.T("BasicDebugger.BASICDebugger");
         Icon = main.Icon;
         Width = 760;
         Height = 560;
         MinWidth = 480;
         MinHeight = 320;
 
-        var refresh = new Button { Content = "Rafraîchir" };
+        var refresh = new Button { Content = Lang.T("BasicDebugger.Refresh") };
         refresh.Click += async (_, _) => await RefreshAsync(listing: true);
         _auto.IsCheckedChanged += (_, _) => { if (_auto.IsChecked == true) _timer.Start(); else _timer.Stop(); };
         _timer.Tick += async (_, _) => await RefreshAsync(listing: _tabs.SelectedIndex == 2);
 
-        var read = new Button { Content = "Lire" };
+        var read = new Button { Content = Lang.T("BasicDebugger.Read") };
         read.Click += async (_, _) => { await RefreshAsync(listing: true); await ReadFilesAsync(); };
         _charset.SelectionChanged += async (_, _) => { if (_charsetSet) await RefreshAsync(listing: true); };
         _load.Click += async (_, _) => await LoadFileAsync();
         _follow.IsCheckedChanged += (_, _) => { if (_follow.IsChecked == true) ScrollToCurrentLine(); };
-        ToolTip.SetTip(_load, "Met le programme BASIC choisi de la disquette A en mémoire (comme LOAD, même protégé), sans le lancer");
-        ToolTip.SetTip(_charset, "Caractères du CPC montrés comme ceux de son clavier (français : é è à ç ù)");
+        ToolTip.SetTip(_load, Lang.T("BasicDebugger.PutsChosenBASICProgramDiskMemoryLike"));
+        ToolTip.SetTip(_charset, Lang.T("BasicDebugger.CharactersCPCShownAsThoseKeyboard"));
 
         var codeBar = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
         void Add(Control c) { c.Margin = new Thickness(0, 2, 8, 2); codeBar.Children.Add(c); }
         Add(read);
-        Add(new TextBlock { Text = "Langue :", VerticalAlignment = VerticalAlignment.Center });
+        Add(new TextBlock { Text = Lang.T("BasicDebugger.Language"), VerticalAlignment = VerticalAlignment.Center });
         Add(_charset);
         Add(_follow);
-        Add(new TextBlock { Text = "Disquette A :", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) });
+        Add(new TextBlock { Text = Lang.T("BasicDebugger.Disk"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) });
         Add(_files);
         Add(_load);
         var codePanel = new DockPanel();
@@ -89,9 +89,9 @@ public sealed class BasicDebuggerWindow : Window
         codePanel.Children.Add(_codeStatus);
         codePanel.Children.Add(_code);
 
-        _tabs.Items.Add(new TabItem { Header = "Variables", Content = _variables });
-        _tabs.Items.Add(new TabItem { Header = "Tableaux", Content = _arrays });
-        _tabs.Items.Add(new TabItem { Header = "Code BASIC", Content = codePanel });
+        _tabs.Items.Add(new TabItem { Header = Lang.T("BasicDebugger.Variables"), Content = _variables });
+        _tabs.Items.Add(new TabItem { Header = Lang.T("BasicDebugger.Arrays"), Content = _arrays });
+        _tabs.Items.Add(new TabItem { Header = Lang.T("BasicDebugger.BASICCode"), Content = codePanel });
         _tabs.SelectionChanged += async (_, e) =>
         {
             if (e.Source == _tabs && _tabs.SelectedIndex == 2 && _lines.Count == 0) await RefreshAsync(listing: true);
@@ -148,7 +148,7 @@ public sealed class BasicDebuggerWindow : Window
             if (lines != null) ShowCode(lines, snap.CurrentLine);
             else if (snap.CurrentLine != _currentLine && _lines.Count > 0) ShowCode(_lines, snap.CurrentLine);
         }
-        catch (Exception ex) { _info.Text = "Lecture impossible : " + ex.Message; }
+        catch (Exception ex) { _info.Text = Lang.T("BasicDebugger.CannotRead") + ex.Message; }
         finally { _busy = false; }
     }
 
@@ -156,29 +156,29 @@ public sealed class BasicDebuggerWindow : Window
 
     void Show(BasicSnapshot s)
     {
-        _line.Text = s.CurrentLine is int l ? $"Ligne en cours : {l}" : "Ligne en cours : aucune (mode direct)";
-        _info.Text = $"Place restante : {N(s.FreeBytes)} octets (&{s.FreeStart:X4}-&{s.FreeEnd:X4})   ·   Programme : {N(s.ProgramBytes)} octets   ·   "
-            + $"Variables : {N(Math.Max(0, s.ArraysStart - s.VariablesStart))} octets   ·   Tableaux : {N(Math.Max(0, s.FreeStart - s.ArraysStart))} octets   ·   "
+        _line.Text = s.CurrentLine is int l ? Lang.F("BasicDebugger.CurrentLine", l) : Lang.T("BasicDebugger.CurrentLineNoneDirectMode");
+        _info.Text = Lang.F("BasicDebugger.FreeMemoryBytesProgramBytes", N(s.FreeBytes), s.FreeStart, s.FreeEnd, N(s.ProgramBytes))
+            + Lang.F("BasicDebugger.VariablesBytesArraysBytes", N(Math.Max(0, s.ArraysStart - s.VariablesStart)), N(Math.Max(0, s.FreeStart - s.ArraysStart)))
             + $"HIMEM &{s.Himem:X4}   ·   BASIC {(s.Basic10 ? "1.0" : "1.1")}"
             + (s.Error != null ? "\n" + s.Error : "");
 
         var v = new StringBuilder();
-        if (s.Variables.Count == 0) v.Append("(aucune variable : programme pas encore lancé, ou CLEAR / RUN / NEW)");
+        if (s.Variables.Count == 0) v.Append(Lang.T("BasicDebugger.NoVariableProgramNotRunYetCLEARRUN"));
         else
         {
             int w = Math.Max(8, s.Variables.Max(x => x.Name.Length) + 2);
-            v.Append("Nom".PadRight(w)).Append("Type".PadRight(17)).Append("Adresse  ").Append("Valeur").Append('\n');
+            v.Append(Lang.T("BasicDebugger.Name").PadRight(w)).Append(Lang.T("BasicDebugger.Type").PadRight(17)).Append(Lang.T("BasicDebugger.Address")).Append(Lang.T("BasicDebugger.Value")).Append('\n');
             foreach (var x in s.Variables)
                 v.Append(x.Name.PadRight(w)).Append(x.Type.PadRight(17)).Append($"&{x.Address:X4}    ").Append(x.Value).Append('\n');
         }
         SetText(_variables, v.ToString().TrimEnd('\n'));
 
         var a = new StringBuilder();
-        if (s.Arrays.Count == 0) a.Append("(aucun tableau : pas encore de DIM, ou CLEAR / RUN / NEW / ERASE)");
+        if (s.Arrays.Count == 0) a.Append(Lang.T("BasicDebugger.NoArrayNoDIMYetCLEARRUNNEWERASE"));
         foreach (var x in s.Arrays)
         {
             string dims = string.Join(",", x.Dimensions.Select(d => (d - 1).ToString(CultureInfo.InvariantCulture)));
-            a.Append($"{x.Name}({dims})   {x.Type}, {x.Elements.Count}{(x.Truncated ? "+" : "")} élément(s), {N(x.Size)} octets en &{x.Address:X4}\n");
+            a.Append(Lang.F("BasicDebugger.ElementSBytesN", x.Name, dims, x.Type, x.Elements.Count, (x.Truncated ? "+" : ""), N(x.Size), x.Address));
             foreach (var (index, value) in x.Elements) a.Append($"    {x.Name}({index}) = {value}\n");
             if (x.Truncated) a.Append("    ...\n");
             a.Append('\n');
@@ -198,11 +198,11 @@ public sealed class BasicDebuggerWindow : Window
             if (here) caret = sb.Length;
             sb.Append(here ? "► " : "  ").Append(l.Text).Append('\n');
         }
-        if (lines.Count == 0) sb.Append("(pas de programme BASIC en mémoire)");
+        if (lines.Count == 0) sb.Append(Lang.T("BasicDebugger.NoBASICProgramMemory"));
         SetText(_code, sb.ToString().TrimEnd('\n'));
         if (caret >= 0 && _follow.IsChecked == true) _code.CaretIndex = caret;
         if (_follow.IsChecked == true) ScrollToCurrentLine();
-        _codeStatus.Text = lines.Count == 0 ? "" : $"{lines.Count} ligne(s) ; ► = ligne en cours.";
+        _codeStatus.Text = lines.Count == 0 ? "" : Lang.F("BasicDebugger.LineSCurrentLine", lines.Count);
     }
 
     /// <summary>
@@ -260,7 +260,7 @@ public sealed class BasicDebuggerWindow : Window
     {
         if (_files.SelectedItem is not string name) return;
         string error = await _runner.InvokeAsync(m => m.LoadBasicFromDisk(DiskDrive.A, name));
-        _codeStatus.Text = error ?? $"{name} mis en mémoire (LIST ou RUN sur le CPC).";
+        _codeStatus.Text = error ?? Lang.F("BasicDebugger.PutMemoryLISTRUNCPC", name);
         _lines.Clear();
         await RefreshAsync(listing: true);
         if (error != null) _codeStatus.Text = error;

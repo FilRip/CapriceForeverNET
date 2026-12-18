@@ -43,16 +43,16 @@ public sealed class DebuggerWindow : Window
     readonly TextBox _dasmAddress = new() { Width = 80, Watermark = "&0000" };
     // block of 64 KB shown (0: what the Z80 sees; 1: the RAM from 64 KB...), only while paused
     readonly ComboBox _blockBox = new() { MinWidth = 120, ItemsSource = new[] { "0 - 64" }, SelectedIndex = 0, VerticalAlignment = VerticalAlignment.Center };
-    readonly TextBlock _memLabel = Label("Mémoire (vue du Z80)");
+    readonly TextBlock _memLabel = Label(Lang.T("Debugger.MemorySeenZ80"));
     int _block;
     int _blocks = 1;
-    readonly CheckBox _followPc = new() { Content = "Suivre PC", IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
+    readonly CheckBox _followPc = new() { Content = Lang.T("Debugger.FollowPC"), IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
     readonly TextBox _memAddress = new() { Width = 80, Text = "&0000" };
-    readonly TextBox _pokeAddress = new() { Width = 80, Watermark = "adresse" };
-    readonly TextBox _pokeValue = new() { Width = 60, Watermark = "octet" };
+    readonly TextBox _pokeAddress = new() { Width = 80, Watermark = Lang.T("Debugger.Address") };
+    readonly TextBox _pokeValue = new() { Width = 60, Watermark = Lang.T("Debugger.Byte2") };
     readonly ComboBox _regName = new() { ItemsSource = new[] { "PC", "SP", "AF", "BC", "DE", "HL", "IX", "IY", "AF'", "BC'", "DE'", "HL'" }, SelectedIndex = 0, Width = 80 };
     readonly TextBox _regValue = new() { Width = 80, Watermark = "&0000" };
-    readonly ComboBox _bpKind = new() { ItemsSource = new[] { "Exécution", "Lecture", "Écriture" }, SelectedIndex = 0, Width = 110 };
+    readonly ComboBox _bpKind = new() { ItemsSource = new[] { Lang.T("Debugger.Execution"), Lang.T("Debugger.Read"), Lang.T("Debugger.Write") }, SelectedIndex = 0, Width = 110 };
     readonly TextBox _bpAddress = new() { Width = 80, Watermark = "&0000" };
 
     // inline assembler: input box to the right of the disassembled line (machine paused)
@@ -61,7 +61,7 @@ public sealed class DebuggerWindow : Window
     {
         FontFamily = Mono, FontSize = 13, MinHeight = 0, Padding = new Thickness(4, 0), IsVisible = false,
         VerticalContentAlignment = VerticalAlignment.Center,
-        Watermark = "Entrée vide ou Échap : sortir",
+        Watermark = Lang.T("Debugger.EmptyInputEscLeave"),
     };
     int? _asmAddress;            // address of the line being written, null when not in write mode
 
@@ -74,7 +74,7 @@ public sealed class DebuggerWindow : Window
     {
         _main = main;
         _runner = runner;
-        Title = "Débogueur Z80";
+        Title = Lang.T("Debugger.Z80Debugger");
         Width = 1180;
         Height = 760;
         Icon = main.Icon;
@@ -129,11 +129,11 @@ public sealed class DebuggerWindow : Window
             Children =
             {
                 _runButton,
-                B("Pas à pas (F7)", "Exécute une instruction", StepInto),
-                B("Pas par-dessus (F8)", "Exécute un CALL, RST, DJNZ ou LDIR... d'un seul coup", StepOver),
-                B("Jusqu'à la ligne sélectionnée (F4)", "Exécute jusqu'à la ligne sélectionnée du désassemblage", RunToCursor),
-                B("Attendre prochain VBL (F6)", "Exécute jusqu'au début de la prochaine synchro verticale (VSYNC) du CRTC", RunToVbl),
-                B("Point d'arrêt (F9)", "Ajoute ou retire un point d'arrêt sur la ligne sélectionnée (ou double-clic pendant l'exécution)", ToggleBreakpointAtCursor),
+                B(Lang.T("Debugger.StepIntoF7"), Lang.T("Debugger.RunsOneInstruction"), StepInto),
+                B(Lang.T("Debugger.StepOverF8"), Lang.T("Debugger.RunsCALLRSTDJNZLDIROnce"), StepOver),
+                B(Lang.T("Debugger.RunSelectedLineF4"), Lang.T("Debugger.RunsUntilSelectedLineDisassembly"), RunToCursor),
+                B(Lang.T("Debugger.WaitNextVBLF6"), Lang.T("Debugger.RunsUntilStartNextVerticalSyncVSYNC"), RunToVbl),
+                B(Lang.T("Debugger.BreakpointF9"), Lang.T("Debugger.AddsRemovesBreakpointSelectedLine"), ToggleBreakpointAtCursor),
                 _status,
             },
         };
@@ -157,7 +157,7 @@ public sealed class DebuggerWindow : Window
             _followPc.IsChecked = false;
             await ScrollDasm(e.Delta.Y < 0 ? 3 : -3);
         };
-        var go = new Button { Content = "Aller" };
+        var go = new Button { Content = Lang.T("Debugger.Go") };
         go.Click += async (_, _) => await GoTo();
         _dasmAddress.KeyDown += async (_, e) => { if (e.Key == Key.Enter) await GoTo(); };
         var dasmPanel = new DockPanel
@@ -167,11 +167,11 @@ public sealed class DebuggerWindow : Window
                 Dock(new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 0, 4),
-                    Children = { Label("Désassemblage"), _dasmAddress, go, _followPc },
+                    Children = { Label(Lang.T("Debugger.Disassembly")), _dasmAddress, go, _followPc },
                 }, Avalonia.Controls.Dock.Top),
                 Dock(new TextBlock
                 {
-                    Text = "En pause, double-clic sur une ligne : saisie d'une instruction en assembleur (écrite à l'adresse de la ligne).",
+                    Text = Lang.T("Debugger.WhenPausedDoubleClickLineEnter"),
                     FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
                 }, Avalonia.Controls.Dock.Bottom),
                 new Grid { Children = { _dasm, _dasmOverlay } },
@@ -179,24 +179,24 @@ public sealed class DebuggerWindow : Window
         };
 
         // registers + stack
-        var setReg = new Button { Content = "Modifier" };
+        var setReg = new Button { Content = Lang.T("Debugger.Modify") };
         setReg.Click += async (_, _) => await SetRegister();
         var regPanel = new StackPanel
         {
             Spacing = 4,
             Children =
             {
-                Label("Registres (double-clic pour modifier)"), _registers, _regInfo,
+                Label(Lang.T("Debugger.RegistersDoubleClickModify")), _registers, _regInfo,
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _regName, _regValue, setReg } },
-                Label("Pile"), _stack,
+                Label(Lang.T("Debugger.Stack")), _stack,
             },
         };
 
         // memory
         _memAddress.KeyDown += async (_, e) => { if (e.Key == Key.Enter) await MemGoTo(); };
-        var memGo = new Button { Content = "Aller" };
+        var memGo = new Button { Content = Lang.T("Debugger.Go") };
         memGo.Click += async (_, _) => await MemGoTo();
-        var poke = new Button { Content = "Écrire" };
+        var poke = new Button { Content = Lang.T("ActionReplay.Write") };
         poke.Click += async (_, _) => await Poke();
         _memory.StartChanged += async start =>
         {
@@ -214,7 +214,7 @@ public sealed class DebuggerWindow : Window
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _memLabel, _memAddress, memGo, _pokeAddress, _pokeValue, poke } },
                 new TextBlock
                 {
-                    Text = "Double-clic sur un octet : saisie en hexadécimal ; dans le texte : saisie de texte (Tab : changer, Entrée/Échap : terminer). Clic droit sur un registre : mémoire à son adresse.",
+                    Text = Lang.T("Debugger.DoubleClickByteHexadecimalInputText"),
                     FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left,
                 },
                 new Border { Background = Brushes.Transparent, Child = _memory },
@@ -222,11 +222,11 @@ public sealed class DebuggerWindow : Window
         };
 
         // breakpoints
-        var addBp = new Button { Content = "Ajouter" };
+        var addBp = new Button { Content = Lang.T("Debugger.Add") };
         addBp.Click += async (_, _) => await AddBreakpoint();
-        var delBp = new Button { Content = "Supprimer" };
+        var delBp = new Button { Content = Lang.T("Debugger.Delete") };
         delBp.Click += async (_, _) => await RemoveSelectedBreakpoint();
-        var clearBp = new Button { Content = "Tout supprimer" };
+        var clearBp = new Button { Content = Lang.T("Debugger.DeleteAll") };
         clearBp.Click += async (_, _) => { _breakpoints.Clear(); await PushBreakpoints(); };
         // the list of breakpoints takes the remaining height of the window
         var bpPanel = new DockPanel
@@ -236,7 +236,7 @@ public sealed class DebuggerWindow : Window
                 Dock(new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 0, 4),
-                    Children = { Label("Points d'arrêt"), _bpKind, _bpAddress, addBp, delBp, clearBp },
+                    Children = { Label(Lang.T("Debugger.Breakpoints")), _bpKind, _bpAddress, addBp, delBp, clearBp },
                 }, Avalonia.Controls.Dock.Top),
                 _bpList,
             },
@@ -265,23 +265,23 @@ public sealed class DebuggerWindow : Window
             await RefreshAsync();
         };
         // top right: the block of 64 KB of the RAM shown (6128, extensions)
-        ToolTip.SetTip(_blockBox, "Bloc de 64 Ko montré par le désassemblage et la mémoire. 0 - 64 : la mémoire vue par le Z80 ; "
-                                  + "les autres : la RAM elle-même (6128, extensions). Au choix seulement en pause.");
+        ToolTip.SetTip(_blockBox, Lang.T("Debugger.64KBBlockShownDisassemblyMemory064")
+                                  + Lang.T("Debugger.OthersRAMItself6128ExpansionsCan"));
         _blockBox.SelectionChanged += async (_, _) =>
         {
             if (_fillingBlocks) return;
             int b = Math.Max(0, _blockBox.SelectedIndex);
-            if (b != 0 && !_runner.Paused) { SetBlock(0); _status.Text = "Mettez la machine en pause (F5) pour voir une autre partie de la RAM"; return; }
+            if (b != 0 && !_runner.Paused) { SetBlock(0); _status.Text = Lang.T("Debugger.PauseMachineF5SeeAnotherPartRAM"); return; }
             if (b == _block) return;
             SetBlock(b);
             _followPc.IsChecked = b == 0 && _followPc.IsChecked == true;
-            _status.Text = b == 0 ? "Mémoire vue par le Z80" : $"RAM de {b * 64} à {b * 64 + 64} Ko";
+            _status.Text = b == 0 ? Lang.T("Debugger.MemorySeenZ802") : Lang.F("Debugger.RAMFromKB", b * 64, b * 64 + 64);
             await RefreshAsync(centerOnPc: b == 0);
         };
         var blockPanel = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(4, 8, 8, 8), VerticalAlignment = VerticalAlignment.Top,
-            Children = { new TextBlock { Text = "Mémoire :", VerticalAlignment = VerticalAlignment.Center }, _blockBox },
+            Children = { new TextBlock { Text = Lang.T("Debugger.Memory"), VerticalAlignment = VerticalAlignment.Center }, _blockBox },
         };
         var top = new DockPanel { Children = { Dock(blockPanel, Avalonia.Controls.Dock.Right), toolbar } };
         return new DockPanel { Children = { Dock(top, Avalonia.Controls.Dock.Top), grid } };
@@ -299,7 +299,7 @@ public sealed class DebuggerWindow : Window
         _asmInput.Text = "";
         _asmInput.IsVisible = true;
         PlaceAssembler();
-        _status.Text = $"Assembleur à &{_asmAddress:X4} : tapez une instruction puis Entrée";
+        _status.Text = Lang.F("Debugger.AssemblerTypeInstructionThenEnter", _asmAddress);
         Dispatcher.UIThread.Post(() => _asmInput.Focus(), DispatcherPriority.Input);
     }
 
@@ -343,7 +343,7 @@ public sealed class DebuggerWindow : Window
             case Key.Escape:
                 e.Handled = true;
                 StopAssembler();
-                _status.Text = "En pause";
+                _status.Text = Lang.T("Debugger.Paused");
                 return;
             case Key.Up or Key.Down:
             {
@@ -358,7 +358,7 @@ public sealed class DebuggerWindow : Window
                 {
                     _asmAddress = _lines[index].Address;
                     _dasm.SelectedIndex = index;
-                    _status.Text = $"Assembleur à &{_asmAddress:X4}";
+                    _status.Text = Lang.F("Debugger.Assembler", _asmAddress);
                     PlaceAssembler();
                 }
                 return;
@@ -375,10 +375,10 @@ public sealed class DebuggerWindow : Window
         {
             // empty line validated: leave the write mode
             StopAssembler();
-            _status.Text = "En pause";
+            _status.Text = Lang.T("Debugger.Paused");
             return;
         }
-        if (!_runner.Paused) { StopAssembler(); _status.Text = "Mettez la machine en pause (F5) pour assembler"; return; }
+        if (!_runner.Paused) { StopAssembler(); _status.Text = Lang.T("Debugger.PauseMachineF5Assemble"); return; }
 
         _asmBusy = true;
         try
@@ -405,7 +405,7 @@ public sealed class DebuggerWindow : Window
                 _asmInput.SelectAll();
                 return;
             }
-            _status.Text = $"&{at:X4} : {string.Join(" ", bytes.Select(b => b.ToString("X2")))} ({bytes.Length} octet{(bytes.Length > 1 ? "s" : "")})";
+            _status.Text = Lang.F("Debugger.Byte", at, string.Join(" ", bytes.Select(b => b.ToString("X2"))), bytes.Length, (bytes.Length > 1 ? "s" : ""));
 
             // next line: the instruction that follows the bytes just written
             _asmAddress = next;
@@ -475,7 +475,7 @@ public sealed class DebuggerWindow : Window
         _followPc.IsChecked = true;
         if (!IsVisible) Show();
         Activate();
-        await RefreshAsync(centerOnPc: true, reason: "Arrêt sur point d'arrêt");
+        await RefreshAsync(centerOnPc: true, reason: Lang.T("Debugger.StoppedBreakpoint"));
     });
 
     async void OnKey(object sender, KeyEventArgs e)
@@ -508,13 +508,13 @@ public sealed class DebuggerWindow : Window
         {
             ResetBlock();
             _main.SetPaused(false);
-            _status.Text = "En cours d'exécution";
+            _status.Text = Lang.T("Debugger.Running");
         }
         else
         {
             _main.SetPaused(true);
             await _runner.InvokeAsync(m => { _runner.PublishNow(); return 0; });
-            await RefreshAsync(centerOnPc: true, reason: "Pause");
+            await RefreshAsync(centerOnPc: true, reason: Lang.T("Debugger.Pause"));
         }
         UpdateRunButton();
     }
@@ -524,7 +524,7 @@ public sealed class DebuggerWindow : Window
         if (!_runner.Paused) { await ToggleRun(); return; }
         ResetBlock();
         await _runner.InvokeAsync(m => { m.StepInstruction(); _runner.PublishNow(); return 0; });
-        await RefreshAsync(centerOnPc: true, reason: "Pas à pas");
+        await RefreshAsync(centerOnPc: true, reason: Lang.T("Debugger.StepInto"));
     }
 
     async Task StepOver()
@@ -538,18 +538,18 @@ public sealed class DebuggerWindow : Window
             _runner.PublishNow();
             return false;
         });
-        if (run) { _main.SetPaused(false); _status.Text = "Exécution jusqu'à l'instruction suivante..."; UpdateRunButton(); }
-        else await RefreshAsync(centerOnPc: true, reason: "Pas par-dessus");
+        if (run) { _main.SetPaused(false); _status.Text = Lang.T("Debugger.RunningNextInstruction"); UpdateRunButton(); }
+        else await RefreshAsync(centerOnPc: true, reason: Lang.T("Debugger.StepOver"));
     }
 
     async Task RunToCursor()
     {
         if (_dasm.SelectedIndex < 0 || _dasm.SelectedIndex >= _lines.Count) return;
-        if (_block != 0) { _status.Text = "Le Z80 n'exécute que la mémoire 0 - 64"; return; }
+        if (_block != 0) { _status.Text = Lang.T("Debugger.Z80RunsOnlyMemory064"); return; }
         ushort target = _lines[_dasm.SelectedIndex].Address;
         await _runner.InvokeAsync(m => { m.PrepareRunTo(target); return 0; });
         _main.SetPaused(false);
-        _status.Text = $"Exécution jusqu'à &{target:X4}...";
+        _status.Text = Lang.F("Debugger.Running2", target);
         UpdateRunButton();
     }
 
@@ -557,14 +557,14 @@ public sealed class DebuggerWindow : Window
     {
         if (!_runner.Paused) { _main.SetPaused(true); UpdateRunButton(); }
         ResetBlock();
-        _status.Text = "Exécution jusqu'au prochain VBL...";
+        _status.Text = Lang.T("Debugger.RunningNextVBL");
         var result = await _runner.InvokeAsync(m => { var r = m.RunToVsync(); _runner.PublishNow(); return r; });
         _followPc.IsChecked = true;
         await RefreshAsync(centerOnPc: true, reason: result switch
         {
-            CpcMachine.VsyncResult.Reached => "Début du VBL",
-            CpcMachine.VsyncResult.Breakpoint => "Arrêt sur point d'arrêt avant le VBL",
-            _ => "Pas de VBL depuis 3 images (CRTC sans synchro verticale ?)",
+            CpcMachine.VsyncResult.Reached => Lang.T("Debugger.StartVBL"),
+            CpcMachine.VsyncResult.Breakpoint => Lang.T("Debugger.StoppedBreakpointBeforeVBL"),
+            _ => Lang.T("Debugger.NoVBL3FramesCRTCWithoutVerticalSync"),
         });
     }
 
@@ -613,9 +613,9 @@ public sealed class DebuggerWindow : Window
     /// <summary>For the tests: name of the control that has the keyboard focus.</summary>
     public string FocusedForTest => FocusManager?.GetFocusedElement() switch
     {
-        ListBoxItem li => "ligne " + (li.Content as string)?.Trim(),
+        ListBoxItem li => Lang.T("Debugger.Line") + (li.Content as string)?.Trim(),
         Control c => c.GetType().Name + " " + (c as ContentControl)?.Content,
-        _ => "aucun",
+        _ => Lang.T("Debugger.None"),
     };
 
     /// <summary>For the tests: a key in the disassembly list.</summary>
@@ -633,7 +633,7 @@ public sealed class DebuggerWindow : Window
     async Task ToggleBreakpointAtCursor()
     {
         if (_dasm.SelectedIndex < 0 || _dasm.SelectedIndex >= _lines.Count) return;
-        if (_block != 0) { _status.Text = "Les points d'arrêt sont dans la mémoire vue par le Z80 (0 - 64)"; return; }
+        if (_block != 0) { _status.Text = Lang.T("Debugger.BreakpointsAreMemorySeenZ80064"); return; }
         ushort address = _lines[_dasm.SelectedIndex].Address;
         int index = _dasm.SelectedIndex;
         var existing = _breakpoints.FirstOrDefault(b => b.Kind == BreakpointKind.Execute && b.Address == address);
@@ -657,13 +657,13 @@ public sealed class DebuggerWindow : Window
             if (bp != null) _breakpoints.Add(bp);
         }
         await PushBreakpoints();
-        _status.Text = existing != null ? $"Point d'arrêt en écriture à &{address:X4} retiré" : $"Point d'arrêt en écriture à &{address:X4} ajouté";
+        _status.Text = existing != null ? Lang.F("ActionReplay.WriteBreakpointRemoved", address) : Lang.F("Debugger.WriteBreakpointAdded", address);
         return existing == null;
     }
 
     async Task AddBreakpoint()
     {
-        if (!TryParseAddress(_bpAddress.Text, out ushort address)) { _status.Text = "Adresse invalide"; return; }
+        if (!TryParseAddress(_bpAddress.Text, out ushort address)) { _status.Text = Lang.T("Debugger.InvalidAddress"); return; }
         var kind = (BreakpointKind)Math.Max(0, _bpKind.SelectedIndex);
         var bp = await _runner.InvokeAsync(m => m.CreateBreakpoint(kind, address));
         if (bp != null && !_breakpoints.Contains(bp)) _breakpoints.Add(bp);
@@ -687,7 +687,7 @@ public sealed class DebuggerWindow : Window
 
     async Task GoTo()
     {
-        if (!TryParseAddress(_dasmAddress.Text, out ushort a)) { _status.Text = "Adresse invalide"; return; }
+        if (!TryParseAddress(_dasmAddress.Text, out ushort a)) { _status.Text = Lang.T("Debugger.InvalidAddress"); return; }
         _followPc.IsChecked = false;
         _dasmStart = a;
         await RefreshAsync();
@@ -695,7 +695,7 @@ public sealed class DebuggerWindow : Window
 
     async Task MemGoTo()
     {
-        if (!TryParseAddress(_memAddress.Text, out ushort a)) { _status.Text = "Adresse invalide"; return; }
+        if (!TryParseAddress(_memAddress.Text, out ushort a)) { _status.Text = Lang.T("Debugger.InvalidAddress"); return; }
         _memStart = (ushort)(a & 0xFFF0);
         _memory.Highlight = a;
         await RefreshAsync();
@@ -704,7 +704,7 @@ public sealed class DebuggerWindow : Window
     async Task Poke()
     {
         if (!TryParseAddress(_pokeAddress.Text, out ushort a) || !TryParseAddress(_pokeValue.Text, out ushort v) || v > 0xFF)
-        { _status.Text = "Adresse ou octet invalide"; return; }
+        { _status.Text = Lang.T("Debugger.InvalidAddressByte"); return; }
         int pokeBlock = _block;
         await _runner.InvokeAsync(m => { m.PokeBlock(pokeBlock, a, (byte)v); return 0; });
         await RefreshAsync();
@@ -712,7 +712,7 @@ public sealed class DebuggerWindow : Window
 
     async Task SetRegister()
     {
-        if (!TryParseAddress(_regValue.Text, out ushort v)) { _status.Text = "Valeur invalide"; return; }
+        if (!TryParseAddress(_regValue.Text, out ushort v)) { _status.Text = Lang.T("Debugger.InvalidValue"); return; }
         string name = _regName.SelectedItem as string ?? "PC";
         await _runner.InvokeAsync(m => m.SetRegister(name, v));
         await RefreshAsync(centerOnPc: name == "PC");
@@ -744,7 +744,7 @@ public sealed class DebuggerWindow : Window
         _fillingBlocks = true;
         _blockBox.SelectedIndex = block;
         _fillingBlocks = false;
-        _memLabel.Text = block == 0 ? "Mémoire (vue du Z80)" : $"Mémoire (RAM {block * 64} - {block * 64 + 64} Ko)";
+        _memLabel.Text = block == 0 ? Lang.T("Debugger.MemorySeenZ80") : Lang.F("Debugger.MemoryRAMKB", block * 64, block * 64 + 64);
     }
 
     /// <summary>The list of the blocks follows the RAM of the machine (464: 1, 6128: 2, extensions: more).</summary>
@@ -772,7 +772,7 @@ public sealed class DebuggerWindow : Window
 
     void UpdateRunButton()
     {
-        _runButton.Content = _runner.Paused ? "Continuer (F5)" : "Pause (F5)";
+        _runButton.Content = _runner.Paused ? Lang.T("Debugger.ContinueF5") : Lang.T("Debugger.PauseF5");
         _blockBox.IsEnabled = _runner.Paused;
     }
 
@@ -875,7 +875,7 @@ public sealed class DebuggerWindow : Window
             _memory.SetContent(memStart, snap.Memory);
             _bpList.ItemsSource = _breakpoints.Select(b => b.Description).ToList();
             if (reason != null) _status.Text = $"{reason} : PC = &{snap.Regs.PC:X4} ({snap.Mapping})";
-            else if (_runner.Paused && string.IsNullOrEmpty(_status.Text)) _status.Text = "En pause";
+            else if (_runner.Paused && string.IsNullOrEmpty(_status.Text)) _status.Text = Lang.T("Debugger.Paused");
             UpdateRunButton();
         }
     }
@@ -934,7 +934,7 @@ public sealed class DebuggerWindow : Window
     {
         if (block != 0 && !_runner.Paused)
         {
-            _status.Text = $"Mettez la machine en pause (F5) pour voir la RAM {block * 64} - {block * 64 + 64} Ko";
+            _status.Text = Lang.F("Debugger.PauseMachineF5SeeRAMKB", block * 64, block * 64 + 64);
             block = 0;
         }
         if (block != _block) SetBlock(block);
@@ -947,7 +947,7 @@ public sealed class DebuggerWindow : Window
         _memStart = (ushort)(address & 0xFFF0);
         _memAddress.Text = $"&{address:X4}";
         _memory.Highlight = address;
-        _status.Text = $"Mémoire à l'adresse de {from} : &{address:X4}";
+        _status.Text = Lang.F("Debugger.MemoryAddress", from, address);
         await RefreshAsync();
     }
 
@@ -995,7 +995,7 @@ public sealed class DebuggerWindow : Window
                 _ => $"{name,-3} {RegisterValue(r, name):X4}",
             };
         }
-        _regInfo.Text = $"IM  {r.IM}      IFF1 {(r.IFF1 ? 1 : 0)}  IFF2 {(r.IFF2 ? 1 : 0)}{(r.Halt ? "  HALT" : "")}\nPC dans : {mapping}";
+        _regInfo.Text = Lang.F("Debugger.IMIFF1IFF2NPC", r.IM, (r.IFF1 ? 1 : 0), (r.IFF2 ? 1 : 0), (r.Halt ? "  HALT" : ""), mapping);
         // the edit box follows the register as long as the user has not typed another value
         if (changedSelectedValue || string.IsNullOrEmpty(_regValue.Text)) ShowSelectedRegister();
     }

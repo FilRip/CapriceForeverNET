@@ -26,7 +26,7 @@ public partial class MainWindow
             try { m.SwapDisks(); return null; }
             catch (Exception ex) { return ex.Message; }
         });
-        if (error != null) { ShowMessage("Inverser les disquettes", error); return; }
+        if (error != null) { ShowMessage(Lang.T("Main.SwapDisks"), error); return; }
         (_diskPaths[0], _diskPaths[1]) = (_diskPaths[1], _diskPaths[0]);
         (WriteProtectAItem.IsChecked, WriteProtectBItem.IsChecked) = (WriteProtectBItem.IsChecked, WriteProtectAItem.IsChecked);
         UpdateStatus();
@@ -39,7 +39,7 @@ public partial class MainWindow
     /// </summary>
     public async Task<string> NewDisk(string path = null, BlankDiskFormat? format = null, DiskDrive? drive = null)
     {
-        path ??= await PickSaveFile("Création d'une disquette : emplacement", "Nouvelle disquette.dsk", DiskFiles,
+        path ??= await PickSaveFile(Lang.T("Main.CreateDiskLocation"), Lang.T("Main.NewDiskDsk"), DiskFiles,
             _diskPaths[0] != null ? MediaArchive.Folder(_diskPaths[0]) : null);
         if (path == null) return null;
         if (format == null)
@@ -52,7 +52,7 @@ public partial class MainWindow
             (format, drive) = choice.Value;
         }
         try { await File.WriteAllBytesAsync(path, BlankDisk.Create(format.Value)); }
-        catch (Exception ex) { ShowMessage("Création d'une disquette", $"Impossible d'écrire le fichier :\n{ex.Message}"); return null; }
+        catch (Exception ex) { ShowMessage(Lang.T("Main.CreateDisk"), Lang.F("Main.CannotWriteFileN", ex.Message)); return null; }
         // the disk in the drive is replaced (saved first if the CPC modified it: InsertDisk asks)
         if (drive is DiskDrive d) await InsertDisk(d, path, false);
         return path;
@@ -62,19 +62,19 @@ public partial class MainWindow
     Task<(BlankDiskFormat Format, DiskDrive? Drive)?> AskNewDiskFormat(DiskDrive proposed)
     {
         var tcs = new TaskCompletionSource<(BlankDiskFormat, DiskDrive?)?>();
-        var insert = new CheckBox { Content = "Insérer", IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
-        var driveA = new ToggleButton { Content = "Lecteur A", MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center, IsChecked = proposed == DiskDrive.A };
-        var driveB = new ToggleButton { Content = "Lecteur B", MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center, IsChecked = proposed == DiskDrive.B };
+        var insert = new CheckBox { Content = Lang.T("Main.Insert"), IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
+        var driveA = new ToggleButton { Content = Lang.T("Main.Drive"), MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center, IsChecked = proposed == DiskDrive.A };
+        var driveB = new ToggleButton { Content = Lang.T("Main.DriveB"), MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center, IsChecked = proposed == DiskDrive.B };
         driveA.Click += (_, _) => { driveA.IsChecked = true; driveB.IsChecked = false; };
         driveB.Click += (_, _) => { driveB.IsChecked = true; driveA.IsChecked = false; };
         insert.IsCheckedChanged += (_, _) => driveA.IsEnabled = driveB.IsEnabled = insert.IsChecked == true;
         var data = new Button { Content = "DATA", MinWidth = 90 };
         var system = new Button { Content = "SYSTEM", MinWidth = 90 };
-        var cancel = new Button { Content = "Annuler", MinWidth = 90, IsCancel = true };
+        var cancel = new Button { Content = Lang.T("Main.Cancel"), MinWidth = 90, IsCancel = true };
         var dlg = new Window
         {
             Icon = Icon,
-            Title = "Création d'une disquette : format",
+            Title = Lang.T("Main.CreateDiskFormat"),
             SizeToContent = SizeToContent.WidthAndHeight,
             CanResize = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -88,11 +88,11 @@ public partial class MainWindow
                     new TextBlock
                     {
                         TextWrapping = Avalonia.Media.TextWrapping.Wrap,
-                        Text = "Format de la nouvelle disquette :\n\n" +
-                               "DATA : 178 Ko pour les fichiers, secteurs &C1 à &C9 (le format courant des disquettes de données).\n\n" +
-                               "SYSTEM : 169 Ko pour les fichiers, secteurs &41 à &49, les 2 premières pistes gardées pour CP/M " +
-                               "(format « Vendor » des disquettes système et des jeux).\n\n" +
-                               "Les deux : 40 pistes, 1 face, 9 secteurs de 512 octets.",
+                        Text = Lang.T("Main.FormatNewDiskNN") +
+                               Lang.T("Main.DATA178KBFilesSectorsC1C9UsualFormat") +
+                               Lang.T("Main.SYSTEM169KBFilesSectors4149First2") +
+                               Lang.T("Main.VendorFormatSystemDisksGamesNN") +
+                               Lang.T("Main.Both40Tracks1Side9Sectors512Bytes"),
                     },
                     new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { insert, driveA, driveB } },
                     new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { data, system, cancel } },

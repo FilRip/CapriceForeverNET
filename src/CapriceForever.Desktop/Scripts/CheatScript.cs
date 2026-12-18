@@ -133,7 +133,7 @@ public sealed class CheatScript
             catch (Exception) { action = null; }
             if (action == null)
             {
-                Warnings.Add($"Ligne {n + 1} : « {command} » n'est pas une commande reconnue (ignorée).");
+                Warnings.Add(Lang.F("CheatScript.LineNotKnownCommandIgnored", n + 1, command));
                 continue;
             }
             action.Line = n + 1;
@@ -298,11 +298,12 @@ public sealed class CheatScript
         _index = 0;
         _started = false;
         Running = _actions.Count > 0;
-        if (!Running) Finished?.Invoke("Le script ne contient aucune commande.");
+        if (!Running) Finished?.Invoke(Lang.T("CheatScript.ScriptContainsNoCommand"));
     }
 
-    public void Stop(string message = "Script arrêté.")
+    public void Stop(string message = null)
     {
+        message ??= Lang.T("CheatScript.ScriptStopped");
         if (!Running) return;
         Running = false;
         Finished?.Invoke(message);
@@ -324,13 +325,13 @@ public sealed class CheatScript
             if (!string.IsNullOrEmpty(label))
             {
                 int target = _actions.FindIndex(a => a.Label != null && a.Label.Equals(label, StringComparison.OrdinalIgnoreCase));
-                if (target < 0) { Stop($"Ligne {action.Line} : l'étiquette « {label} » n'existe pas. Script arrêté."); return; }
+                if (target < 0) { Stop(Lang.F("CheatScript.LineLabelDoesNotExistScriptStopped", action.Line, label)); return; }
                 next = target;
             }
             if (action.Terminates || next >= _actions.Count)
             {
                 Running = false;
-                Finished?.Invoke(action is ExitAction ? "Script terminé (exit)." : "Script terminé.");
+                Finished?.Invoke(action is ExitAction ? Lang.T("CheatScript.ScriptFinishedExit") : Lang.T("CheatScript.ScriptFinished"));
                 return;
             }
             _index = next;
@@ -347,7 +348,7 @@ public sealed class CheatScript
         catch (Exception ex)
         {
             int line = _index < _actions.Count ? _actions[_index].Line : 0;
-            Stop($"Ligne {line} : {ex.Message} Script arrêté.");
+            Stop(Lang.F("CheatScript.LineScriptStopped", line, ex.Message));
             return false;
         }
     }
@@ -529,10 +530,10 @@ public sealed class CheatScript
         public CopyFile(string name) { if (name.Length == 0) throw new ArgumentException(); _name = name.ToUpperInvariant(); }
         public override void Execute(CpcMachine m, CheatScript s)
         {
-            var a = m.OpenFileSystem(DiskDrive.A) ?? throw new IOException("pas de disquette AMSDOS dans le lecteur A.");
-            var b = m.OpenFileSystem(DiskDrive.B) ?? throw new IOException("pas de disquette AMSDOS dans le lecteur B.");
+            var a = m.OpenFileSystem(DiskDrive.A) ?? throw new IOException(Lang.T("CheatScript.NoAMSDOSDiskDrive"));
+            var b = m.OpenFileSystem(DiskDrive.B) ?? throw new IOException(Lang.T("CheatScript.NoAMSDOSDiskDriveB"));
             var file = a.Files.FirstOrDefault(f => f.FullName == _name || f.Name == _name)
-                ?? throw new IOException($"le fichier {_name} n'est pas sur la disquette du lecteur A.");
+                ?? throw new IOException(Lang.F("CheatScript.FileNotDiskDrive", _name));
             b.Write(file.User, file.Name, file.Extension, a.ReadFile(file, keepHeader: true), file.ReadOnly, file.Hidden);
         }
     }
@@ -545,7 +546,7 @@ public sealed class CheatScript
         public TapeConvert(string name, Func<byte[], byte[]> convert) { if (name.Length == 0) throw new ArgumentException(); _name = name; _convert = convert; }
         public override void Execute(CpcMachine m, CheatScript s)
         {
-            var samples = m.GetTapeSamples() ?? throw new IOException("aucune cassette insérée.");
+            var samples = m.GetTapeSamples() ?? throw new IOException(Lang.T("CheatScript.NoTapeInserted"));
             File.WriteAllBytes(s.Host.ResolvePath(_name), _convert(samples));
         }
     }

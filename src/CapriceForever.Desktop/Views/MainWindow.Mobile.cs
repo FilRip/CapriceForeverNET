@@ -180,8 +180,8 @@ public partial class MainWindow : IMobileWindowHost
         _tabStrip.Children.Clear();
         if (_mobileWindows.Count > 0)
         {
-            if (KeyboardTab) _tabStrip.Children.Add(MakeTab("Clavier", null));
-            foreach (var w in _mobileWindows) _tabStrip.Children.Add(MakeTab(string.IsNullOrEmpty(w.Title) ? "Fenêtre" : w.Title, w));
+            if (KeyboardTab) _tabStrip.Children.Add(MakeTab(Lang.T("Main.Keyboard"), null));
+            foreach (var w in _mobileWindows) _tabStrip.Children.Add(MakeTab(string.IsNullOrEmpty(w.Title) ? Lang.T("Main.Window") : w.Title, w));
         }
         _tabStripScroll.IsVisible = _mobileWindows.Count > 0;
 
@@ -254,6 +254,6 @@ public partial class MainWindow : IMobileWindowHost
     public string MobileStateForTest =>
         $"menu {(MenuBar.IsVisible ? "visible" : "caché")}, onglets {(_mobileDock.IsVisible ? $"{DockPanel.GetDock(_mobileDock)} {_mobileDock.Bounds.Width:0}x{_mobileDock.Bounds.Height:0}" : "cachés")}" +
         $" [{(KeyboardTab ? "Clavier" + (_activeWindow == null ? "*" : "") : "")}{string.Concat(_mobileWindows.Select(x => " | " + x.Title + (x == _activeWindow ? "*" : "")))}]" +
-        $", écran {Screen.Bounds.Width:0}x{Screen.Bounds.Height:0}";
+        Lang.F("Main.ScreenX", Screen.Bounds.Width, Screen.Bounds.Height);
 }
 #endif

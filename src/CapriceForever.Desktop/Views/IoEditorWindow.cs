@@ -23,12 +23,12 @@ public sealed class IoEditorWindow : Window
     static readonly IBrush Dim = new SolidColorBrush(Color.FromRgb(0xA0, 0xA0, 0xA0));
 
     readonly EmulatorRunner _runner;
-    readonly ComboBox _direction = new() { ItemsSource = new[] { "OUT (écriture)", "IN (lecture)" }, SelectedIndex = 0, MinWidth = 150 };
+    readonly ComboBox _direction = new() { ItemsSource = new[] { Lang.T("IoEditor.OUTWrite"), Lang.T("IoEditor.Read") }, SelectedIndex = 0, MinWidth = 150 };
     readonly ToggleButton[] _portBits = new ToggleButton[16];
     readonly ToggleButton[] _valueBits = new ToggleButton[8];
     readonly TextBox _port = new() { FontFamily = Mono, Width = 90 };
     readonly TextBox _value = new() { FontFamily = Mono, Width = 70 };
-    readonly CheckBox _follow = new() { Content = "Suivre PC" };
+    readonly CheckBox _follow = new() { Content = Lang.T("Debugger.FollowPC") };
     readonly TextBlock _instruction = new() { FontFamily = Mono, Foreground = Dim };
     readonly SelectableTextBlock _operations = new() { FontFamily = Mono, FontSize = 13, TextWrapping = TextWrapping.Wrap };
     readonly DispatcherTimer _timer;
@@ -40,7 +40,7 @@ public sealed class IoEditorWindow : Window
     public IoEditorWindow(MainWindow main, EmulatorRunner runner)
     {
         _runner = runner;
-        Title = "Éditeur d'entrées/sorties";
+        Title = Lang.T("IoEditor.InputOutputEditor");
         Icon = main.Icon;
         Width = 880;
         Height = 560;
@@ -68,8 +68,8 @@ public sealed class IoEditorWindow : Window
             valueRow.Children.Add(t);
             if (b == 4) valueRow.Children.Add(new Border { Width = 8 });
         }
-        ToolTip.SetTip(portRow, "Lignes d'adresse du port (un circuit est choisi quand sa ligne est à 0 : A15 Gate Array, A14 CRTC, "
-                                + "A13 ROM haute, A12 imprimante, A11 PPI, A10 et A7 contrôleur de disquette)");
+        ToolTip.SetTip(portRow, Lang.T("IoEditor.AddressLinesPortChipChosenWhenLine0")
+                                + Lang.T("IoEditor.A13UpperROMA12PrinterA11PPIA10A7Disk"));
 
         _port.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) ApplyPort(); };
         _port.LostFocus += (_, _) => ApplyPort();
@@ -77,10 +77,10 @@ public sealed class IoEditorWindow : Window
         _value.LostFocus += (_, _) => ApplyValue();
         _direction.SelectionChanged += async (_, _) => { if (!_filling) await Update(); };
 
-        var peek = new Button { Content = "Instruction à PC" };
+        var peek = new Button { Content = Lang.T("IoEditor.InstructionPC") };
         peek.Click += async (_, _) => await PeekPc(force: true);
-        ToolTip.SetTip(peek, "Prend le port et la valeur de l'instruction IN ou OUT à l'adresse de PC");
-        ToolTip.SetTip(_follow, "Reprend l'instruction à PC à chaque image et à chaque pas du débogueur");
+        ToolTip.SetTip(peek, Lang.T("IoEditor.TakesPortValueOUTInstructionAddress"));
+        ToolTip.SetTip(_follow, Lang.T("IoEditor.TakesInstructionPCAgainEachFrameEach"));
 
         Control Row(string label, params Control[] items)
         {
@@ -95,9 +95,9 @@ public sealed class IoEditorWindow : Window
             Children =
             {
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { _direction, peek, _follow, _instruction } },
-                Row("Port :", _port, portRow),
-                Row("Valeur :", _value, valueRow),
-                new TextBlock { Text = "Opérations :", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) },
+                Row(Lang.T("IoEditor.Port"), _port, portRow),
+                Row(Lang.T("IoEditor.Value"), _value, valueRow),
+                new TextBlock { Text = Lang.T("IoEditor.Operations"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) },
             },
         };
         foreach (var c in new Control[] { _follow, _instruction, _port, _value }) c.VerticalAlignment = VerticalAlignment.Center;
@@ -190,7 +190,7 @@ public sealed class IoEditorWindow : Window
             byte? read = output ? value : m.ReadPort(port);
             return (Read: read, Lines: m.DecodeIo(port, read ?? 0xFF, output));
         });
-        if (r.Lines == null) { _operations.Text = "Pas de machine en marche."; return; }
+        if (r.Lines == null) { _operations.Text = Lang.T("ActionReplay.NoMachineRunning"); return; }
         if (!output) _val = r.Read ?? 0xFF;
         ShowBits();
         _operations.Text = string.Join(Environment.NewLine, r.Lines);
@@ -209,7 +209,7 @@ public sealed class IoEditorWindow : Window
             _lastPc = io.PC;
             if (!io.IsIo)
             {
-                _instruction.Text = $"PC = &{io.PC:X4} : {io.Text} (pas un IN/OUT)";
+                _instruction.Text = Lang.F("IoEditor.PCNotOUT", io.PC, io.Text);
                 return;
             }
             _instruction.Text = $"PC = &{io.PC:X4} : {io.Text}";

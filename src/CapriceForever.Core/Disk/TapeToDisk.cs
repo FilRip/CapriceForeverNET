@@ -44,11 +44,11 @@ public sealed class TapeFile
     public string TypeName => ((Type & 0x0E) switch
     {
         0 => "BASIC",
-        2 => "binaire",
-        4 => "écran",
+        2 => Lang.T("CdtViewer.Binary"),
+        4 => Lang.T("AmsdosFileSystem.Screen"),
         6 => "ASCII",
-        _ => $"type &{Type:X2}",
-    }) + ((Type & 1) != 0 ? " protégé" : "");
+        _ => Lang.F("CdtViewer.Type2", Type),
+    }) + ((Type & 1) != 0 ? Lang.T("AmsdosFileSystem.Protected") : "");
 }
 
 /// <summary>Result of a conversion: the disk image and the files (written or not).</summary>
@@ -70,7 +70,7 @@ public static class TapeToDisk
     {
         others = 0;
         var list = new List<byte[]>();
-        if (cdt == null || cdt.Length < 10 || Encoding.ASCII.GetString(cdt, 0, 7) != "ZXTape!") throw new InvalidDataException("Ce n'est pas un fichier CDT / TZX.");
+        if (cdt == null || cdt.Length < 10 || Encoding.ASCII.GetString(cdt, 0, 7) != "ZXTape!") throw new InvalidDataException(Lang.T("TapeToDisk.ThisNotCDTTZXFile"));
         int p = 10;
         int U16(int o) => cdt[o] | cdt[o + 1] << 8;
         int U24(int o) => cdt[o] | cdt[o + 1] << 8 | cdt[o + 2] << 16;
@@ -185,13 +185,13 @@ public static class TapeToDisk
                 {
                     // the same block again (a tape with each block twice): skipped
                     if (current.TapeName == name && number == expected - 1 && !first) continue;
-                    Finish("incomplet (des blocs manquent)");
+                    Finish(Lang.T("TapeToDisk.IncompleteBlocksAreMissing"));
                 }
                 if (!first && number != 1)
                 {
                     // a file whose beginning is missing
                     files.Add(new TapeFile { TapeName = name, Type = h[18], Load = h[21] | h[22] << 8, Entry = h[26] | h[27] << 8,
-                        Blocks = 1, Problem = "incomplet (début manquant)" });
+                        Blocks = 1, Problem = Lang.T("TapeToDisk.IncompleteStartMissing") });
                     // its other blocks are skipped
                     while (i + 1 < records.Count && !(records[i + 1].Length > 0 && records[i + 1][0] == HeaderSync && IsFirst(records[i + 1]))) i++;
                     continue;
@@ -205,13 +205,13 @@ public static class TapeToDisk
             expected = number + 1;
             if (!dataFound || data == null)
             {
-                Finish(dataFound ? "erreur de lecture (CRC)" : "données manquantes");
+                Finish(dataFound ? Lang.T("TapeToDisk.ReadErrorCRC") : Lang.T("TapeToDisk.MissingData"));
                 continue;
             }
             content.Write(data, 0, length);
             if (last) Finish(null);
         }
-        Finish("incomplet (dernier bloc manquant)");
+        Finish(Lang.T("TapeToDisk.IncompleteLastBlockMissing"));
         return files;
     }
 
@@ -238,7 +238,7 @@ public static class TapeToDisk
         if (dot > 0) { ext = Clean(full[(dot + 1)..], 3); full = full[..dot]; }
         string name = Clean(full, 8);
         if (name.Length == 0) name = "SANSNOM";
-        if (ext.Length == 0) ext = (f.Type & 0x0E) is 0 or 6 ? "BAS" : "BIN";
+        if (ext.Length == 0) ext = (f.Type & 0x0E) is 0 or 6 ? Lang.T("Main.DOWN") : "BIN";
         return (name, ext);
     }
 

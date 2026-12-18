@@ -14,14 +14,14 @@ public partial class MainWindow
 
     static string MouseDeviceName(CpcMouseDevice d) => d switch
     {
-        CpcMouseDevice.Symbiface => "souris Symbiface",
-        CpcMouseDevice.Amx => "souris AMX",
-        CpcMouseDevice.Lightpen => "crayon optique",
+        CpcMouseDevice.Symbiface => Lang.T("Main.SymbifaceMouse"),
+        CpcMouseDevice.Amx => Lang.T("Main.AMXMouse"),
+        CpcMouseDevice.Lightpen => Lang.T("Main.LightPen"),
         CpcMouseDevice.MagnumLightPhaser => "Magnum Light Phaser",
         CpcMouseDevice.GunStick => "Gunstick",
         CpcMouseDevice.WestPhaser => "West Phaser",
-        CpcMouseDevice.Multiplay => "souris Multiplay",
-        _ => "souris",
+        CpcMouseDevice.Multiplay => Lang.T("Main.MultiplayMouse"),
+        _ => Lang.T("Main.Mouse2"),
     };
 
     static CpcMouseDevice? MouseDeviceForKey(Key key) => key switch

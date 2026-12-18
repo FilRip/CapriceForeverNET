@@ -11,192 +11,193 @@
     <!-- menu bar: when the window is too narrow for all the titles, they go on two lines; still too narrow: < and > buttons scroll it -->
     <DockPanel x:Name="MenuBar" DockPanel.Dock="Top">
       <StackPanel x:Name="MenuScrollButtons" DockPanel.Dock="Right" Orientation="Horizontal" IsVisible="False" Margin="2,0,2,0" Spacing="2" VerticalAlignment="Center">
-        <RepeatButton x:Name="MenuLeft" Content="◀" Padding="8,2" MinHeight="0" FontSize="11" Click="OnMenuLeft" ToolTip.Tip="Menus précédents" />
-        <RepeatButton x:Name="MenuRight" Content="▶" Padding="8,2" MinHeight="0" FontSize="11" Click="OnMenuRight" ToolTip.Tip="Menus suivants" />
+        <RepeatButton x:Name="MenuLeft" Content="◀" Padding="8,2" MinHeight="0" FontSize="11" Click="OnMenuLeft" ToolTip.Tip="{v:Tr Menu.PreviousMenus}" />
+        <RepeatButton x:Name="MenuRight" Content="▶" Padding="8,2" MinHeight="0" FontSize="11" Click="OnMenuRight" ToolTip.Tip="{v:Tr Menu.NextMenus}" />
       </StackPanel>
       <ScrollViewer x:Name="MenuScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
     <Menu x:Name="MainMenu">
       <!-- titles on one line, or two when the window is too narrow (then < and > if still too narrow) -->
       <Menu.ItemsPanel><ItemsPanelTemplate><v:MenuWrapPanel /></ItemsPanelTemplate></Menu.ItemsPanel>
-      <MenuItem Header="_Fichier">
-        <MenuItem Header="_Ouvrir et lancer..." InputGesture="F2" Click="OnOpenAndRun" />
+      <MenuItem Header="{v:Tr Menu.File}">
+        <MenuItem Header="{v:Tr Menu.OpenRun}" InputGesture="F2" Click="OnOpenAndRun" />
         <Separator />
-        <MenuItem Header="Charger un _snapshot..." Click="OnLoadSnapshot" />
-        <MenuItem Header="_Enregistrer un snapshot..." Click="OnSaveSnapshot" />
-        <MenuItem Header="Sauvegarde _rapide" InputGesture="F3" Click="OnQuickSave" />
-        <MenuItem Header="Chargement rap_ide" InputGesture="Shift+F3" Click="OnQuickLoad" />
-        <MenuItem x:Name="SlotsMenu" Header="Emplacement de sauvegarde rapide" />
-        <MenuItem x:Name="OpenSnapshotsFolderItem" Header="Ouvrir le dossier des snapshots" Click="OnOpenSnapshotsFolder" />
+        <MenuItem Header="{v:Tr Menu.LoadSnapshot}" Click="OnLoadSnapshot" />
+        <MenuItem Header="{v:Tr Menu.SaveSnapshot}" Click="OnSaveSnapshot" />
+        <MenuItem Header="{v:Tr Menu.QuickSave}" InputGesture="F3" Click="OnQuickSave" />
+        <MenuItem Header="{v:Tr Menu.QuickLoad}" InputGesture="Shift+F3" Click="OnQuickLoad" />
+        <MenuItem x:Name="SlotsMenu" Header="{v:Tr Menu.QuickSaveSlot}" />
+        <MenuItem x:Name="OpenSnapshotsFolderItem" Header="{v:Tr Menu.OpenSnapshotsFolder}" Click="OnOpenSnapshotsFolder" />
         <Separator />
-        <MenuItem x:Name="SnrRecordItem" Header="Enregistrer une session (.snr)..." Click="OnSnrRecord" />
-        <MenuItem x:Name="SnrPlayItem" Header="Rejouer une session (.snr)..." Click="OnSnrPlay" />
-        <MenuItem x:Name="Snr2RecordItem" Header="Enregistrer une session SNR 2 (.snr2)..." Click="OnSnr2Record" />
-        <MenuItem x:Name="Snr2PlayItem" Header="Rejouer une session SNR 2 (.snr2)..." Click="OnSnr2Play" />
-        <MenuItem x:Name="SnrStopItem" Header="Arrêter la session" Click="OnSnrStop" IsVisible="False" />
+        <MenuItem x:Name="SnrRecordItem" Header="{v:Tr Menu.RecordSessionSnr}" Click="OnSnrRecord" />
+        <MenuItem x:Name="SnrPlayItem" Header="{v:Tr Menu.PlaySessionSnr}" Click="OnSnrPlay" />
+        <MenuItem x:Name="Snr2RecordItem" Header="{v:Tr Menu.RecordSNR2SessionSnr2}" Click="OnSnr2Record" />
+        <MenuItem x:Name="Snr2PlayItem" Header="{v:Tr Menu.PlaySNR2SessionSnr2}" Click="OnSnr2Play" />
+        <MenuItem x:Name="SnrStopItem" Header="{v:Tr Menu.StopSession}" Click="OnSnrStop" IsVisible="False" />
         <Separator />
-        <MenuItem Header="_Préférences..." Click="OnPreferences" />
-        <MenuItem Header="_Capture d'écran..." Click="OnScreenshot" />
-        <MenuItem x:Name="VideoItem" Header="Enregistrer une _vidéo..." Click="OnRecordVideo" />
-        <MenuItem x:Name="VideoStopItem" Header="Arrêter l'enregistrement _vidéo" Click="OnStopVideo" IsVisible="False" />
+        <MenuItem Header="{v:Tr Menu.Preferences}" Click="OnPreferences" />
+        <MenuItem x:Name="LanguageMenu" Header="{v:Tr Menu.Language}" />
+        <MenuItem Header="{v:Tr Menu.Screenshot}" Click="OnScreenshot" />
+        <MenuItem x:Name="VideoItem" Header="{v:Tr Menu.RecordVideo}" Click="OnRecordVideo" />
+        <MenuItem x:Name="VideoStopItem" Header="{v:Tr Menu.StopVideoRecording}" Click="OnStopVideo" IsVisible="False" />
         <Separator />
-        <MenuItem Header="_Quitter" Click="OnQuit" />
+        <MenuItem Header="{v:Tr Menu.Quit}" Click="OnQuit" />
       </MenuItem>
-      <MenuItem Header="_Machine">
-        <MenuItem Header="_Réinitialiser" InputGesture="F5" Click="OnReset" />
-        <MenuItem x:Name="PauseItem" Header="_Pause" InputGesture="Pause" Click="OnPause" ToggleType="CheckBox" />
-        <MenuItem x:Name="SpeedMenu" Header="Vi_tesse">
+      <MenuItem Header="{v:Tr Menu.Machine}">
+        <MenuItem Header="{v:Tr Menu.Reset}" InputGesture="F5" Click="OnReset" />
+        <MenuItem x:Name="PauseItem" Header="{v:Tr Menu.Pause}" InputGesture="Pause" Click="OnPause" ToggleType="CheckBox" />
+        <MenuItem x:Name="SpeedMenu" Header="{v:Tr Menu.Speed}">
           <MenuItem Header="50 %" Tag="50" Click="OnSpeed" ToggleType="Radio" GroupName="Speed" />
-          <MenuItem Header="100 % (vitesse normale)" Tag="100" Click="OnSpeed" ToggleType="Radio" GroupName="Speed" />
+          <MenuItem Header="{v:Tr Menu.100NormalSpeed}" Tag="100" Click="OnSpeed" ToggleType="Radio" GroupName="Speed" />
           <MenuItem Header="150 %" Tag="150" Click="OnSpeed" ToggleType="Radio" GroupName="Speed" />
           <MenuItem Header="200 %" Tag="200" Click="OnSpeed" ToggleType="Radio" GroupName="Speed" />
           <Separator />
-          <MenuItem x:Name="SpeedCustomItem" Header="_Choisir la vitesse..." Click="OnSpeedCustom" ToggleType="Radio" GroupName="Speed" />
+          <MenuItem x:Name="SpeedCustomItem" Header="{v:Tr Menu.ChooseSpeed}" Click="OnSpeedCustom" ToggleType="Radio" GroupName="Speed" />
         </MenuItem>
-        <MenuItem x:Name="TurboItem" Header="_Vitesse maximale" InputGesture="F9" Click="OnTurbo" ToggleType="CheckBox" />
+        <MenuItem x:Name="TurboItem" Header="{v:Tr Menu.MaximumSpeed}" InputGesture="F9" Click="OnTurbo" ToggleType="CheckBox" />
         <Separator />
-        <MenuItem x:Name="ModelsMenu" Header="_Modèle / profil">
+        <MenuItem x:Name="ModelsMenu" Header="{v:Tr Menu.ModelProfile}">
           <MenuItem Header="..." />
         </MenuItem>
-        <MenuItem Header="Réglages de la _machine..." InputGesture="F4" Click="OnMachineSettings" />
+        <MenuItem Header="{v:Tr Menu.MachineSettings}" InputGesture="F4" Click="OnMachineSettings" />
         <Separator />
-        <MenuItem x:Name="ChromeShortcutsItem" Header="Afficher raccourcis pour voir le menu et le clavier" Click="OnChromeShortcuts" ToggleType="CheckBox" IsChecked="True" />
+        <MenuItem x:Name="ChromeShortcutsItem" Header="{v:Tr Menu.ShowShortcutsSeeMenuKeyboard}" Click="OnChromeShortcuts" ToggleType="CheckBox" IsChecked="True" />
       </MenuItem>
-      <MenuItem x:Name="DisksMenu" Header="_Disquettes">
-        <MenuItem Header="_Création d'une disquette..." Click="OnNewDisk" />
-        <MenuItem Header="_Inverser les disquettes (A ↔ B)" Click="OnSwapDisks" />
+      <MenuItem x:Name="DisksMenu" Header="{v:Tr Menu.Disks}">
+        <MenuItem Header="{v:Tr Menu.CreateDisk}" Click="OnNewDisk" />
+        <MenuItem Header="{v:Tr Menu.SwapDisksB}" Click="OnSwapDisks" />
         <Separator />
-        <MenuItem Header="Lecteur _A">
-          <MenuItem Header="_Insérer..." Click="OnInsertDiskA" />
-          <MenuItem Header="Insérer et _lancer..." Click="OnInsertDiskAndRun" />
-          <MenuItem Header="_Enregistrer" Click="OnSaveDiskA" />
-          <MenuItem Header="Enregistrer _sous..." Click="OnSaveDiskAAs" />
-          <MenuItem Header="É_jecter" Click="OnEjectDiskA" />
-          <MenuItem x:Name="WriteProtectAItem" Header="_Protégée en écriture" ToggleType="CheckBox" Click="OnWriteProtectA" />
+        <MenuItem Header="{v:Tr Menu.Drive}">
+          <MenuItem Header="{v:Tr Menu.Insert}" Click="OnInsertDiskA" />
+          <MenuItem Header="{v:Tr Menu.InsertRun}" Click="OnInsertDiskAndRun" />
+          <MenuItem Header="{v:Tr Menu.Save}" Click="OnSaveDiskA" />
+          <MenuItem Header="{v:Tr Menu.SaveAs}" Click="OnSaveDiskAAs" />
+          <MenuItem Header="{v:Tr Menu.Eject}" Click="OnEjectDiskA" />
+          <MenuItem x:Name="WriteProtectAItem" Header="{v:Tr Menu.WriteProtected}" ToggleType="CheckBox" Click="OnWriteProtectA" />
         </MenuItem>
-        <MenuItem Header="Lecteur _B">
-          <MenuItem Header="_Insérer..." Click="OnInsertDiskB" />
-          <MenuItem Header="_Enregistrer" Click="OnSaveDiskB" />
-          <MenuItem Header="Enregistrer _sous..." Click="OnSaveDiskBAs" />
-          <MenuItem Header="É_jecter" Click="OnEjectDiskB" />
-          <MenuItem x:Name="WriteProtectBItem" Header="_Protégée en écriture" ToggleType="CheckBox" Click="OnWriteProtectB" />
+        <MenuItem Header="{v:Tr Menu.DriveB}">
+          <MenuItem Header="{v:Tr Menu.Insert}" Click="OnInsertDiskB" />
+          <MenuItem Header="{v:Tr Menu.Save}" Click="OnSaveDiskB" />
+          <MenuItem Header="{v:Tr Menu.SaveAs}" Click="OnSaveDiskBAs" />
+          <MenuItem Header="{v:Tr Menu.Eject}" Click="OnEjectDiskB" />
+          <MenuItem x:Name="WriteProtectBItem" Header="{v:Tr Menu.WriteProtected}" ToggleType="CheckBox" Click="OnWriteProtectB" />
         </MenuItem>
         <Separator />
-        <MenuItem Header="Lancer le programme du lecteur A" Click="OnRunDiskA" />
+        <MenuItem Header="{v:Tr Menu.RunProgramDrive}" Click="OnRunDiskA" />
       </MenuItem>
-      <MenuItem Header="_Cassette">
-        <MenuItem Header="_Insérer..." Click="OnInsertTape" />
-        <MenuItem Header="Insérer et _lancer..." Click="OnInsertTapeAndRun" />
-        <MenuItem Header="_Créer une cassette..." Click="OnCreateTape" />
-        <MenuItem Header="_Voir le contenu..." Click="OnCdtViewer" />
-        <MenuItem Header="C_onvertir..." Click="OnConvertTape" />
-        <MenuItem Header="Convertir en _disquette..." Click="OnTapeToDisk" />
+      <MenuItem Header="{v:Tr Menu.Tape}">
+        <MenuItem Header="{v:Tr Menu.Insert}" Click="OnInsertTape" />
+        <MenuItem Header="{v:Tr Menu.InsertRun}" Click="OnInsertTapeAndRun" />
+        <MenuItem Header="{v:Tr Menu.CreateTape}" Click="OnCreateTape" />
+        <MenuItem Header="{v:Tr Menu.ShowContent}" Click="OnCdtViewer" />
+        <MenuItem Header="{v:Tr Menu.Convert}" Click="OnConvertTape" />
+        <MenuItem Header="{v:Tr Menu.ConvertDisk}" Click="OnTapeToDisk" />
         <Separator />
-        <MenuItem Header="Lecture (_PLAY)" InputGesture="F6" Click="OnTapePlay" />
-        <MenuItem Header="_Stop" InputGesture="F7" Click="OnTapeStop" />
-        <MenuItem Header="_Rembobiner" Click="OnTapeRewind" />
-        <MenuItem Header="Aller à la _fin (après les données)" Click="OnTapeWindToEnd" />
-        <MenuItem Header="Enregistrer (RE_C) à la position actuelle" Click="OnTapeRecordHere" />
-        <MenuItem Header="Enregistrer à la _suite (REC à la fin)" Click="OnTapeRecordAfter" />
-        <MenuItem Header="É_jecter" Click="OnTapeEject" />
+        <MenuItem Header="{v:Tr Menu.PlayPLAY}" InputGesture="F6" Click="OnTapePlay" />
+        <MenuItem Header="{v:Tr Menu.Stop}" InputGesture="F7" Click="OnTapeStop" />
+        <MenuItem Header="{v:Tr Menu.Rewind}" Click="OnTapeRewind" />
+        <MenuItem Header="{v:Tr Menu.GoEndAfterData}" Click="OnTapeWindToEnd" />
+        <MenuItem Header="{v:Tr Menu.RecordRECCurrentPosition}" Click="OnTapeRecordHere" />
+        <MenuItem Header="{v:Tr Menu.RecordAfterEndRECEnd}" Click="OnTapeRecordAfter" />
+        <MenuItem Header="{v:Tr Menu.Eject}" Click="OnTapeEject" />
       </MenuItem>
-      <MenuItem Header="_Imprimante">
-        <MenuItem x:Name="PrinterRedirectItem" Header="_Rediriger la sortie..." ToggleType="CheckBox" Click="OnPrinterRedirect" />
+      <MenuItem Header="{v:Tr Menu.Printer}">
+        <MenuItem x:Name="PrinterRedirectItem" Header="{v:Tr Menu.RedirectOutput}" ToggleType="CheckBox" Click="OnPrinterRedirect" />
         <MenuItem x:Name="PrinterFileItem" IsEnabled="False" IsVisible="False" />
         <Separator />
-        <MenuItem Header="_Voir la sortie..." Click="OnPrinterView" />
+        <MenuItem Header="{v:Tr Menu.ShowOutput}" Click="OnPrinterView" />
       </MenuItem>
-      <MenuItem Header="Ca_rtouche">
-        <MenuItem Header="_Insérer une cartouche (.cpr)..." Click="OnInsertCartridge" />
-        <MenuItem Header="Cartouche _système du CPC+">
-          <MenuItem Header="_Français (intégrée)" Tag="Default CPC+ FR" Click="OnSystemCartridge" />
-          <MenuItem Header="_Anglais (intégrée)" Tag="Default CPC+ UK" Click="OnSystemCartridge" />
-          <MenuItem Header="_Espagnol (intégrée)" Tag="Default CPC+ SP" Click="OnSystemCartridge" />
+      <MenuItem Header="{v:Tr Menu.Cartridge}">
+        <MenuItem Header="{v:Tr Menu.InsertCartridgeCpr}" Click="OnInsertCartridge" />
+        <MenuItem Header="{v:Tr Menu.CPCSystemCartridge}">
+          <MenuItem Header="{v:Tr Menu.FrenchBuilt}" Tag="Default CPC+ FR" Click="OnSystemCartridge" />
+          <MenuItem Header="{v:Tr Menu.EnglishBuilt}" Tag="Default CPC+ UK" Click="OnSystemCartridge" />
+          <MenuItem Header="{v:Tr Menu.SpanishBuilt}" Tag="Default CPC+ SP" Click="OnSystemCartridge" />
           <Separator />
-          <MenuItem Header="CPC__PLUS.CPR du _dossier des ROMs" Tag="CPC_PLUS.CPR" Click="OnSystemCartridge" />
+          <MenuItem Header="{v:Tr Menu.CPCPLUSCPRFromROMsFolder}" Tag="CPC_PLUS.CPR" Click="OnSystemCartridge" />
         </MenuItem>
       </MenuItem>
-      <MenuItem x:Name="JoystickMenu" Header="_Entrées">
-        <MenuItem x:Name="ControllersItem" Header="Aucune manette détectée" IsEnabled="False" />
+      <MenuItem x:Name="JoystickMenu" Header="{v:Tr Menu.Inputs}">
+        <MenuItem x:Name="ControllersItem" Header="{v:Tr Menu.NoGamepadDetected}" IsEnabled="False" />
         <Separator />
-        <MenuItem x:Name="KeyboardJoystickItem" Header="_Clavier comme joystick" InputGesture="F8" Click="OnKeyboardJoystick" ToggleType="CheckBox" />
-        <MenuItem x:Name="StartSpaceItem" Header="Bouton START = touche _ESPACE" Click="OnStartSpace" ToggleType="CheckBox" />
+        <MenuItem x:Name="KeyboardJoystickItem" Header="{v:Tr Menu.KeyboardAsJoystick}" InputGesture="F8" Click="OnKeyboardJoystick" ToggleType="CheckBox" />
+        <MenuItem x:Name="StartSpaceItem" Header="{v:Tr Menu.STARTButtonSPACEKey}" Click="OnStartSpace" ToggleType="CheckBox" />
         <Separator />
-        <MenuItem x:Name="VirtualKeyboardItem" Header="Afficher le clavier _visuel du CPC" Click="OnVirtualKeyboard" ToggleType="CheckBox" />
-        <MenuItem x:Name="TouchJoystickItem" Header="Afficher le _joystick tactile" Click="OnTouchJoystick" ToggleType="CheckBox" />
-        <MenuItem x:Name="TouchTransparencyMenu" Header="_Transparence du joystick tactile" />
+        <MenuItem x:Name="VirtualKeyboardItem" Header="{v:Tr Menu.ShowVirtualKeyboardCPC}" Click="OnVirtualKeyboard" ToggleType="CheckBox" />
+        <MenuItem x:Name="TouchJoystickItem" Header="{v:Tr Menu.ShowTouchJoystick}" Click="OnTouchJoystick" ToggleType="CheckBox" />
+        <MenuItem x:Name="TouchTransparencyMenu" Header="{v:Tr Menu.TransparencyTouchJoystick}" />
         <Separator />
-        <MenuItem x:Name="PasteItem" Header="_Saisir le contenu du presse-papiers" InputGesture="Ctrl+Shift+V" Click="OnPasteClipboard" />
+        <MenuItem x:Name="PasteItem" Header="{v:Tr Menu.TypeContentClipboard}" InputGesture="Ctrl+Shift+V" Click="OnPasteClipboard" />
         <Separator />
-        <MenuItem Header="_Redéfinir les touches du clavier..." Click="OnKeyboardMapping" />
+        <MenuItem Header="{v:Tr Menu.RedefineKeyboardKeys}" Click="OnKeyboardMapping" />
         <Separator />
-        <MenuItem x:Name="Multiface2Item" Header="Bouton STO_P du Multiface 2" InputGesture="F10" Click="OnMultiface2Stop" />
-        <MenuItem x:Name="Multiface2ResetItem" Header="Bouton RESET du Multi_face 2" Click="OnMultiface2Reset" />
+        <MenuItem x:Name="Multiface2Item" Header="{v:Tr Menu.Multiface2STOPButton}" InputGesture="F10" Click="OnMultiface2Stop" />
+        <MenuItem x:Name="Multiface2ResetItem" Header="{v:Tr Menu.Multiface2RESETButton}" Click="OnMultiface2Reset" />
         <Separator />
-        <MenuItem x:Name="MouseSymbifaceItem" Header="Souris comme souris _Symbiface" InputGesture="Shift+F7" Tag="Symbiface" Click="OnMouseDevice" ToggleType="CheckBox" />
-        <MenuItem x:Name="MouseAmxItem" Header="Souris comme souris A_MX" InputGesture="Shift+F8" Tag="Amx" Click="OnMouseDevice" ToggleType="CheckBox" />
-        <MenuItem x:Name="MouseMultiplayItem" Header="Souris comme souris M_ultiplay (port A)" Tag="Multiplay" Click="OnMouseDevice" ToggleType="CheckBox" />
-        <MenuItem x:Name="MouseLightpenItem" Header="Souris comme crayon _optique" InputGesture="Shift+F9" Tag="Lightpen" Click="OnMouseDevice" ToggleType="CheckBox" />
-        <MenuItem x:Name="MouseMagnumItem" Header="Souris comme pistolet Ma_gnum Light Phaser" InputGesture="Shift+F10" Tag="MagnumLightPhaser" Click="OnMouseDevice" ToggleType="CheckBox" />
-        <MenuItem x:Name="MouseGunStickItem" Header="Souris comme pistolet _Gunstick" InputGesture="Shift+F11" Tag="GunStick" Click="OnMouseDevice" ToggleType="CheckBox" />
-        <MenuItem x:Name="MouseWestPhaserItem" Header="Souris comme pistolet _West Phaser" InputGesture="Shift+F12" Tag="WestPhaser" Click="OnMouseDevice" ToggleType="CheckBox" />
+        <MenuItem x:Name="MouseSymbifaceItem" Header="{v:Tr Menu.MouseAsSymbifaceMouse}" InputGesture="Shift+F7" Tag="Symbiface" Click="OnMouseDevice" ToggleType="CheckBox" />
+        <MenuItem x:Name="MouseAmxItem" Header="{v:Tr Menu.MouseAsAMXMouse}" InputGesture="Shift+F8" Tag="Amx" Click="OnMouseDevice" ToggleType="CheckBox" />
+        <MenuItem x:Name="MouseMultiplayItem" Header="{v:Tr Menu.MouseAsMultiplayMousePort}" Tag="Multiplay" Click="OnMouseDevice" ToggleType="CheckBox" />
+        <MenuItem x:Name="MouseLightpenItem" Header="{v:Tr Menu.MouseAsLightPen}" InputGesture="Shift+F9" Tag="Lightpen" Click="OnMouseDevice" ToggleType="CheckBox" />
+        <MenuItem x:Name="MouseMagnumItem" Header="{v:Tr Menu.MouseAsMagnumLightPhaserGun}" InputGesture="Shift+F10" Tag="MagnumLightPhaser" Click="OnMouseDevice" ToggleType="CheckBox" />
+        <MenuItem x:Name="MouseGunStickItem" Header="{v:Tr Menu.MouseAsGunstickGun}" InputGesture="Shift+F11" Tag="GunStick" Click="OnMouseDevice" ToggleType="CheckBox" />
+        <MenuItem x:Name="MouseWestPhaserItem" Header="{v:Tr Menu.MouseAsWestPhaserGun}" InputGesture="Shift+F12" Tag="WestPhaser" Click="OnMouseDevice" ToggleType="CheckBox" />
         <Separator />
-        <MenuItem Header="_Tester les manettes..." Click="OnJoystickTest" />
-        <MenuItem Header="_Aide sur les manettes..." Click="OnJoystickHelp" />
+        <MenuItem Header="{v:Tr Menu.TestGamepads}" Click="OnJoystickTest" />
+        <MenuItem Header="{v:Tr Menu.HelpGamepads}" Click="OnJoystickHelp" />
       </MenuItem>
-      <MenuItem Header="C_heats Mode">
-        <MenuItem x:Name="DecathlonItem" Header="Mode _Decathlon (gauche / droite en alternance)" Tag="Decathlon" Click="OnCheatMode" ToggleType="CheckBox" />
-        <MenuItem x:Name="CombatSchoolItem" Header="Mode _Combat School (gauche, haut, droite, bas)" Tag="CombatSchool" Click="OnCheatMode" ToggleType="CheckBox" />
+      <MenuItem Header="{v:Tr Menu.CheatsMode}">
+        <MenuItem x:Name="DecathlonItem" Header="{v:Tr Menu.DecathlonModeLeftRightAlternately}" Tag="Decathlon" Click="OnCheatMode" ToggleType="CheckBox" />
+        <MenuItem x:Name="CombatSchoolItem" Header="{v:Tr Menu.CombatSchoolModeLeftUpRightDown}" Tag="CombatSchool" Click="OnCheatMode" ToggleType="CheckBox" />
         <Separator />
-        <MenuItem x:Name="CheatFasterItem" Header="Plus _vite" Click="OnCheatFaster" IsEnabled="False" />
-        <MenuItem x:Name="CheatSlowerItem" Header="Plus _lentement" Click="OnCheatSlower" IsEnabled="False" />
-        <MenuItem Header="(ou gauche / droite du joystick 1 pendant le jeu)" IsEnabled="False" />
+        <MenuItem x:Name="CheatFasterItem" Header="{v:Tr Menu.Faster}" Click="OnCheatFaster" IsEnabled="False" />
+        <MenuItem x:Name="CheatSlowerItem" Header="{v:Tr Menu.Slower}" Click="OnCheatSlower" IsEnabled="False" />
+        <MenuItem Header="{v:Tr Menu.LeftRightJoystick1DuringGame}" IsEnabled="False" />
         <Separator />
-        <MenuItem Header="_Poke..." Click="OnPoke" />
-        <MenuItem Header="_Action Replay..." Click="OnActionReplay" />
-        <MenuItem Header="_Scripts..." Click="OnScripts" />
+        <MenuItem Header="{v:Tr Menu.Poke}" Click="OnPoke" />
+        <MenuItem Header="{v:Tr Menu.ActionReplay}" Click="OnActionReplay" />
+        <MenuItem Header="{v:Tr Menu.Scripts}" Click="OnScripts" />
       </MenuItem>
-      <MenuItem Header="_Affichage">
-        <MenuItem x:Name="MonitorMenu" Header="_Moniteur" />
-        <MenuItem x:Name="BrightnessMenu" Header="_Luminosité" />
-        <MenuItem x:Name="ScanlinesMenu" Header="_Scanlines (lignes de balayage)" />
+      <MenuItem Header="{v:Tr Menu.Display}">
+        <MenuItem x:Name="MonitorMenu" Header="{v:Tr Menu.Monitor}" />
+        <MenuItem x:Name="BrightnessMenu" Header="{v:Tr Menu.Brightness}" />
+        <MenuItem x:Name="ScanlinesMenu" Header="{v:Tr Menu.Scanlines}" />
         <Separator />
-        <MenuItem x:Name="KeepAspectItem" Header="Garder _aspect ratio" Click="OnKeepAspect" ToggleType="CheckBox" IsChecked="True" />
-        <MenuItem x:Name="SmoothItem" Header="Lissage de l'_image" Click="OnSmooth" ToggleType="CheckBox" />
-        <MenuItem x:Name="IntegerScaleItem" Header="Zoom en pi_xels entiers" Click="OnIntegerScale" ToggleType="CheckBox" />
-        <MenuItem x:Name="FullScreenItem" Header="_Plein écran" InputGesture="F11" Click="OnFullScreen" />
-        <MenuItem x:Name="ShowMenuItem" Header="_Voir le menu" InputGesture="F1" Click="OnShowMenu" ToggleType="CheckBox" IsChecked="True" />
+        <MenuItem x:Name="KeepAspectItem" Header="{v:Tr Menu.KeepAspectRatio}" Click="OnKeepAspect" ToggleType="CheckBox" IsChecked="True" />
+        <MenuItem x:Name="SmoothItem" Header="{v:Tr Menu.ImageSmoothing}" Click="OnSmooth" ToggleType="CheckBox" />
+        <MenuItem x:Name="IntegerScaleItem" Header="{v:Tr Menu.ZoomWholePixels}" Click="OnIntegerScale" ToggleType="CheckBox" />
+        <MenuItem x:Name="FullScreenItem" Header="{v:Tr Menu.FullScreen}" InputGesture="F11" Click="OnFullScreen" />
+        <MenuItem x:Name="ShowMenuItem" Header="{v:Tr Menu.ShowMenu}" InputGesture="F1" Click="OnShowMenu" ToggleType="CheckBox" IsChecked="True" />
       </MenuItem>
-      <MenuItem Header="_Son">
-        <MenuItem x:Name="MuteItem" Header="_Couper le son" InputGesture="Ctrl+F12" Click="OnMute" ToggleType="CheckBox" />
-        <MenuItem x:Name="GainMenu" Header="_Amplification" />
-        <MenuItem Header="_Mixage..." Click="OnMixer" />
-        <MenuItem x:Name="DriveSoundItem" Header="Activer le son du _lecteur de disquette" Click="OnDriveSound" ToggleType="CheckBox" />
+      <MenuItem Header="{v:Tr Menu.Sound}">
+        <MenuItem x:Name="MuteItem" Header="{v:Tr Menu.Mute}" InputGesture="Ctrl+F12" Click="OnMute" ToggleType="CheckBox" />
+        <MenuItem x:Name="GainMenu" Header="{v:Tr Menu.Amplification}" />
+        <MenuItem Header="{v:Tr Menu.Mixer}" Click="OnMixer" />
+        <MenuItem x:Name="DriveSoundItem" Header="{v:Tr Menu.EnableSoundDiskDrive}" Click="OnDriveSound" ToggleType="CheckBox" />
         <Separator />
-        <MenuItem x:Name="RecordItem" Header="_Enregistrer le son dans un fichier WAV">
-          <MenuItem Header="Fréquence d'origine du CPC : _62 500 Hz..." Tag="62500" Click="OnRecordSound" />
-          <MenuItem Header="Qualité CD : _44 100 Hz..." Tag="44100" Click="OnRecordSound" />
+        <MenuItem x:Name="RecordItem" Header="{v:Tr Menu.RecordSoundWAVFile}">
+          <MenuItem Header="{v:Tr Menu.OriginalFrequencyCPC62500Hz}" Tag="62500" Click="OnRecordSound" />
+          <MenuItem Header="{v:Tr Menu.CDQuality44100Hz}" Tag="44100" Click="OnRecordSound" />
         </MenuItem>
-        <MenuItem x:Name="RecordStopItem" Header="_Arrêter l'enregistrement du son" Click="OnStopRecording" IsVisible="False" />
+        <MenuItem x:Name="RecordStopItem" Header="{v:Tr Menu.StopSoundRecording}" Click="OnStopRecording" IsVisible="False" />
       </MenuItem>
-      <MenuItem Header="_Outils">
-        <MenuItem Header="_Débogueur Z80..." InputGesture="F12" Click="OnDebugger" />
-        <MenuItem Header="Débogueur _BASIC..." Click="OnBasicDebugger" />
-        <MenuItem Header="Dis_quette..." Click="OnDiskViewer" />
-        <MenuItem Header="_Fichiers..." Click="OnFiles" />
-        <MenuItem Header="Explorateur _graphique..." Click="OnGraphicsExplorer" />
+      <MenuItem Header="{v:Tr Menu.Tools}">
+        <MenuItem Header="{v:Tr Menu.Z80Debugger}" InputGesture="F12" Click="OnDebugger" />
+        <MenuItem Header="{v:Tr Menu.BASICDebugger}" Click="OnBasicDebugger" />
+        <MenuItem Header="{v:Tr Menu.Disk}" Click="OnDiskViewer" />
+        <MenuItem Header="{v:Tr Menu.Files}" Click="OnFiles" />
+        <MenuItem Header="{v:Tr Menu.GraphicsExplorer}" Click="OnGraphicsExplorer" />
         <Separator />
-        <MenuItem Header="_CRTC 6845..." Tag="Crtc" Click="OnHardware" />
-        <MenuItem Header="_Gate Array..." Tag="GateArray" Click="OnHardware" />
-        <MenuItem Header="_PPI 8255..." Tag="Ppi" Click="OnHardware" />
-        <MenuItem Header="P_SG AY-3-8912..." Tag="Psg" Click="OnHardware" />
-        <MenuItem Header="Contrôleur de _disquette µPD765..." Tag="Fdc" Click="OnHardware" />
-        <MenuItem Header="Opérations Al_bireo..." Click="OnAlbireoOperations" />
-        <MenuItem Header="Éditeur d'_entrées/sorties..." Click="OnIoEditor" />
-        <MenuItem Header="_ASIC (CPC+)..." Tag="Asic" Click="OnHardware" />
+        <MenuItem Header="{v:Tr Menu.CRTC6845}" Tag="Crtc" Click="OnHardware" />
+        <MenuItem Header="{v:Tr Menu.GateArray}" Tag="GateArray" Click="OnHardware" />
+        <MenuItem Header="{v:Tr Menu.PPI8255}" Tag="Ppi" Click="OnHardware" />
+        <MenuItem Header="{v:Tr Menu.PSGAY38912}" Tag="Psg" Click="OnHardware" />
+        <MenuItem Header="{v:Tr Menu.PD765DiskController}" Tag="Fdc" Click="OnHardware" />
+        <MenuItem Header="{v:Tr Menu.AlbireoOperations}" Click="OnAlbireoOperations" />
+        <MenuItem Header="{v:Tr Menu.InputOutputEditor}" Click="OnIoEditor" />
+        <MenuItem Header="{v:Tr Menu.ASICCPC}" Tag="Asic" Click="OnHardware" />
       </MenuItem>
-      <MenuItem Header="A_ide">
-        <MenuItem Header="_Clavier..." Click="OnKeyboardHelp" />
-        <MenuItem Header="À _propos..." Click="OnAbout" />
+      <MenuItem Header="{v:Tr Menu.Help}">
+        <MenuItem Header="{v:Tr Menu.Keyboard}" Click="OnKeyboardHelp" />
+        <MenuItem Header="{v:Tr Menu.About}" Click="OnAbout" />
       </MenuItem>
     </Menu>
       </ScrollViewer>
@@ -205,7 +206,7 @@
       <DockPanel>
       <!-- Pause / Play: the icon shows what a click does -->
       <Button x:Name="PauseButton" DockPanel.Dock="Left" Padding="6,2" MinHeight="0" Margin="0,0,10,0" VerticalAlignment="Center"
-              Click="OnPause" ToolTip.Tip="Mettre la machine en pause (Pause)">
+              Click="OnPause" ToolTip.Tip="{v:Tr Menu.PauseMachinePause}">
         <Panel Width="12" Height="12">
           <Path x:Name="PauseIcon" Data="M1,0 H4.5 V12 H1 Z M7.5,0 H11 V12 H7.5 Z" Fill="#E0E0E0" />
           <Path x:Name="PlayIcon" Data="M1.5,0 L11.5,6 L1.5,12 Z" Fill="#40C060" IsVisible="False" />
@@ -235,17 +236,17 @@
           </StackPanel>
         </Button>
         <Button x:Name="RecordStopButton" Grid.Column="4" IsVisible="False" Margin="12,0,0,0" Padding="6,0" MinHeight="0"
-                VerticalAlignment="Center" Click="OnStopRecording" ToolTip.Tip="Arrêter l'enregistrement du son">
+                VerticalAlignment="Center" Click="OnStopRecording" ToolTip.Tip="{v:Tr Menu.StopSoundRecording2}">
           <StackPanel Orientation="Horizontal" Spacing="5">
             <Border Width="9" Height="9" Background="#E04040" CornerRadius="1" VerticalAlignment="Center" />
             <TextBlock x:Name="RecordTime" FontSize="12" Foreground="#E0E0E0" Text="REC 00:00" />
           </StackPanel>
         </Button>
         <Button x:Name="VideoStopButton" Grid.Column="6" IsVisible="False" Margin="8,0,0,0" Padding="6,0" MinHeight="0"
-                VerticalAlignment="Center" Click="OnStopVideo" ToolTip.Tip="Arrêter l'enregistrement vidéo">
+                VerticalAlignment="Center" Click="OnStopVideo" ToolTip.Tip="{v:Tr Menu.StopVideoRecording2}">
           <StackPanel Orientation="Horizontal" Spacing="5">
             <Border Width="9" Height="9" Background="#E04040" CornerRadius="1" VerticalAlignment="Center" />
-            <TextBlock x:Name="VideoTime" FontSize="12" Foreground="#E0E0E0" Text="VIDÉO 00:00" />
+            <TextBlock x:Name="VideoTime" FontSize="12" Foreground="#E0E0E0" Text="{v:Tr Menu.VIDEO0000}" />
           </StackPanel>
         </Button>
       </Grid>

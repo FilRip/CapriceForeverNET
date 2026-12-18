@@ -27,7 +27,7 @@ public partial class MainWindow
     {
         if (_profile != null && !_profile.FloppyDrive)
         {
-            ShowMessage("Convertir en disquette", "La disquette est créée, mais la machine n'a pas de lecteur de disquette (CPC 464 sans DDI-1).");
+            ShowMessage(Lang.T("Main.ConvertDisk"), Lang.T("Main.DiskCreatedButMachineHasNoDiskDrive"));
             return;
         }
         await InsertDisk(DiskDrive.A, path, run);

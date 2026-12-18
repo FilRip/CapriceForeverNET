@@ -21,6 +21,8 @@ src/CapriceForever.Core/          Moteur (bibliothèque .NET 8, aucune dépendan
     Runtime/                      Fonctions de support (mémoire, maths, champs de bits)
     Host/CpcMachine.cs            Pilotage du moteur (portage des parties moteur de TEmulator.cpp)
     Imaging/PngWriter.cs          Captures d'écran PNG
+    Localization/Lang.cs          Langues de l'interface (fichiers languages/*.ini)
+    Languages/                    fr.ini, en.ini, de.ini, es.ini : tous les textes de l'application
 src/CapriceForever.Desktop/       Application de bureau Avalonia (Windows, Linux, macOS)
     Views/MainWindow              Fenêtre principale, menus, clavier
     Views/CpcScreen.cs            Affichage de l'écran du CPC
@@ -33,6 +35,7 @@ tests/CapriceForever.BootTest/    Test de démarrage, de saisie clavier et ZEXDO
 tests/CapriceForever.UiTest/      Test de l'interface sans écran (capture de la fenêtre)
 tests/CapriceForever.MobileTest/  Test de la version téléphone sur PC (vue unique, onglets, touche Retour)
 tools/                            Traducteur C -> C# et scripts de régénération
+tools/i18n/                       Recherche des textes restés dans le code (scan.py) et outils de leur passage aux .ini
 tools/PackLinux/, PackWindows/    Assemblage des archives (.tar.gz Linux, .zip Windows)
 packaging/linux/                  Version Linux : scripts de compilation, d'installation, menu, icônes
 packaging/windows/                Version Windows redistribuable (x64, ARM64) : script de compilation
@@ -682,6 +685,33 @@ pendant les accès disquette (moteur allumé et contrôleur actif) et/ou pendant
 manette actionnée pendant que le moteur tourne arrête le turbo jusqu'au prochain démarrage du moteur (jeux qui
 laissent le moteur allumé). L'option « Disquette rapide » de la machine (F4) ne fait que supprimer les
 attentes du contrôleur, comme dans l'original : gain d'environ 25 % seulement.
+
+## Langues
+
+*Fichier > Langue* : français, anglais, allemand ou espagnol, changée tout de suite (les menus, la barre d'état et
+les fenêtres d'outils ouvertes, qui sont refermées et rouvertes dans la nouvelle langue) et retenue dans les
+réglages. Au premier lancement, c'est la langue du système si elle existe, sinon l'anglais.
+
+Tous les textes de l'application (menus, fenêtres, messages, et ceux du moteur : erreurs, descriptions des circuits
+et des blocs de cassette...) sont dans des fichiers `languages/<code>.ini` à côté du programme, un par langue :
+`fr.ini`, `en.ini`, `de.ini`, `es.ini`. Le code n'en contient plus : il les demande par leur clé,
+`Lang.T("Main.File")` ou `Lang.F("Main.QuickSave", slot, nom)` pour un texte avec des valeurs ({0}, {1}...),
+et `{v:Tr Menu.File}` dans le XAML. Format :
+
+```
+[Language]
+Name=English                   nom montré dans Fichier > Langue
+[Texts]
+Menu.File=_File                clé=texte ; _ devant la lettre de l'accès clavier (Alt+F)
+Main.QuickSave2=Quick save {0}: {1}
+```
+`\n` est un retour à la ligne ; les espaces au début et à la fin d'un texte comptent. Pour ajouter une langue :
+copier `en.ini` sous un autre nom (`it.ini`, `nl.ini`...), traduire les textes et le nom ; elle apparaît dans le
+menu au lancement suivant. Une clé absente d'un fichier est prise dans le français. Les fichiers sont aussi intégrés
+à `CapriceForever.Core.dll` (Android, ou dossier `languages` supprimé) ; ceux du dossier les remplacent.
+Les sources sont dans `src/CapriceForever.Core/Languages`, copiés à côté du programme à la compilation.
+
+`python3 tools/i18n/scan.py` liste les textes en français qui resteraient dans le code.
 
 ## Compiler et tester
 

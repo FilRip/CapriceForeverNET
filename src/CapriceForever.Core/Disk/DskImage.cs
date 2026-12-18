@@ -23,7 +23,7 @@ public sealed class DskImage : ISectorDisk
         string sig = Encoding.ASCII.GetString(image, 0, Math.Min(8, image.Length));
         bool extended = sig.StartsWith("EXTENDED", StringComparison.Ordinal);
         if (!extended && !sig.StartsWith("MV - CPC", StringComparison.Ordinal))
-            throw new ArgumentException("Ce n'est pas une image DSK.");
+            throw new ArgumentException(Lang.T("DskImage.ThisNotDSKImage"));
         int tracks = image[0x30], sides = Math.Max(1, (int)image[0x31]);
         int trackSize = image[0x32] | image[0x33] << 8;
         int p = 0x100;

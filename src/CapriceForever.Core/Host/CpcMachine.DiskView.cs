@@ -53,7 +53,7 @@ public sealed unsafe partial class CpcMachine
     static string GuessFormat(List<DiskTrackInfo> tracks)
     {
         var first = tracks.Count > 0 ? tracks[0].Sectors : Array.Empty<DiskSectorInfo>();
-        if (first.Length == 0) return "Non formatée";
+        if (first.Length == 0) return Lang.T("DiskView.NotFormatted");
         int min = 255;
         foreach (var s in first) min = Math.Min(min, s.R);
         int sizeCode = first[0].N;
@@ -63,12 +63,12 @@ public sealed unsafe partial class CpcMachine
         string kind = min switch
         {
             0xC1 => "Data (AMSDOS)",
-            0x41 => "Système / Vendor (AMSDOS)",
+            0x41 => Lang.T("DiskView.SystemVendorAMSDOS"),
             0x01 => "IBM",
-            _ => $"Non standard (premier secteur &{min:X2})",
+            _ => Lang.F("DiskView.NonStandardFirstSector", min),
         };
-        string geometry = $"{first.Length} secteurs de {128 << Math.Min(sizeCode, (byte)8)} octets par piste";
-        return regular ? $"{kind}, {geometry}" : $"{kind}, {geometry} sur la première piste, pistes irrégulières (protection ?)";
+        string geometry = Lang.F("DiskView.SectorsBytesPerTrack", first.Length, 128 << Math.Min(sizeCode, (byte)8));
+        return regular ? $"{kind}, {geometry}" : Lang.F("DiskView.FirstTrackIrregularTracksProtection", kind, geometry);
     }
 
     /// <summary>Data of a sector (first copy for the weak sectors), null when it does not exist.</summary>

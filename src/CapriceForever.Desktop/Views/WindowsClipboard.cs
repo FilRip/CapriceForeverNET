@@ -55,10 +55,10 @@ static class WindowsClipboard
         // the clipboard may be busy (another program reads it): a few tries
         bool open = false;
         for (int i = 0; i < 10 && !(open = OpenClipboard(owner)); i++) Thread.Sleep(20);
-        if (!open) throw new InvalidOperationException("le presse-papiers est occupé par un autre programme");
+        if (!open) throw new InvalidOperationException(Lang.T("sClipboard.ClipboardUsedAnotherProgram"));
         try
         {
-            if (!EmptyClipboard()) throw new InvalidOperationException("impossible de vider le presse-papiers");
+            if (!EmptyClipboard()) throw new InvalidOperationException(Lang.T("sClipboard.CannotEmptyClipboard"));
             Put(CF_DIB, dib);
             if (png != null)
             {
@@ -79,7 +79,7 @@ static class WindowsClipboard
         if (SetClipboardData(format, mem) == IntPtr.Zero)
         {
             GlobalFree(mem);                          // still ours when SetClipboardData fails
-            throw new InvalidOperationException($"SetClipboardData a échoué (erreur {Marshal.GetLastWin32Error()})");
+            throw new InvalidOperationException(Lang.F("sClipboard.SetClipboardDataFailedError", Marshal.GetLastWin32Error()));
         }
     }
 }

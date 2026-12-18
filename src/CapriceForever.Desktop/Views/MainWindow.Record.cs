@@ -42,11 +42,11 @@ public partial class MainWindow
         int rate = sender is Avalonia.Controls.MenuItem { Tag: string tag } && int.TryParse(tag, out int r) ? r : 0;
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Enregistrer le son",
-            SuggestedFileName = $"Caprice {DateTime.Now:yyyy-MM-dd HH-mm-ss}.wav",
+            Title = Lang.T("Main.RecordSound"),
+            SuggestedFileName = Lang.F("Main.CapriceWav", DateTime.Now),
             ShowOverwritePrompt = true,
             DefaultExtension = "wav",
-            FileTypeChoices = new[] { new FilePickerFileType("Son WAV") { Patterns = new[] { "*.wav" } } },
+            FileTypeChoices = new[] { new FilePickerFileType(Lang.T("Main.WAVSound")) { Patterns = new[] { "*.wav" } } },
         });
         string path = file?.LocalPath();
         if (path == null) return;
@@ -58,7 +58,7 @@ public partial class MainWindow
     public async System.Threading.Tasks.Task StartRecording(string path, int sampleRate = 0)
     {
         try { await _runner.StartRecording(path, sampleRate); }
-        catch (Exception ex) { ShowMessage("Enregistrement du son", $"Impossible de créer le fichier :\n{ex.Message}"); return; }
+        catch (Exception ex) { ShowMessage(Lang.T("Main.SoundRecording"), Lang.F("Main.CannotCreateFileN", ex.Message)); return; }
         UpdateRecordStatus();
     }
 
@@ -70,7 +70,7 @@ public partial class MainWindow
         if (recorder == null) return;
         var duration = await _runner.StopRecording();
         UpdateRecordStatus();
-        ShowMessage("Enregistrement du son", $"Son enregistré ({duration:mm\\:ss}, {recorder.SampleRate} Hz) dans :\n{recorder.Path}");
+        ShowMessage(Lang.T("Main.SoundRecording"), Lang.F("Main.SoundSavedHzN", duration, recorder.SampleRate, recorder.Path));
     }
 
     void UpdateRecordStatus()

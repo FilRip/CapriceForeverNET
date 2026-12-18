@@ -41,8 +41,8 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            return $"Impossible de créer le dossier des snapshots :\n{SnapshotsDirectory}\n{ex.Message}\n\n" +
-                   "Choisissez-en un autre dans Fichier > Préférences.";
+            return Lang.F("Main.CannotCreateSnapshotsFolderNNNN", SnapshotsDirectory, ex.Message) +
+                   Lang.T("Main.ChooseAnotherOneFilePreferences");
         }
     }
 
@@ -70,7 +70,7 @@ public partial class MainWindow
         }
         source ??= _lastSnapshotPath;
         string name;
-        if (source == null) name = "Sans jeu";
+        if (source == null) name = Lang.T("Main.NoGame");
         else if (MediaArchive.TrySplit(source, out var archive, out _))
             name = Path.GetFileNameWithoutExtension(archive);      // a game archive gives its name to all its files
         else
@@ -84,7 +84,7 @@ public partial class MainWindow
         var sb = new StringBuilder();
         foreach (char c in name) sb.Append(invalid.Contains(c) || char.IsControl(c) ? '_' : c);
         string s = sb.ToString().Trim().TrimEnd('.').Trim();
-        return s.Length == 0 ? "Sans jeu" : s;
+        return s.Length == 0 ? Lang.T("Main.NoGame") : s;
     }
 
     string QuickSavePath(int slot) => Path.Combine(SnapshotsDirectory, CurrentGameName(), $"Emplacement {slot}.sna");
@@ -100,7 +100,7 @@ public partial class MainWindow
     async Task QuickSave()
     {
         string error = EnsureSnapshotsDirectory();
-        if (error != null) { ShowMessage("Sauvegarde rapide", error); return; }
+        if (error != null) { ShowMessage(Lang.T("Main.QuickSave"), error); return; }
         int slot = _settings.QuickSaveSlot;
         string path = QuickSavePath(slot);
         error = await _runner.InvokeAsync(m =>
@@ -113,8 +113,8 @@ public partial class MainWindow
             }
             catch (Exception ex) { return ex.Message; }
         });
-        if (error != null) { ShowMessage("Sauvegarde rapide", error); return; }
-        Flash($"Sauvegarde rapide {slot} : {CurrentGameName()}");
+        if (error != null) { ShowMessage(Lang.T("Main.QuickSave"), error); return; }
+        Flash(Lang.F("Main.QuickSave2", slot, CurrentGameName()));
     }
 
     async Task QuickLoad()
@@ -123,7 +123,7 @@ public partial class MainWindow
         string path = QuickSavePath(slot);
         if (!File.Exists(path))
         {
-            Flash($"Aucune sauvegarde rapide {slot} pour « {CurrentGameName()} »");
+            Flash(Lang.F("Main.NoQuickSave", slot, CurrentGameName()));
             return;
         }
         byte[] data;
@@ -133,7 +133,7 @@ public partial class MainWindow
             data = await File.ReadAllBytesAsync(path);
             info = SnapshotInfo.Read(data);
         }
-        catch (Exception ex) { ShowMessage("Chargement rapide", ex.Message); return; }
+        catch (Exception ex) { ShowMessage(Lang.T("Main.QuickLoad"), ex.Message); return; }
 
         if (info.CpcModel == CurrentSnapshotModel())
         {
@@ -144,7 +144,7 @@ public partial class MainWindow
                 try { m.LoadSnapshot(data); return null; }
                 catch (Exception ex) { return ex.Message; }
             });
-            if (error != null) { ShowMessage("Chargement rapide", error); return; }
+            if (error != null) { ShowMessage(Lang.T("Main.QuickLoad"), error); return; }
         }
         else
         {
@@ -153,7 +153,7 @@ public partial class MainWindow
             await LoadSnapshot(path);
             _lastSnapshotPath = Path.Combine(Path.GetDirectoryName(path), game + ".sna");
         }
-        Flash($"Chargement rapide {slot} : {CurrentGameName()}");
+        Flash(Lang.F("Main.QuickLoad2", slot, CurrentGameName()));
         Screen.Focus();
     }
 
@@ -180,12 +180,12 @@ public partial class MainWindow
             int slot = i;
             var item = new MenuItem
             {
-                Header = $"Emplacement _{slot}",
+                Header = Lang.F("Main.Slot", slot),
                 ToggleType = MenuItemToggleType.Radio,
                 GroupName = "slot",
                 IsChecked = slot == _settings.QuickSaveSlot,
             };
-            item.Click += (_, _) => { _settings.QuickSaveSlot = slot; BuildSlotsMenu(); Flash($"Emplacement de sauvegarde rapide : {slot}"); };
+            item.Click += (_, _) => { _settings.QuickSaveSlot = slot; BuildSlotsMenu(); Flash(Lang.F("Main.QuickSaveSlot", slot)); };
             SlotsMenu.Items.Add(item);
         }
     }

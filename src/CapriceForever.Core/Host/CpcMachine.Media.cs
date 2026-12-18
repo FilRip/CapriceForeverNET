@@ -94,11 +94,11 @@ public sealed unsafe partial class CpcMachine
             EjectDisk(d);
             throw new InvalidDataException(err switch
             {
-                Native.vfsErrDSKNoData => "Image disque incomplète (données manquantes).",
-                Native.vfsErrDSKTooManySides => "Image disque invalide : trop de faces.",
-                Native.vfsErrDSKNoTrackInfo => "Image disque invalide : signature « Track-Info » absente.",
-                Native.vfsErrDSKBadSignature => "Ce fichier n'est pas une image disque DSK (signature absente ou incorrecte).",
-                _ => $"Erreur au chargement de l'image disque (code 0x{err:X4})."
+                Native.vfsErrDSKNoData => Lang.T("Media.IncompleteDiskImageMissingData"),
+                Native.vfsErrDSKTooManySides => Lang.T("Media.InvalidDiskImageTooManySides"),
+                Native.vfsErrDSKNoTrackInfo => Lang.T("Media.InvalidDiskImageTrackInfoSignature"),
+                Native.vfsErrDSKBadSignature => Lang.T("Media.ThisFileNotDSKDiskImageSignature"),
+                _ => Lang.F("Media.ErrorWhileLoadingDiskImageCode0x", err)
             });
         }
         _diskNames[(int)d] = name;
@@ -118,7 +118,7 @@ public sealed unsafe partial class CpcMachine
             drive->new_dataP = (byte*)Rt.Malloc(drive->new_data_size);
         }
         uint err = Native.Engine_DiskSave(op);
-        if (err != 0) throw new IOException($"Erreur à l'enregistrement de l'image disque (code 0x{err:X4}).");
+        if (err != 0) throw new IOException(Lang.F("Media.ErrorWhileSavingDiskImageCode0x", err));
         var result = new byte[drive->data_size];
         new ReadOnlySpan<byte>(drive->dataP, result.Length).CopyTo(result);
         drive->altered = 0;
@@ -374,7 +374,7 @@ public sealed unsafe partial class CpcMachine
             if (err != 0)
             {
                 EjectTape();
-                throw new InvalidDataException($"Ce fichier n'est pas une image cassette CDT/TZX valide (code 0x{err:X4}).");
+                throw new InvalidDataException(Lang.F("CdtViewer.ThisFileNotValidCDTTZXTapeImageCode", err));
             }
         }
         _tapeName = name;
@@ -385,7 +385,7 @@ public sealed unsafe partial class CpcMachine
     /// <summary>TEmulator::InsertTapeCSW (the tape is a list of pulse lengths in samples).</summary>
     void InsertTapePulses(List<uint> pulses, uint sampleRate, bool startHigh)
     {
-        if (pulses.Count == 0) throw new InvalidDataException("Aucun signal exploitable dans ce fichier audio.");
+        if (pulses.Count == 0) throw new InvalidDataException(Lang.T("Media.NoUsableSignalThisAudioFile"));
         tTape* t = Tape;
         // CSW buffer (RLE), kept for the engine
         var csw = TapeAudio.EncodeCswRle(pulses);
@@ -464,7 +464,7 @@ public sealed unsafe partial class CpcMachine
             if (0x100 + ramBytes > file.Length) ramBytes = (uint)Math.Max(0, file.Length - 0x100);
             Buffer.MemoryCopy(fileP + 0x100, NativeCPC->pbRAM, ramBytes, ramBytes);
             if (NativeCPC->Z80OUTHandlerPtr == null || NativeCPC->SetAYRegisterPtr == null)
-                throw new InvalidOperationException("Le moteur n'est pas prêt.");
+                throw new InvalidOperationException(Lang.T("Media.EngineNotReady"));
             ApplySnapshot(fileP);
             // chunks (version 3)
             byte* p = fileP + 0x100 + info.DumpSizeKB * 1024;
@@ -487,7 +487,7 @@ public sealed unsafe partial class CpcMachine
     /// <summary>TEmulator::ApplySnapshotChunkPLUS: sprites, palette, ASIC registers and DMA.</summary>
     void ApplySnapshotChunkPLUS(byte* dataP, uint size)
     {
-        if (size != SNA_CHUNK_PLUS_SIZE) throw new InvalidDataException("Bloc CPC+ invalide dans le snapshot.");
+        if (size != SNA_CHUNK_PLUS_SIZE) throw new InvalidDataException(Lang.T("Media.InvalidCPCBlockSnapshot"));
         tNativeCPC* n = NativeCPC;
         tASIC* asic = n->ASIC;
         dataP += 8;
@@ -578,7 +578,7 @@ public sealed unsafe partial class CpcMachine
         if (size < 0x10000)
         {
             if (Native.DecodeRLE(NativeCPC->pbRAM + offset, p + 8, size, 0x10000, 0xE5) != 0x10000)
-                throw new InvalidDataException("Snapshot invalide (bloc mémoire compressé incorrect).");
+                throw new InvalidDataException(Lang.T("Media.InvalidSnapshotWrongCompressedMemory"));
         }
         else Buffer.MemoryCopy(p + 8, NativeCPC->pbRAM + offset, 0x10000, 0x10000);
     }
@@ -782,7 +782,7 @@ public sealed class SnapshotInfo
     public static SnapshotInfo Read(byte[] f)
     {
         if (f.Length < 0x100 || Encoding.ASCII.GetString(f, 0, 8) != "MV - SNA")
-            throw new InvalidDataException("Ce fichier n'est pas un snapshot CPC (.sna).");
+            throw new InvalidDataException(Lang.T("Media.ThisFileNotCPCSnapshotSna"));
         var info = new SnapshotInfo
         {
             Version = f[0x10],

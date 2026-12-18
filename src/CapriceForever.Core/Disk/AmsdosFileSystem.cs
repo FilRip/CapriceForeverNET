@@ -58,11 +58,11 @@ public sealed record AmsdosHeader(string Name, byte Type, int Load, int Length, 
     public string TypeName => (Type & 0x0E) switch
     {
         0 => "BASIC",
-        2 => "binaire",
-        4 => "écran",
+        2 => Lang.T("CdtViewer.Binary"),
+        4 => Lang.T("AmsdosFileSystem.Screen"),
         6 => "ASCII",
-        _ => $"type &{Type:X2}",
-    } + ((Type & 1) != 0 ? " protégé" : "");
+        _ => Lang.F("CdtViewer.Type2", Type),
+    } + ((Type & 1) != 0 ? Lang.T("AmsdosFileSystem.Protected") : "");
 
     /// <summary>The header of <paramref name="data"/>, or null (no header: checksum wrong).</summary>
     public static AmsdosHeader Read(byte[] data)
@@ -323,12 +323,12 @@ public sealed class AmsdosFileSystem
     /// <summary>Checks a name for AMSDOS: 1 to 8 characters, extension 0 to 3. Returns the error, or null.</summary>
     public static string CheckName(string name, string ext)
     {
-        if (string.IsNullOrEmpty(name)) return "Le nom est vide.";
-        if (name.Length > 8) return "Le nom fait plus de 8 caractères.";
-        if (ext != null && ext.Length > 3) return "L'extension fait plus de 3 caractères.";
+        if (string.IsNullOrEmpty(name)) return Lang.T("AmsdosFileSystem.NameEmpty");
+        if (name.Length > 8) return Lang.T("AmsdosFileSystem.NameLongerThan8Characters");
+        if (ext != null && ext.Length > 3) return Lang.T("AmsdosFileSystem.ExtensionLongerThan3Characters");
         foreach (char c in name + ext)
             if (c <= ' ' || c > '~' || "<>.,;:=?*[]\"|/\\".IndexOf(c) >= 0)
-                return $"Le caractère « {c} » n'est pas permis dans un nom AMSDOS.";
+                return Lang.F("AmsdosFileSystem.CharacterNotAllowedAMSDOSName", c);
         return null;
     }
 
@@ -338,7 +338,7 @@ public sealed class AmsdosFileSystem
     /// <summary>Deletes a file (its entries get the user &E5, as ERA does).</summary>
     public void Delete(AmsdosFile file)
     {
-        if (_disk.WriteProtected) throw new IOException("La disquette est protégée en écriture.");
+        if (_disk.WriteProtected) throw new IOException(Lang.T("AmsdosFileSystem.DiskWriteProtected"));
         foreach (int e in file.Entries) _directory[e * 32] = 0xE5;
         WriteDirectory();
     }
@@ -352,7 +352,7 @@ public sealed class AmsdosFileSystem
         ext ??= "";
         string error = CheckName(name, ext);
         if (error != null) throw new ArgumentException(error);
-        if (_disk.WriteProtected) throw new IOException("La disquette est protégée en écriture.");
+        if (_disk.WriteProtected) throw new IOException(Lang.T("AmsdosFileSystem.DiskWriteProtected"));
         // the blocks and entries of the file replaced are free again
         var old = Find(user, name, ext);
         var freeBlocks = new bool[BlockCount];
@@ -368,8 +368,8 @@ public sealed class AmsdosFileSystem
         int extents = (blocks + 15) / 16;
         var blockList = Enumerable.Range(0, BlockCount).Where(b => freeBlocks[b]).Take(blocks).ToList();
         if (blockList.Count < blocks)
-            throw new IOException($"Disquette pleine : il faut {blocks} Ko, il en reste {freeBlocks.Count(x => x)}.");
-        if (freeEntries.Count < extents) throw new IOException("Le catalogue est plein (64 entrées).");
+            throw new IOException(Lang.F("AmsdosFileSystem.DiskFullKBNeededLeft", blocks, freeBlocks.Count(x => x)));
+        if (freeEntries.Count < extents) throw new IOException(Lang.T("AmsdosFileSystem.CatalogueFull64Entries"));
 
         // data, block by block (the end of the last record is filled with &1A)
         var padded = new byte[blocks * BlockSize];
@@ -380,7 +380,7 @@ public sealed class AmsdosFileSystem
             {
                 var (t, id) = Sector(blockList[i] * 2 + k);
                 if (!_disk.Write(t, id, padded.AsSpan((i * 2 + k) * SectorSize, SectorSize).ToArray()))
-                    throw new IOException($"Secteur &{id:X2} de la piste {t} introuvable.");
+                    throw new IOException(Lang.F("AmsdosFileSystem.SectorTrackNotFound", id, t));
             }
         // entries
         if (old != null) foreach (int e in old.Entries) _directory[e * 32] = 0xE5;

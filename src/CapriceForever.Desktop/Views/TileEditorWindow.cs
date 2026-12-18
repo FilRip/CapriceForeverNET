@@ -35,13 +35,13 @@ public sealed class TileEditorWindow : Window
     readonly Stack<byte[]> _undo = new();
     readonly PixelEditView _pixels = new();
     readonly TileGridView _preview = new();
-    readonly ToggleButton _pipette = new() { Content = "Pipette" };
-    readonly ToggleButton _pencil = new() { Content = "Crayon", IsChecked = true };
-    readonly ToggleButton _fill = new() { Content = "Remplissage" };
-    readonly ToggleButton _editPalette = new() { Content = "Modifier la palette" };
+    readonly ToggleButton _pipette = new() { Content = Lang.T("TileEditor.Picker") };
+    readonly ToggleButton _pencil = new() { Content = Lang.T("TileEditor.Pen"), IsChecked = true };
+    readonly ToggleButton _fill = new() { Content = Lang.T("TileEditor.Fill") };
+    readonly ToggleButton _editPalette = new() { Content = Lang.T("TileEditor.EditPalette") };
     readonly NumericUpDown _zoom = new() { Minimum = 1, Maximum = 32, Value = 8, Increment = 1, FormatString = "0", Width = 118 };
-    readonly CheckBox _lines = new() { Content = "Quadrillage", IsChecked = true };
-    readonly Button _undoButton = new() { Content = "Défaire", IsEnabled = false };
+    readonly CheckBox _lines = new() { Content = Lang.T("GraphicsExplorer.Grid"), IsChecked = true };
+    readonly Button _undoButton = new() { Content = Lang.T("TileEditor.Undo"), IsEnabled = false };
     readonly Border _leftColour = Swatch(44, 30);
     readonly Border _rightColour = Swatch(44, 30);
     readonly WrapPanel _palette = new() { MaxWidth = 200 };
@@ -70,28 +70,28 @@ public sealed class TileEditorWindow : Window
         _pipette.Click += (_, _) => SetTool(Tool.Pipette);
         _pencil.Click += (_, _) => SetTool(Tool.Pencil);
         _fill.Click += (_, _) => SetTool(Tool.Fill);
-        ToolTip.SetTip(_pipette, "Clic gauche ou droit : prend la couleur du pixel");
-        ToolTip.SetTip(_pencil, "Dessine avec la couleur gauche ou droite");
-        ToolTip.SetTip(_fill, "Remplit les pixels de la même couleur qui se touchent");
-        ToolTip.SetTip(_editPalette, "Un clic sur un stylo change sa couleur dans le CPC (comme INK)");
+        ToolTip.SetTip(_pipette, Lang.T("TileEditor.LeftRightClickTakesColourPixel"));
+        ToolTip.SetTip(_pencil, Lang.T("TileEditor.DrawsWithLeftRightColour"));
+        ToolTip.SetTip(_fill, Lang.T("TileEditor.FillsTouchingPixelsSameColour"));
+        ToolTip.SetTip(_editPalette, Lang.T("TileEditor.ClickPenChangesColourCPCLikeINK"));
         _zoom.ValueChanged += (_, _) => Draw();
         _lines.IsCheckedChanged += (_, _) => Draw();
         _undoButton.Click += (_, _) => Undo();
-        ToolTip.SetTip(_undoButton, "Annule la dernière modification (Ctrl+Z)");
+        ToolTip.SetTip(_undoButton, Lang.T("TileEditor.UndoesLastChangeCtrlZ"));
 
         _pixels.PixelPressed += (x, y, right) => { BeginChange(); Use(x, y, right); };
         _pixels.PixelDragged += (x, y, right) => { if (_tool == Tool.Pencil) Use(x, y, right); };
         _pixels.PixelHover += ShowPixel;
         _pixels.PointerReleased += (_, _) => _changedSinceUndo = false;
 
-        var copy = new Button { Content = "Copier l'image" };
+        var copy = new Button { Content = Lang.T("GraphicsExplorer.CopyImage") };
         copy.Click += async (_, _) =>
         {
             var (p, w, h) = TileGridView.RenderImage(new GraphicsLayout(false, _tileX, _tileY, 1, 1), _mode, Shorts(), _pens);
             _message.Text = await GraphicsExplorerWindow.CopyToClipboard(this, p, w, h);
         };
-        var cancel = new Button { Content = "Annuler", MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
-        var apply = new Button { Content = "Appliquer", MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var cancel = new Button { Content = Lang.T("Main.Cancel"), MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var apply = new Button { Content = Lang.T("CdtViewer.Apply"), MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
         cancel.Click += (_, _) => Close(null);
         apply.Click += (_, _) => Close(_data);
 
@@ -101,7 +101,7 @@ public sealed class TileEditorWindow : Window
             Children =
             {
                 _pipette, _pencil, _fill, _undoButton,
-                new TextBlock { Text = "Zoom :", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) }, _zoom,
+                new TextBlock { Text = Lang.T("GraphicsExplorer.Zoom"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) }, _zoom,
                 new Border { Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Child = _lines },
             },
         };
@@ -113,13 +113,13 @@ public sealed class TileEditorWindow : Window
             {
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children =
                 {
-                    new StackPanel { Spacing = 2, Children = { new TextBlock { Text = "Gauche", FontSize = 12 }, _leftColour } },
-                    new StackPanel { Spacing = 2, Children = { new TextBlock { Text = "Droite", FontSize = 12 }, _rightColour } },
+                    new StackPanel { Spacing = 2, Children = { new TextBlock { Text = Lang.T("TileEditor.Left"), FontSize = 12 }, _leftColour } },
+                    new StackPanel { Spacing = 2, Children = { new TextBlock { Text = Lang.T("TileEditor.Right"), FontSize = 12 }, _rightColour } },
                 } },
-                new TextBlock { Text = "Palette :", Margin = new Thickness(0, 4, 0, 0) },
+                new TextBlock { Text = Lang.T("TileEditor.Palette"), Margin = new Thickness(0, 4, 0, 0) },
                 _palette,
                 _editPalette,
-                new TextBlock { Text = "Aperçu :", Margin = new Thickness(0, 6, 0, 0) },
+                new TextBlock { Text = Lang.T("TileEditor.Preview"), Margin = new Thickness(0, 6, 0, 0) },
                 new Border { HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.Black, Child = _preview },
             },
         };
@@ -199,8 +199,8 @@ public sealed class TileEditorWindow : Window
         _preview.SetContent(layout, Math.Clamp(190 / (8 * _tileX), 1, 4), _mode, Shorts(), _pens, -1);
         _leftColour.Background = Brush(_pens[_leftPen]);
         _rightColour.Background = Brush(_pens[_rightPen]);
-        ToolTip.SetTip(_leftColour, $"Stylo {_leftPen} (bouton gauche)");
-        ToolTip.SetTip(_rightColour, $"Stylo {_rightPen} (bouton droit)");
+        ToolTip.SetTip(_leftColour, Lang.F("TileEditor.PenLeftButton", _leftPen));
+        ToolTip.SetTip(_rightColour, Lang.F("TileEditor.PenRightButton", _rightPen));
         int i = 0;
         foreach (var child in _palette.Children)
             if (child is Border b)
@@ -239,7 +239,7 @@ public sealed class TileEditorWindow : Window
                 else ChoosePen(p, props.IsRightButtonPressed);
                 e.Handled = true;
             };
-            ToolTip.SetTip(b, $"Stylo {p} : clic gauche ou droit pour le choisir");
+            ToolTip.SetTip(b, Lang.F("TileEditor.PenLeftRightClickChoose", p));
             _palette.Children.Add(b);
         }
     }
@@ -256,8 +256,8 @@ public sealed class TileEditorWindow : Window
         _pipette.IsChecked = tool == Tool.Pipette;
         _pencil.IsChecked = tool == Tool.Pencil;
         _fill.IsChecked = tool == Tool.Fill;
-        string name = tool switch { Tool.Pipette => "Pipette", Tool.Fill => "Remplissage", _ => "Crayon" };
-        Title = $"Éditeur de tuile {_where} - {name}";
+        string name = tool switch { Tool.Pipette => Lang.T("TileEditor.Picker"), Tool.Fill => Lang.T("TileEditor.Fill"), _ => Lang.T("TileEditor.Pen") };
+        Title = Lang.F("TileEditor.TileEditor", _where, name);
     }
 
     /// <summary>Keeps the tile for "Défaire" at the start of a change (a click, or a stroke of the pencil).</summary>
@@ -324,7 +324,7 @@ public sealed class TileEditorWindow : Window
         if (x < 0) { _status.Text = ""; return; }
         int ppb = CpcMachine.PixelsPerByte(_mode);
         int i = y * _tileX + x / ppb;
-        _status.Text = $"Pixel {x}, {y} : stylo {_pixels.PenAt(x, y)} - octet n° {i} = &{_data[i]:X2}";
+        _status.Text = Lang.F("TileEditor.PixelPenByteNo", x, y, _pixels.PenAt(x, y), i, _data[i]);
     }
 
     // ------------------------------------------------------------------ palette of the CPC
@@ -349,7 +349,7 @@ public sealed class TileEditorWindow : Window
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                 },
             };
-            ToolTip.SetTip(b, $"INK {fw} (couleur matérielle {hw})");
+            ToolTip.SetTip(b, Lang.F("Hardware.INKHardwareColour", fw, hw));
             b.Click += async (_, _) => { flyout.Hide(); await SetInk(pen, hw); };
             grid.Children.Add(b);
         }
@@ -357,7 +357,7 @@ public sealed class TileEditorWindow : Window
         {
             Children =
             {
-                new TextBlock { Text = $"Stylo {pen} : choisissez une couleur", Margin = new Thickness(6, 2, 6, 2), FontWeight = FontWeight.SemiBold },
+                new TextBlock { Text = Lang.F("TileEditor.PenChooseColour", pen), Margin = new Thickness(6, 2, 6, 2), FontWeight = FontWeight.SemiBold },
                 grid,
             },
         };
@@ -371,7 +371,7 @@ public sealed class TileEditorWindow : Window
         if (r.Item1 == null) return;
         _pens = r.Item1;
         _hwPens = r.Item2;
-        _message.Text = $"Stylo {pen} : INK {CpcMachine.HardwareToFirmware[hardware & 31]}";
+        _message.Text = Lang.F("TileEditor.PenINK", pen, CpcMachine.HardwareToFirmware[hardware & 31]);
         Draw();
     }
 }

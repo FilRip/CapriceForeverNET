@@ -496,17 +496,17 @@ public sealed class RawTrack : FluxTrack
     /// <summary>TRAWTrack::DecodeFromStream (DATA record + PACK track).</summary>
     internal void DecodeFromStream(byte[] f, int p, int streamSize)
     {
-        if (Encoding.ASCII.GetString(f, p, 4) != "DATA") throw new InvalidDataException("RAW : bloc DATA attendu.");
+        if (Encoding.ASCII.GetString(f, p, 4) != "DATA") throw new InvalidDataException(Lang.T("FluxDiskImage.RAWDATABlockExpected"));
         uint recordSize = BE32(f, p + 4);
-        if (recordSize != 28) throw new InvalidDataException("RAW : bloc DATA invalide.");
-        if (FluxDiskImage.RecordCrc(f, p, (int)recordSize) != BE32(f, p + 8)) throw new InvalidDataException("RAW : CRC du bloc DATA incorrect.");
+        if (recordSize != 28) throw new InvalidDataException(Lang.T("FluxDiskImage.RAWInvalidDATABlock"));
+        if (FluxDiskImage.RecordCrc(f, p, (int)recordSize) != BE32(f, p + 8)) throw new InvalidDataException(Lang.T("FluxDiskImage.RAWWrongCRCDATABlock"));
         p += 12;
         uint dataSize = BE32(f, p);
         Id = BE32(f, p + 12);
         uint densitySize = BE32(f, p + 16);
-        if (dataSize + recordSize > streamSize) throw new InvalidDataException("RAW : bloc DATA tronqué.");
+        if (dataSize + recordSize > streamSize) throw new InvalidDataException(Lang.T("FluxDiskImage.RAWDATABlockTruncated"));
         p += 24 + (int)densitySize;
-        if (Encoding.ASCII.GetString(f, p, 4) != "PACK") throw new InvalidDataException("RAW : bloc PACK attendu.");
+        if (Encoding.ASCII.GetString(f, p, 4) != "PACK") throw new InvalidDataException(Lang.T("FluxDiskImage.RAWPACKBlockExpected"));
         p += 12;
         int nbRev = f[p + 12];                      // compressed_size, compressed_crc, crc, nb_revolutions
         int sizes = p + 13;
@@ -645,16 +645,16 @@ public static class FluxDiskImage
     /// <summary>TIPFContainer::Load + BuildDSKStructure (own decoder, without CAPSImg.dll).</summary>
     public static byte[] IpfToDsk(byte[] f, bool checkPlatform = true)
     {
-        if (Id(f, 0) != "CAPS" || BE32(f, 4) != 12) throw new InvalidDataException("Ce n'est pas une image IPF.");
-        if (RecordCrc(f, 0, 12) != BE32(f, 8)) throw new InvalidDataException("IPF : en-tête CAPS invalide.");
+        if (Id(f, 0) != "CAPS" || BE32(f, 4) != 12) throw new InvalidDataException(Lang.T("FluxDiskImage.ThisNotIPFImage"));
+        if (RecordCrc(f, 0, 12) != BE32(f, 8)) throw new InvalidDataException(Lang.T("FluxDiskImage.IPFInvalidCAPSHeader"));
         int p = 12;
         if (Id(f, p) != "INFO" || BE32(f, p + 4) != 96 || RecordCrc(f, p, 96) != BE32(f, p + 8))
-            throw new InvalidDataException("IPF : bloc INFO invalide.");
+            throw new InvalidDataException(Lang.T("FluxDiskImage.IPFInvalidINFOBlock"));
         int info = p + 12;
         uint encoderType = BE32(f, info + 4);
         uint minTrack = BE32(f, info + 24), maxTrack = BE32(f, info + 28);
         uint minSide = BE32(f, info + 32), maxSide = BE32(f, info + 36);
-        if (checkPlatform && !IpfIsAmstrad(f)) throw new InvalidDataException("Cette image IPF n'est pas une disquette Amstrad CPC.");
+        if (checkPlatform && !IpfIsAmstrad(f)) throw new InvalidDataException(Lang.T("FluxDiskImage.ThisIPFImageNotAmstradCPCDisk"));
         p += 96;
 
         var tracks = new List<IpfTrack>();
@@ -664,7 +664,7 @@ public static class FluxDiskImage
             uint recordSize = BE32(f, p + 4);
             if (id == "IMGE")
             {
-                if (recordSize != 80 || RecordCrc(f, p, 80) != BE32(f, p + 8)) throw new InvalidDataException("IPF : bloc IMGE invalide.");
+                if (recordSize != 80 || RecordCrc(f, p, 80) != BE32(f, p + 8)) throw new InvalidDataException(Lang.T("FluxDiskImage.IPFInvalidIMGEBlock"));
                 int b = p + 12;
                 tracks.Add(new IpfTrack
                 {
@@ -676,12 +676,12 @@ public static class FluxDiskImage
             }
             else if (id == "DATA")
             {
-                if (recordSize != 28 || RecordCrc(f, p, 28) != BE32(f, p + 8)) throw new InvalidDataException("IPF : bloc DATA invalide.");
+                if (recordSize != 28 || RecordCrc(f, p, 28) != BE32(f, p + 8)) throw new InvalidDataException(Lang.T("FluxDiskImage.IPFInvalidDATABlock"));
                 int b = p + 12;
                 uint length = BE32(f, b), dataKey = BE32(f, b + 12);
-                if (p + 28 + length > f.Length) throw new InvalidDataException("IPF : bloc DATA tronqué.");
-                if (BE32(f, b + 8) != Crc32(f, p + 28, (int)length)) throw new InvalidDataException("IPF : CRC des données incorrect.");
-                var track = tracks.Find(t => t.DataKey == dataKey) ?? throw new InvalidDataException("IPF : piste introuvable pour un bloc DATA.");
+                if (p + 28 + length > f.Length) throw new InvalidDataException(Lang.T("FluxDiskImage.IPFDATABlockTruncated"));
+                if (BE32(f, b + 8) != Crc32(f, p + 28, (int)length)) throw new InvalidDataException(Lang.T("FluxDiskImage.IPFWrongDataCRC"));
+                var track = tracks.Find(t => t.DataKey == dataKey) ?? throw new InvalidDataException(Lang.T("FluxDiskImage.IPFTrackNotFoundDATABlock"));
                 int dsc = p + 28;
                 for (uint i = 0; i < track.BlockCount; i++, dsc += 32)
                 {
@@ -716,7 +716,7 @@ public static class FluxDiskImage
     public static byte[] RawToDsk(byte[] f)
     {
         if (Id(f, 0) != "CAPS" || BE32(f, 4) != 12 || RecordCrc(f, 0, 12) != BE32(f, 8))
-            throw new InvalidDataException("Ce n'est pas une image RAW (CT Raw).");
+            throw new InvalidDataException(Lang.T("FluxDiskImage.ThisNotRAWImageCTRaw"));
         int p = 12;
         var tracks = new List<RawTrack>();
         RawTrack Get(uint id)
@@ -731,14 +731,14 @@ public static class FluxDiskImage
             uint recordSize = BE32(f, p + 4);
             if (id == "DATA")
             {
-                if (recordSize != 28) throw new InvalidDataException("RAW : bloc DATA invalide.");
+                if (recordSize != 28) throw new InvalidDataException(Lang.T("FluxDiskImage.RAWInvalidDATABlock"));
                 uint dataSize = BE32(f, p + 12);
                 Get(BE32(f, p + 24)).DecodeFromStream(f, p, (int)Math.Min((long)dataSize + recordSize, f.Length - p));
                 p += (int)(dataSize + recordSize);
             }
             else if (id == "TRCK")
             {
-                if (recordSize != 28) throw new InvalidDataException("RAW : bloc TRCK invalide.");
+                if (recordSize != 28) throw new InvalidDataException(Lang.T("FluxDiskImage.RAWInvalidTRCKBlock"));
                 var t = Get(BE32(f, p + 24));
                 t.HeadNumber = BE32(f, p + 12);
                 t.TrackNumber = BE32(f, p + 16);
@@ -770,7 +770,7 @@ public static class FluxDiskImage
         int sides = 0;
         for (int s = 0; s < nbSides; s++)
             if (tracks.Exists(t => t.Side == s && t.TrackSize > 0)) sides++;
-        if (sides == 0) throw new InvalidDataException("Aucune piste lisible dans l'image.");
+        if (sides == 0) throw new InvalidDataException(Lang.T("FluxDiskImage.NoReadableTrackImage"));
         nbTracks = Math.Min(nbTracks, 204 / sides);
 
         long total = Native.DSK_HEADER_SIZE;

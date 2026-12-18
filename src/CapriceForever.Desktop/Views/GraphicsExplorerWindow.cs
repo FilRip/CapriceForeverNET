@@ -37,9 +37,9 @@ public sealed class GraphicsExplorerWindow : Window
 
     readonly MainWindow _main;
     readonly EmulatorRunner _runner;
-    readonly ComboBox _mode = new() { ItemsSource = new[] { "Mode de l'écran", "Mode 0", "Mode 1", "Mode 2" }, SelectedIndex = 0, MinWidth = 150 };
-    readonly ComboBox _addressing = new() { ItemsSource = new[] { "Linéaire", "Écran" }, SelectedIndex = 0, MinWidth = 110 };
-    readonly ComboBox _memory = new() { ItemsSource = new[] { "Lue par le Z80", "Écrite par le Z80", "RAM directe" }, SelectedIndex = 0, MinWidth = 160 };
+    readonly ComboBox _mode = new() { ItemsSource = new[] { Lang.T("GraphicsExplorer.ScreenMode"), "Mode 0", "Mode 1", "Mode 2" }, SelectedIndex = 0, MinWidth = 150 };
+    readonly ComboBox _addressing = new() { ItemsSource = new[] { Lang.T("GraphicsExplorer.Linear"), Lang.T("GraphicsExplorer.Screen") }, SelectedIndex = 0, MinWidth = 110 };
+    readonly ComboBox _memory = new() { ItemsSource = new[] { Lang.T("GraphicsExplorer.ReadZ80"), Lang.T("GraphicsExplorer.WrittenZ80"), Lang.T("GraphicsExplorer.DirectRAM") }, SelectedIndex = 0, MinWidth = 160 };
     // block of 64 KB of the RAM (top right): 0 - 64, 64 - 128 (6128)... the Z80 sees only the first one
     readonly ComboBox _blockBox = new() { ItemsSource = new[] { "0 - 64" }, SelectedIndex = 0, MinWidth = 120 };
     int _block, _blocks = 1;
@@ -50,12 +50,12 @@ public sealed class GraphicsExplorerWindow : Window
     readonly NumericUpDown _gridX = Number(1, 256, 16);
     readonly NumericUpDown _gridY = Number(1, 256, 8);
     readonly TextBox _address = new() { FontFamily = Mono, Width = 100 };
-    readonly CheckBox _hex = new() { Content = "Hexadécimal", IsChecked = true };
-    readonly CheckBox _lines = new() { Content = "Quadrillage", IsChecked = true };
+    readonly CheckBox _hex = new() { Content = Lang.T("GraphicsExplorer.Hexadecimal"), IsChecked = true };
+    readonly CheckBox _lines = new() { Content = Lang.T("GraphicsExplorer.Grid"), IsChecked = true };
     readonly NumericUpDown _step = Number(1, 0xFFFFF, 16);
     readonly Button _stepMinus = new();
     readonly Button _stepPlus = new();
-    readonly CheckBox _monitor = new() { Content = "Surveiller (à chaque image)" };
+    readonly CheckBox _monitor = new() { Content = Lang.T("GraphicsExplorer.WatchEachFrame") };
     readonly ScrollBar _scroll = new() { Orientation = Orientation.Vertical, Minimum = 0, Maximum = 0xFFFF, AllowAutoHide = false };
     readonly TileGridView _grid = new();
     readonly ScrollViewer _viewer;
@@ -64,9 +64,9 @@ public sealed class GraphicsExplorerWindow : Window
     readonly TextBlock _screenMode = new() { Foreground = Dim };
     readonly TextBlock _status = new() { Foreground = Dim, TextWrapping = TextWrapping.Wrap };
     readonly DispatcherTimer _timer;
-    readonly TextBlock _addressLabel = new() { Text = "Haut-gauche :", VerticalAlignment = VerticalAlignment.Center };
+    readonly TextBlock _addressLabel = new() { Text = Lang.T("GraphicsExplorer.TopLeft"), VerticalAlignment = VerticalAlignment.Center };
     readonly TabControl _tabs = new();
-    readonly Button _topButton = new() { Content = "Tuile en haut à gauche" };
+    readonly Button _topButton = new() { Content = Lang.T("GraphicsExplorer.TileTopLeft") };
 
     // Mapper (map preview)
     readonly TextBox _firstBox = new() { FontFamily = Mono, Width = 100 };
@@ -75,14 +75,14 @@ public sealed class GraphicsExplorerWindow : Window
     readonly NumericUpDown _nbTiles = Number(1, 65536, 1);
     readonly NumericUpDown _mapX = Number(1, 256, 32);
     readonly NumericUpDown _mapY = Number(1, 256, 8);
-    readonly CheckBox _reverseX = new() { Content = "De droite à gauche" };
-    readonly CheckBox _reverseY = new() { Content = "De bas en haut" };
+    readonly CheckBox _reverseX = new() { Content = Lang.T("GraphicsExplorer.RightLeft") };
+    readonly CheckBox _reverseY = new() { Content = Lang.T("GraphicsExplorer.BottomTop") };
     readonly ComboBox _indexing = new()
     {
-        ItemsSource = new[] { "Octets linéaires", "Compression RL0", "Mots big endian", "Compression et linéaire" },
+        ItemsSource = new[] { Lang.T("GraphicsExplorer.LinearBytes"), Lang.T("GraphicsExplorer.RL0Compression"), Lang.T("GraphicsExplorer.BigEndianWords"), Lang.T("GraphicsExplorer.CompressionLinear") },
         SelectedIndex = 0, MinWidth = 200,
     };
-    readonly ToggleButton _previewButton = new() { Content = "Aperçu de la carte" };
+    readonly ToggleButton _previewButton = new() { Content = Lang.T("GraphicsExplorer.MapPreview") };
     int _first, _last, _mapStart;
     bool _preview;
     int _selectedCell = -1;
@@ -101,7 +101,7 @@ public sealed class GraphicsExplorerWindow : Window
     {
         _main = main;
         _runner = runner;
-        Title = "Explorateur graphique";
+        Title = Lang.T("GraphicsExplorer.GraphicsExplorer");
         Icon = main.Icon;
         Width = 1000;
         Height = 700;
@@ -118,10 +118,10 @@ public sealed class GraphicsExplorerWindow : Window
 
         _mode.SelectionChanged += (_, _) => Changed();
         _memory.SelectionChanged += (_, _) => Changed();
-        ToolTip.SetTip(_memory, "Lue / écrite par le Z80 : la mémoire telle que le Z80 la voit (ROM et banques de RAM du moment) ; "
-                                + "RAM directe : la RAM elle-même, dans le bloc de 64 Ko choisi à droite");
-        ToolTip.SetTip(_blockBox, "Bloc de 64 Ko de la RAM : 0 - 64 sur un 464, 0 - 64 et 64 - 128 sur un 6128, plus avec une extension. "
-                                  + "Au-delà de 64 Ko, la RAM est lue directement");
+        ToolTip.SetTip(_memory, Lang.T("GraphicsExplorer.ReadWrittenZ80MemoryAsZ80SeesROMRAM")
+                                + Lang.T("GraphicsExplorer.DirectRAMRAMItself64KBBlockChosen"));
+        ToolTip.SetTip(_blockBox, Lang.T("GraphicsExplorer.64KBBlockRAM064464064641286128More")
+                                  + Lang.T("GraphicsExplorer.Beyond64KBRAMReadDirectly"));
         _blockBox.SelectionChanged += (_, _) =>
         {
             if (_fillingBlocks) return;
@@ -163,31 +163,31 @@ public sealed class GraphicsExplorerWindow : Window
         var plus = new Button { Content = "+1" };
         minus.Click += (_, _) => SetTopLeft(ScrollAddress - 1);
         plus.Click += (_, _) => SetTopLeft(ScrollAddress + 1);
-        ToolTip.SetTip(minus, "Adresse - 1 octet");
-        ToolTip.SetTip(plus, "Adresse + 1 octet");
+        ToolTip.SetTip(minus, Lang.T("GraphicsExplorer.Address1Byte"));
+        ToolTip.SetTip(plus, Lang.T("GraphicsExplorer.Address1Byte2"));
         _stepMinus.Click += (_, _) => SetTopLeft(ScrollAddress - Value(_step));
         _stepPlus.Click += (_, _) => SetTopLeft(ScrollAddress + Value(_step));
         _step.ValueChanged += (_, _) => ShowStep();
         ShowStep();
         _lines.IsCheckedChanged += (_, _) => _grid.ShowLines = _lines.IsChecked == true;
-        ToolTip.SetTip(_lines, "Lignes de délimitation autour de chaque tuile");
-        var fit = new Button { Content = "Ajuster" };
+        ToolTip.SetTip(_lines, Lang.T("GraphicsExplorer.LinesAroundEachTile"));
+        var fit = new Button { Content = Lang.T("GraphicsExplorer.Fit") };
         fit.Click += (_, _) => AutoSize();
-        ToolTip.SetTip(fit, "Autant de tuiles que la fenêtre peut en montrer");
-        var refresh = new Button { Content = "Rafraîchir" };
+        ToolTip.SetTip(fit, Lang.T("GraphicsExplorer.AsManyTilesAsWindowCanShow"));
+        var refresh = new Button { Content = Lang.T("BasicDebugger.Refresh") };
         refresh.Click += (_, _) => Refresh();
         var top = _topButton;
         top.Click += (_, _) => { if (_selectedTile is int a && !_preview) SetTopLeft(a); };
-        ToolTip.SetTip(top, "La tuile sélectionnée devient la première de la grille");
-        var memoryButton = new Button { Content = "Voir en mémoire" };
+        ToolTip.SetTip(top, Lang.T("GraphicsExplorer.SelectedTileBecomesFirstGrid"));
+        var memoryButton = new Button { Content = Lang.T("ActionReplay.ShowMemory") };
         memoryButton.Click += async (_, _) => await ShowInDebugger();
-        ToolTip.SetTip(memoryButton, "Les octets de la tuile sélectionnée dans le débogueur");
-        var edit = new Button { Content = "Modifier la tuile..." };
+        ToolTip.SetTip(memoryButton, Lang.T("GraphicsExplorer.BytesSelectedTileDebugger"));
+        var edit = new Button { Content = Lang.T("GraphicsExplorer.EditTile") };
         edit.Click += async (_, _) => await EditTile();
-        ToolTip.SetTip(edit, "Éditeur de la tuile sélectionnée (ou double-clic sur une tuile)");
-        var save = new Button { Content = "Enregistrer l'image..." };
+        ToolTip.SetTip(edit, Lang.T("GraphicsExplorer.EditorSelectedTileDoubleClickTile"));
+        var save = new Button { Content = Lang.T("GraphicsExplorer.SaveImage") };
         save.Click += async (_, _) => await SaveImage();
-        var copy = new Button { Content = "Copier l'image" };
+        var copy = new Button { Content = Lang.T("GraphicsExplorer.CopyImage") };
         copy.Click += async (_, _) => await CopyImage();
 
         var options = new WrapPanel { Margin = new Thickness(0, 0, 0, 2) };
@@ -204,43 +204,43 @@ public sealed class GraphicsExplorerWindow : Window
         }
         TextBlock Text(string t) => new() { Text = t, VerticalAlignment = VerticalAlignment.Center };
         void Add(string label, Control c) => options.Children.Add(Labeled(label, c));
-        Add("Mode :", _mode);
-        Add("Adressage :", _addressing);
-        Add("Accès :", _memory);
-        Add("Zoom :", _zoom);
-        Add("Tuile :", Row(_tileX, Text("octets ×"), _tileY, Text("lignes")));
+        Add(Lang.T("GraphicsExplorer.Mode"), _mode);
+        Add(Lang.T("GraphicsExplorer.Addressing"), _addressing);
+        Add(Lang.T("GraphicsExplorer.Access"), _memory);
+        Add(Lang.T("GraphicsExplorer.Zoom"), _zoom);
+        Add(Lang.T("GraphicsExplorer.Tile"), Row(_tileX, Text(Lang.T("GraphicsExplorer.Bytes")), _tileY, Text(Lang.T("GraphicsExplorer.Lines"))));
         options.Children.Add(new Border { Margin = new Thickness(0, 0, 16, 6), VerticalAlignment = VerticalAlignment.Center, Child = _lines });
         options.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 16, 6),
             Children = { _addressLabel, Row(_address, minus, plus, _hex) },
         });
-        Add("Pas :", Row(_step, Text("octets"), _stepMinus, _stepPlus));
+        Add(Lang.T("GraphicsExplorer.Step"), Row(_step, Text(Lang.T("GraphicsExplorer.Bytes2")), _stepMinus, _stepPlus));
 
         // tab "Tuiles": the size of the grid
         var tilesTab = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-        tilesTab.Children.Add(Labeled("Grille :", Row(_gridX, Text("×"), _gridY, fit)));
+        tilesTab.Children.Add(Labeled(Lang.T("GraphicsExplorer.Grid2"), Row(_gridX, Text("×"), _gridY, fit)));
 
         // tab "Carte" (Mapper): the tiles of the map, its data and its size
-        var setFirst = new Button { Content = "= tuile choisie" };
-        var setLast = new Button { Content = "= tuile choisie" };
-        var setStart = new Button { Content = "= tuile choisie" };
+        var setFirst = new Button { Content = Lang.T("GraphicsExplorer.ChosenTile") };
+        var setLast = new Button { Content = Lang.T("GraphicsExplorer.ChosenTile") };
+        var setStart = new Button { Content = Lang.T("GraphicsExplorer.ChosenTile") };
         setFirst.Click += (_, _) => { if (_selectedTile is int a && !_preview) SetFirst(a); };
         setLast.Click += (_, _) => { if (_selectedTile is int a && !_preview) SetLast(a); };
         setStart.Click += (_, _) => { if (_selectedTile is int a && !_preview) SetMapStart(a); };
-        ToolTip.SetTip(setFirst, "La tuile sélectionnée est la tuile n° 0 de la carte");
-        ToolTip.SetTip(setLast, "La tuile sélectionnée est la dernière tuile de la carte");
-        ToolTip.SetTip(setStart, "Les données de la carte commencent à l'adresse de la tuile sélectionnée");
+        ToolTip.SetTip(setFirst, Lang.T("GraphicsExplorer.SelectedTileTileNo0Map"));
+        ToolTip.SetTip(setLast, Lang.T("GraphicsExplorer.SelectedTileLastTileMap"));
+        ToolTip.SetTip(setStart, Lang.T("GraphicsExplorer.DataMapStartAddressSelectedTile"));
         var mapTab = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-        mapTab.Children.Add(Labeled("Première tuile :", Row(_firstBox, setFirst)));
-        mapTab.Children.Add(Labeled("Dernière tuile :", Row(_lastBox, setLast)));
-        mapTab.Children.Add(Labeled("Nombre de tuiles :", _nbTiles));
-        mapTab.Children.Add(Labeled("Début de la carte :", Row(_startBox, setStart)));
-        mapTab.Children.Add(Labeled("Taille :", Row(_mapX, Text("×"), _mapY, Text("cases"))));
-        mapTab.Children.Add(Labeled("Remplissage :", Row(_reverseX, _reverseY)));
-        mapTab.Children.Add(Labeled("Indexation :", _indexing));
+        mapTab.Children.Add(Labeled(Lang.T("GraphicsExplorer.FirstTile"), Row(_firstBox, setFirst)));
+        mapTab.Children.Add(Labeled(Lang.T("GraphicsExplorer.LastTile"), Row(_lastBox, setLast)));
+        mapTab.Children.Add(Labeled(Lang.T("GraphicsExplorer.NumberTiles"), _nbTiles));
+        mapTab.Children.Add(Labeled(Lang.T("GraphicsExplorer.StartMap"), Row(_startBox, setStart)));
+        mapTab.Children.Add(Labeled(Lang.T("GraphicsExplorer.Size"), Row(_mapX, Text("×"), _mapY, Text(Lang.T("GraphicsExplorer.Cells")))));
+        mapTab.Children.Add(Labeled(Lang.T("GraphicsExplorer.Filling"), Row(_reverseX, _reverseY)));
+        mapTab.Children.Add(Labeled(Lang.T("GraphicsExplorer.Indexing"), _indexing));
         mapTab.Children.Add(new Border { Margin = new Thickness(0, 0, 16, 6), Child = _previewButton });
-        ToolTip.SetTip(_previewButton, "Montre la carte : chaque case est la tuile dont le numéro est lu dans les données de la carte");
+        ToolTip.SetTip(_previewButton, Lang.T("GraphicsExplorer.ShowsMapEachCellTileWhoseNumberRead"));
 
         // the headers look like the buttons (grey background, as in the original)
         TabItem Tab(string header, Control content)
@@ -254,8 +254,8 @@ public sealed class GraphicsExplorerWindow : Window
             return new TabItem { Header = face, Content = content, Padding = new Thickness(0, 0, 8, 0), MinHeight = 0 };
         }
         _tabs.ItemsSource = null;
-        _tabs.Items.Add(Tab("Tuiles", tilesTab));
-        _tabs.Items.Add(Tab("Carte", mapTab));
+        _tabs.Items.Add(Tab(Lang.T("GraphicsExplorer.Tiles"), tilesTab));
+        _tabs.Items.Add(Tab(Lang.T("GraphicsExplorer.Map"), mapTab));
         _tabs.Margin = new Thickness(0, 0, 0, 6);
         _tabs.SelectionChanged += (_, e) =>
         {
@@ -282,7 +282,7 @@ public sealed class GraphicsExplorerWindow : Window
         var blockPanel = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(16, 0, 0, 6), VerticalAlignment = VerticalAlignment.Top,
-            Children = { new TextBlock { Text = "Mémoire :", VerticalAlignment = VerticalAlignment.Center }, _blockBox },
+            Children = { new TextBlock { Text = Lang.T("Debugger.Memory"), VerticalAlignment = VerticalAlignment.Center }, _blockBox },
         };
         var firstRow = new DockPanel();
         DockPanel.SetDock(blockPanel, Dock.Right);
@@ -326,8 +326,8 @@ public sealed class GraphicsExplorerWindow : Window
         string text = _hex.IsChecked == true ? $"&{n:X}" : n.ToString(CultureInfo.InvariantCulture);
         _stepMinus.Content = "−" + text;
         _stepPlus.Content = "+" + text;
-        ToolTip.SetTip(_stepMinus, $"Adresse de la première tuile - {n} octets");
-        ToolTip.SetTip(_stepPlus, $"Adresse de la première tuile + {n} octets");
+        ToolTip.SetTip(_stepMinus, Lang.F("GraphicsExplorer.AddressFirstTileBytes", n));
+        ToolTip.SetTip(_stepPlus, Lang.F("GraphicsExplorer.AddressFirstTileBytes2", n));
     }
 
     static NumericUpDown Number(int min, int max, int value) => new()
@@ -420,13 +420,13 @@ public sealed class GraphicsExplorerWindow : Window
                 _mapAddresses = r.Map?.Addresses ?? Array.Empty<int>();
                 _layout = layout;
                 _drawMode = choice <= 0 ? r.Mode : choice - 1;
-                _screenMode.Text = $"Mode de l'écran : {r.Mode}";
+                _screenMode.Text = Lang.F("GraphicsExplorer.ScreenMode2", r.Mode);
                 _grid.SetContent(layout, Value(_zoom), _drawMode, _data, _pens, SelectedIndex());
                 UpdateScroll();
                 ShowAddress();
                 ShowSelection();
             }
-            else _status.Text = "Pas de machine en marche.";
+            else _status.Text = Lang.T("ActionReplay.NoMachineRunning");
             if (_again) { _again = false; Refresh(); }
         }));
     }
@@ -492,7 +492,7 @@ public sealed class GraphicsExplorerWindow : Window
     void ApplyAddress()
     {
         if (TryParse(_address.Text, out int a)) SetTopLeft(a);
-        else _status.Text = "Adresse invalide";
+        else _status.Text = Lang.T("Debugger.InvalidAddress");
         _address.Text = Format(ScrollAddress);
     }
 
@@ -518,7 +518,7 @@ public sealed class GraphicsExplorerWindow : Window
         int address = _layout.ByteAddress(tile, x, y);
         int i = ((row * _layout.Cols + col) * _layout.TileY + y) * _layout.TileX + x;
         short d = i < _data.Length ? _data[i] : (short)-1;
-        _cursor.Text = d < 0 ? $"Curseur : {Format(address)}" : $"Curseur : {Format(address)} = {Format8(d)}";
+        _cursor.Text = d < 0 ? Lang.F("GraphicsExplorer.Cursor", Format(address)) : Lang.F("GraphicsExplorer.Cursor2", Format(address), Format8(d));
     }
 
     string Format8(int value) => _hex.IsChecked == true ? $"&{value:X2} ({value})" : $"{value} (&{value:X2})";
@@ -528,17 +528,17 @@ public sealed class GraphicsExplorerWindow : Window
         if (_preview)
         {
             int c = _selectedCell;
-            if (c < 0 || c >= _mapTiles.Length) { _tile.Text = "Case : (cliquer sur une case)"; return; }
+            if (c < 0 || c >= _mapTiles.Length) { _tile.Text = Lang.T("GraphicsExplorer.CellClickCell"); return; }
             int cols = Math.Max(1, _layout.Cols);
             _tile.Text = _mapTiles[c] < 0
-                ? $"Case {c % cols}, {c / cols} : vide"
-                : $"Case {c % cols}, {c / cols} : tuile n° {_mapTiles[c]} ({Format(_first + _mapTiles[c] * _layout.TileBytes)}), donnée à {Format(_mapAddresses[c])}";
+                ? Lang.F("GraphicsExplorer.CellEmpty", c % cols, c / cols)
+                : Lang.F("GraphicsExplorer.CellTileNoData", c % cols, c / cols, _mapTiles[c], Format(_first + _mapTiles[c] * _layout.TileBytes), Format(_mapAddresses[c]));
             return;
         }
-        if (_selectedTile is not int a) { _tile.Text = "Tuile : (cliquer sur une tuile)"; return; }
+        if (_selectedTile is not int a) { _tile.Text = Lang.T("GraphicsExplorer.TileClickTile"); return; }
         // number from the first tile of the map (TFormGraphicsExplorer::SetTileAddress)
         int index = TileBytes > 0 && a >= _first ? (a - _first) / TileBytes : -1;
-        _tile.Text = index >= 0 ? $"Tuile : {Format(a)}, n° {index}" : $"Tuile : {Format(a)}";
+        _tile.Text = index >= 0 ? Lang.F("GraphicsExplorer.TileNo", Format(a), index) : Lang.F("GraphicsExplorer.Tile2", Format(a));
     }
 
     /// <summary>Selects a cell of the grid: a tile, or in preview a cell of the map (and the tile it shows).</summary>
@@ -613,7 +613,7 @@ public sealed class GraphicsExplorerWindow : Window
     void ApplyMapField(TextBox box)
     {
         int current = box == _firstBox ? _first : box == _lastBox ? _last : _mapStart;
-        if (!TryParse(box.Text, out int a)) { if (box.Text != Format(current)) _status.Text = "Adresse invalide"; box.Text = Format(current); return; }
+        if (!TryParse(box.Text, out int a)) { if (box.Text != Format(current)) _status.Text = Lang.T("Debugger.InvalidAddress"); box.Text = Format(current); return; }
         if (a == current) return;
         if (box == _firstBox) SetFirst(a);
         else if (box == _lastBox) SetLast(a);
@@ -629,9 +629,9 @@ public sealed class GraphicsExplorerWindow : Window
         _selectedCell = -1;
         if (on) _selectedTile = null;
         _grid.Selected = -1;
-        _addressLabel.Text = on ? "Début de la carte :" : "Haut-gauche :";
+        _addressLabel.Text = on ? Lang.T("GraphicsExplorer.StartMap") : Lang.T("GraphicsExplorer.TopLeft");
         _topButton.IsEnabled = !on;
-        Title = on ? "Explorateur graphique - Aperçu de la carte" : "Explorateur graphique";
+        Title = on ? Lang.T("GraphicsExplorer.GraphicsExplorerMapPreview") : Lang.T("GraphicsExplorer.GraphicsExplorer");
         ShowAddress();
         ShowSelection();
         Refresh();
@@ -677,16 +677,16 @@ public sealed class GraphicsExplorerWindow : Window
         if (_preview)
         {
             // as the original: the data of the cell in the map
-            if (_selectedCell < 0 || _selectedCell >= _mapAddresses.Length || _mapAddresses[_selectedCell] < 0) { _status.Text = "Sélectionnez d'abord une case."; return; }
+            if (_selectedCell < 0 || _selectedCell >= _mapAddresses.Length || _mapAddresses[_selectedCell] < 0) { _status.Text = Lang.T("GraphicsExplorer.SelectCellFirst"); return; }
             int m = _mapAddresses[_selectedCell];
-            if (m > 0xFFFF) { _status.Text = $"{Format(m)} est au-delà des 64 Ko : le débogueur montre la mémoire vue par le Z80."; return; }
-            await _main.OpenDebugger().ShowMemory((ushort)m, "la case de la carte", _block);
+            if (m > 0xFFFF) { _status.Text = Lang.F("GraphicsExplorer.Beyond64KBDebuggerShowsMemorySeenZ80", Format(m)); return; }
+            await _main.OpenDebugger().ShowMemory((ushort)m, Lang.T("GraphicsExplorer.CellMap"), _block);
             return;
         }
-        if (_selectedTile is not int a) { _status.Text = "Sélectionnez d'abord une tuile."; return; }
-        if (a > 0xFFFF) { _status.Text = $"{Format(a)} est au-delà des 64 Ko : le débogueur montre la mémoire vue par le Z80."; return; }
+        if (_selectedTile is not int a) { _status.Text = Lang.T("GraphicsExplorer.SelectTileFirst"); return; }
+        if (a > 0xFFFF) { _status.Text = Lang.F("GraphicsExplorer.Beyond64KBDebuggerShowsMemorySeenZ80", Format(a)); return; }
         var debugger = _main.OpenDebugger();
-        await debugger.ShowMemory((ushort)a, "la tuile", _block);
+        await debugger.ShowMemory((ushort)a, Lang.T("GraphicsExplorer.Tile3"), _block);
     }
 
     /// <summary>For the tests: the editor of the tile selected, opened (not modal) and the way to finish it.</summary>
@@ -708,7 +708,7 @@ public sealed class GraphicsExplorerWindow : Window
     /// </summary>
     async Task EditTile()
     {
-        if (_selectedTile is not int tile) { _status.Text = "Sélectionnez d'abord une tuile."; return; }
+        if (_selectedTile is not int tile) { _status.Text = Lang.T("GraphicsExplorer.SelectTileFirst"); return; }
         var layout = _layout;
         var memory = Memory;
         int block = _block;
@@ -724,7 +724,7 @@ public sealed class GraphicsExplorerWindow : Window
                 }
             return (Bytes: bytes, Pens: m.GetPenColours(), Hw: m.GetPenHardwareColours());
         });
-        if (r.Bytes == null) { _status.Text = "Pas de machine en marche."; return; }
+        if (r.Bytes == null) { _status.Text = Lang.T("ActionReplay.NoMachineRunning"); return; }
         var editor = new TileEditorWindow(_runner, Format(tile), r.Bytes, _drawMode, layout.TileX, layout.TileY, r.Pens, r.Hw) { Icon = Icon };
         async Task Apply(byte[] result)
         {
@@ -740,7 +740,7 @@ public sealed class GraphicsExplorerWindow : Window
                     }
                 return 0;
             });
-            _status.Text = $"Tuile {Format(tile)} écrite ({layout.TileBytes} octets)";
+            _status.Text = Lang.F("GraphicsExplorer.TileWrittenBytes", Format(tile), layout.TileBytes);
             Refresh();
         }
         if (_editorForTest != null) { _editorForTest(editor, Apply); _editorForTest = null; return; }
@@ -780,9 +780,9 @@ public sealed class GraphicsExplorerWindow : Window
         {
             // (the window, or on Android the view in the main view: the clipboard is that of its TopLevel)
             var window = TopLevel.GetTopLevel(owner);
-            if (window == null) return "Presse-papiers indisponible";
+            if (window == null) return Lang.T("GraphicsExplorer.ClipboardUnavailable");
             using var bitmap = ToBitmap(pixels, w, h);
-            if (bitmap == null) return "Rien à copier";
+            if (bitmap == null) return Lang.T("GraphicsExplorer.NothingCopy");
             using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
             byte[] png = data.ToArray();
             if (OperatingSystem.IsWindows())
@@ -792,7 +792,7 @@ public sealed class GraphicsExplorerWindow : Window
             }
             else
             {
-                if (window.Clipboard == null) return "Presse-papiers indisponible";
+                if (window.Clipboard == null) return Lang.T("GraphicsExplorer.ClipboardUnavailable");
                 // Linux (X11): the image is read when another program asks for it, so it is kept (not disposed)
                 // until the next copy
                 using var stream = new MemoryStream(png);
@@ -802,19 +802,19 @@ public sealed class GraphicsExplorerWindow : Window
                 s_clipboardImage = image;
                 previous?.Dispose();
             }
-            return $"Image {w} × {h} copiée dans le presse-papiers";
+            return Lang.F("GraphicsExplorer.ImageCopiedClipboard", w, h);
         }
-        catch (Exception ex) { return $"Impossible de copier l'image : {ex.Message}"; }
+        catch (Exception ex) { return Lang.F("GraphicsExplorer.CannotCopyImage", ex.Message); }
     }
 
     async Task SaveImage()
     {
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Enregistrer l'image des tuiles",
-            SuggestedFileName = $"tuiles_{_topLeft:X4}.png",
+            Title = Lang.T("GraphicsExplorer.SaveImageTiles"),
+            SuggestedFileName = Lang.F("GraphicsExplorer.TilesPng", _topLeft),
             DefaultExtension = "png",
-            FileTypeChoices = new[] { new FilePickerFileType("Image PNG") { Patterns = new[] { "*.png" } } },
+            FileTypeChoices = new[] { new FilePickerFileType(Lang.T("Main.PNGImage")) { Patterns = new[] { "*.png" } } },
             ShowOverwritePrompt = true,
         });
         string path = file?.LocalPath();
@@ -825,9 +825,9 @@ public sealed class GraphicsExplorerWindow : Window
             if (bitmap == null) return;
             using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
             await File.WriteAllBytesAsync(path, data.ToArray());
-            _status.Text = $"Image {bitmap.Width} × {bitmap.Height} enregistrée dans {path}";
+            _status.Text = Lang.F("GraphicsExplorer.ImageSaved", bitmap.Width, bitmap.Height, path);
         }
-        catch (Exception ex) { _status.Text = $"Impossible d'enregistrer l'image : {ex.Message}"; }
+        catch (Exception ex) { _status.Text = Lang.F("GraphicsExplorer.CannotSaveImage", ex.Message); }
     }
 
     async Task CopyImage()

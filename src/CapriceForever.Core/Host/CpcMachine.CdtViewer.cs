@@ -23,19 +23,19 @@ public sealed unsafe partial class CpcMachine
 {
     public static string CdtShortLabel(int id) => id switch
     {
-        0x10 => "DONNÉES STD", 0x11 => "DONNÉES TURBO", 0x12 => "TON PUR", 0x13 => "IMPULSIONS", 0x14 => "DONNÉES PURES",
-        0x15 => "ENREG. DIRECT", 0x18 => "ENREG. CSW", 0x19 => "DONNÉES GÉN.", 0x20 => "PAUSE", 0x21 => "GROUPE = ",
-        0x22 => "FIN DE GROUPE", 0x2B => "NIVEAU", 0x30 => "TEXTE = ", 0x31 => "MESSAGE", 0x32 => "INFOS D'ARCHIVE",
-        0x33 => "MATÉRIEL", _ => $"BLOC &{id:X2}",
+        0x10 => Lang.T("CdtViewer.STDDATA"), 0x11 => Lang.T("CdtViewer.TURBODATA"), 0x12 => Lang.T("CdtViewer.PURETONE"), 0x13 => Lang.T("CdtViewer.PULSES"), 0x14 => Lang.T("CdtViewer.PUREDATA"),
+        0x15 => Lang.T("CdtViewer.DIRECTREC"), 0x18 => Lang.T("CdtViewer.CSWREC"), 0x19 => Lang.T("CdtViewer.GENDATA"), 0x20 => Lang.T("CdtViewer.PAUSE"), 0x21 => Lang.T("CdtViewer.GROUP"),
+        0x22 => Lang.T("CdtViewer.GROUPEND"), 0x2B => Lang.T("CdtViewer.LEVEL"), 0x30 => Lang.T("CdtViewer.TEXT"), 0x31 => Lang.T("CdtViewer.MESSAGE"), 0x32 => Lang.T("CdtViewer.ARCHIVEINFO"),
+        0x33 => Lang.T("CdtViewer.HARDWARE"), _ => Lang.F("CdtViewer.BLOCKID", id),
     };
 
     public static string CdtFullLabel(int id) => id switch
     {
-        0x10 => "DONNÉES À VITESSE STANDARD", 0x11 => "DONNÉES À CHARGEMENT TURBO", 0x12 => "TON PUR",
-        0x13 => "SUITE D'IMPULSIONS DE LONGUEURS DIFFÉRENTES", 0x14 => "BLOC DE DONNÉES PURES", 0x15 => "ENREGISTREMENT DIRECT",
-        0x18 => "ENREGISTREMENT CSW", 0x19 => "DONNÉES GÉNÉRALISÉES", 0x20 => "PAUSE", 0x21 => "DÉBUT DE GROUPE",
-        0x22 => "FIN DE GROUPE", 0x2B => "NIVEAU DU SIGNAL", 0x30 => "DESCRIPTION", 0x31 => "MESSAGE",
-        0x32 => "INFORMATIONS D'ARCHIVE", 0x33 => "TYPE DE MATÉRIEL", _ => $"BLOC INCONNU &{id:X2}",
+        0x10 => Lang.T("CdtViewer.STANDARDSPEEDDATA"), 0x11 => Lang.T("CdtViewer.TURBOSPEEDDATA"), 0x12 => Lang.T("CdtViewer.PURETONE"),
+        0x13 => Lang.T("CdtViewer.SEQUENCEPULSESDIFFERENTLENGTHS"), 0x14 => Lang.T("CdtViewer.PUREDATABLOCK"), 0x15 => Lang.T("CdtViewer.DIRECTRECORDING"),
+        0x18 => Lang.T("CdtViewer.CSWRECORDING"), 0x19 => Lang.T("CdtViewer.GENERALIZEDDATA"), 0x20 => Lang.T("CdtViewer.PAUSE"), 0x21 => Lang.T("CdtViewer.GROUPSTART"),
+        0x22 => Lang.T("CdtViewer.GROUPEND"), 0x2B => Lang.T("CdtViewer.SIGNALLEVEL"), 0x30 => Lang.T("CdtViewer.DESCRIPTION"), 0x31 => Lang.T("CdtViewer.MESSAGE"),
+        0x32 => Lang.T("CdtViewer.ARCHIVEINFORMATION"), 0x33 => Lang.T("CdtViewer.HARDWARETYPE"), _ => Lang.F("CdtViewer.UNKNOWNBLOCK", id),
     };
 
     /// <summary>Colour of a type of block in the list (those of the original).</summary>
@@ -76,7 +76,7 @@ public sealed unsafe partial class CpcMachine
                         if (IsTapeHeaderRecord(&bt->FirstData, length))
                         {
                             var h = (tTapeHeaderRecord*)(&bt->FirstData + 1);
-                            label += $"  Fichier \"{Ascii((byte*)h->Filename, 16)}\" bloc {h->BlockNumber}";
+                            label += Lang.F("CdtViewer.FileBlock", Ascii((byte*)h->Filename, 16), h->BlockNumber);
                         }
                         break;
                     }
@@ -116,55 +116,51 @@ public sealed unsafe partial class CpcMachine
     static List<string> HeaderRecord(byte* d)
     {
         var h = (tTapeHeaderRecord*)d;
-        string type = (h->FileType & 1) != 0 ? "protégé " : "";
-        type += ((h->FileType >> 1) & 7) switch { 0 => "BASIC", 1 => "binaire", 2 => "image d'écran", 3 => "ASCII", _ => "non attribué" };
-        type += $", version {(h->FileType >> 4) & 15}";
+        string type = (h->FileType & 1) != 0 ? Lang.T("CdtViewer.Protected") : "";
+        type += ((h->FileType >> 1) & 7) switch { 0 => "BASIC", 1 => Lang.T("CdtViewer.Binary"), 2 => Lang.T("CdtViewer.ScreenImage"), 3 => "ASCII", _ => Lang.T("CdtViewer.Unassigned") };
+        type += Lang.F("CdtViewer.Version", (h->FileType >> 4) & 15);
         ushort crc = (ushort)(Native.CRC_CCITT(d, 256) ^ 0xFFFF);
         return new List<string>
         {
-            "Champs du système", "=================",
-            $"Nom du fichier = \"{Ascii((byte*)h->Filename, 16)}\"",
-            $"Numéro de bloc = {h->BlockNumber} (&{h->BlockNumber:X2})",
-            $"Type de fichier = {type}",
-            $"Longueur des données = {h->DataLength} (&{h->DataLength:X4})",
-            $"Adresse des données = &{h->DataLocation:X4}",
-            $"Premier bloc = {h->FirstBlock} (&{h->FirstBlock:X2})",
-            $"Dernier bloc = {h->LastBlock} (&{h->LastBlock:X2})",
+            Lang.T("CdtViewer.SystemFields"), "=================",
+            Lang.F("CdtViewer.FileName", Ascii((byte*)h->Filename, 16)),
+            Lang.F("CdtViewer.BlockNumber", h->BlockNumber, h->BlockNumber),
+            Lang.F("CdtViewer.FileType", type),
+            Lang.F("CdtViewer.DataLength", h->DataLength, h->DataLength),
+            Lang.F("CdtViewer.DataAddress", h->DataLocation),
+            Lang.F("CdtViewer.FirstBlock", h->FirstBlock, h->FirstBlock),
+            Lang.F("CdtViewer.LastBlock", h->LastBlock, h->LastBlock),
             "",
-            "Champs de l'utilisateur", "=======================",
-            $"Longueur logique = {h->LogicalLength} (&{h->LogicalLength:X4})",
-            $"Adresse d'exécution = &{h->EntryAddress:X4}",
+            Lang.T("CdtViewer.UserFields"), "=======================",
+            Lang.F("CdtViewer.LogicalLength", h->LogicalLength, h->LogicalLength),
+            Lang.F("CdtViewer.ExecutionAddress", h->EntryAddress),
             "",
-            $"CRC calculé = &{crc:X4}",
+            Lang.F("CdtViewer.ComputedCRC", crc),
         };
     }
 
-    static readonly string[] ArchiveLabels =
-    {
-        "Titre complet", "Éditeur", "Auteur(s)", "Année de publication", "Langue", "Type de jeu / utilitaire", "Prix",
-        "Protection / chargeur", "Origine",
+    static string[] ArchiveLabels => new string[] {
+        Lang.T("CdtViewer.FullTitle"), Lang.T("CdtViewer.Publisher"), Lang.T("CdtViewer.AuthorS"), Lang.T("CdtViewer.YearPublication"), Lang.T("CdtViewer.Language"), Lang.T("CdtViewer.TypeGameUtility"), Lang.T("CdtViewer.Price"),
+        Lang.T("CdtViewer.ProtectionLoader"), Lang.T("CdtViewer.Origin"),
     };
-    static readonly string[] HardwareTypes =
-    {
-        "Ordinateurs", "Stockage externe", "Extensions ROM/RAM", "Son", "Manettes", "Souris", "Autres contrôleurs", "Ports série",
-        "Ports parallèles", "Imprimantes", "Modems", "Numériseurs", "Réseau", "Claviers", "Convertisseurs A/N", "Programmateurs d'EPROM", "Graphismes",
+    static string[] HardwareTypes => new string[] {
+        Lang.T("CdtViewer.Computers"), Lang.T("CdtViewer.ExternalStorage"), Lang.T("CdtViewer.ROMRAMExpansions"), Lang.T("CdtViewer.Sound"), Lang.T("Main.Gamepads"), Lang.T("CdtViewer.Mice"), Lang.T("CdtViewer.OtherControllers"), Lang.T("CdtViewer.SerialPorts"),
+        Lang.T("CdtViewer.ParallelPorts"), Lang.T("CdtViewer.Printers"), Lang.T("CdtViewer.Modems"), Lang.T("CdtViewer.Digitizers"), Lang.T("CdtViewer.Network"), Lang.T("CdtViewer.Keyboards"), Lang.T("CdtViewer.DConverters"), Lang.T("CdtViewer.EPROMProgrammers"), Lang.T("CdtViewer.Graphics"),
     };
-    static readonly string[] Computers =
-    {
-        "ZX Spectrum 16k", "ZX Spectrum 48k, Plus", "ZX Spectrum 48k ISSUE 1", "ZX Spectrum 128k (Sinclair)", "ZX Spectrum 128k +2 (gris)",
+    static string[] Computers => new string[] {
+        "ZX Spectrum 16k", "ZX Spectrum 48k, Plus", "ZX Spectrum 48k ISSUE 1", "ZX Spectrum 128k (Sinclair)", Lang.T("CdtViewer.ZXSpectrum128k2Grey"),
         "ZX Spectrum 128k +2A, +3", "Timex Sinclair TC-2048", "Timex Sinclair TS-2068", "Pentagon 128", "Sam Coupe", "Didaktik M",
-        "Didaktik Gama", "ZX-81 1k", "ZX-81 16k ou plus", "ZX Spectrum 128k espagnol", "ZX Spectrum arabe", "TK 90-X", "TK 95", "Byte",
+        "Didaktik Gama", "ZX-81 1k", Lang.T("CdtViewer.ZX8116kMore"), Lang.T("CdtViewer.ZXSpectrum128kSpanish"), Lang.T("CdtViewer.ZXSpectrumArabic"), "TK 90-X", "TK 95", "Byte",
         "Elwro", "ZS Scorpion", "Amstrad CPC 464", "Amstrad CPC 664", "Amstrad CPC 6128", "Amstrad CPC 464+", "Amstrad CPC 6128+",
         "Jupiter ACE", "Enterprise", "Commodore 64", "Commodore 128", "Inves Spectrum+", "Profi", "GrandRomMax", "Kay 1024",
         "Ice Felix HC 91", "Ice Felix HC 2000", "Amaterske RADIO Mistrum", "Quorum 128", "MicroART ATM", "MicroART ATM Turbo 2",
         "Chrome", "ZX Badaloc", "TS-1500", "Lambda", "TK-65", "ZX-97",
     };
-    static readonly string[] HardwareValues =
-    {
-        "La cassette FONCTIONNE sur cette machine ou avec ce matériel (et peut utiliser ses particularités).",
-        "La cassette UTILISE ce matériel ou les particularités de la machine (mémoire, son...).",
-        "La cassette FONCTIONNE mais N'UTILISE PAS ce matériel ni les particularités de la machine.",
-        "La cassette NE FONCTIONNE PAS sur cette machine ou avec ce matériel.",
+    static string[] HardwareValues => new string[] {
+        Lang.T("CdtViewer.TapeRUNSThisMachineWithThisHardware"),
+        Lang.T("CdtViewer.TapeUSESThisHardwareFeaturesMachine"),
+        Lang.T("CdtViewer.TapeRUNSButDoesNOTUSEThisHardwareNor"),
+        Lang.T("CdtViewer.TapeDoesNOTRUNThisMachineWithThis"),
     };
 
     /// <summary>Detail of a block (ShowBlockTypeXX).</summary>
@@ -177,24 +173,24 @@ public sealed unsafe partial class CpcMachine
         int id = b->block_id;
         var info = new List<string>
         {
-            $"Type &{id:X2}",
-            $"Position = {Duration(b->time_offset_ms)}",
-            $"Durée = {(b->duration_ms < 1000 ? $"{b->duration_ms} ms" : Duration(b->duration_ms))}",
+            Lang.F("CdtViewer.Type", id),
+            Lang.F("CdtViewer.Position", Duration(b->time_offset_ms)),
+            Lang.F("CdtViewer.Duration", (b->duration_ms < 1000 ? $"{b->duration_ms} ms" : Duration(b->duration_ms))),
             "",
         };
         byte[] data = null;
         List<string> header = null;
         (string, int)[] param = null;
         static byte[] Copy(byte* p, int n) { var a = new byte[Math.Max(0, n)]; for (int i = 0; i < a.Length; i++) a[i] = p[i]; return a; }
-        string Size() => $"Taille du bloc (octets) = {b->length} (&{b->length:X4})";
+        string Size() => Lang.F("CdtViewer.BlockSizeBytes", b->length, b->length);
 
         switch (id)
         {
             case 0x10:
             {
                 var bt = (tTapeBlockType10*)d;
-                info.Add($"Pause après le bloc (ms) = {bt->PauseLength}");
-                info.Add($"Longueur des données (octets) = {bt->DataLength} (&{bt->DataLength:X4})");
+                info.Add(Lang.F("CdtViewer.PauseAfterBlockMs", bt->PauseLength));
+                info.Add(Lang.F("CdtViewer.DataLengthBytes", bt->DataLength, bt->DataLength));
                 info.Add(""); info.Add(Size());
                 data = Copy(&bt->FirstData, bt->DataLength);
                 break;
@@ -203,41 +199,41 @@ public sealed unsafe partial class CpcMachine
             {
                 var bt = (tTapeBlockType11*)d;
                 int length = bt->DataLengthLSB | bt->DataLengthMSB << 16;
-                info.Add($"Impulsion PILOTE (cycles) = {bt->PilotPulseLength}");
-                info.Add($"1re impulsion de SYNCHRO (cycles) = {bt->SyncFirstPulseLength}");
-                info.Add($"2e impulsion de SYNCHRO (cycles) = {bt->SyncSecondPulseLength}");
-                info.Add($"Impulsion d'un bit 0 (cycles) = {bt->ZeroBitPulseLength}");
-                info.Add($"Impulsion d'un bit 1 (cycles) = {bt->OneBitPulseLength}");
-                info.Add($"Ton PILOTE (impulsions) = {bt->PilotToneLength}");
-                info.Add($"Bits utilisés du dernier octet = {bt->UsedBitsLastByte}");
-                info.Add($"Pause après le bloc (ms) = {bt->PauseLength}");
-                info.Add($"Longueur des données (octets) = {length} (&{length:X6})");
+                info.Add(Lang.F("CdtViewer.PILOTPulseCycles2", bt->PilotPulseLength));
+                info.Add(Lang.F("CdtViewer.1stSYNCPulseCycles", bt->SyncFirstPulseLength));
+                info.Add(Lang.F("CdtViewer.2ndSYNCPulseCycles", bt->SyncSecondPulseLength));
+                info.Add(Lang.F("CdtViewer.Pulse0BitCycles", bt->ZeroBitPulseLength));
+                info.Add(Lang.F("CdtViewer.Pulse1BitCycles", bt->OneBitPulseLength));
+                info.Add(Lang.F("CdtViewer.PILOTTonePulses2", bt->PilotToneLength));
+                info.Add(Lang.F("CdtViewer.BitsUsedLastByte", bt->UsedBitsLastByte));
+                info.Add(Lang.F("CdtViewer.PauseAfterBlockMs", bt->PauseLength));
+                info.Add(Lang.F("CdtViewer.DataLengthBytes2", length, length));
                 info.Add(""); info.Add(Size());
                 data = Copy(&bt->FirstData, length);
                 if (IsTapeHeaderRecord(&bt->FirstData, length)) header = HeaderRecord(&bt->FirstData + 1);
                 param = new[]
                 {
-                    ("Impulsion PILOTE (cycles)", (int)bt->PilotPulseLength), ("1re impulsion de SYNCHRO", (int)bt->SyncFirstPulseLength),
-                    ("2e impulsion de SYNCHRO", (int)bt->SyncSecondPulseLength), ("Impulsion d'un bit 0", (int)bt->ZeroBitPulseLength),
-                    ("Impulsion d'un bit 1", (int)bt->OneBitPulseLength), ("Ton PILOTE (impulsions)", (int)bt->PilotToneLength),
+                    (Lang.T("CdtViewer.PILOTPulseCycles"), (int)bt->PilotPulseLength), (Lang.T("CdtViewer.1stSYNCPulse"), (int)bt->SyncFirstPulseLength),
+                    (Lang.T("CdtViewer.2ndSYNCPulse"), (int)bt->SyncSecondPulseLength), (Lang.T("CdtViewer.Pulse0Bit"), (int)bt->ZeroBitPulseLength),
+                    (Lang.T("CdtViewer.Pulse1Bit"), (int)bt->OneBitPulseLength), (Lang.T("CdtViewer.PILOTTonePulses"), (int)bt->PilotToneLength),
                 };
                 break;
             }
             case 0x12:
             {
                 var bt = (tTapeBlockType12*)d;
-                info.Add($"Longueur d'impulsion (cycles) = {bt->PulseLength}");
-                info.Add($"Nombre d'impulsions = {bt->NumberPulses} (&{bt->NumberPulses:X4})");
+                info.Add(Lang.F("CdtViewer.PulseLengthCycles2", bt->PulseLength));
+                info.Add(Lang.F("CdtViewer.NumberPulses3", bt->NumberPulses, bt->NumberPulses));
                 info.Add(""); info.Add(Size());
-                param = new[] { ("Longueur d'impulsion (cycles)", (int)bt->PulseLength), ("Nombre d'impulsions", (int)bt->NumberPulses) };
+                param = new[] { (Lang.T("CdtViewer.PulseLengthCycles"), (int)bt->PulseLength), (Lang.T("CdtViewer.NumberPulses2"), (int)bt->NumberPulses) };
                 break;
             }
             case 0x13:
             {
                 var bt = (tTapeBlockType13*)d;
-                info.Add($"Nombre d'impulsions = {bt->NumberPulses}");
+                info.Add(Lang.F("CdtViewer.NumberPulses", bt->NumberPulses));
                 ushort* p = &bt->FirstPulseLength;
-                for (int i = 0; i < bt->NumberPulses; i++) info.Add($"Impulsion {i + 1} (cycles) = {p[i]}");
+                for (int i = 0; i < bt->NumberPulses; i++) info.Add(Lang.F("CdtViewer.PulseCycles", i + 1, p[i]));
                 info.Add(""); info.Add(Size());
                 break;
             }
@@ -245,11 +241,11 @@ public sealed unsafe partial class CpcMachine
             {
                 var bt = (tTapeBlockType14*)d;
                 int length = bt->DataLengthLSB | bt->DataLengthMSB << 16;
-                info.Add($"Impulsion d'un bit 0 (cycles) = {bt->ZeroBitPulseLength}");
-                info.Add($"Impulsion d'un bit 1 (cycles) = {bt->OneBitPulseLength}");
-                info.Add($"Bits utilisés du dernier octet = {bt->UsedBitsLastByte}");
-                info.Add($"Pause après le bloc (ms) = {bt->PauseLength}");
-                info.Add($"Longueur des données (octets) = {length} (&{length:X6})");
+                info.Add(Lang.F("CdtViewer.Pulse0BitCycles", bt->ZeroBitPulseLength));
+                info.Add(Lang.F("CdtViewer.Pulse1BitCycles", bt->OneBitPulseLength));
+                info.Add(Lang.F("CdtViewer.BitsUsedLastByte", bt->UsedBitsLastByte));
+                info.Add(Lang.F("CdtViewer.PauseAfterBlockMs", bt->PauseLength));
+                info.Add(Lang.F("CdtViewer.DataLengthBytes2", length, length));
                 info.Add(""); info.Add(Size());
                 data = Copy(&bt->FirstData, length);
                 break;
@@ -258,13 +254,13 @@ public sealed unsafe partial class CpcMachine
             {
                 var bt = (tTapeBlockType15*)d;
                 int length = bt->DataLengthLSB | bt->DataLengthMSB << 16;
-                info.Add($"Cycles par échantillon = {bt->TStatesPerSampleNumber}");
-                info.Add($"Pause après le bloc (ms) = {bt->PauseLength}");
-                info.Add($"Bits utilisés du dernier octet = {bt->UsedBitsLastByte}");
-                info.Add($"Longueur des données (octets) = {length} (&{length:X6})");
+                info.Add(Lang.F("CdtViewer.CyclesPerSample", bt->TStatesPerSampleNumber));
+                info.Add(Lang.F("CdtViewer.PauseAfterBlockMs", bt->PauseLength));
+                info.Add(Lang.F("CdtViewer.BitsUsedLastByte", bt->UsedBitsLastByte));
+                info.Add(Lang.F("CdtViewer.DataLengthBytes2", length, length));
                 info.Add(""); info.Add(Size());
                 data = Copy(&bt->FirstData, length);
-                param = new[] { ("Cycles par échantillon", (int)bt->TStatesPerSampleNumber) };
+                param = new[] { (Lang.T("CdtViewer.CyclesPerSample2"), (int)bt->TStatesPerSampleNumber) };
                 break;
             }
             case 0x19:
@@ -275,19 +271,19 @@ public sealed unsafe partial class CpcMachine
                 int bits = 1;
                 while ((1 << bits) < bt->DataNumberSymbolsInTable) bits++;
                 long stream = ((long)bits * bt->DataNumberSymbols + 7) / 8;
-                info.Add("Pilote / synchro :");
-                info.Add($"   Nombre de symboles = {bt->PilotSyncNumberSymbols}");
-                info.Add($"   Impulsions max par symbole = {bt->PilotSyncMaxPulsesPerSymbol}");
-                info.Add($"   Symboles dans la table = {pilotTable}");
+                info.Add(Lang.T("CdtViewer.PilotSync"));
+                info.Add(Lang.F("CdtViewer.NumberSymbols", bt->PilotSyncNumberSymbols));
+                info.Add(Lang.F("CdtViewer.MaxPulsesPerSymbol", bt->PilotSyncMaxPulsesPerSymbol));
+                info.Add(Lang.F("CdtViewer.SymbolsTable", pilotTable));
                 info.Add("");
-                info.Add("Données :");
-                info.Add($"   Nombre de symboles = {bt->DataNumberSymbols}");
-                info.Add($"   Impulsions max par symbole = {bt->DataMaxPulsesPerSymbol}");
-                info.Add($"   Symboles dans la table = {dataTable}");
-                info.Add($"   Bits par donnée = {bits}");
-                info.Add($"   Longueur du flux = {stream}");
+                info.Add(Lang.T("CdtViewer.Data2"));
+                info.Add(Lang.F("CdtViewer.NumberSymbols", bt->DataNumberSymbols));
+                info.Add(Lang.F("CdtViewer.MaxPulsesPerSymbol", bt->DataMaxPulsesPerSymbol));
+                info.Add(Lang.F("CdtViewer.SymbolsTable", dataTable));
+                info.Add(Lang.F("CdtViewer.BitsPerData", bits));
+                info.Add(Lang.F("CdtViewer.StreamLength", stream));
                 info.Add("");
-                info.Add($"Pause après le bloc (ms) = {bt->PauseLength}");
+                info.Add(Lang.F("CdtViewer.PauseAfterBlockMs", bt->PauseLength));
                 if (bt->DataNumberSymbols != 0)
                 {
                     byte* p = &bt->FirstData;
@@ -302,11 +298,11 @@ public sealed unsafe partial class CpcMachine
                 break;
             }
             case 0x20:
-                info.Add($"Durée de la pause (ms) = {((tTapeBlockType20*)d)->PauseLength}");
+                info.Add(Lang.F("CdtViewer.PauseDurationMs", ((tTapeBlockType20*)d)->PauseLength));
                 info.Add(""); info.Add(Size());
                 break;
             case 0x21:
-                info.Add($"Nom = {Ascii(&((tTapeBlockType21*)d)->FirstNameChar, ((tTapeBlockType21*)d)->NameLength)}");
+                info.Add(Lang.F("CdtViewer.Name", Ascii(&((tTapeBlockType21*)d)->FirstNameChar, ((tTapeBlockType21*)d)->NameLength)));
                 info.Add(""); info.Add(Size());
                 break;
             case 0x22:
@@ -314,18 +310,18 @@ public sealed unsafe partial class CpcMachine
             case 0x2B:
             {
                 byte level = ((tTapeBlockType2B*)d)->SignalLevel;
-                info.Add($"Niveau du signal = {level} ({(level != 0 ? "haut" : "bas")})");
+                info.Add(Lang.F("CdtViewer.SignalLevel", level, (level != 0 ? Lang.T("CdtViewer.High") : Lang.T("CdtViewer.Low"))));
                 info.Add(""); info.Add(Size());
                 break;
             }
             case 0x30:
-                info.Add($"Texte = {Ascii(&((tTapeBlockType30*)d)->FirstTextChar, ((tTapeBlockType30*)d)->TextLength)}");
+                info.Add(Lang.F("CdtViewer.Text2", Ascii(&((tTapeBlockType30*)d)->FirstTextChar, ((tTapeBlockType30*)d)->TextLength)));
                 info.Add(""); info.Add(Size());
                 break;
             case 0x31:
             {
                 var bt = (tTapeBlockType31*)d;
-                info.Add($"Durée d'affichage (secondes) = {bt->DisplayDuration}");
+                info.Add(Lang.F("CdtViewer.DisplayTimeSeconds", bt->DisplayDuration));
                 info.Add($"Message = {Ascii(&bt->FirstMessageChar, bt->MessageLength)}");
                 info.Add(""); info.Add(Size());
                 break;
@@ -337,7 +333,7 @@ public sealed unsafe partial class CpcMachine
                 for (int i = 0; i < bt->NumberOfTextStrings; i++)
                 {
                     byte textId = p[0], len = p[1];
-                    info.Add((textId == 0xFF ? "Commentaire(s)" : textId < ArchiveLabels.Length ? ArchiveLabels[textId] : $"Texte &{textId:X2}") + " :");
+                    info.Add((textId == 0xFF ? Lang.T("CdtViewer.CommentS") : textId < ArchiveLabels.Length ? ArchiveLabels[textId] : Lang.F("CdtViewer.Text", textId)) + " :");
                     info.Add("> " + Ascii(p + 2, len));
                     p += len + 2;
                 }
@@ -350,10 +346,10 @@ public sealed unsafe partial class CpcMachine
                 byte* p = &bt->FirstHardwareType;
                 for (int i = 0; i < bt->NumberOfMachines; i++, p += 3)
                 {
-                    string type = p[0] < HardwareTypes.Length ? HardwareTypes[p[0]] : $"type &{p[0]:X2}";
+                    string type = p[0] < HardwareTypes.Length ? HardwareTypes[p[0]] : Lang.F("CdtViewer.Type2", p[0]);
                     string what = p[0] == 0 && p[1] < Computers.Length ? Computers[p[1]] : $"n° &{p[1]:X2}";
                     info.Add($"[{type}] {what} :");
-                    info.Add(p[2] < HardwareValues.Length ? HardwareValues[p[2]] : $"valeur &{p[2]:X2}");
+                    info.Add(p[2] < HardwareValues.Length ? HardwareValues[p[2]] : Lang.F("CdtViewer.Value", p[2]));
                     info.Add("");
                 }
                 info.Add(Size());
@@ -426,7 +422,7 @@ public sealed unsafe partial class CpcMachine
         {
             image.AsSpan().CopyTo(new Span<byte>(data, image.Length));
             uint err = Native.Engine_TapeInsert(&copy, data, (uint)image.Length);
-            if (err != 0) throw new InvalidDataException($"Ce fichier n'est pas une image cassette CDT/TZX valide (code 0x{err:X4}).");
+            if (err != 0) throw new InvalidDataException(Lang.F("CdtViewer.ThisFileNotValidCDTTZXTapeImageCode", err));
         }
         finally { Rt.Free(data); }
         try

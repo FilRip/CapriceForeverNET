@@ -76,15 +76,15 @@ public sealed class KeyboardMappingWindow : Window
     readonly TextBlock _status = new() { FontSize = 12, Opacity = 0.8, TextWrapping = TextWrapping.Wrap, MaxWidth = 380 };
     readonly CheckBox _showMatrix = new()
     {
-        Content = "Afficher aussi la ligne et le bit de la matrice du clavier (lecture directe : PPI port C + registre 14 du PSG)",
+        Content = Lang.T("KeyboardMapping.AlsoShowLineBitKeyboardMatrixDirect"),
         IsVisible = KeyboardMapper.Layout == 3,
     };
     readonly TabStrip _layout = new()
     {
-        ItemsSource = new[] { "Clavier UK", "Clavier FR (AZERTY)", "Clavier SP", "Codes CPC" },
+        ItemsSource = new[] { Lang.T("KeyboardMapping.UKKeyboard"), Lang.T("KeyboardMapping.FRKeyboardAZERTY"), Lang.T("KeyboardMapping.SPKeyboard"), Lang.T("KeyboardMapping.CPCCodes") },
         SelectedIndex = KeyboardMapper.Layout,
     };
-    readonly Button _assign = new() { Content = "Affecter", IsEnabled = false };
+    readonly Button _assign = new() { Content = Lang.T("KeyboardMapping.Assign"), IsEnabled = false };
     CpcKey _selected;
     PhysicalKey? _pending;
 
@@ -94,7 +94,7 @@ public sealed class KeyboardMappingWindow : Window
 
     public KeyboardMappingWindow(MainWindow main)
     {
-        Title = "Redéfinir les touches du clavier";
+        Title = Lang.T("KeyboardMapping.RedefineKeyboardKeys");
         Icon = main.Icon;
         SizeToContent = SizeToContent.WidthAndHeight;
         CanResize = false;
@@ -119,7 +119,7 @@ public sealed class KeyboardMappingWindow : Window
         };
 
         // choice panel
-        var remove = new Button { Content = "Retirer ses touches du PC" };
+        var remove = new Button { Content = Lang.T("KeyboardMapping.RemovePCKeys") };
         _assign.Click += (_, _) => Assign();
         remove.Click += (_, _) => RemoveSelected();
         var choice = new StackPanel
@@ -128,7 +128,7 @@ public sealed class KeyboardMappingWindow : Window
             Children =
             {
                 _selectedText, _currentText,
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new TextBlock { Text = "Touche du PC :", VerticalAlignment = VerticalAlignment.Center }, _pendingText } },
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new TextBlock { Text = Lang.T("KeyboardMapping.PCKey"), VerticalAlignment = VerticalAlignment.Center }, _pendingText } },
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _assign, remove } },
                 _status,
             },
@@ -136,21 +136,21 @@ public sealed class KeyboardMappingWindow : Window
         var help = new TextBlock
         {
             FontSize = 12, Opacity = 0.8, TextWrapping = TextWrapping.Wrap, MaxWidth = 380,
-            Text = "1. Cliquez une touche du CPC ci-dessus.\n2. Appuyez sur la touche du PC à lui donner.\n3. Cliquez « Affecter ».\n" +
-                   "Sous chaque touche du CPC : les touches du PC qui l'actionnent (leur nom s'adapte à votre clavier dès que vous " +
-                   "appuyez dessus). F2 à F12 et Pause restent réservées à l'émulateur.",
+            Text = Lang.T("KeyboardMapping.1ClickCPCKeyAboveN2PressPCKeyGiveN3") +
+                   Lang.T("KeyboardMapping.UnderEachCPCKeyPCKeysThatPressTheir") +
+                   Lang.T("KeyboardMapping.PressThemF2F12PauseStayReserved"),
         };
 
-        var defaults = new Button { Content = "Par défaut" };
-        ToolTip.SetTip(defaults, "Revenir à la disposition d'origine (positionnelle)");
-        var save = new Button { Content = "Enregistrer" };
-        var cancel = new Button { Content = "Annuler" };
+        var defaults = new Button { Content = Lang.T("KeyboardMapping.Default") };
+        ToolTip.SetTip(defaults, Lang.T("KeyboardMapping.BackOriginalLayoutPositional"));
+        var save = new Button { Content = Lang.T("Main.Save") };
+        var cancel = new Button { Content = Lang.T("Main.Cancel") };
         defaults.Click += (_, _) =>
         {
             _map.Clear();
             foreach (var (k, v) in KeyboardMapper.Default) _map[k] = v;
             RefreshKeys();
-            _status.Text = "Disposition d'origine (pas encore enregistrée).";
+            _status.Text = Lang.T("KeyboardMapping.OriginalLayoutNotSavedYet");
         };
         save.Click += (_, _) => { Save(); Close(); };
         cancel.Click += (_, _) => Close();
@@ -204,8 +204,8 @@ public sealed class KeyboardMappingWindow : Window
             label.Text = LabelOf(key);
             pc.Text = PcKeysOf(key.Code);
             button.Background = _selected != null && key.Code == _selected.Code ? SelectedBrush : KeyBrush;
-            ToolTip.SetTip(button, $"{NameOnKeyboard(key)} : touche n° {KeyNumber(key)} (INKEY({KeyNumber(key)})), ligne {key.Code >> 4} bit {key.Code & 7} de la matrice" +
-                                   (pc.Text.Length > 0 ? $"\nTouches du PC : {pc.Text}" : "\nAucune touche du PC"));
+            ToolTip.SetTip(button, Lang.F("KeyboardMapping.KeyNoINKEYLineBitMatrix", NameOnKeyboard(key), KeyNumber(key), KeyNumber(key), key.Code >> 4, key.Code & 7) +
+                                   (pc.Text.Length > 0 ? Lang.F("KeyboardMapping.NPCKeys", pc.Text) : Lang.T("KeyboardMapping.NNoPCKey")));
         }
         if (_selected != null) Select(_selected);
     }
@@ -240,9 +240,9 @@ public sealed class KeyboardMappingWindow : Window
     {
         _selected = key;
         string name = $"{NameOnKeyboard(key)} (n° {KeyNumber(key)})";
-        _selectedText.Text = $"Touche du CPC : {name}" + (key.Code >> 4 == 9 && key.Code != M(9, 7) ? " (joystick 0)" : "");
+        _selectedText.Text = Lang.F("KeyboardMapping.CPCKey", name) + (key.Code >> 4 == 9 && key.Code != M(9, 7) ? " (joystick 0)" : "");
         string pcs = PcKeysOf(key.Code);
-        _currentText.Text = pcs.Length > 0 ? $"Actionnée par : {pcs}" : "Actionnée par : aucune touche du PC";
+        _currentText.Text = pcs.Length > 0 ? Lang.F("KeyboardMapping.Pressed", pcs) : Lang.T("KeyboardMapping.PressedNoPCKey");
         foreach (var (k, button, _, _) in _buttons)
             button.Background = k.Code == key.Code ? SelectedBrush : KeyBrush;
         UpdatePending();
@@ -259,17 +259,17 @@ public sealed class KeyboardMappingWindow : Window
 
     void UpdatePending()
     {
-        if (_pending is not PhysicalKey k) { _pendingText.Text = "appuyez sur une touche…"; _assign.IsEnabled = false; return; }
+        if (_pending is not PhysicalKey k) { _pendingText.Text = Lang.T("KeyboardMapping.PressKey"); _assign.IsEnabled = false; return; }
         _pendingText.Text = KeyboardMapper.Name(k);
         if (Reserved.Contains(k))
         {
-            _status.Text = $"{KeyboardMapper.Name(k)} est réservée à l'émulateur (raccourci).";
+            _status.Text = Lang.F("KeyboardMapping.ReservedEmulatorShortcut", KeyboardMapper.Name(k));
             _assign.IsEnabled = false;
             return;
         }
         _assign.IsEnabled = _selected != null;
         _status.Text = _map.TryGetValue(k, out byte old) && (_selected == null || old != _selected.Code)
-            ? $"{KeyboardMapper.Name(k)} actionne aujourd'hui : {NameOf(old)}." : "";
+            ? Lang.F("KeyboardMapping.NowPresses", KeyboardMapper.Name(k), NameOf(old)) : "";
     }
 
     string NameOf(byte code)
@@ -294,7 +294,7 @@ public sealed class KeyboardMappingWindow : Window
     {
         if (_selected == null) return;
         foreach (var k in _map.Where(p => p.Value == _selected.Code).Select(p => p.Key).ToList()) _map.Remove(k);
-        _status.Text = $"{NameOf(_selected.Code)} n'a plus de touche du PC.";
+        _status.Text = Lang.F("KeyboardMapping.HasNoPCKeyAnyMore", NameOf(_selected.Code));
         RefreshKeys();
     }
 

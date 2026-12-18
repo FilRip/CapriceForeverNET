@@ -13,8 +13,8 @@ namespace CapriceForever.Desktop.Views;
 public sealed class PokeWindow : Window
 {
     readonly EmulatorRunner _runner;
-    readonly TextBox _address = new() { Width = 120, Watermark = "&A000 ou 40960" };
-    readonly TextBox _value = new() { Width = 120, Watermark = "&09 ou 9" };
+    readonly TextBox _address = new() { Width = 120, Watermark = Lang.T("Poke.A00040960") };
+    readonly TextBox _value = new() { Width = 120, Watermark = Lang.T("Poke.099") };
     readonly TextBlock _status = new() { FontSize = 12, Opacity = 0.8, TextWrapping = TextWrapping.Wrap, MaxWidth = 300 };
 
     public PokeWindow(MainWindow main, EmulatorRunner runner)
@@ -26,14 +26,14 @@ public sealed class PokeWindow : Window
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        var ok = new Button { Content = "Valider", IsDefault = true, HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(20, 5) };
+        var ok = new Button { Content = Lang.T("Poke.OK"), IsDefault = true, HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(20, 5) };
         ok.Click += async (_, _) => await Write();
-        ToolTip.SetTip(_address, "Hexadécimal : &A000, #A000, $A000, 0xA000 ou A000h ; sinon décimal (comme le POKE du BASIC)");
-        ToolTip.SetTip(_value, "Octet de 0 à 255 (&00 à &FF)");
+        ToolTip.SetTip(_address, Lang.T("Poke.HexadecimalA000A000A0000xA000A000h"));
+        ToolTip.SetTip(_value, Lang.T("Poke.ByteFrom025500FF"));
 
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto"), RowSpacing = 8, ColumnSpacing = 10 };
         TextBlock Label(string t) => new() { Text = t, VerticalAlignment = VerticalAlignment.Center };
-        var l1 = Label("Adresse :"); var l2 = Label("Valeur :");
+        var l1 = Label(Lang.T("Poke.Address")); var l2 = Label(Lang.T("IoEditor.Value"));
         Grid.SetRow(l2, 1); Grid.SetColumn(_address, 1); Grid.SetRow(_value, 1); Grid.SetColumn(_value, 1);
         grid.Children.Add(l1); grid.Children.Add(_address); grid.Children.Add(l2); grid.Children.Add(_value);
 
@@ -58,18 +58,18 @@ public sealed class PokeWindow : Window
     {
         if (!TryParseNumber(_address.Text, out int address) || address < 0 || address > 0xFFFF)
         {
-            _status.Text = "Adresse invalide (0 à 65535, ou &0000 à &FFFF).";
+            _status.Text = Lang.T("Poke.InvalidAddress0655350000FFFF");
             _address.Focus();
             return _status.Text;
         }
         if (!TryParseNumber(_value.Text, out int value) || value < 0 || value > 255)
         {
-            _status.Text = "Valeur invalide (0 à 255, ou &00 à &FF).";
+            _status.Text = Lang.T("Poke.InvalidValue025500FF");
             _value.Focus();
             return _status.Text;
         }
         int old = await _runner.InvokeAsync(m => { byte before = m.PeekZ80((ushort)address); m.PokeZ80((ushort)address, (byte)value); return (int)before; });
-        _status.Text = $"Écrit : &{value:X2} ({value}) à l'adresse &{address:X4} ({address}), il y avait &{old:X2} ({old}).";
+        _status.Text = Lang.F("Poke.WrittenAddressThereWas", value, value, address, address, old, old);
         return _status.Text;
     }
 

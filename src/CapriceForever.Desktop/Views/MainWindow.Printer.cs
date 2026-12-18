@@ -48,10 +48,10 @@ public partial class MainWindow
         {
             var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = "Rediriger la sortie de l'imprimante vers",
+                Title = Lang.T("Main.RedirectOutputPrinter"),
                 SuggestedFileName = "imprimante.txt",
                 DefaultExtension = "txt",
-                FileTypeChoices = new[] { new FilePickerFileType("Fichier texte") { Patterns = new[] { "*.txt" } } },
+                FileTypeChoices = new[] { new FilePickerFileType(Lang.T("Main.TextFile")) { Patterns = new[] { "*.txt" } } },
                 ShowOverwritePrompt = true,
             });
             string path = file?.LocalPath();
@@ -79,7 +79,7 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            ShowMessage("Imprimante", $"Impossible de créer le fichier :\n{ex.Message}");
+            ShowMessage(Lang.T("Main.Printer"), Lang.F("Main.CannotCreateFileN", ex.Message));
             return false;
         }
     }
@@ -157,7 +157,7 @@ public partial class MainWindow
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
                     UpdatePrinterMenu();
-                    ShowMessage("Imprimante", $"Écriture impossible, redirection arrêtée :\n{ex.Message}");
+                    ShowMessage(Lang.T("Main.Printer"), Lang.F("Main.CannotWriteRedirectionStoppedN", ex.Message));
                 });
             }
         }

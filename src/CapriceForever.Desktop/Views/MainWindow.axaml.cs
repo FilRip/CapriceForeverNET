@@ -52,6 +52,7 @@ public partial class MainWindow : AppWindow
         InitSpeed();
         InitInput();
         InitTouch();
+        InitLanguage();
 #if MOBILE
         InitMobile();
 #endif
@@ -66,7 +67,7 @@ public partial class MainWindow : AppWindow
         _runner.MachineClosing += OnMachineClosing;
         _runner.VideoFailed += OnVideoFailed;                              // session being recorded
         _runner.FrameReady += OnFrameReady;
-        _runner.Error += ex => Dispatcher.UIThread.Post(() => ShowMessage("Erreur", ex.Message));
+        _runner.Error += ex => Dispatcher.UIThread.Post(() => ShowMessage(Lang.T("Main.Error"), ex.Message));
 
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnPreviewKeyUp, RoutingStrategies.Tunnel);
@@ -155,7 +156,7 @@ public partial class MainWindow : AppWindow
         }
         catch (Exception ex)
         {
-            ShowMessage("Démarrage impossible", ex.Message);
+            ShowMessage(Lang.T("Main.CannotStart"), ex.Message);
         }
         Screen.Focus();
     }
@@ -187,7 +188,7 @@ public partial class MainWindow : AppWindow
         }
         catch (Exception ex)
         {
-            ShowMessage("Changement de machine impossible", ex.Message);
+            ShowMessage(Lang.T("Main.CannotChangeMachine"), ex.Message);
             return false;
         }
         finally
@@ -231,14 +232,14 @@ public partial class MainWindow : AppWindow
             var files = Directory.GetFiles(dir, "*.ini").OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
             if (files.Count > 0)
             {
-                var sub = new MenuItem { Header = "Profils de Caprice Forever (dossier Settings)" };
+                var sub = new MenuItem { Header = Lang.T("Main.CapriceForeverProfilesSettingsFolder") };
                 foreach (var f in files)
                 {
                     MachineProfile p;
                     try { p = MachineProfile.Load(f); } catch { continue; }
                     var item = new MenuItem
                     {
-                        Header = p.Name + (p.IsPlus ? "  (CPC+ : bientôt)" : ""),
+                        Header = p.Name + (p.IsPlus ? Lang.T("Main.CPCSoon") : ""),
                         IsEnabled = !p.IsPlus,
                         ToggleType = MenuItemToggleType.Radio,
                         GroupName = "profile",
@@ -252,23 +253,23 @@ public partial class MainWindow : AppWindow
             }
         }
         ModelsMenu.Items.Add(new Separator());
-        var open = new MenuItem { Header = "Ouvrir un profil .ini..." };
+        var open = new MenuItem { Header = Lang.T("Main.OpenIniProfile") };
         open.Click += async (_, _) =>
         {
-            var p = await PickFile("Profil de machine", new Avalonia.Platform.Storage.FilePickerFileType("Profils (*.ini)") { Patterns = new[] { "*.ini", "*.INI" } });
+            var p = await PickFile(Lang.T("Main.MachineProfile"), new Avalonia.Platform.Storage.FilePickerFileType(Lang.T("Main.ProfilesIni")) { Patterns = new[] { "*.ini", "*.INI" } });
             if (p == null) return;
             try { await ApplyProfile(MachineProfile.Load(p)); }
-            catch (Exception ex) { ShowMessage("Profil", ex.Message); }
+            catch (Exception ex) { ShowMessage(Lang.T("Main.Profile"), ex.Message); }
         };
-        var save = new MenuItem { Header = "Enregistrer le profil sous..." };
+        var save = new MenuItem { Header = Lang.T("Main.SaveProfileAs") };
         save.Click += async (_, _) =>
         {
             if (_profile == null) return;
-            var path = await PickSaveFile("Enregistrer le profil", (_profile.Name.TrimEnd(' ', '*')) + ".ini",
-                new Avalonia.Platform.Storage.FilePickerFileType("Profils (*.ini)") { Patterns = new[] { "*.ini", "*.INI" } });
+            var path = await PickSaveFile(Lang.T("Main.SaveProfile"), (_profile.Name.TrimEnd(' ', '*')) + ".ini",
+                new Avalonia.Platform.Storage.FilePickerFileType(Lang.T("Main.ProfilesIni")) { Patterns = new[] { "*.ini", "*.INI" } });
             if (path == null) return;
             try { _profile.Save(path); _settings.Profile = _profile; }
-            catch (Exception ex) { ShowMessage("Profil", ex.Message); }
+            catch (Exception ex) { ShowMessage(Lang.T("Main.Profile"), ex.Message); }
         };
         ModelsMenu.Items.Add(open);
         ModelsMenu.Items.Add(save);
@@ -303,13 +304,13 @@ public partial class MainWindow : AppWindow
             + (_runner.HasXMass ? (_runner.XMassActivity switch { 1 => "  X-Mass ▶", 2 => "  X-Mass ●", _ => "  X-Mass" }) : "")
             + (_runner.HasAlbireo ? "  Albireo" : "");
         Multiface2Item.IsEnabled = Multiface2ResetItem.IsEnabled = _profile?.Multiface2 == true;
-        StatusAudio.Text = !_runner.AudioAvailable ? "Son : indisponible" : _runner.Muted ? "Son : coupé" : "Son : actif";
-        StatusSpeed.Text = PasteStatus() + (_settings.KeyboardJoystick ? "Clavier-joystick   " : "") +
-            (_mouseDevice != CpcMouseDevice.None ? $"Souris : {MouseDeviceName(_mouseDevice)}   " : "") +
+        StatusAudio.Text = !_runner.AudioAvailable ? Lang.T("Main.SoundUnavailable") : _runner.Muted ? Lang.T("Main.SoundMuted") : Lang.T("Main.Sound");
+        StatusSpeed.Text = PasteStatus() + (_settings.KeyboardJoystick ? Lang.T("Main.KeyboardJoystick") : "") +
+            (_mouseDevice != CpcMouseDevice.None ? Lang.F("Main.Mouse", MouseDeviceName(_mouseDevice)) : "") +
             (_cheatMode != CheatMode.None ? CheatStatus() + "   " : "") +
-            (_runner.Paused ? "Pause" : _runner.Turbo ? $"Turbo {_runner.Speed * 100:F0} %"
-                : _runner.AutoTurboActive ? $"Chargement rapide {_runner.Speed * 100:F0} %"
-                : _settings.SpeedPercent != 100 ? $"Vitesse {_settings.SpeedPercent} % : {_runner.Speed * 100:F0} %"
+            (_runner.Paused ? Lang.T("Debugger.Pause") : _runner.Turbo ? $"Turbo {_runner.Speed * 100:F0} %"
+                : _runner.AutoTurboActive ? Lang.F("Main.FastLoading", _runner.Speed * 100)
+                : _settings.SpeedPercent != 100 ? Lang.F("Main.Speed", _settings.SpeedPercent, _runner.Speed * 100)
                 : $"{_runner.Speed * 100:F0} %");
         RefreshMediaStatus();
         UpdateRecordStatus();
@@ -507,7 +508,7 @@ public partial class MainWindow : AppWindow
         bool paused = _runner.Paused;
         PauseIcon.IsVisible = !paused;
         PlayIcon.IsVisible = paused;
-        ToolTip.SetTip(PauseButton, paused ? "Remettre la machine en route (Pause)" : "Mettre la machine en pause (Pause)");
+        ToolTip.SetTip(PauseButton, paused ? Lang.T("Main.StartMachineAgainPause") : Lang.T("Main.PauseMachinePause"));
         PauseItem.IsChecked = paused;
     }
 
@@ -554,15 +555,15 @@ public partial class MainWindow : AppWindow
         var image = CaptureScreen();
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Capture d'écran",
+            Title = Lang.T("Main.Screenshot"),
             SuggestedFileName = "capture.png",
             DefaultExtension = "png",
-            FileTypeChoices = new[] { new FilePickerFileType("Image PNG") { Patterns = new[] { "*.png" } } }
+            FileTypeChoices = new[] { new FilePickerFileType(Lang.T("Main.PNGImage")) { Patterns = new[] { "*.png" } } }
         });
         var path = file?.LocalPath();
         if (path == null) return;
         try { SaveScreenshot(path, image); }
-        catch (Exception ex) { ShowMessage("Capture d'écran", $"Impossible d'écrire l'image :\n{ex.Message}"); }
+        catch (Exception ex) { ShowMessage(Lang.T("Main.Screenshot"), Lang.F("Main.CannotWriteImageN", ex.Message)); }
     }
 
     /// <summary>The current image of the CPC (768 x 544, each line doubled), 0x00RRGGBB.</summary>
@@ -591,20 +592,20 @@ public partial class MainWindow : AppWindow
 
     void OnQuit(object sender, RoutedEventArgs e) => Close();
 
-    void OnKeyboardHelp(object sender, RoutedEventArgs e) => ShowMessage("Clavier",
-        "Les touches du PC sont placées comme celles du CPC (correspondance par position) :\n" +
-        "le CPC français se comporte en AZERTY, le CPC anglais en QWERTY.\n\n" +
-        "Entrée = RETURN, pavé Entrée = ENTER, Retour arrière = DEL, Suppr = CLR,\n" +
-        "Alt gauche = COPY, pavé numérique = touches de fonction f0 à f9.\n\n" +
-        "F2 : ouvrir et lancer   F5 : réinitialiser   F6 / F7 : lecture / stop cassette\n" +
-        "F8 : clavier comme joystick   F9 : vitesse maximale\n" +
-        "Pause : pause   F11 : plein écran   F12 : débogueur   Ctrl+F12 : couper le son\n\n" +
-        "Vous pouvez aussi glisser-déposer un fichier .dsk, .sna, .cdt ou .wav sur la fenêtre.");
+    void OnKeyboardHelp(object sender, RoutedEventArgs e) => ShowMessage(Lang.T("Main.Keyboard"),
+        Lang.T("Main.PCKeysArePlacedLikeThoseCPCMatch") +
+        Lang.T("Main.FrenchCPCBehavesAsAZERTYEnglishCPCAs") +
+        Lang.T("Main.EnterRETURNKeypadEnterENTERBackspace") +
+        Lang.T("Main.LeftAltCOPYNumericKeypadFunctionKeys") +
+        Lang.T("Main.F2OpenRunF5ResetF6F7TapePlayStopN") +
+        Lang.T("Main.F8KeyboardAsJoystickF9MaximumSpeedN") +
+        Lang.T("Main.PausePauseF11FullScreenF12Debugger") +
+        Lang.T("Main.YouCanAlsoDragDropDskSnaCdtWavFile"));
 
-    void OnAbout(object sender, RoutedEventArgs e) => ShowMessage("À propos",
-        $"Caprice Forever .NET v{AppVersion}\nMoteur CapriceForever.Core v{CoreVersion}\n\n" +
-        "Portage et lifting en C# de Caprice Forever, émulateur Amstrad CPC / CPC+\n" +
-        "Code d'origine © Frédéric Coste - Licence GPL v3");
+    void OnAbout(object sender, RoutedEventArgs e) => ShowMessage(Lang.T("Main.About"),
+        Lang.F("Main.CapriceForeverNETVNCapriceForever", AppVersion, CoreVersion) +
+        Lang.T("Main.PortFaceliftCCapriceForeverAmstrad") +
+        Lang.T("Main.OriginalCodeFrDRicCosteGPLV3License"));
 
     /// <summary>Version of the application (InformationalVersion of the exe: &lt;Version&gt; of its project).</summary>
     public static string AppVersion => VersionOf(typeof(MainWindow).Assembly);

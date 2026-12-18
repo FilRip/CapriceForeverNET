@@ -86,7 +86,7 @@ public sealed class SectorView : Control
         var foundBrush = new SolidColorBrush(Color.FromRgb(0x8A, 0x5A, 0x10));
         if (_bytes.Length == 0)
         {
-            context.DrawText(Text("(aucune donnée)", offsetBrush), new Point(0, 0));
+            context.DrawText(Text(Lang.T("SectorView.NoData"), offsetBrush), new Point(0, 0));
             return;
         }
         for (int line = 0; line < Lines; line++)

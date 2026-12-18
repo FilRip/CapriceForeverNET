@@ -31,6 +31,6 @@ public partial class MainWindow
         string drive = (led & 3) == 2 ? "B" : "A";
         DiskLedDrive.Text = drive;
         DiskLedDrive.Foreground = write ? LedWriteBrush : LedReadBrush;
-        Avalonia.Controls.ToolTip.SetTip(DiskLedPanel, (write ? "Écriture" : "Lecture") + $" sur la disquette du lecteur {drive}");
+        Avalonia.Controls.ToolTip.SetTip(DiskLedPanel, (write ? Lang.T("Debugger.Write") : Lang.T("Debugger.Read")) + Lang.F("Main.DiskDrive", drive));
     }
 }

@@ -12,9 +12,9 @@ namespace CapriceForever.Desktop.Views;
 
 public partial class MainWindow
 {
-    static readonly FilePickerFileType SnrFiles = new("Sessions CPC (*.snr)") { Patterns = new[] { "*.snr", "*.SNR" } };
+    static FilePickerFileType SnrFiles => new FilePickerFileType(Lang.T("Main.CPCSessionsSnr")) { Patterns = new[] { "*.snr", "*.SNR" } };
 
-    static readonly FilePickerFileType Snr2Files = new("Sessions SNR 2 (*.snr2)") { Patterns = new[] { "*.snr2", "*.SNR2" } };
+    static FilePickerFileType Snr2Files => new FilePickerFileType(Lang.T("Main.SNR2SessionsSnr2")) { Patterns = new[] { "*.snr2", "*.SNR2" } };
 
     enum SnrState { None, Recording, Playing }
     SnrState _snrState;
@@ -26,7 +26,7 @@ public partial class MainWindow
     async void OnSnrRecord(object sender, RoutedEventArgs e)
     {
         if (_snrState != SnrState.None) return;
-        var path = await PickSaveFile("Enregistrer une session", $"Session {DateTime.Now:yyyy-MM-dd HH-mm-ss}.snr", SnrFiles);
+        var path = await PickSaveFile(Lang.T("Main.RecordSession"), $"Session {DateTime.Now:yyyy-MM-dd HH-mm-ss}.snr", SnrFiles);
         if (path != null) await StartSnrRecording(path);
     }
 
@@ -63,10 +63,10 @@ public partial class MainWindow
             try
             {
                 await File.WriteAllBytesAsync(_snrPath, data);
-                ShowMessage("Session", $"Session enregistrée ({TimeSpan.FromSeconds(frames / 50.0):mm\\:ss}) dans :\n{_snrPath}" +
-                    (a != null || b != null ? "\n\nGardez la disquette avec la session (même dossier) pour la rejouer." : ""));
+                ShowMessage(Lang.T("Main.Session"), Lang.F("Main.SessionSavedN", TimeSpan.FromSeconds(frames / 50.0), _snrPath) +
+                    (a != null || b != null ? Lang.T("Main.NNKeepDiskWithSessionSameFolderPlay") : ""));
             }
-            catch (Exception ex) { ShowMessage("Session", $"Impossible d'écrire le fichier :\n{ex.Message}"); }
+            catch (Exception ex) { ShowMessage(Lang.T("Main.Session"), Lang.F("Main.CannotWriteFileN", ex.Message)); }
         }
         else if (_snrState == SnrState.Playing)
         {
@@ -81,17 +81,17 @@ public partial class MainWindow
         try
         {
             File.WriteAllBytes(_snrPath, data);
-            ShowMessage("Session", (interrupted ? "La machine a changé : l'enregistrement de la session s'est arrêté.\n\n" : "") +
-                $"Session {(_snr2 ? "SNR 2 " : "")}enregistrée ({TimeSpan.FromSeconds(frames / 50.0):mm\\:ss}) dans :\n{_snrPath}");
+            ShowMessage(Lang.T("Main.Session"), (interrupted ? Lang.T("Main.MachineChangedRecordingSession") : "") +
+                Lang.F("Main.SessionSavedN2", (_snr2 ? "SNR 2 " : ""), TimeSpan.FromSeconds(frames / 50.0), _snrPath));
         }
-        catch (Exception ex) { ShowMessage("Session", $"Impossible d'écrire le fichier :\n{ex.Message}"); }
+        catch (Exception ex) { ShowMessage(Lang.T("Main.Session"), Lang.F("Main.CannotWriteFileN", ex.Message)); }
     }
 
     // ------------------------------------------------------------------ SNR 2
     async void OnSnr2Record(object sender, RoutedEventArgs e)
     {
         if (_snrState != SnrState.None) return;
-        var path = await PickSaveFile("Enregistrer une session SNR 2", $"Session {DateTime.Now:yyyy-MM-dd HH-mm-ss}.snr2", Snr2Files);
+        var path = await PickSaveFile(Lang.T("Main.RecordSNR2Session"), $"Session {DateTime.Now:yyyy-MM-dd HH-mm-ss}.snr2", Snr2Files);
         if (path != null) await StartSnr2Recording(path);
     }
 
@@ -109,7 +109,7 @@ public partial class MainWindow
     async void OnSnr2Play(object sender, RoutedEventArgs e)
     {
         if (_snrState == SnrState.Recording) return;
-        var path = await PickFile("Rejouer une session SNR 2", Snr2Files);
+        var path = await PickFile(Lang.T("Main.PlaySNR2Session"), Snr2Files);
         if (path != null) await PlaySnr2(path);
     }
 
@@ -118,7 +118,7 @@ public partial class MainWindow
     {
         CpcMachine.Snr2File f;
         try { f = CpcMachine.Snr2File.Read(await File.ReadAllBytesAsync(path)); }
-        catch (Exception ex) { ShowMessage("Session SNR 2", ex.Message); return false; }
+        catch (Exception ex) { ShowMessage(Lang.T("Main.SNR2Session"), ex.Message); return false; }
         if (!await ConfirmSaveDisk(DiskDrive.A) || !await ConfirmSaveDisk(DiskDrive.B)) return false;
         await StopSnr();
         ReleaseAllKeys();
@@ -171,7 +171,7 @@ public partial class MainWindow
     async void OnSnrPlay(object sender, RoutedEventArgs e)
     {
         if (_snrState == SnrState.Recording) return;
-        var path = await PickFile("Rejouer une session", SnrFiles);
+        var path = await PickFile(Lang.T("Main.PlaySession"), SnrFiles);
         if (path != null) await PlaySnr(path);
     }
 
@@ -180,7 +180,7 @@ public partial class MainWindow
     {
         CpcMachine.SnrFile snr;
         try { snr = CpcMachine.SnrFile.Read(await File.ReadAllBytesAsync(path)); }
-        catch (Exception ex) { ShowMessage("Session", ex.Message); return false; }
+        catch (Exception ex) { ShowMessage(Lang.T("Main.Session"), ex.Message); return false; }
 
         // disks of the session: at the recorded place, or by name next to the .snr / in the disks folder
         var disks = new (byte[] Data, string Path)[2];
@@ -191,12 +191,12 @@ public partial class MainWindow
             string found = FindSessionDisk(names[d], path);
             if (found == null)
             {
-                ShowMessage("Session", $"Disquette du lecteur {(char)('A' + d)} introuvable : {DiskFileName(names[d])}\n" +
-                                       "Mettez-la dans le même dossier que la session.");
+                ShowMessage(Lang.T("Main.Session"), Lang.F("Main.DiskDriveNotFoundN", (char)('A' + d), DiskFileName(names[d])) +
+                                       Lang.T("Main.PutSameFolderAsSession"));
                 return false;
             }
             try { disks[d] = (await Task.Run(() => MediaArchive.Read(found)), found); }
-            catch (Exception ex) { ShowMessage("Session", ex.Message); return false; }
+            catch (Exception ex) { ShowMessage(Lang.T("Main.Session"), ex.Message); return false; }
         }
 
         await StopSnr();
@@ -256,13 +256,13 @@ public partial class MainWindow
     {
         SnrRecordItem.IsEnabled = SnrPlayItem.IsEnabled = Snr2RecordItem.IsEnabled = Snr2PlayItem.IsEnabled = _snrState == SnrState.None;
         SnrStopItem.IsVisible = _snrState != SnrState.None;
-        SnrStopItem.Header = _snrState == SnrState.Playing ? "_Arrêter la lecture de la session" : "_Arrêter l'enregistrement de la session";
+        SnrStopItem.Header = _snrState == SnrState.Playing ? Lang.T("Main.StopPlayingSession") : Lang.T("Main.StopRecordingSession");
         SnrStopButton.IsVisible = _snrState != SnrState.None;
         if (_snrState == SnrState.None) return;
         SnrIconRecord.IsVisible = _snrState == SnrState.Recording;
         SnrIconPlay.IsVisible = _snrState == SnrState.Playing;
         SnrTime.Text = $"{(_snr2 ? "SNR 2" : "SNR")} {TimeSpan.FromSeconds(_snrFrames / 50.0):mm\\:ss}";
-        Avalonia.Controls.ToolTip.SetTip(SnrStopButton, _snrState == SnrState.Playing ? "Arrêter la lecture de la session" : "Arrêter l'enregistrement de la session");
+        Avalonia.Controls.ToolTip.SetTip(SnrStopButton, _snrState == SnrState.Playing ? Lang.T("Main.StopPlayingSession2") : Lang.T("Main.StopRecordingSession2"));
         _ = RefreshSnrFrames();
     }
 

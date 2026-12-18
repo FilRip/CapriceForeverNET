@@ -24,7 +24,7 @@ public partial class MainWindow
         {
             var item = new MenuItem
             {
-                Header = g == 1 ? "x1 (niveau d'origine)" : $"x{g}",
+                Header = g == 1 ? Lang.T("Main.X1OriginalLevel") : $"x{g}",
                 ToggleType = MenuItemToggleType.Radio,
                 GroupName = "gain",
                 Tag = g,
@@ -45,9 +45,9 @@ public partial class MainWindow
     void UpdateControllersItem()
     {
         var names = _joysticks.ControllerNames;
-        ControllersItem.Header = !_joysticks.Available ? "Manettes indisponibles (SDL)" :
-            names.Length == 0 ? "Aucune manette détectée" :
-            string.Join("\n", names.Select((n, i) => $"Joystick {i + 1} : {n}"));
+        ControllersItem.Header = !_joysticks.Available ? Lang.T("Main.GamepadsUnavailableSDL") :
+            names.Length == 0 ? Lang.T("Main.NoGamepadDetected") :
+            string.Join("\n", names.Select((n, i) => Lang.F("Main.Joystick", i + 1, n)));
     }
 
     /// <summary>Keyboard as joystick: arrows = directions, left Ctrl = fire 1, left Alt = fire 2.</summary>
@@ -117,7 +117,7 @@ public partial class MainWindow
         var dlg = new Window
         {
             Icon = Icon,
-            Title = "Test des manettes",
+            Title = Lang.T("Main.GamepadTest"),
             SizeToContent = SizeToContent.WidthAndHeight,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Content = new StackPanel
@@ -125,7 +125,7 @@ public partial class MainWindow
                 Margin = new Avalonia.Thickness(16),
                 Children =
                 {
-                    new TextBlock { Text = "Appuyez sur les boutons et la croix de la manette : leur état s'affiche en direct.", Margin = new Avalonia.Thickness(0, 0, 0, 12) },
+                    new TextBlock { Text = Lang.T("Main.PressButtonsDPadGamepadTheirState"), Margin = new Avalonia.Thickness(0, 0, 0, 12) },
                     text,
                 },
             },
@@ -139,13 +139,13 @@ public partial class MainWindow
         dlg.Show(this);
     }
 
-    void OnJoystickHelp(object sender, RoutedEventArgs e) => ShowMessage("Manettes",
-        "Les manettes (Xbox, PlayStation, etc.) sont reconnues automatiquement, même branchées en cours de partie.\n" +
-        "La première manette est le joystick 1 du CPC, la deuxième le joystick 2.\n\n" +
-        "Croix ou stick gauche : directions\n" +
-        "A, X ou gâchette droite : feu 1\n" +
-        "B, Y ou gâchette gauche : feu 2\n" +
-        "START : touche ESPACE du CPC (option du menu)\n\n" +
-        "Clavier comme joystick (F8) : flèches = directions, Ctrl gauche = feu 1, Alt gauche = feu 2.\n" +
-        "Vitesse maximale (F9) : accélère l'émulation, pratique pour les chargements cassette.");
+    void OnJoystickHelp(object sender, RoutedEventArgs e) => ShowMessage(Lang.T("Main.Gamepads"),
+        Lang.T("Main.GamepadsXboxPlayStationEtcAre") +
+        Lang.T("Main.FirstGamepadJoystick1CPCSecondOne") +
+        Lang.T("Main.DPadLeftStickDirectionsN") +
+        Lang.T("Main.XRightTriggerFire1N") +
+        Lang.T("Main.BYLeftTriggerFire2N") +
+        Lang.T("Main.STARTSPACEKeyCPCOptionMenuNN") +
+        Lang.T("Main.KeyboardAsJoystickF8ArrowsDirections") +
+        Lang.T("Main.MaximumSpeedF9SpeedsUpEmulationHandy"));
 }

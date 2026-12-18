@@ -318,7 +318,7 @@ public sealed unsafe class VideoRecorder : IDisposable
         void WriteStandardIndex(string id, string chunk, List<(uint Offset, uint Size)> index, List<(long, uint, uint)> super, uint duration)
         {
             if (index.Count == 0) return;
-            if (super.Count >= SuperIndexSlots) throw new IOException("Vidéo trop longue pour l'index AVI.");
+            if (super.Count >= SuperIndexSlots) throw new IOException(Lang.T("VideoRecorder.VideoTooLongAVIIndex"));
             long pos = Begin(id);
             _w.Write((short)2); _w.Write((byte)0); _w.Write((byte)1);   // AVI_INDEX_OF_CHUNKS
             _w.Write((uint)index.Count);
@@ -400,7 +400,7 @@ public sealed unsafe class VideoRecorder : IDisposable
 
         public FfmpegWriter(string path, int width, int height)
         {
-            _ffmpeg = FindFfmpeg() ?? throw new FileNotFoundException("ffmpeg est introuvable : l'enregistrement en MP4 en a besoin (le format AVI non).");
+            _ffmpeg = FindFfmpeg() ?? throw new FileNotFoundException(Lang.T("VideoRecorder.FfmpegCannotFoundMP4RecordingNeeds"));
             _path = path;
             string dir = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path)) ?? ".";
             string stem = System.IO.Path.GetFileNameWithoutExtension(path);
@@ -429,7 +429,7 @@ public sealed unsafe class VideoRecorder : IDisposable
                 CreateNoWindow = true,
             };
             foreach (var a in args) info.ArgumentList.Add(a);
-            var p = Process.Start(info) ?? throw new IOException("ffmpeg n'a pas démarré.");
+            var p = Process.Start(info) ?? throw new IOException(Lang.T("VideoRecorder.FfmpegDidNotStart"));
             p.ErrorDataReceived += (_, e) => { if (e.Data != null) lock (_log) _log.AppendLine(e.Data); };
             p.OutputDataReceived += (_, _) => { };
             p.BeginErrorReadLine();
@@ -453,7 +453,7 @@ public sealed unsafe class VideoRecorder : IDisposable
         public void WriteVideo(ReadOnlySpan<byte> bgr0)
         {
             try { _stdin.Write(bgr0); }
-            catch (IOException) { throw new IOException("ffmpeg s'est arrêté : " + Log()); }
+            catch (IOException) { throw new IOException(Lang.T("VideoRecorder.FfmpegStopped") + Log()); }
         }
 
         public void WriteAudio(ReadOnlySpan<short> samples)
@@ -473,7 +473,7 @@ public sealed unsafe class VideoRecorder : IDisposable
                 _process.WaitForExit();
                 WriteWavHeader();
                 _audio.Dispose();
-                if (_process.ExitCode != 0) throw new IOException("ffmpeg a échoué : " + Log());
+                if (_process.ExitCode != 0) throw new IOException(Lang.T("VideoRecorder.FfmpegFailed") + Log());
                 // image and sound together; the sound is cut at the length of the video
                 var mux = Start(new[]
                 {
@@ -482,7 +482,7 @@ public sealed unsafe class VideoRecorder : IDisposable
                     "-movflags", "+faststart", _path,
                 }, redirectInput: false);
                 mux.WaitForExit();
-                if (mux.ExitCode != 0) throw new IOException("ffmpeg a échoué : " + Log());
+                if (mux.ExitCode != 0) throw new IOException(Lang.T("VideoRecorder.FfmpegFailed") + Log());
             }
             finally
             {

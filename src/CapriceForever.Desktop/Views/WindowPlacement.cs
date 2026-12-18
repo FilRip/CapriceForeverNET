@@ -23,6 +23,10 @@ public sealed class WindowBounds
 public static class WindowPlacement
 {
     static readonly List<string> s_open = new();
+    static readonly Dictionary<string, Window> s_windows = new();
+
+    /// <summary>The window open now with this key (null if none).</summary>
+    public static Window Find(string key) => s_windows.TryGetValue(key, out var w) ? w : null;
 
     /// <summary>Keys of the windows open now, in the order of their opening.</summary>
     public static IReadOnlyList<string> OpenKeys => s_open;
@@ -34,8 +38,8 @@ public static class WindowPlacement
     public static void Attach(Window window, string key, AppSettings settings)
     {
         settings.Windows ??= new Dictionary<string, WindowBounds>();
-        window.Opened += (_, _) => { if (!s_open.Contains(key)) s_open.Add(key); };
-        window.Closed += (_, _) => s_open.Remove(key);
+        window.Opened += (_, _) => { if (!s_open.Contains(key)) s_open.Add(key); s_windows[key] = window; };
+        window.Closed += (_, _) => { s_open.Remove(key); if (Find(key) == window) s_windows.Remove(key); };
 #if !MOBILE
         // (Android, iOS: no position nor size, the windows are in a tab of the main view)
         bool sizeFromContent = window.SizeToContent != SizeToContent.Manual;

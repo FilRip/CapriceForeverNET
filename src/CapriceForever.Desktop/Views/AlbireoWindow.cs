@@ -25,8 +25,8 @@ public sealed class AlbireoWindow : Window
         FontFamily = new FontFamily("Consolas, Menlo, DejaVu Sans Mono, monospace"),
         FontSize = 12,
     };
-    readonly ToggleButton _monitor = new() { Content = "Suivi actif", IsChecked = true, MinWidth = 110 };
-    readonly CheckBox _verbose = new() { Content = "Tout afficher (commandes et octets)", VerticalAlignment = VerticalAlignment.Center };
+    readonly ToggleButton _monitor = new() { Content = Lang.T("Albireo.Tracking"), IsChecked = true, MinWidth = 110 };
+    readonly CheckBox _verbose = new() { Content = Lang.T("Albireo.ShowEverythingCommandsBytes"), VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock _state = new() { VerticalAlignment = VerticalAlignment.Center, Opacity = 0.8 };
     readonly LinkedList<string> _lines = new();
     readonly List<string> _pending = new();
@@ -35,17 +35,17 @@ public sealed class AlbireoWindow : Window
     public AlbireoWindow(MainWindow main)
     {
         _main = main;
-        Title = "Opérations Albireo";
+        Title = Lang.T("Albireo.AlbireoOperations");
         Width = 640;
         Height = 420;
         Icon = main.Icon;
 
-        var clear = new Button { Content = "Effacer" };
+        var clear = new Button { Content = Lang.T("Albireo.Clear") };
         clear.Click += (_, _) => { _lines.Clear(); _log.Text = ""; };
         _verbose.IsCheckedChanged += (_, _) => _main.SetAlbireoVerbose(_verbose.IsChecked == true);
         _monitor.IsCheckedChanged += (_, _) =>
         {
-            _monitor.Content = _monitor.IsChecked == true ? "Suivi actif" : "Suivi en pause";
+            _monitor.Content = _monitor.IsChecked == true ? Lang.T("Albireo.Tracking") : Lang.T("Albireo.PausedTracking");
             _main.SetAlbireoMonitor(_monitor.IsChecked == true);
             UpdateState();
         };
@@ -89,8 +89,8 @@ public sealed class AlbireoWindow : Window
     {
         string folder = _main.AlbireoFolder;
         _state.Text = folder == null
-            ? "Pas d'Albireo sur cette machine (Machine > Réglages de la machine)."
-            : $"Dossier partagé : {folder}";
+            ? Lang.T("Albireo.NoAlbireoThisMachineMachineMachine")
+            : Lang.F("Albireo.SharedFolder", folder);
     }
 
     void OnLine(string line)

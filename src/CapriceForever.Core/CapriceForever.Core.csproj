@@ -33,5 +33,8 @@
     <EmbeddedResource Include="Resources\Sounds\*.wav" LogicalName="Sounds.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Resources\Speech\SSA1\*.wav" LogicalName="Speech.SSA1.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Resources\Speech\DKTronics\*.wav" LogicalName="Speech.DKTronics.%(Filename)%(Extension)" />
+    <!-- the languages of the interface (Localization/Lang.cs): built in, and copied next to the program by the
+         applications (folder "languages", where they can be changed or new ones added) -->
+    <EmbeddedResource Include="Languages\*.ini" LogicalName="Languages.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

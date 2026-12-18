@@ -6,6 +6,10 @@ Avec quelques ajouts. Le code d'origine est sous licence GPL v3, ce portage auss
 Pourquoi ce portage ? Parce que, grand fan de cette machine (toujouts en possession d'un 6128 et d'un 6128+), ancien programmeur (surtout de demos, fanazines, et de petits jeux gratuits. Seul un seul "grand" jeu a été réalisé par mes soins : "Banlieu" (oui, sans le 'e' à la fin) sur 2 faces, malheureusement introuvable maintenant, sans doute car pas assez distribué)
 je voulais surtout apporter des modifications, mais n'étant pas un grand fan du C++, et le code source publique de l'original "Caprice Forever" étant incomplet, je l'ai donc converti en C# pour y apporter des modifications personnelles et peut être deux-trois corrections
 
+Je prévois aussi le multi-plateformes. Les versions Windows, Linux et MacOS sont déjà prêtes
+Des versions Android & iOS sont en cours.
+Et après cela, une version Amiga 680x0 et Amiga Vampire (dont, la encore, je suis un grand fan de cette machine :) )
+
 ## Organisation
 
 ```

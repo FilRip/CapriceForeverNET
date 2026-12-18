@@ -22,20 +22,13 @@ permissions:
 jobs:
   build:
     name: Build (ios-arm64)
-    runs-on: macos-26      # Xcode 26, asked by the iOS workload of .NET 11
+    runs-on: xcode-27      # Xcode 27 (macOS 27), asked by the iOS workload of .NET 11
     env:
       AVALONIA_TELEMETRY_OPTOUT: 1
       DOTNET_CLI_TELEMETRY_OPTOUT: 1
       DOTNET_NOLOGO: 1
     steps:
       - uses: actions/checkout@v4
-
-      - name: Xcode (the most recent, not a beta)
-        run: |
-          xcode=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
-          echo "Xcode : $xcode"
-          sudo xcode-select -s "$xcode/Contents/Developer"
-          xcodebuild -version
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -44,7 +37,22 @@ jobs:
       - name: iOS workload of .NET
         run: |
           dotnet workload install ios
-          dotnet --info | head -20
+          dotnet --version
+
+      - name: Xcode (the one asked by the iOS workload)
+        run: |
+          # the iOS SDK of .NET 27.3.x wants Xcode 27.3: its two first numbers
+          packs="$(dirname "$(command -v dotnet)")/packs"
+          sdk=$(ls -d "$packs"/Microsoft.iOS.Sdk.*/* 2>/dev/null | sort -V | tail -1)
+          want=$(basename "$sdk" | cut -d. -f1-2)
+          echo "SDK iOS de .NET : $(basename "$sdk") -> Xcode $want"
+          echo "Xcode présents :"; ls -d /Applications/Xcode*.app
+          xcode=$(ls -d /Applications/Xcode_$want.app /Applications/Xcode_$want.[0-9]*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          [ -z "$xcode" ] && xcode=$(ls -d /Applications/Xcode_$want*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$xcode" ]; then echo "Pas de Xcode $want sur cette machine de GitHub." >&2; exit 1; fi
+          echo "Xcode : $xcode"
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
 
       - name: Signature (only with the secrets)
         env:

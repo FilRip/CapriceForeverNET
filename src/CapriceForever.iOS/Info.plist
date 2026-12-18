@@ -30,6 +30,21 @@
     <key>UIStatusBarHidden</key>            <true/>
     <key>UIViewControllerBasedStatusBarAppearance</key><true/>
     <key>UILaunchScreen</key>               <dict/>
+    <!-- the "scenes" of iOS, asked of the applications built with Xcode 27 (AppDelegate.cs: SceneDelegate) -->
+    <key>UIApplicationSceneManifest</key>
+    <dict>
+        <key>UIApplicationSupportsMultipleScenes</key><false/>
+        <key>UISceneConfigurations</key>
+        <dict>
+            <key>UIWindowSceneSessionRoleApplication</key>
+            <array>
+                <dict>
+                    <key>UISceneConfigurationName</key>  <string>Default Configuration</string>
+                    <key>UISceneDelegateClassName</key>  <string>SceneDelegate</string>
+                </dict>
+            </array>
+        </dict>
+    </dict>
     <!-- the Documents folder of the application (files saved, PickedFiles.cs) is seen in the Files app:
          Sur mon iPhone > Caprice Forever -->
     <key>UIFileSharingEnabled</key>         <true/>

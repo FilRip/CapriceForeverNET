@@ -1511,6 +1511,14 @@ if (Environment.GetEnvironmentVariable("MENUSCROLL") is string menuShot)
     window.ScrollMenu(-1); Pump(200); Console.WriteLine("  < : " + window.VisibleMenusForTest);
     window.Width = 1100; Pump(600);
     Console.WriteLine("1100 px : " + window.VisibleMenusForTest);
+    window.CaptureRenderedFrame()?.Save(menuShot.Replace(".png", "_1100.png"));
+    window.Width = 640; Pump(600);
+    Console.WriteLine("640 px : " + window.VisibleMenusForTest);
+    window.CaptureRenderedFrame()?.Save(menuShot.Replace(".png", "_640.png"));
+    window.MinWidth = 200; window.Width = 260; Pump(600);
+    Console.WriteLine("260 px : " + window.VisibleMenusForTest);
+    window.CaptureRenderedFrame()?.Save(menuShot.Replace(".png", "_260.png"));
+    window.ScrollMenu(+1); Pump(200); Console.WriteLine("  > : " + window.VisibleMenusForTest);
 }
 
 if (Environment.GetEnvironmentVariable("POKE") is string pokeShot)

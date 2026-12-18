@@ -1,9 +1,10 @@
-// Menu bar too wide for the window: buttons < and > (and the mouse wheel) show the hidden menu titles.
+// Menu bar too wide for the window even on two lines (MenuWrapPanel): buttons < and > (and the mouse wheel) show the hidden menu titles.
 using System;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 
 namespace CapriceForever.Desktop.Views;
 
@@ -71,7 +72,8 @@ public partial class MainWindow
                 double left = i.TranslatePoint(new Point(0, 0), MainMenu)?.X ?? 0;
                 return left >= offset - 0.5 && left + i.Bounds.Width <= offset + viewport + 0.5;
             }).Select(i => (i.Header as string)?.Replace("_", "")).ToList();
-            return $"boutons {(MenuScrollButtons.IsVisible ? "visibles" : "cachés")} : {string.Join(", ", visible)}";
+            int rows = MainMenu.GetVisualDescendants().OfType<MenuWrapPanel>().FirstOrDefault()?.Rows ?? 0;
+            return $"{rows} ligne(s), boutons {(MenuScrollButtons.IsVisible ? "visibles" : "cachés")} : {string.Join(", ", visible)}";
         }
     }
 }

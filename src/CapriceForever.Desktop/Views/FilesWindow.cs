@@ -287,7 +287,7 @@ public sealed class FilesWindow : Window
             SuggestedFileName = current.File.FullName,
             ShowOverwritePrompt = true,
         });
-        string path = file?.TryGetLocalPath();
+        string path = file?.LocalPath();
         if (path == null) return;
         try { await File.WriteAllBytesAsync(path, data); Status($"{current.File.FullName} exporté ({data.Length} octets) dans {path}"); }
         catch (Exception ex) { Status(ex.Message, true); }
@@ -321,7 +321,7 @@ public sealed class FilesWindow : Window
     {
         if (_view == null || !_view.Inserted || _view.Map == null) { Status("Pas de disquette AMSDOS dans ce lecteur.", true); return; }
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Importer un fichier sur la disquette", AllowMultiple = false });
-        string path = files.Count > 0 ? files[0].TryGetLocalPath() : null;
+        string path = files.Count > 0 ? files[0].LocalPath() : null;
         if (path == null) return;
         byte[] data;
         try { data = await File.ReadAllBytesAsync(path); }

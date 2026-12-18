@@ -6,6 +6,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using CapriceForever.Core.Host;
+using CapriceForever.Desktop.Audio;
 using CapriceForever.Desktop.Emulation;
 
 namespace CapriceForever.Desktop.Views;
@@ -80,7 +81,7 @@ public sealed class MixerWindow : Window
         }
 
         // audio output: the devices of the system (OpenAL Soft), the one in use selected
-        var (devices, systemDefault) = CapriceForever.Desktop.Audio.OpenALAudioOutput.ListDevices();
+        var (devices, systemDefault) = OpenALAudioOutput.ListDevices();
         string defaultLabel = "Sortie par défaut du système" + (string.IsNullOrEmpty(systemDefault) ? "" : $" ({systemDefault})");
         var items = new System.Collections.Generic.List<string> { defaultLabel };
         items.AddRange(devices);

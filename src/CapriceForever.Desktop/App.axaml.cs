@@ -14,6 +14,11 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+#if MOBILE
+        // Android (iOS): one view, the main window (Mobile/MobileWindow.cs)
+        if (ApplicationLifetime is ISingleViewApplicationLifetime singleView)
+            singleView.MainView = new MainWindow();
+#else
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             // closing the main window quits, even with the debugger or chip windows still open
@@ -26,9 +31,10 @@ public partial class App : Application
                 activatable.Activated += (_, e) =>
                 {
                     if (e is FileActivatedEventArgs files)
-                        window.OpenFromSystem(files.Files.Select(f => f.TryGetLocalPath()).Where(f => f != null).ToList());
+                        window.OpenFromSystem(files.Files.Select(f => f.LocalPath()).Where(f => f != null).ToList());
                 };
         }
+#endif
         base.OnFrameworkInitializationCompleted();
     }
 }

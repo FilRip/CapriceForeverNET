@@ -48,7 +48,7 @@ public partial class MainWindow
             DefaultExtension = "wav",
             FileTypeChoices = new[] { new FilePickerFileType("Son WAV") { Patterns = new[] { "*.wav" } } },
         });
-        string path = file?.TryGetLocalPath();
+        string path = file?.LocalPath();
         if (path == null) return;
         await StartRecording(path, rate);
     }

@@ -1,12 +1,12 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:v="using:CapriceForever.Desktop.Views"
-        x:Class="CapriceForever.Desktop.Views.MainWindow"
-        Title="Caprice Forever .NET"
-        Icon="avares://CapriceForever/Assets/CapriceForever.ico"
-        Width="820" Height="660" MinWidth="420" MinHeight="340"
-        Background="Black"
-        DragDrop.AllowDrop="True">
+<v:AppWindow xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:CapriceForever.Desktop.Views"
+             x:Class="CapriceForever.Desktop.Views.MainWindow"
+             Title="Caprice Forever .NET"
+             Icon="avares://CapriceForever/Assets/CapriceForever.ico"
+             Width="820" Height="660" MinWidth="420" MinHeight="340"
+             Background="Black"
+             DragDrop.AllowDrop="True">
   <DockPanel>
     <!-- menu bar: when the window is too narrow for all the titles, they go on two lines; still too narrow: < and > buttons scroll it -->
     <DockPanel x:Name="MenuBar" DockPanel.Dock="Top">
@@ -26,7 +26,7 @@
         <MenuItem Header="Sauvegarde _rapide" InputGesture="F3" Click="OnQuickSave" />
         <MenuItem Header="Chargement rap_ide" InputGesture="Shift+F3" Click="OnQuickLoad" />
         <MenuItem x:Name="SlotsMenu" Header="Emplacement de sauvegarde rapide" />
-        <MenuItem Header="Ouvrir le dossier des snapshots" Click="OnOpenSnapshotsFolder" />
+        <MenuItem x:Name="OpenSnapshotsFolderItem" Header="Ouvrir le dossier des snapshots" Click="OnOpenSnapshotsFolder" />
         <Separator />
         <MenuItem x:Name="SnrRecordItem" Header="Enregistrer une session (.snr)..." Click="OnSnrRecord" />
         <MenuItem x:Name="SnrPlayItem" Header="Rejouer une session (.snr)..." Click="OnSnrPlay" />
@@ -58,6 +58,8 @@
           <MenuItem Header="..." />
         </MenuItem>
         <MenuItem Header="Réglages de la _machine..." InputGesture="F4" Click="OnMachineSettings" />
+        <Separator />
+        <MenuItem x:Name="ChromeShortcutsItem" Header="Afficher raccourcis pour voir le menu et le clavier" Click="OnChromeShortcuts" ToggleType="CheckBox" IsChecked="True" />
       </MenuItem>
       <MenuItem x:Name="DisksMenu" Header="_Disquettes">
         <MenuItem Header="_Création d'une disquette..." Click="OnNewDisk" />
@@ -161,7 +163,7 @@
         <MenuItem x:Name="KeepAspectItem" Header="Garder _aspect ratio" Click="OnKeepAspect" ToggleType="CheckBox" IsChecked="True" />
         <MenuItem x:Name="SmoothItem" Header="Lissage de l'_image" Click="OnSmooth" ToggleType="CheckBox" />
         <MenuItem x:Name="IntegerScaleItem" Header="Zoom en pi_xels entiers" Click="OnIntegerScale" ToggleType="CheckBox" />
-        <MenuItem Header="_Plein écran" InputGesture="F11" Click="OnFullScreen" />
+        <MenuItem x:Name="FullScreenItem" Header="_Plein écran" InputGesture="F11" Click="OnFullScreen" />
         <MenuItem x:Name="ShowMenuItem" Header="_Voir le menu" InputGesture="F1" Click="OnShowMenu" ToggleType="CheckBox" IsChecked="True" />
       </MenuItem>
       <MenuItem Header="_Son">
@@ -257,7 +259,10 @@
       <Panel>
         <v:CpcScreen x:Name="Screen" />
         <v:TouchJoystick x:Name="TouchJoystickPad" IsVisible="False" />
+        <!-- ▶ over the screen when the menu and the keyboard are hidden (by ◀ or, on Android, the Back key): shows them -->
+        <Border x:Name="ShowChromeButton" IsVisible="False" HorizontalAlignment="Right" VerticalAlignment="Center"
+                Margin="0,0,6,0" CornerRadius="4" Background="#50505A" BorderBrush="#101010" BorderThickness="1" />
       </Panel>
     </DockPanel>
   </DockPanel>
-</Window>
+</v:AppWindow>

@@ -430,3 +430,6 @@ dist/
 
 # Source folder of the engine (debugger: CapriceForever.Core.Debug), not a build output: kept despite [Dd]ebug/ above
 !src/CapriceForever.Core/Debug/
+
+# Android: signing key of the published versions (packaging/android), kept out of the repository
+*.keystore

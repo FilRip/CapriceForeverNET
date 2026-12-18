@@ -270,7 +270,7 @@ public sealed class SettingsWindow : Window
         {
             var start = await StorageProvider.TryGetFolderFromPathAsync(MachineProfile.DataFolder);
             var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Dossier partagé avec l'Albireo", SuggestedStartLocation = start });
-            var path = folders.FirstOrDefault()?.TryGetLocalPath();
+            var path = folders.FirstOrDefault()?.LocalPath();
             if (path != null) _sharedFolder.Text = ShortData(path, "");
         };
         var albireoPanel = new StackPanel
@@ -317,7 +317,7 @@ public sealed class SettingsWindow : Window
             SuggestedStartLocation = start,
             FileTypeFilter = new[] { type, FilePickerFileTypes.All },
         });
-        return files.FirstOrDefault()?.TryGetLocalPath();
+        return files.FirstOrDefault()?.LocalPath();
     }
 
     /// <summary>Where to create a file: the save dialog, opened on the name of the field.</summary>
@@ -336,7 +336,7 @@ public sealed class SettingsWindow : Window
             ShowOverwritePrompt = true,
             FileTypeChoices = new[] { new FilePickerFileType(typeName) { Patterns = new[] { "*" + extension } } },
         });
-        return file?.TryGetLocalPath();
+        return file?.LocalPath();
     }
 
     void ShowExpansionMessage(string text)
@@ -470,7 +470,7 @@ public sealed class SettingsWindow : Window
                 ? new[] { new FilePickerFileType("Cartouches (*.cpr)") { Patterns = new[] { "*.cpr", "*.CPR" } }, FilePickerFileTypes.All }
                 : new[] { new FilePickerFileType("ROMs (*.rom, *.bin)") { Patterns = new[] { "*.rom", "*.ROM", "*.bin", "*.BIN" } }, FilePickerFileTypes.All },
         });
-        var path = files.FirstOrDefault()?.TryGetLocalPath();
+        var path = files.FirstOrDefault()?.LocalPath();
         if (path == null) return null;
         // name relative to the ROMs folder when possible (like the original .ini files)
         if (_romsDir != null)

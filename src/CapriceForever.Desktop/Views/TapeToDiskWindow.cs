@@ -141,7 +141,7 @@ public sealed class TapeToDiskWindow : Window
             Title = "Cassette à convertir",
             FileTypeFilter = new[] { new FilePickerFileType("Cassettes (CDT, TZX, WAV, CSW)") { Patterns = new[] { "*.cdt", "*.tzx", "*.wav", "*.csw", "*.CDT", "*.TZX", "*.WAV", "*.CSW" } } },
         });
-        string path = files.Count > 0 ? files[0].TryGetLocalPath() : null;
+        string path = files.Count > 0 ? files[0].LocalPath() : null;
         if (path == null) return;
         _source.Text = path;
         await ReadTape();
@@ -157,7 +157,7 @@ public sealed class TapeToDiskWindow : Window
             FileTypeChoices = new[] { new FilePickerFileType("Disquettes (DSK)") { Patterns = new[] { "*.dsk", "*.DSK" } } },
             ShowOverwritePrompt = true,
         });
-        string path = file?.TryGetLocalPath();
+        string path = file?.LocalPath();
         if (path == null) return;
         _destination.Text = path;
         _confirmedDestination = path;

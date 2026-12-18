@@ -774,10 +774,13 @@ public sealed class GraphicsExplorerWindow : Window
     /// </summary>
     static Bitmap s_clipboardImage;
 
-    internal static async Task<string> CopyToClipboard(TopLevel window, uint[] pixels, int w, int h)
+    internal static async Task<string> CopyToClipboard(Visual owner, uint[] pixels, int w, int h)
     {
         try
         {
+            // (the window, or on Android the view in the main view: the clipboard is that of its TopLevel)
+            var window = TopLevel.GetTopLevel(owner);
+            if (window == null) return "Presse-papiers indisponible";
             using var bitmap = ToBitmap(pixels, w, h);
             if (bitmap == null) return "Rien à copier";
             using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
@@ -814,7 +817,7 @@ public sealed class GraphicsExplorerWindow : Window
             FileTypeChoices = new[] { new FilePickerFileType("Image PNG") { Patterns = new[] { "*.png" } } },
             ShowOverwritePrompt = true,
         });
-        string path = file?.TryGetLocalPath();
+        string path = file?.LocalPath();
         if (path == null) return;
         try
         {

@@ -36,6 +36,8 @@ public static class WindowPlacement
         settings.Windows ??= new Dictionary<string, WindowBounds>();
         window.Opened += (_, _) => { if (!s_open.Contains(key)) s_open.Add(key); };
         window.Closed += (_, _) => s_open.Remove(key);
+#if !MOBILE
+        // (Android, iOS: no position nor size, the windows are in a tab of the main view)
         bool sizeFromContent = window.SizeToContent != SizeToContent.Manual;
         PixelPoint? position = null;
         Size? size = null;
@@ -71,8 +73,10 @@ public static class WindowPlacement
             };
             settings.Save();
         };
+#endif
     }
 
+#if !MOBILE
     /// <summary>The title bar must be on a screen of now; otherwise the window is centred on the main screen.</summary>
     static void KeepOnScreen(Window window)
     {
@@ -86,4 +90,5 @@ public static class WindowPlacement
             area.X + Math.Max(0, (area.Width - (int)(window.Bounds.Width * main.Scaling)) / 2),
             area.Y + Math.Max(0, (area.Height - (int)(window.Bounds.Height * main.Scaling)) / 2));
     }
+#endif
 }

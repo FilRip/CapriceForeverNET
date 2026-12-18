@@ -54,7 +54,7 @@ public partial class MainWindow
                 FileTypeChoices = new[] { new FilePickerFileType("Fichier texte") { Patterns = new[] { "*.txt" } } },
                 ShowOverwritePrompt = true,
             });
-            string path = file?.TryGetLocalPath();
+            string path = file?.LocalPath();
             if (path != null) StartPrinter(path);
         }
         UpdatePrinterMenu();       // the check mark shows the real state (the click toggled it)

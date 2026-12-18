@@ -3,7 +3,9 @@
 // the blocks are side by side (Wide); at its right, the pad and the cursors are under the main block (Stacked).
 // A key is held as long as the finger (or the mouse) stays on it, so the CPC repeats it as on the real keyboard.
 // SHIFT and CONTROL are latched by a tap (shown lit, the labels follow) until the next key is released; a second
-// tap releases them.
+// tap releases them. A big ◀ key (1 key wide, 3 high: Machine > Afficher raccourcis pour voir le menu et le clavier)
+// hides the keyboard and the menu at once (HideRequested): in landscape at the left of the pad, on the row of the
+// cursors; in portrait above the cursors.
 using System;
 using System.Collections.Generic;
 using Avalonia;
@@ -20,7 +22,7 @@ public sealed class CpcVirtualKeyboard : UserControl
     static int C(int line, int bit) => line * 8 + bit;
     const int Shift = 2 * 8 + 5, Control = 2 * 8 + 7;
 
-    enum Block { Main, Pad, Cursor }
+    enum Block { Main, Pad, Cursor, Hide }
 
     sealed record KeyDef(int Code, Block Block, double X, double Y, double W = 1, double H = 1, string Label = null);
 
@@ -56,10 +58,13 @@ public sealed class CpcVirtualKeyboard : UserControl
         k.Add(new KeyDef(C(1, 0), Block.Cursor, 0, 4, Label: "←"));
         k.Add(new KeyDef(C(0, 2), Block.Cursor, 1, 4, Label: "↓"));
         k.Add(new KeyDef(C(0, 1), Block.Cursor, 2, 4, Label: "→"));
+        // ◀: hides the keyboard and the menu (no key of the CPC)
+        k.Add(new KeyDef(HideCode, Block.Hide, 0, 0, 1, 3, Label: ""));
         return k;
     }
 
     const double Unit = 40;                                  // size of a key before the Viewbox scales it
+    const int HideCode = -1;
 
     readonly Canvas _canvas = new();
     readonly Viewbox _viewbox;
@@ -71,6 +76,21 @@ public sealed class CpcVirtualKeyboard : UserControl
 
     /// <summary>A key of the CPC pressed / released: matrix code (line &lt;&lt; 4) | bit.</summary>
     public event Action<ushort> CpcKeyDown, CpcKeyUp;
+
+    /// <summary>The ◀ key: hide the keyboard and the menu.</summary>
+    public event Action HideRequested;
+
+    bool _showHideKey = true;
+    /// <summary>The ◀ key shown (Machine > Afficher raccourcis pour voir le menu et le clavier).</summary>
+    public bool ShowHideKey
+    {
+        get => _showHideKey;
+        set { if (value != _showHideKey) { _showHideKey = value; Build(); } }
+    }
+
+    /// <summary>Size of a key on the screen, in pixels (for the ▶ button over the screen of the CPC); 0 before the
+    /// keyboard is shown.</summary>
+    public double KeyPixelSize { get; private set; }
 
     /// <summary>Language of the labels: 0 English, 1 French, 2 Spanish.</summary>
     public int Layout
@@ -108,12 +128,16 @@ public sealed class CpcVirtualKeyboard : UserControl
         // stacked: pad on rows 5.6 to 9.6, ↑ on row 7.6, ← ↓ → on row 8.6
         (double X, double Y) pad = _stacked ? (3.5, 5.6) : (15.4, 0);
         (double X, double Y) cursor = _stacked ? (8.5, 4.6) : (18.8, 0);
+        // ◀: landscape, at the left (next to the screen of the CPC), its bottom on the row of ← ↓ →; portrait, above
+        // ← (the left of the cursors)
+        (double X, double Y) hide = _stacked ? (0, 6.6) : (18.8, 0);
         double width = _stacked ? 15 : 21.9, height = _stacked ? 9.7 : 5;
         _canvas.Width = width * Unit;
         _canvas.Height = height * Unit;
         foreach (var def in Keys)
         {
-            (double ox, double oy) = def.Block switch { Block.Pad => pad, Block.Cursor => cursor, _ => (0, 0) };
+            if (def.Block == Block.Hide && !_showHideKey) continue;
+            (double ox, double oy) = def.Block switch { Block.Pad => pad, Block.Cursor => cursor, Block.Hide => hide, _ => (0, 0) };
             var text = new TextBlock
             {
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
@@ -125,7 +149,7 @@ public sealed class CpcVirtualKeyboard : UserControl
                 CornerRadius = new CornerRadius(4),
                 Background = KeyBrush(def),
                 BorderBrush = new SolidColorBrush(Color.FromRgb(0x10, 0x10, 0x10)), BorderThickness = new Thickness(1),
-                Child = text,
+                Child = def.Block == Block.Hide ? Arrow(left: true, Unit * 0.5) : text,
                 Focusable = false,
                 Cursor = new Cursor(StandardCursorType.Hand),
             };
@@ -141,10 +165,28 @@ public sealed class CpcVirtualKeyboard : UserControl
         UpdateLabels();
     }
 
+    /// <summary>A triangle pointing left (◀) or right (▶), <paramref name="size"/> pixels wide.</summary>
+    public static Avalonia.Controls.Shapes.Path Arrow(bool left, double size) => new()
+    {
+        Data = Geometry.Parse(left ? "M 1,0 L 0,1 L 1,2 Z" : "M 0,0 L 1,1 L 0,2 Z"),
+        Fill = Brushes.White,
+        Stretch = Stretch.Uniform,
+        Width = size, Height = size * 2,
+        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        var size = base.ArrangeOverride(finalSize);
+        if (_canvas.Width > 0 && _viewbox.Bounds.Width > 0)
+            KeyPixelSize = Unit * Math.Min(_viewbox.Bounds.Width / _canvas.Width, _viewbox.Bounds.Height / _canvas.Height);
+        return size;
+    }
+
     static IBrush KeyBrush(KeyDef def)
     {
         if (def.Block == Block.Pad) return new SolidColorBrush(Color.FromRgb(0x2E, 0x4C, 0x7A));
-        if (def.Block == Block.Cursor) return new SolidColorBrush(Color.FromRgb(0x50, 0x50, 0x58));
+        if (def.Block is Block.Cursor or Block.Hide) return new SolidColorBrush(Color.FromRgb(0x50, 0x50, 0x58));
         if (def.Code is Return or 6) return new SolidColorBrush(Color.FromRgb(0x2E, 0x4C, 0x7A));   // RETURN, ENTER
         return new SolidColorBrush(Color.FromRgb(0x3A, 0x3A, 0x3E));
     }
@@ -180,6 +222,7 @@ public sealed class CpcVirtualKeyboard : UserControl
     void Press(KeyDef def, Border box, PointerPressedEventArgs e)
     {
         e.Handled = true;
+        if (def.Block == Block.Hide) { HideRequested?.Invoke(); return; }
         e.Pointer.Capture(box);
         if (def.Code == Shift || def.Code == Control)
         {
@@ -240,4 +283,10 @@ public sealed class CpcVirtualKeyboard : UserControl
     }
 
     public void ReleaseForTest() => Release(-1, null);
+
+    /// <summary>The ◀ key (tests), null when not shown.</summary>
+    public Control HideKeyForTest
+    {
+        get { foreach (var (def, box, _) in _keys) if (def.Block == Block.Hide) return box; return null; }
+    }
 }

@@ -18,7 +18,7 @@ using CapriceForever.Desktop.Input;
 
 namespace CapriceForever.Desktop.Views;
 
-public partial class MainWindow : Window
+public partial class MainWindow : AppWindow
 {
     readonly AppSettings _settings = AppSettings.Load();
     readonly EmulatorRunner _runner = new();
@@ -52,6 +52,9 @@ public partial class MainWindow : Window
         InitSpeed();
         InitInput();
         InitTouch();
+#if MOBILE
+        InitMobile();
+#endif
         KeyboardMapper.Load();
         InitMouse();
         InitCheats();
@@ -319,6 +322,10 @@ public partial class MainWindow : Window
     // ------------------------------------------------------------------ keyboard
     void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+#if MOBILE
+        // Android: the Back key comes as Escape, without the Escape key of a keyboard (MainWindow.Mobile.cs)
+        if (IsBackKey(e)) { e.Handled = true; OnBackPressed(); return; }
+#endif
         // Emulator shortcuts
         if (e.KeyModifiers == KeyModifiers.Shift && MouseDeviceForKey(e.Key) is { } device)
         {
@@ -369,6 +376,9 @@ public partial class MainWindow : Window
 
     void OnPreviewKeyUp(object sender, KeyEventArgs e)
     {
+#if MOBILE
+        if (IsBackKey(e)) { e.Handled = true; return; }
+#endif
         if (KeyboardJoystickKey(e, false)) return;
         if (KeyboardMapper.TryGetCpcKey(e.PhysicalKey, out byte code))
         {
@@ -549,7 +559,7 @@ public partial class MainWindow : Window
             DefaultExtension = "png",
             FileTypeChoices = new[] { new FilePickerFileType("Image PNG") { Patterns = new[] { "*.png" } } }
         });
-        var path = file?.TryGetLocalPath();
+        var path = file?.LocalPath();
         if (path == null) return;
         try { SaveScreenshot(path, image); }
         catch (Exception ex) { ShowMessage("Capture d'écran", $"Impossible d'écrire l'image :\n{ex.Message}"); }

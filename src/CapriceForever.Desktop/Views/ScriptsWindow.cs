@@ -127,7 +127,7 @@ public sealed class ScriptsWindow : Window
             Title = "Charger un script", AllowMultiple = false, SuggestedStartLocation = start,
             FileTypeFilter = new[] { ScriptFiles, FilePickerFileTypes.All },
         });
-        string path = files.Count > 0 ? files[0].TryGetLocalPath() : null;
+        string path = files.Count > 0 ? files[0].LocalPath() : null;
         if (path == null) return;
         try { _editor.Text = await File.ReadAllTextAsync(path); }
         catch (Exception ex) { Status(ex.Message, true); return; }
@@ -146,7 +146,7 @@ public sealed class ScriptsWindow : Window
             SuggestedFileName = _path != null ? Path.GetFileName(_path) : "script.txt", DefaultExtension = "txt",
             FileTypeChoices = new[] { ScriptFiles },
         });
-        string path = file?.TryGetLocalPath();
+        string path = file?.LocalPath();
         if (path == null) return;
         try { await File.WriteAllTextAsync(path, _editor.Text ?? ""); }
         catch (Exception ex) { Status(ex.Message, true); return; }

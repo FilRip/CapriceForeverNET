@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Headless test of the phone version (Android, iOS) on the PC: the code of the application compiled as for the
+       phones (MOBILE: one view, the windows in tabs, the Back key), shown in a window of the size of a phone. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>12</LangVersion>
+    <AssemblyName>CapriceForever</AssemblyName>
+    <RootNamespace>CapriceForever.Desktop</RootNamespace>
+    <DefineConstants>$(DefineConstants);MOBILE</DefineConstants>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\CapriceForever.Desktop\**\*.cs" LinkBase="Shared"
+             Exclude="..\..\src\CapriceForever.Desktop\bin\**;..\..\src\CapriceForever.Desktop\obj\**;..\..\src\CapriceForever.Desktop\Program.cs" />
+    <AvaloniaXaml Include="..\..\src\CapriceForever.Desktop\**\*.axaml" LinkBase="Shared"
+                  Exclude="..\..\src\CapriceForever.Desktop\bin\**;..\..\src\CapriceForever.Desktop\obj\**" />
+    <AvaloniaResource Include="..\..\src\CapriceForever.Desktop\Assets\**" Link="Assets\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Headless" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Skia" Version="11.3.23" />
+    <PackageReference Include="Silk.NET.OpenAL" Version="2.23.0" />
+    <PackageReference Include="Silk.NET.SDL" Version="2.23.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CapriceForever.Core\CapriceForever.Core.csproj" />
+  </ItemGroup>
+
+</Project>

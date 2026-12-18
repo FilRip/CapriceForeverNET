@@ -112,6 +112,6 @@ public sealed class PreferencesWindow : Window
     {
         var start = !string.IsNullOrWhiteSpace(current) && Directory.Exists(current) ? await StorageProvider.TryGetFolderFromPathAsync(current) : null;
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, SuggestedStartLocation = start });
-        return folders.FirstOrDefault()?.TryGetLocalPath();
+        return folders.FirstOrDefault()?.LocalPath();
     }
 }

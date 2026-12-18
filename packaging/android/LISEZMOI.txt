@@ -1,0 +1,29 @@
+Caprice Forever .NET - version Android
+======================================
+
+Émulateur Amstrad CPC / CPC+ / GX4000, portage .NET de Caprice Forever (Frédéric Coste), licence GPL v3.
+Un seul fichier .apk pour tous les téléphones et tablettes à processeur 64 bits (ARM 64 bits, et x64 pour
+l'émulateur Android du PC), Android 7 ou plus récent.
+
+Installer
+    Copier le .apk sur le téléphone (ou le télécharger), l'ouvrir et accepter l'installation. Android demande
+    la première fois d'autoriser l'application qui ouvre le fichier (Fichiers, Chrome...) à installer des
+    applications : « Paramètres > Autoriser cette source ». Play Protect peut avertir que l'application est
+    inconnue (elle ne vient pas du Play Store) : « Installer quand même ».
+    Une nouvelle version s'installe par-dessus l'ancienne, en gardant les réglages.
+    Depuis un PC : adb install -r CapriceForever-<version>-android.apk
+Désinstaller
+    Appui long sur l'icône > Désinstaller (les réglages et les copies des fichiers sont effacés avec).
+
+Utilisation
+    Au démarrage, le CPC occupe tout l'écran.
+    Touche Retour : affiche le menu et le clavier du CPC ; à nouveau : les cache.
+    Deux appuis sur Retour en moins d'une seconde : quitter.
+    Les fenêtres (débogueur, réglages...) s'ouvrent en onglets sous l'écran (portrait) ou à sa droite (paysage).
+    Entrées > Afficher le joystick tactile : manche à gauche, boutons de tir à droite, sur l'écran.
+    Affichage > Garder l'aspect ratio : décoché, l'écran du CPC prend toute la place.
+
+Fichiers
+    Fichier > Ouvrir et lancer, Disquettes, Cassette... ouvrent le sélecteur de fichiers d'Android (mémoire du
+    téléphone, carte SD, Google Drive...). Ce que le CPC écrit sur une disquette est enregistré dans le fichier
+    choisi. Les ROMs standard (464, 664, 6128, AMSDOS, CPC+...) sont intégrées.

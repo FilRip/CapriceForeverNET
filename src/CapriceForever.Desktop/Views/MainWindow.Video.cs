@@ -30,7 +30,7 @@ public partial class MainWindow
             DefaultExtension = mp4 ? "mp4" : "avi",
             FileTypeChoices = types,
         });
-        string path = file?.TryGetLocalPath();
+        string path = file?.LocalPath();
         if (path == null) return;
         string ext = Path.GetExtension(path).ToLowerInvariant();
         if (ext != ".avi" && ext != ".mp4") path += mp4 ? ".mp4" : ".avi";

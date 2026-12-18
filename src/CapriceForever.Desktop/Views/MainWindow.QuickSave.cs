@@ -20,8 +20,13 @@ public partial class MainWindow
     string _flashMessage;
     DateTime _flashUntil;
 
+#if MOBILE
+    /// <summary>Default folder: "Snap" in the folder of the application (Android, iOS: that of the executable is read-only).</summary>
+    public static string DefaultSnapshotsDirectory => Path.Combine(AppSettings.Folder, "Snap");
+#else
     /// <summary>Default folder: "Snap" next to the executable.</summary>
     public static string DefaultSnapshotsDirectory => Path.Combine(AppContext.BaseDirectory, "Snap");
+#endif
 
     string SnapshotsDirectory =>
         string.IsNullOrWhiteSpace(_settings.SnapshotsDirectory) ? DefaultSnapshotsDirectory : _settings.SnapshotsDirectory;

@@ -152,7 +152,7 @@ public sealed class ConvertTapeWindow : Window
             Title = "Cassette à convertir",
             FileTypeFilter = new[] { new FilePickerFileType("Cassettes (CDT, TZX, WAV, CSW)") { Patterns = new[] { "*.cdt", "*.tzx", "*.wav", "*.csw", "*.CDT", "*.TZX", "*.WAV", "*.CSW" } } },
         });
-        string path = files.Count > 0 ? files[0].TryGetLocalPath() : null;
+        string path = files.Count > 0 ? files[0].LocalPath() : null;
         if (path != null) _source.Text = path;
     }
 
@@ -165,7 +165,7 @@ public sealed class ConvertTapeWindow : Window
             DefaultExtension = TargetExtension.TrimStart('.'),
             ShowOverwritePrompt = true,
         });
-        string path = file?.TryGetLocalPath();
+        string path = file?.LocalPath();
         if (path != null) _destination.Text = path;
     }
 

@@ -903,6 +903,18 @@ if (Environment.GetEnvironmentVariable("TOUCH") is string touchShot)
     Pump(800);
     Console.WriteLine("480x860 : " + window.KeyboardPlacementForTest);
     window.CaptureRenderedFrame()?.Save(touchShot.Replace(".png", "_portrait.png"));
+    // ◀ of the keyboard: the keyboard and the menu hidden, ▶ over the screen; ▶: shown again
+    void Click(Avalonia.Controls.Control c)
+    {
+        var pt = c.TranslatePoint(new Avalonia.Point(c.Bounds.Width / 2, c.Bounds.Height / 2), window).Value;
+        window.MouseDown(pt, MouseButton.Left); window.MouseUp(pt, MouseButton.Left); Pump(500);
+    }
+    Click(window.VirtualKeyboardForTest.HideKeyForTest);
+    var showBtn = window.ShowChromeButtonForTest;
+    Console.WriteLine($"Après ◀ : clavier {window.KeyboardPlacementForTest}, ▶ {(showBtn.IsVisible ? $"{showBtn.Bounds.Width:0}x{showBtn.Bounds.Height:0}" : "caché")}");
+    window.CaptureRenderedFrame()?.Save(touchShot.Replace(".png", "_cache.png"));
+    Click(showBtn);
+    Console.WriteLine($"Après ▶ : clavier {window.KeyboardPlacementForTest}, ▶ {(showBtn.IsVisible ? "visible" : "caché")}");
     window.SetTouchTransparency(75);
     window.ShowVirtualKeyboard(false); window.ShowTouchJoystick(false);
 }

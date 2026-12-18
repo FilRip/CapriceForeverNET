@@ -52,6 +52,9 @@ public partial class MainWindow
         _toolWindowsRestored = true;
         if (_hideAll || _settings.OpenWindows == null || _settings.OpenWindows.Count == 0) return;
         var openers = ToolWindowOpeners();
+#if MOBILE
+        _quietTabs = true;            // Android: the CPC stays in full screen at the start (the tabs come with Back)
+#endif
         foreach (var key in _settings.OpenWindows.ToList())
         {
             try
@@ -61,6 +64,9 @@ public partial class MainWindow
             }
             catch (Exception) { /* a window that can not open now: the others still come */ }
         }
+#if MOBILE
+        _quietTabs = false;
+#endif
         // the main window keeps the keyboard (the CPC)
         Dispatcher.UIThread.Post(() => { Activate(); Screen.Focus(); }, DispatcherPriority.Background);
     }

@@ -54,7 +54,7 @@ public partial class MainWindow
         });
         AddHandler(DragDrop.DropEvent, async (_, e) =>
         {
-            var file = e.DataTransfer.TryGetFiles()?.FirstOrDefault()?.TryGetLocalPath();
+            var file = e.DataTransfer.TryGetFiles()?.FirstOrDefault()?.LocalPath();
             if (file != null) await OpenAndRun(file);
         });
     }
@@ -67,7 +67,7 @@ public partial class MainWindow
             AllowMultiple = false,
             FileTypeFilter = types,
         });
-        return files.FirstOrDefault()?.TryGetLocalPath();
+        return files.FirstOrDefault()?.LocalPath();
     }
 
     async Task<string> PickSaveFile(string title, string suggested, FilePickerFileType type, string folder = null)
@@ -81,7 +81,7 @@ public partial class MainWindow
             DefaultExtension = type.Patterns[0].TrimStart('*', '.'),
             FileTypeChoices = new[] { type },
         });
-        return file?.TryGetLocalPath();
+        return file?.LocalPath();
     }
 
     static string KindLabel(MediaKind k) => k switch

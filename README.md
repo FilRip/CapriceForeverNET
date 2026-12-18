@@ -222,11 +222,11 @@ le signal est centré comme à la sortie d'un vrai CPC).
   temps). C'est le joystick 1, avec les manettes et le clavier comme joystick. Seuls le manche et les boutons prennent
   les appuis : le reste de l'écran les reçoit comme d'habitude. *Entrées > Transparence du joystick tactile* : de 10 %
   à 90 % (50 % par défaut).
-- *Machine > Afficher raccourcis pour voir le menu et le clavier* (coché par défaut) : une grande touche ◀ (1 touche
+- *Machine > Afficher raccourcis pour voir le menu et le clavier* (coché par défaut) : une grande touche ▶ (1 touche
   de large, 3 de haut) dans le clavier visuel cache d'un coup le clavier et le menu ; en paysage, elle est à gauche,
-  contre l'écran du CPC, sur la ligne des flèches, en portrait au-dessus des flèches. Une fois cachés, une touche ▶
+  contre l'écran du CPC, sur la ligne des flèches, en portrait au-dessus des flèches. Une fois cachés, une touche ◀
   de même taille, au milieu du bord droit de l'écran du CPC et aussi transparente que le joystick tactile, les
-  réaffiche. Sur Android, ▶ est là dès le démarrage (plein écran) : c'est l'équivalent de la touche Retour. Sur iOS,
+  réaffiche. Sur Android, ◀ est là dès le démarrage (plein écran) : c'est l'équivalent de la touche Retour. Sur iOS,
   qui n'a pas de touche Retour, les deux touches sont toujours là (la case n'est pas dans le menu).
 
 Barre d'état : la souris sur le nom d'une disquette, de la cassette ou de la cartouche affiche le chemin complet de

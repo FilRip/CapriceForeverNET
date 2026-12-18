@@ -2,7 +2,7 @@
 // - At the start, the screen of the CPC takes the whole screen of the phone.
 // - The Back key shows the menu and the visual keyboard of the CPC (below the screen in portrait, at its right in
 //   landscape); pressed again, it hides them. Two presses in less than one second quit.
-// - iOS has no Back key: ▶ over the screen shows them, ◀ of the keyboard (or Affichage > Voir le menu) hides
+// - iOS has no Back key: ◀ over the screen shows them, ▶ of the keyboard (or Affichage > Voir le menu) hides
 //   them, the two always there; an application of iOS does not quit itself (no Fichier > Quitter).
 // - The other windows (Débogueur Z80, Réglages, messages...) are tabs in the same place as the keyboard: the
 //   keyboard is the first tab (when it is shown: Entrées > Afficher le clavier visuel du CPC).
@@ -72,7 +72,7 @@ public partial class MainWindow : IMobileWindowHost
 
         if (OperatingSystem.IsIOS())
         {
-            ShowMenuItem.IsVisible = true;     // with ◀, the way to hide the menu without the keyboard
+            ShowMenuItem.IsVisible = true;     // with ▶, the way to hide the menu without the keyboard
             QuitItem.IsVisible = false;
         }
 

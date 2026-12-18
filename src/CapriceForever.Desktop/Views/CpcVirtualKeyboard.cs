@@ -3,7 +3,7 @@
 // the blocks are side by side (Wide); at its right, the pad and the cursors are under the main block (Stacked).
 // A key is held as long as the finger (or the mouse) stays on it, so the CPC repeats it as on the real keyboard.
 // SHIFT and CONTROL are latched by a tap (shown lit, the labels follow) until the next key is released; a second
-// tap releases them. A big ◀ key (1 key wide, 3 high: Machine > Afficher raccourcis pour voir le menu et le clavier)
+// tap releases them. A big ▶ key (1 key wide, 3 high: Machine > Afficher raccourcis pour voir le menu et le clavier)
 // hides the keyboard and the menu at once (HideRequested): in landscape at the left of the pad, on the row of the
 // cursors; in portrait above the cursors.
 using System;
@@ -58,7 +58,7 @@ public sealed class CpcVirtualKeyboard : UserControl
         k.Add(new KeyDef(C(1, 0), Block.Cursor, 0, 4, Label: "←"));
         k.Add(new KeyDef(C(0, 2), Block.Cursor, 1, 4, Label: "↓"));
         k.Add(new KeyDef(C(0, 1), Block.Cursor, 2, 4, Label: "→"));
-        // ◀: hides the keyboard and the menu (no key of the CPC)
+        // ▶: hides the keyboard and the menu (no key of the CPC)
         k.Add(new KeyDef(HideCode, Block.Hide, 0, 0, 1, 3, Label: ""));
         return k;
     }
@@ -77,18 +77,18 @@ public sealed class CpcVirtualKeyboard : UserControl
     /// <summary>A key of the CPC pressed / released: matrix code (line &lt;&lt; 4) | bit.</summary>
     public event Action<ushort> CpcKeyDown, CpcKeyUp;
 
-    /// <summary>The ◀ key: hide the keyboard and the menu.</summary>
+    /// <summary>The ▶ key: hide the keyboard and the menu.</summary>
     public event Action HideRequested;
 
     bool _showHideKey = true;
-    /// <summary>The ◀ key shown (Machine > Afficher raccourcis pour voir le menu et le clavier).</summary>
+    /// <summary>The ▶ key shown (Machine > Afficher raccourcis pour voir le menu et le clavier).</summary>
     public bool ShowHideKey
     {
         get => _showHideKey;
         set { if (value != _showHideKey) { _showHideKey = value; Build(); } }
     }
 
-    /// <summary>Size of a key on the screen, in pixels (for the ▶ button over the screen of the CPC); 0 before the
+    /// <summary>Size of a key on the screen, in pixels (for the ◀ button over the screen of the CPC); 0 before the
     /// keyboard is shown.</summary>
     public double KeyPixelSize { get; private set; }
 
@@ -128,7 +128,7 @@ public sealed class CpcVirtualKeyboard : UserControl
         // stacked: pad on rows 5.6 to 9.6, ↑ on row 7.6, ← ↓ → on row 8.6
         (double X, double Y) pad = _stacked ? (3.5, 5.6) : (15.4, 0);
         (double X, double Y) cursor = _stacked ? (8.5, 4.6) : (18.8, 0);
-        // ◀: landscape, at the left (next to the screen of the CPC), its bottom on the row of ← ↓ →; portrait, above
+        // ▶: landscape, at the left (next to the screen of the CPC), its bottom on the row of ← ↓ →; portrait, above
         // ← (the left of the cursors)
         (double X, double Y) hide = _stacked ? (0, 6.6) : (18.8, 0);
         double width = _stacked ? 15 : 21.9, height = _stacked ? 9.7 : 5;
@@ -149,7 +149,7 @@ public sealed class CpcVirtualKeyboard : UserControl
                 CornerRadius = new CornerRadius(4),
                 Background = KeyBrush(def),
                 BorderBrush = new SolidColorBrush(Color.FromRgb(0x10, 0x10, 0x10)), BorderThickness = new Thickness(1),
-                Child = def.Block == Block.Hide ? Arrow(left: true, Unit * 0.5) : text,
+                Child = def.Block == Block.Hide ? Arrow(left: false, Unit * 0.5) : text,
                 Focusable = false,
                 Cursor = new Cursor(StandardCursorType.Hand),
             };
@@ -284,7 +284,7 @@ public sealed class CpcVirtualKeyboard : UserControl
 
     public void ReleaseForTest() => Release(-1, null);
 
-    /// <summary>The ◀ key (tests), null when not shown.</summary>
+    /// <summary>The ▶ key (tests), null when not shown.</summary>
     public Control HideKeyForTest
     {
         get { foreach (var (def, box, _) in _keys) if (def.Block == Block.Hide) return box; return null; }

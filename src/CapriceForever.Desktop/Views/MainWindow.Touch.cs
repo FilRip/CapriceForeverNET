@@ -1,7 +1,7 @@
 // Touch screens (Android, and tactile PCs): the visual keyboard of the CPC below the screen (portrait) or at its
 // right (landscape), and the touch joystick over the screen, with its transparency (menu Entrées).
-// Shortcuts (Machine > Afficher raccourcis pour voir le menu et le clavier): ◀ in the keyboard hides the keyboard
-// and the menu at once; then ▶ over the screen (at its right, as transparent as the touch joystick) shows them.
+// Shortcuts (Machine > Afficher raccourcis pour voir le menu et le clavier): ▶ in the keyboard hides the keyboard
+// and the menu at once; then ◀ over the screen (at its right, as transparent as the touch joystick) shows them.
 using System;
 using System.Linq;
 using Avalonia;
@@ -103,19 +103,19 @@ public partial class MainWindow
 #endif
     }
 
-    // ------------------------------------------------------------------ ◀ / ▶ shortcuts
+    // ------------------------------------------------------------------ ▶ / ◀ shortcuts
 #if !MOBILE
-    bool _chromeHiddenByShortcut;        // PC: ◀ pressed (Android: the state of the Back key, MainWindow.Mobile.cs)
+    bool _chromeHiddenByShortcut;        // PC: ▶ pressed (Android: the state of the Back key, MainWindow.Mobile.cs)
 #endif
 
     void InitChromeShortcuts()
     {
-        ShowChromeButton.Child = CpcVirtualKeyboard.Arrow(left: false, 10);
+        ShowChromeButton.Child = CpcVirtualKeyboard.Arrow(left: true, 10);
         ShowChromeButton.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
         ShowChromeButton.PointerPressed += (_, e) => { e.Handled = true; ShowChromeByShortcut(); };
         VirtualKeyboard.HideRequested += HideChromeByShortcut;
 #if MOBILE
-        // iOS: no Back key, ▶ is the only way to see the menu again: always there
+        // iOS: no Back key, ◀ is the only way to see the menu again: always there
         if (OperatingSystem.IsIOS()) { _settings.ChromeShortcuts = true; ChromeShortcutsItem.IsVisible = false; }
 #endif
         ChromeShortcutsItem.IsChecked = _settings.ChromeShortcuts;
@@ -130,7 +130,7 @@ public partial class MainWindow
         UpdateChromeShortcut();
     }
 
-    /// <summary>◀: the keyboard and the menu hidden at once.</summary>
+    /// <summary>▶: the keyboard and the menu hidden at once.</summary>
     void HideChromeByShortcut()
     {
 #if MOBILE
@@ -146,7 +146,7 @@ public partial class MainWindow
 #endif
     }
 
-    /// <summary>▶: the keyboard and the menu shown again.</summary>
+    /// <summary>◀: the keyboard and the menu shown again.</summary>
     void ShowChromeByShortcut()
     {
 #if MOBILE
@@ -161,7 +161,7 @@ public partial class MainWindow
 #endif
     }
 
-    /// <summary>▶ shown when the keyboard and the menu are hidden; 1 key wide, 3 high, like ◀.</summary>
+    /// <summary>◀ shown when the keyboard and the menu are hidden; 1 key wide, 3 high, like ▶.</summary>
     void UpdateChromeShortcut()
     {
 #if MOBILE

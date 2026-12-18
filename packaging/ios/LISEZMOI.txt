@@ -41,8 +41,8 @@ Installer avec un compte développeur Apple payant
 
 Utilisation
     Au démarrage, le CPC occupe tout l'écran (hors encoche et coins arrondis).
-    iOS n'a pas de touche Retour : la flèche ▶ à droite de l'écran affiche le menu et le clavier du CPC ;
-    la touche ◀ du clavier (ou Affichage > Voir le menu) les cache. Ces flèches sont toujours là sur iOS.
+    iOS n'a pas de touche Retour : la flèche ◀ à droite de l'écran affiche le menu et le clavier du CPC ;
+    la touche ▶ du clavier (ou Affichage > Voir le menu) les cache. Ces flèches sont toujours là sur iOS.
     Une application iOS ne se quitte pas elle-même : le CPC se met en pause quand on revient à l'écran d'accueil.
     Les fenêtres (débogueur, réglages...) s'ouvrent en onglets sous l'écran (portrait) ou à sa droite (paysage).
     Entrées > Afficher le joystick tactile : manche à gauche, boutons de tir à droite, sur l'écran.

@@ -50,7 +50,7 @@ public sealed class AppSettings
     public bool TouchJoystick { get; set; }
     /// <summary>Transparency of the touch joystick, in percent.</summary>
     public int TouchJoystickTransparency { get; set; } = 50;
-    /// <summary>Machine > Afficher raccourcis pour voir le menu et le clavier: ◀ in the keyboard, ▶ over the screen.</summary>
+    /// <summary>Machine > Afficher raccourcis pour voir le menu et le clavier: ▶ in the keyboard, ◀ over the screen.</summary>
     public bool ChromeShortcuts { get; set; } = true;
     /// <summary>Base folder of the snapshots (quick saves); null = "Snap" next to the executable.</summary>
     public string SnapshotsDirectory { get; set; }

@@ -748,6 +748,22 @@ if (Environment.GetEnvironmentVariable("STATUSBAR") is string sbDir)
     Console.WriteLine($"Remise : visible {bar.IsVisible}, réglage {window.SettingsForTest.ShowStatusBar}");
 }
 
+if (Environment.GetEnvironmentVariable("SOUNDCLICK") != null)
+{
+    // a click on "Actif" / "Coupé" in the status bar (OpenAL Soft with ALSOFT_DRIVERS=null: a sound output exists)
+    var audio = Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.TextBlock>(window, "StatusAudio");
+    Pump(1500);
+    Avalonia.Point Centre() => audio.TranslatePoint(new Avalonia.Point(audio.Bounds.Width / 2, audio.Bounds.Height / 2), window) ?? default;
+    for (int i = 0; i < 3; i++)
+    {
+        Console.WriteLine($"Avant le clic {i + 1} : « {audio.Text} », coupé {window.SettingsForTest.Muted}");
+        window.MouseDown(Centre(), Avalonia.Input.MouseButton.Left, RawInputModifiers.None);
+        window.MouseUp(Centre(), Avalonia.Input.MouseButton.Left, RawInputModifiers.None);
+        Pump(400);
+    }
+    Console.WriteLine($"Après : « {audio.Text} », coupé {window.SettingsForTest.Muted}, infobulle « {Avalonia.Controls.ToolTip.GetTip(audio)} »");
+}
+
 if (Environment.GetEnvironmentVariable("CATALOG") is string catDir)
 {
     // Disquettes > Lecteur B > Insérer, cataloguer et lancer: the list of the files, then |B and RUN"FILE typed

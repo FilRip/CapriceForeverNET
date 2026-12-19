@@ -251,7 +251,9 @@
           <TextBlock x:Name="StatusMedia" Foreground="{DynamicResource CfStatusText}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                      Background="Transparent" PointerMoved="OnStatusMediaPointerMoved" />
         </DockPanel>
-        <TextBlock x:Name="StatusAudio" Grid.Column="2" Foreground="{DynamicResource CfStatusText}" FontSize="12" Margin="16,0,16,0" />
+        <!-- a click: sound on / muted (as Son > Couper le son) -->
+        <TextBlock x:Name="StatusAudio" Grid.Column="2" Foreground="{DynamicResource CfStatusText}" FontSize="12" Margin="16,0,16,0"
+                   Background="Transparent" Cursor="Hand" PointerPressed="OnStatusAudioPressed" />
         <TextBlock x:Name="StatusSpeed" Grid.Column="3" Foreground="{DynamicResource CfStatusText}" FontSize="12" />
         <Button x:Name="SnrStopButton" Grid.Column="5" IsVisible="False" Margin="8,0,0,0" Padding="6,0" MinHeight="0"
                 VerticalAlignment="Center" Click="OnSnrStop">

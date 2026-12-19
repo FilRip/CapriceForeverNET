@@ -318,6 +318,7 @@ public partial class MainWindow : AppWindow
         Multiface2Item.IsEnabled = Multiface2ResetItem.IsEnabled = _profile?.Multiface2 == true;
         HackerItem.IsEnabled = _profile?.Hacker == true;
         StatusAudio.Text = !_runner.AudioAvailable ? Lang.T("Main.SoundUnavailable") : _runner.Muted ? Lang.T("Main.SoundMuted") : Lang.T("Main.Sound");
+        ToolTip.SetTip(StatusAudio, _runner.AudioAvailable ? Lang.T("Main.SoundClickTip") : null);
         StatusSpeed.Text = PasteStatus() + (_settings.KeyboardJoystick ? Lang.T("Main.KeyboardJoystick") : "") +
             (_mouseDevice != CpcMouseDevice.None ? Lang.F("Main.Mouse", MouseDeviceName(_mouseDevice)) : "") +
             (_cheatMode != CheatMode.None ? CheatStatus() + "   " : "") +
@@ -600,6 +601,15 @@ public partial class MainWindow : AppWindow
         StatusBar.IsVisible = _settings.ShowStatusBar && (WindowState != WindowState.FullScreen || MenuBar.IsVisible);
 #endif
         _settings.Save();
+        Screen.Focus();
+    }
+
+    /// <summary>A click on "Actif" / "Coupé" in the status bar: the sound is muted or comes back.</summary>
+    void OnStatusAudioPressed(object sender, PointerPressedEventArgs e)
+    {
+        if (!_runner.AudioAvailable) return;
+        e.Handled = true;
+        OnMute(null, null);
         Screen.Focus();
     }
 

@@ -196,7 +196,8 @@ comporte donc en AZERTY et l'anglais en QWERTY, comme les vraies machines. Entr�
 Entrée du pavé = ENTER, Retour arrière = DEL, Suppr = CLR, Alt gauche = COPY, pavé numérique = f0 à f9.
 Raccourcis : F1 voir ou cacher le menu (*Affichage > Voir le menu* ; en plein écran, avec la barre d'état), F2 ouvrir et lancer, F3 sauvegarde rapide, Maj+F3 chargement rapide, F4 réglages de la machine, F10 STOP du Multiface 2, Fin bouton rouge du Hacker, F5 réinitialiser, F6/F7 lecture/stop cassette, Pause, F11 plein écran,
 *Affichage > Voir la barre d'état* (cochée par défaut, retenue dans les préférences) cache ou affiche la barre en bas de
-la fenêtre (absent de l'original).
+la fenêtre (absent de l'original). Un clic sur l'état du son dans la barre (*Actif* / *Coupé*) coupe ou remet le son,
+comme *Son > Couper le son* (Ctrl+F12).
 
 Fenêtre trop étroite pour tous les menus : les titres passent sur deux lignes (ceux qui ne tiennent pas sur la
 première vont sur la seconde) ; si deux lignes ne suffisent toujours pas, elles sont équilibrées et des boutons ◀ ▶

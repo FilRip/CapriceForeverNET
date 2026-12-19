@@ -732,6 +732,22 @@ if (Environment.GetEnvironmentVariable("UPDATE") is string updateDir)
     Pump(300);
 }
 
+if (Environment.GetEnvironmentVariable("STATUSBAR") is string sbDir)
+{
+    // Affichage > Voir la barre d'état: hidden, then shown again (kept in the settings)
+    Directory.CreateDirectory(sbDir);
+    var onStatus = typeof(MainWindow).GetMethod("OnShowStatusBar", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+    var bar = Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.Border>(window, "StatusBar");
+    Pump(1500);
+    onStatus.Invoke(window, new object[] { null, null });
+    Pump(500);
+    Console.WriteLine($"Cachée : visible {bar.IsVisible}, réglage {window.SettingsForTest.ShowStatusBar}");
+    window.CaptureRenderedFrame()?.Save(Path.Combine(sbDir, "1_sans_barre.png"));
+    onStatus.Invoke(window, new object[] { null, null });
+    Pump(500);
+    Console.WriteLine($"Remise : visible {bar.IsVisible}, réglage {window.SettingsForTest.ShowStatusBar}");
+}
+
 if (Environment.GetEnvironmentVariable("CATALOG") is string catDir)
 {
     // Disquettes > Lecteur B > Insérer, cataloguer et lancer: the list of the files, then |B and RUN"FILE typed

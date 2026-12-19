@@ -37,6 +37,8 @@ public partial class MainWindow : AppWindow
 
         Screen.Smooth = _settings.Smooth;
         SmoothItem.IsChecked = _settings.Smooth;
+        ShowStatusBarItem.IsChecked = _settings.ShowStatusBar;
+        StatusBar.IsVisible = _settings.ShowStatusBar;
         MuteItem.IsChecked = _settings.Muted;
         DriveSoundItem.IsChecked = _settings.DriveSound;
         _runner.Muted = _settings.Muted;
@@ -564,7 +566,7 @@ public partial class MainWindow : AppWindow
         bool full = WindowState != WindowState.FullScreen;
         WindowState = full ? WindowState.FullScreen : WindowState.Normal;
         MenuBar.IsVisible = !full;
-        StatusBar.IsVisible = !full;
+        StatusBar.IsVisible = !full && _settings.ShowStatusBar;
         ShowMenuItem.IsChecked = MenuBar.IsVisible;
     }
 
@@ -580,10 +582,25 @@ public partial class MainWindow : AppWindow
 #else
         bool show = !MenuBar.IsVisible;
         MenuBar.IsVisible = show;
-        if (WindowState == WindowState.FullScreen) StatusBar.IsVisible = show;
+        if (WindowState == WindowState.FullScreen) StatusBar.IsVisible = show && _settings.ShowStatusBar;
         ShowMenuItem.IsChecked = show;
         Screen.Focus();
 #endif
+    }
+
+    /// <summary>Affichage > Voir la barre d'état (kept in the settings; hidden in full screen as before).</summary>
+    void OnShowStatusBar(object sender, RoutedEventArgs e)
+    {
+        _settings.ShowStatusBar = !_settings.ShowStatusBar;
+        ShowStatusBarItem.IsChecked = _settings.ShowStatusBar;
+#if MOBILE
+        StatusBar.IsVisible = _chromeVisible && _settings.ShowStatusBar;
+        UpdateMobileDock();
+#else
+        StatusBar.IsVisible = _settings.ShowStatusBar && (WindowState != WindowState.FullScreen || MenuBar.IsVisible);
+#endif
+        _settings.Save();
+        Screen.Focus();
     }
 
     void OnMute(object sender, RoutedEventArgs e)

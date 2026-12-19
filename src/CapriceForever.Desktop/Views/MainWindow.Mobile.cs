@@ -128,7 +128,7 @@ public partial class MainWindow : IMobileWindowHost
     {
         _chromeVisible = visible;
         MenuBar.IsVisible = visible;
-        StatusBar.IsVisible = visible;
+        StatusBar.IsVisible = visible && _settings.ShowStatusBar;
         ShowMenuItem.IsChecked = visible;
         if (!visible) VirtualKeyboard.ReleaseAll();
         UpdateMobileDock();

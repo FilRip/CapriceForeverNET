@@ -22,6 +22,8 @@ public sealed class AppSettings
     public bool Smooth { get; set; } = true;
     /// <summary>0 = colour monitor, 1 = green monitor, 2 = night mode (red).</summary>
     public int Monitor { get; set; }
+    /// <summary>Affichage > Voir la barre d'état: the status bar at the bottom of the window.</summary>
+    public bool ShowStatusBar { get; set; } = true;
     /// <summary>Brightness of the CPC palette (10 = normal, 5 to 15).</summary>
     public int Brightness { get; set; } = 10;
     /// <summary>Darkening of the scanlines in % (0 = none).</summary>

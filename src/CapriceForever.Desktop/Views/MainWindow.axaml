@@ -174,6 +174,7 @@
         <MenuItem x:Name="IntegerScaleItem" Header="{v:Tr Menu.ZoomWholePixels}" Click="OnIntegerScale" ToggleType="CheckBox" />
         <MenuItem x:Name="FullScreenItem" Header="{v:Tr Menu.FullScreen}" InputGesture="F11" Click="OnFullScreen" />
         <MenuItem x:Name="ShowMenuItem" Header="{v:Tr Menu.ShowMenu}" InputGesture="F1" Click="OnShowMenu" ToggleType="CheckBox" IsChecked="True" />
+        <MenuItem x:Name="ShowStatusBarItem" Header="{v:Tr Menu.ShowStatusBar}" Click="OnShowStatusBar" ToggleType="CheckBox" IsChecked="True" />
       </MenuItem>
       <MenuItem Header="{v:Tr Menu.Sound}">
         <MenuItem x:Name="MuteItem" Header="{v:Tr Menu.Mute}" InputGesture="Ctrl+F12" Click="OnMute" ToggleType="CheckBox" />

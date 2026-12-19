@@ -742,6 +742,15 @@ de retour arrière pendant une partie en réseau, une session SNR, ni pendant l'
 d'une cassette. Insérer ou éjecter une disquette ou une cassette efface ce qui était gardé (ce n'est plus la même
 machine). Les écritures du CPC sur une disquette ne sont pas annulées par le retour arrière.
 
+## Fichiers récents
+
+Chaque menu garde ses 10 derniers fichiers, le dernier utilisé en premier :
+**Disquettes > Lecteur A > Fichiers récents**, **Disquettes > Lecteur B > Fichiers récents**,
+**Cassette > Fichiers récents**, **Cartouche > Fichiers récents** et **Fichier > Snapshots récents**.
+Un clic insère le fichier (ou charge le snapshot), sans le lancer. Le chemin complet s'affiche en infobulle.
+Un fichier qui n'existe plus est retiré de la liste. **Vider la liste** efface la liste du menu.
+Les listes sont gardées dans les paramètres de l'utilisateur (`settings.json`).
+
 ## Mises à jour
 
 *Aide > Vérifier les mises à jour* (Windows et Linux ; sur macOS l'application est un paquet signé, et Android et

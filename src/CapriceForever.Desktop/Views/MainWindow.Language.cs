@@ -46,6 +46,7 @@ public partial class MainWindow
     void RefreshTexts()
     {
         BuildLanguageMenu();
+        BuildRecentMenus();
         BuildDisplayMenus();
         BuildSlotsMenu();
         foreach (var item in GainMenu.Items.OfType<MenuItem>())

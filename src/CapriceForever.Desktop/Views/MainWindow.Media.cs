@@ -214,6 +214,7 @@ public partial class MainWindow
         });
         if (error != null) { ShowMessage(Lang.T("Main.Disk2"), error); return; }
         _diskPaths[(int)drive] = path;
+        AddRecent(drive == DiskDrive.A ? RecentList.DiskA : RecentList.DiskB, path);
         (drive == DiskDrive.A ? WriteProtectAItem : WriteProtectBItem).IsChecked = readOnly;
         UpdateStatus();
     }
@@ -347,6 +348,7 @@ public partial class MainWindow
         });
         if (error != null) { ShowMessage(Lang.T("Main.Tape2"), error); return; }
         _tapePath = path;
+        AddRecent(RecentList.Tapes, path);
         UpdateStatus();
     }
 
@@ -384,7 +386,7 @@ public partial class MainWindow
     }
 
     // ------------------------------------------------------------------ snapshots
-    async Task LoadSnapshot(string path)
+    async Task LoadSnapshot(string path, bool recent = true)
     {
         if (NetRefuses()) return;
         path = await ResolveArchive(path, MediaKind.Snapshot);
@@ -392,7 +394,7 @@ public partial class MainWindow
         byte[] data;
         try { data = await Task.Run(() => MediaArchive.Read(path)); }
         catch (Exception ex) { ShowMessage(Lang.T("Main.Snapshot"), ex.Message); return; }
-        await LoadSnapshotData(data, path);
+        if (await LoadSnapshotData(data, path) && recent) AddRecent(RecentList.Snapshots, path);
     }
 
     /// <summary>
@@ -531,6 +533,7 @@ public partial class MainWindow
         if (path == null) return;
         try { Cartridge.Read(await Task.Run(() => MediaArchive.Read(path))); }
         catch (Exception ex) { ShowMessage(Lang.T("Main.Cartridge"), ex.Message); return; }
+        AddRecent(RecentList.Cartridges, path);
         var p = PlusProfileFor(_profile);
         p.CartridgeFilename = path;
         p.FilePath = null;

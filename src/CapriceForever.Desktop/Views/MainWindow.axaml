@@ -25,6 +25,7 @@
         <MenuItem Header="{v:Tr Menu.SaveSnapshot}" Click="OnSaveSnapshot" />
         <MenuItem Header="{v:Tr Menu.QuickSave}" InputGesture="F3" Click="OnQuickSave" />
         <MenuItem Header="{v:Tr Menu.QuickLoad}" InputGesture="Shift+F3" Click="OnQuickLoad" />
+        <MenuItem x:Name="RecentSnapshotsMenu" Header="{v:Tr Menu.RecentSnapshots}" />
         <MenuItem x:Name="SlotsMenu" Header="{v:Tr Menu.QuickSaveSlot}" />
         <MenuItem x:Name="OpenSnapshotsFolderItem" Header="{v:Tr Menu.OpenSnapshotsFolder}" Click="OnOpenSnapshotsFolder" />
         <Separator />
@@ -69,6 +70,7 @@
         <MenuItem Header="{v:Tr Menu.Drive}">
           <MenuItem Header="{v:Tr Menu.Insert}" Click="OnInsertDiskA" />
           <MenuItem Header="{v:Tr Menu.InsertRun}" Click="OnInsertDiskAndRun" />
+          <MenuItem x:Name="RecentDiskAMenu" Header="{v:Tr Menu.RecentFiles}" />
           <MenuItem Header="{v:Tr Menu.Save}" Click="OnSaveDiskA" />
           <MenuItem Header="{v:Tr Menu.SaveAs}" Click="OnSaveDiskAAs" />
           <MenuItem Header="{v:Tr Menu.Eject}" Click="OnEjectDiskA" />
@@ -76,6 +78,7 @@
         </MenuItem>
         <MenuItem Header="{v:Tr Menu.DriveB}">
           <MenuItem Header="{v:Tr Menu.Insert}" Click="OnInsertDiskB" />
+          <MenuItem x:Name="RecentDiskBMenu" Header="{v:Tr Menu.RecentFiles}" />
           <MenuItem Header="{v:Tr Menu.Save}" Click="OnSaveDiskB" />
           <MenuItem Header="{v:Tr Menu.SaveAs}" Click="OnSaveDiskBAs" />
           <MenuItem Header="{v:Tr Menu.Eject}" Click="OnEjectDiskB" />
@@ -87,6 +90,7 @@
       <MenuItem Header="{v:Tr Menu.Tape}">
         <MenuItem Header="{v:Tr Menu.Insert}" Click="OnInsertTape" />
         <MenuItem Header="{v:Tr Menu.InsertRun}" Click="OnInsertTapeAndRun" />
+        <MenuItem x:Name="RecentTapesMenu" Header="{v:Tr Menu.RecentFiles}" />
         <MenuItem Header="{v:Tr Menu.CreateTape}" Click="OnCreateTape" />
         <MenuItem Header="{v:Tr Menu.ShowContent}" Click="OnCdtViewer" />
         <MenuItem Header="{v:Tr Menu.Convert}" Click="OnConvertTape" />
@@ -108,6 +112,7 @@
       </MenuItem>
       <MenuItem Header="{v:Tr Menu.Cartridge}">
         <MenuItem Header="{v:Tr Menu.InsertCartridgeCpr}" Click="OnInsertCartridge" />
+        <MenuItem x:Name="RecentCartridgesMenu" Header="{v:Tr Menu.RecentFiles}" />
         <MenuItem Header="{v:Tr Menu.CPCSystemCartridge}">
           <MenuItem Header="{v:Tr Menu.FrenchBuilt}" Tag="Default CPC+ FR" Click="OnSystemCartridge" />
           <MenuItem Header="{v:Tr Menu.EnglishBuilt}" Tag="Default CPC+ UK" Click="OnSystemCartridge" />

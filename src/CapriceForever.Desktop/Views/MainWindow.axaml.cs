@@ -56,6 +56,7 @@ public partial class MainWindow : AppWindow
         InitNet();
         InitUpdates();
         InitRewind();
+        BuildRecentMenus();
 #if MOBILE
         InitMobile();
 #endif

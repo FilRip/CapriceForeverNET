@@ -65,6 +65,13 @@ public sealed class AppSettings
     public string DiskA { get; set; }
     public string DiskB { get; set; }
     public string Tape { get; set; }
+    /// <summary>Recent files (10 at most, the last one first), one list by menu: Disquettes > Lecteur A / Lecteur B,
+    /// Cassette, Cartouche, and Fichier > Snapshots récents ("archive.zip|entry" for a file of an archive).</summary>
+    public List<string> RecentDiskA { get; set; }
+    public List<string> RecentDiskB { get; set; }
+    public List<string> RecentTapes { get; set; }
+    public List<string> RecentCartridges { get; set; }
+    public List<string> RecentSnapshots { get; set; }
     /// <summary>Machine > Vitesse: speed of the emulation in % (100 = the real CPC).</summary>
     public int SpeedPercent { get; set; } = 100;
     /// <summary>Cheats > Scripts: text of the script and its file.</summary>

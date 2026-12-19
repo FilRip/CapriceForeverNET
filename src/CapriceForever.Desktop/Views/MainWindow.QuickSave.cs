@@ -151,7 +151,7 @@ public partial class MainWindow
         {
             // other machine: restart as for an ordinary snapshot
             string game = CurrentGameName();
-            await LoadSnapshot(path);
+            await LoadSnapshot(path, recent: false);
             _lastSnapshotPath = Path.Combine(Path.GetDirectoryName(path), game + ".sna");
         }
         Flash(Lang.F("Main.QuickLoad2", slot, CurrentGameName()));

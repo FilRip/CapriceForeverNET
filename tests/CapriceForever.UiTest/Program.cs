@@ -722,6 +722,35 @@ if (Environment.GetEnvironmentVariable("UPDATE") is string updateDir)
     Pump(300);
 }
 
+if (Environment.GetEnvironmentVariable("RECENT") is string recentDir)
+{
+    // fichiers récents: 12 disks in A (10 kept, the last one first), one of an archive, a disk in B, a missing file
+    Directory.CreateDirectory(recentDir);
+    var blank = CapriceForever.Core.Disk.BlankDisk.Create(CapriceForever.Core.Disk.BlankDiskFormat.Data);
+    for (int i = 1; i <= 12; i++) File.WriteAllBytes(Path.Combine(recentDir, $"jeu_{i:00}.dsk"), blank);
+    string zip = Path.Combine(recentDir, "archive.zip");
+    File.Delete(zip);
+    using (var z = System.IO.Compression.ZipFile.Open(zip, System.IO.Compression.ZipArchiveMode.Create))
+        using (var w = z.CreateEntry("dans_zip.dsk").Open()) w.Write(blank);
+    void Run(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); Pump(100); }
+    for (int i = 1; i <= 12; i++) Run(window.OpenAndRun(Path.Combine(recentDir, $"jeu_{i:00}.dsk")));
+    Run(window.OpenAndRun(zip));
+    Console.WriteLine("Lecteur A : " + string.Join(", ", window.RecentForTest(0).Select(Path.GetFileName)));
+    window.OpenRecentForTest(0, 5);
+    Pump(500);
+    Console.WriteLine("Après clic sur le 6e : " + string.Join(", ", window.RecentForTest(0).Select(Path.GetFileName)) + " ; inséré : " + Path.GetFileName(window.DiskPathForTest(0)));
+    File.Delete(Path.Combine(recentDir, "jeu_12.dsk"));
+    int idx = window.RecentForTest(0).ToList().FindIndex(f => f.EndsWith("jeu_12.dsk"));
+    window.OpenRecentForTest(0, idx);
+    Pump(500);
+    Console.WriteLine("Après fichier disparu : " + window.RecentForTest(0).Count + " fichiers");
+    Console.WriteLine("Menu A :\n  " + string.Join("\n  ", window.RecentMenuForTest(0)));
+    Console.WriteLine("Menu B : " + string.Join(" | ", window.RecentMenuForTest(1)));
+    Console.WriteLine("Menu cassette : " + string.Join(" | ", window.RecentMenuForTest(2)));
+    var saved = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(CapriceForever.Desktop.AppSettings.Folder, "settings.json")));
+    Console.WriteLine("settings.json RecentDiskA : " + saved.RootElement.GetProperty("RecentDiskA").GetArrayLength() + " fichiers");
+}
+
 if (Environment.GetEnvironmentVariable("REWIND") is string rewindDir)
 {
     // retour arrière: PageUp held (pause, back slowly then faster), PageDown (forward again), Pause (resume)

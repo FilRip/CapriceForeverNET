@@ -39,6 +39,13 @@ public sealed class SettingsWindow : Window
     readonly CheckBox _mf2 = new() { Content = Lang.T("Settings.Multiface2STOPButtonF10") };
     readonly TextBox _mf2Rom = new() { MinWidth = 260 };
     readonly CheckBox _hacker = new() { Content = Lang.T("Settings.HackerButtonEnd") };
+    // rewind (CpcMachine.Rewind.cs): seconds kept, keys
+    readonly NumericUpDown _rewindSeconds = new()
+    {
+        Minimum = 0, Maximum = MachineProfile.MaxRewindSeconds, Increment = 30, FormatString = "0", Width = 150,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+    readonly KeyPickerButton _rewindKey = new(), _forwardKey = new(), _pauseKey = new();
     readonly TextBox _hackerRom = new() { MinWidth = 260 };
     readonly CheckBox _tmpi = new() { Content = Lang.T("Settings.TechniMusiqueTMPISpeechSynthesizer") };
     readonly CheckBox _playCity = new() { Content = Lang.T("Settings.PlayCity2ExtraAYSoundChipsStereo") };
@@ -86,6 +93,10 @@ public sealed class SettingsWindow : Window
         _mf2.IsChecked = _p.Multiface2;
         _mf2Rom.Text = string.IsNullOrEmpty(_p.Multiface2ROM) ? MachineProfile.DefaultMultiface2 : _p.Multiface2ROM;
         _hacker.IsChecked = _p.Hacker;
+        _rewindSeconds.Value = _p.RewindSeconds;
+        _rewindKey.KeyName = _p.RewindKey;
+        _forwardKey.KeyName = _p.ForwardKey;
+        _pauseKey.KeyName = _p.PauseKey;
         _hackerRom.Text = string.IsNullOrEmpty(_p.HackerROM) ? MachineProfile.EmptyRom : _p.HackerROM;
         _tmpi.IsChecked = _p.TechniMusique;
         _playCity.IsChecked = _p.PlayCity;
@@ -174,6 +185,7 @@ public sealed class SettingsWindow : Window
                             Section(Lang.T("Settings.Disks")), _floppy, _fastFdc,
                             Section(Lang.T("Settings.Memory")), _mem64, _mem256, _silicon, _mem4m,
                             Section(Lang.T("Settings.Peripherals")), _mf2, mf2, _hacker, hacker, Hint(Lang.T("Settings.HackerHint")), _tmpi, _speechDk, _speechSsa1, _playCity, _digiblaster,
+                            Section(Lang.T("Settings.Rewind")), RewindPanel(),
                             Section(Lang.T("Settings.StorageXMemXMassAlbireo")),
                             ExpansionsPanel(),
                             Section(Lang.T("Settings.CPC464Plus6128Plus")),
@@ -195,6 +207,33 @@ public sealed class SettingsWindow : Window
                 },
             },
         };
+    }
+
+    // ------------------------------------------------------------------ rewind
+    Control RewindPanel()
+    {
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto"), RowSpacing = 6, Margin = new Thickness(28, 0, 0, 0) };
+        void Row(int row, string label, Control c, Control extra = null)
+        {
+            var t = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+            Grid.SetRow(t, row); Grid.SetRow(c, row);
+            Grid.SetColumn(c, 1);
+            g.Children.Add(t); g.Children.Add(c);
+            if (extra != null) { Grid.SetRow(extra, row); Grid.SetColumn(extra, 2); extra.Margin = new Thickness(12, 0, 0, 0); g.Children.Add(extra); }
+        }
+        var memory = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontSize = 12, Opacity = 0.8 };
+        void ShowMemory()
+        {
+            int sec = (int)(_rewindSeconds.Value ?? 0);
+            memory.Text = sec == 0 ? Lang.T("Settings.RewindOff") : Lang.F("Settings.RewindMemory", Math.Max(1, sec * 50 / 1024), sec / 60, sec % 60);
+        }
+        _rewindSeconds.ValueChanged += (_, _) => ShowMemory();
+        ShowMemory();
+        Row(0, Lang.T("Settings.RewindSeconds"), _rewindSeconds, memory);
+        Row(1, Lang.T("Settings.RewindBackKey"), _rewindKey);
+        Row(2, Lang.T("Settings.RewindForwardKey"), _forwardKey);
+        Row(3, Lang.T("Settings.RewindPauseKey"), _pauseKey);
+        return new StackPanel { Spacing = 4, Children = { g, Hint(Lang.T("Settings.RewindHint")) } };
     }
 
     // ------------------------------------------------------------------ X-Mem, X-Mass, Albireo
@@ -502,6 +541,10 @@ public sealed class SettingsWindow : Window
         _p.Memory4M = _mem4m.IsChecked == true;
         _p.Multiface2 = _mf2.IsChecked == true;
         _p.Hacker = _hacker.IsChecked == true;
+        _p.RewindSeconds = (int)Math.Clamp(_rewindSeconds.Value ?? MachineProfile.DefaultRewindSeconds, 0, MachineProfile.MaxRewindSeconds);
+        _p.RewindKey = _rewindKey.KeyName;
+        _p.ForwardKey = _forwardKey.KeyName;
+        _p.PauseKey = _pauseKey.KeyName;
         string hackerRom = Clean(_hackerRom.Text, MachineProfile.EmptyRom);
         _p.HackerROM = hackerRom == MachineProfile.EmptyRom ? "" : hackerRom;
         string mf2Rom = Clean(_mf2Rom.Text, MachineProfile.DefaultMultiface2);

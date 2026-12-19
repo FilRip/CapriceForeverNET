@@ -27,6 +27,7 @@ public sealed unsafe partial class CpcMachine
 
     uint PressHackerButtonCore()
     {
+        RewindClear();       // its buffers change: the states kept no longer fit
         tNativeCPC* cpc = NativeCPC;
         if (cpc == null) return 0;
         if (_hackerRom == null)
@@ -53,6 +54,7 @@ public sealed unsafe partial class CpcMachine
     /// <summary>Le Hacker switched off: upper ROM 0 is BASIC again.</summary>
     void HackerOff()
     {
+        RewindClear();       // its buffers change: the states kept no longer fit
         if (!_hackerOn) return;
         _hackerOn = false;
         tNativeCPC* cpc = NativeCPC;

@@ -385,10 +385,19 @@ public sealed unsafe class EmulatorRunner : IDisposable
 
                 if (_machine == null || Paused)
                 {
-                    Thread.Sleep(10);
+                    if (_machine != null && RewindDirection != 0) RewindTick(clock);
+                    else
+                    {
+                        StopRewindSound();
+                        // stopped there: the image without the interference
+                        if (_rewindNoisy && _machine != null) { _rewindNoisy = false; _machine.RewindRedraw(); PublishFrame(); }
+                        Thread.Sleep(10);
+                    }
                     nextFrame = clock.Elapsed.TotalMilliseconds;
                     continue;
                 }
+                StopRewindSound();
+                _rewindNoisy = false;
 
                 InputUpdate?.Invoke(_machine);
 
@@ -421,6 +430,7 @@ public sealed unsafe class EmulatorRunner : IDisposable
                     _machine.RunFrame();
                     CaptureVideoFrame();
                     if (_machine.BreakpointHit) { OnBreakpointHit(); continue; }
+                    CaptureRewind();
                     // screen refreshed 25 times per second at most: the interface stays responsive
                     if (now - _lastFastPublish >= 40) { _lastFastPublish = now; PublishFrame(); }
                     CountSpeed(speedClock, ref speedFrames);
@@ -448,6 +458,7 @@ public sealed unsafe class EmulatorRunner : IDisposable
                 _machine.RunFrame();
                 CaptureVideoFrame();
                 if (_machine.BreakpointHit) { OnBreakpointHit(); continue; }
+                CaptureRewind();
                 PublishFrame();
                 CountSpeed(speedClock, ref speedFrames);
             }
@@ -460,6 +471,84 @@ public sealed unsafe class EmulatorRunner : IDisposable
         }
     }
 
+
+    // ------------------------------------------------------------------ rewind (CpcMachine.Rewind.cs)
+    /// <summary>The states are not kept (network game, session or video being recorded...): set by the interface.</summary>
+    public volatile bool RewindBlocked;
+
+    /// <summary>While paused: -1 goes back, 1 forward again, 0 stays (the keys held, set by the interface).</summary>
+    public volatile int RewindDirection;
+
+    /// <summary>Frames gone back from the last one kept (shown in the status bar).</summary>
+    public int RewindFramesForward { get; private set; }
+    /// <summary>Speed of the rewind now (frames by frame), 0 when it does not move.</summary>
+    public double RewindSpeed { get; private set; }
+
+    double _rewindNext, _rewindHeld, _rewindAccum;
+    int _rewindLastDirection, _rewindTick;
+    bool _rewindSounding, _rewindNoisy;
+    short[] _rewindSamples;
+
+    /// <summary>A tape is being recorded (no rewind then: its recording is not part of the states).</summary>
+    public bool TapeRecording { get; private set; }
+
+    void CaptureRewind()
+    {
+        TapeRecording = _machine.IsTapeRecording;
+        if (RewindBlocked || TapeRecording) { if (_machine.RewindFramesBack > 0 || _machine.RewindFramesForward > 0) _machine.RewindClear(); }
+        else _machine.RewindCapture();
+        RewindFramesForward = 0;
+    }
+
+    /// <summary>Frames kept before the position (seconds that can be gone back).</summary>
+    public int RewindFramesBack => _machine?.RewindFramesBack ?? 0;
+
+    /// <summary>
+    /// A frame (20 ms) of rewind while paused: slowly at first, faster the longer the key is held (at most 6 frames
+    /// by frame); the image drawn again with bands of interference, the sound of a tape rewinding.
+    /// </summary>
+    void RewindTick(Stopwatch clock)
+    {
+        double now = clock.Elapsed.TotalMilliseconds;
+        int dir = RewindDirection;
+        if (dir != _rewindLastDirection) { _rewindHeld = 0; _rewindAccum = 1; _rewindNext = now; _rewindLastDirection = dir; }
+        if (now < _rewindNext) { Thread.Sleep(Math.Max(1, (int)(_rewindNext - now))); return; }
+        _rewindNext = Math.Max(_rewindNext + 1000.0 / FrameRate, now - 40);
+        _rewindHeld += 1.0 / FrameRate;
+        // 0.5 frame by frame at first, twice faster each second held, at most 6
+        double speed = Math.Min(6.0, 0.5 * Math.Pow(2, _rewindHeld));
+        _rewindAccum += speed;
+        int steps = (int)_rewindAccum;
+        _rewindAccum -= steps;
+        int moved = steps > 0 ? _machine.RewindMove(dir * steps) : 0;
+        RewindFramesForward = _machine.RewindFramesForward;
+        bool moving = moved != 0 || (steps == 0 && (dir < 0 ? _machine.RewindFramesBack > 0 : _machine.RewindFramesForward > 0));
+        RewindSpeed = moving ? speed : 0;
+        if (moved != 0)
+        {
+            _machine.DrawRewindNoise(++_rewindTick);
+            _rewindNoisy = true;
+            PublishFrame();
+        }
+        if (moving && _audio != null)
+        {
+            int n = CpcMachine.AudioFrequency / FrameRate * 2;
+            if (_rewindSamples == null || _rewindSamples.Length != n) _rewindSamples = new short[n];
+            _machine.RewindSound(_rewindSamples, speed);
+            // never more than a few frames of sound in advance
+            if (_audio.Queued < 4) _audio.Submit(_rewindSamples);
+            _rewindSounding = true;
+        }
+        else StopRewindSound();
+    }
+
+    void StopRewindSound()
+    {
+        if (RewindDirection == 0) { RewindSpeed = 0; _rewindLastDirection = 0; }
+        if (!_rewindSounding) return;
+        _rewindSounding = false;
+        _audio?.Stop();
+    }
 
     /// <summary>Called on the emulation thread before each frame (joysticks).</summary>
     public event Action<CpcMachine> InputUpdate;

@@ -33,6 +33,7 @@ public sealed unsafe partial class CpcMachine
 
     void StartTapeRecordingCore(string name)
     {
+        RewindClear();       // its buffers change: the states kept no longer fit
         EjectTape();
         tTape* t = Tape;
         t->pbPPIBuffer = (byte*)Rt.Malloc((nuint)TapeRecordFirstBuffer);
@@ -195,6 +196,7 @@ public sealed unsafe partial class CpcMachine
     /// <summary>Releases REC (the tape is then ejected) and returns the WAV of the recording.</summary>
     public byte[] StopTapeRecording()
     {
+        RewindClear();
         var wav = GetRecordedTapeWav();
         Tape->tape_rec_button = 0;
         EjectTape();

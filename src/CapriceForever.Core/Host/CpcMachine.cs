@@ -502,10 +502,14 @@ public sealed unsafe partial class CpcMachine : IDisposable
         BreakpointHit = false;
         _running = this;           // the hooks of the engine (head steps of the FDC) go to this machine
         UpdateDriveMotor();
-        HandleAutoType();
-        NetFrame();
-        RecordSnrFrame();
-        RecordSnr2Keys();
+        // the image of a frame gone back (CpcMachine.Rewind.cs): the frame only, nothing recorded or typed
+        if (!_rwRendering)
+        {
+            HandleAutoType();
+            NetFrame();
+            RecordSnrFrame();
+            RecordSnr2Keys();
+        }
         do
         {
             code = Native.Engine_CPCExecute(NativeCPC);
@@ -522,8 +526,9 @@ public sealed unsafe partial class CpcMachine : IDisposable
             if ((code & Native.EC_BREAKPOINT) != 0 && OnBreakpoint()) return code;
         }
         while ((code & Native.EC_FRAME_COMPLETE) == 0 && ++guard < 100000);
-        FrameCount++;
         UpdateDiskLed();
+        if (_rwRendering) return code;
+        FrameCount++;
         TickTapeRecording();
         TickCheatMode();
         TickSnr();

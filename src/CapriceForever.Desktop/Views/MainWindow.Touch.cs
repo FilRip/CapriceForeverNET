@@ -93,12 +93,12 @@ public partial class MainWindow
         if (portrait)
         {
             VirtualKeyboardHost.Width = double.NaN;
-            VirtualKeyboardHost.Height = Math.Min(h * 0.45, w / VirtualKeyboard.AspectRatio + pad);
+            VirtualKeyboardHost.Height = Math.Min(h * 0.45, w / VirtualKeyboard.AspectRatio + pad + KeyboardRewindBarHeight);
         }
         else
         {
             VirtualKeyboardHost.Height = double.NaN;
-            VirtualKeyboardHost.Width = Math.Min(w * 0.45, h * VirtualKeyboard.AspectRatio + pad);
+            VirtualKeyboardHost.Width = Math.Min(w * 0.45, (h - KeyboardRewindBarHeight) * VirtualKeyboard.AspectRatio + pad);
         }
 #endif
     }

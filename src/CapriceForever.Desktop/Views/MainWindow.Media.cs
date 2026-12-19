@@ -465,6 +465,7 @@ public partial class MainWindow
         }
         catch (Exception ex) { ShowMessage(Lang.T("Main.Snapshot"), ex.Message); return false; }
         _profile = profile;
+        UpdateRewindKeys();
         _settings.Profile = profile;
         ReleaseAllKeys();
         _diskPaths[0] = _diskPaths[1] = null;

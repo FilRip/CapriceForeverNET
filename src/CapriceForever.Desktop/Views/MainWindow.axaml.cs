@@ -55,6 +55,7 @@ public partial class MainWindow : AppWindow
         InitLanguage();
         InitNet();
         InitUpdates();
+        InitRewind();
 #if MOBILE
         InitMobile();
 #endif
@@ -155,6 +156,7 @@ public partial class MainWindow : AppWindow
             var warnings = new List<string>();
             var settings = profile.CreateSettings(roms, warnings);
             _profile = profile;
+            UpdateRewindKeys();
             _runner.AudioDevice = _settings.AudioDevice;           // Son > Mixage > Sortie audio
             _runner.Start(settings, MarkStarted(StartupAction(commandLine)));
             if (warnings.Count > 0) ShowMessage("ROMs", string.Join("\n", warnings));
@@ -177,6 +179,7 @@ public partial class MainWindow : AppWindow
             var warnings = new List<string>();
             var settings = profile.CreateSettings(_settings.RomsDirectory, warnings);
             _profile = profile;
+            UpdateRewindKeys();
             _settings.Profile = profile;
             ReleaseAllKeys();
             var disks = _diskPaths.ToArray();
@@ -315,7 +318,7 @@ public partial class MainWindow : AppWindow
         StatusSpeed.Text = PasteStatus() + (_settings.KeyboardJoystick ? Lang.T("Main.KeyboardJoystick") : "") +
             (_mouseDevice != CpcMouseDevice.None ? Lang.F("Main.Mouse", MouseDeviceName(_mouseDevice)) : "") +
             (_cheatMode != CheatMode.None ? CheatStatus() + "   " : "") +
-            (_runner.Paused ? Lang.T("Debugger.Pause") : _runner.Turbo ? $"Turbo {_runner.Speed * 100:F0} %"
+            (_runner.Paused ? RewindStatus() : _runner.Turbo ? $"Turbo {_runner.Speed * 100:F0} %"
                 : _runner.AutoTurboActive ? Lang.F("Main.FastLoading", _runner.Speed * 100)
                 : _settings.SpeedPercent != 100 ? Lang.F("Main.Speed", _settings.SpeedPercent, _runner.Speed * 100)
                 : $"{_runner.Speed * 100:F0} %");
@@ -323,6 +326,7 @@ public partial class MainWindow : AppWindow
         UpdateRecordStatus();
         UpdateVideoStatus();
         UpdatePauseButton();
+        _runner.RewindBlocked = RewindBlockReason() != null;
         SaveTapeRecordingIfIdle();
         if (_snrState != SnrState.None) UpdateSnrStatus();
     }
@@ -348,6 +352,8 @@ public partial class MainWindow : AppWindow
             e.Handled = true;
             return;
         }
+        // rewind: back, forward, pause (keys of the machine settings)
+        if (RewindKeyDown(e)) return;
         switch (e.Key)
         {
             case Key.F1: OnShowMenu(null, null); e.Handled = true; return;
@@ -366,7 +372,6 @@ public partial class MainWindow : AppWindow
             case Key.F10: OnMultiface2Stop(null, null); e.Handled = true; return;
             // the red button of Le Hacker (only when it is connected: End can be a key of the CPC otherwise)
             case Key.End when _profile?.Hacker == true: OnHackerButton(null, null); e.Handled = true; return;
-            case Key.Pause: OnPause(null, null); e.Handled = true; return;
             case Key.F11: OnFullScreen(null, null); e.Handled = true; return;
             case Key.F12:
                 if (e.KeyModifiers.HasFlag(KeyModifiers.Control)) OnMute(null, null);
@@ -389,6 +394,7 @@ public partial class MainWindow : AppWindow
 #if MOBILE
         if (IsBackKey(e)) { e.Handled = true; return; }
 #endif
+        if (RewindKeyUp(e)) return;
         if (KeyboardJoystickKey(e, false)) return;
         if (KeyboardMapper.TryGetCpcKey(e.PhysicalKey, out byte code))
         {
@@ -523,6 +529,9 @@ public partial class MainWindow : AppWindow
 
     void OnPause(object sender, RoutedEventArgs e)
     {
+        // gone back in time: the machine goes on from the image shown (what was after is forgotten)
+        _runner.RewindDirection = 0;
+        if (!_runner.Paused) ReleaseAllKeys();
         _runner.Paused = !_runner.Paused;
         PauseItem.IsChecked = _runner.Paused;
         UpdateStatus();
@@ -535,7 +544,10 @@ public partial class MainWindow : AppWindow
         bool paused = _runner.Paused;
         PauseIcon.IsVisible = !paused;
         PlayIcon.IsVisible = paused;
+        KbPauseIcon.IsVisible = !paused;
+        KbPlayIcon.IsVisible = paused;
         ToolTip.SetTip(PauseButton, paused ? Lang.T("Main.StartMachineAgainPause") : Lang.T("Main.PauseMachinePause"));
+        ToolTip.SetTip(KbPauseButton, ToolTip.GetTip(PauseButton));
         PauseItem.IsChecked = paused;
     }
 

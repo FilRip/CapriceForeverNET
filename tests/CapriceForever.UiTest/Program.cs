@@ -722,6 +722,51 @@ if (Environment.GetEnvironmentVariable("UPDATE") is string updateDir)
     Pump(300);
 }
 
+if (Environment.GetEnvironmentVariable("REWIND") is string rewindDir)
+{
+    // retour arrière: PageUp held (pause, back slowly then faster), PageDown (forward again), Pause (resume)
+    Directory.CreateDirectory(rewindDir);
+    var ins = window.Runner.InvokeAsync(m => { m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, File.ReadAllBytes(Environment.GetEnvironmentVariable("REWIND_DSK")), "dd.dsk"); m.AutoType("run\"double\"\r"); return 0; });
+    while (!ins.IsCompleted) Pump(5);
+    Pump(30000);                     // the game: loading, title, text that scrolls
+    window.CaptureRenderedFrame()?.Save(Path.Combine(rewindDir, "1_avant.png"));
+    var back0 = window.Runner.InvokeAsync(m => m.RewindFramesBack); while (!back0.IsCompleted) Pump(5);
+    Console.WriteLine($"Gardé : {back0.Result} images ({back0.Result / 50.0:F1} s), {window.StatusSpeedForTest}");
+    window.KeyPress(Key.PageUp, RawInputModifiers.None, PhysicalKey.PageUp, null);
+    for (int i = 1; i <= 8; i++)
+    {
+        Pump(500);
+        Console.WriteLine($"  {i * 0.5:F1} s : pause {window.Runner.Paused}, {window.StatusSpeedForTest}");
+        if (i == 4) window.CaptureRenderedFrame()?.Save(Path.Combine(rewindDir, "2_recul.png"));
+    }
+    window.KeyRelease(Key.PageUp, RawInputModifiers.None, PhysicalKey.PageUp, null);
+    Pump(400);
+    window.CaptureRenderedFrame()?.Save(Path.Combine(rewindDir, "3_arret.png"));
+    Console.WriteLine($"Relâché : {window.StatusSpeedForTest}");
+    window.KeyPress(Key.PageDown, RawInputModifiers.None, PhysicalKey.PageDown, null);
+    Pump(1500);
+    window.KeyRelease(Key.PageDown, RawInputModifiers.None, PhysicalKey.PageDown, null);
+    Pump(300);
+    Console.WriteLine($"Réavancé : {window.StatusSpeedForTest}");
+    var fw = window.Runner.InvokeAsync(m => (m.RewindFramesBack, m.RewindFramesForward)); while (!fw.IsCompleted) Pump(5);
+    window.KeyPress(Key.Pause, RawInputModifiers.None, PhysicalKey.Pause, null);
+    window.KeyRelease(Key.Pause, RawInputModifiers.None, PhysicalKey.Pause, null);
+    Pump(2000);
+    var after = window.Runner.InvokeAsync(m => (m.RewindFramesBack, m.RewindFramesForward)); while (!after.IsCompleted) Pump(5);
+    Console.WriteLine($"Avant reprise : {fw.Result.Item1} en arrière / {fw.Result.Item2} en avant ; repris : pause {window.Runner.Paused}, {after.Result.Item1} en arrière / {after.Result.Item2} en avant, {window.StatusSpeedForTest}");
+    window.CaptureRenderedFrame()?.Save(Path.Combine(rewindDir, "4_repris.png"));
+    // the buttons of the status bar, and the machine settings
+    var settingsWin = new SettingsWindow(window.ProfileForTest.Clone(), null);
+    settingsWin.Show();
+    Pump(600);
+    var sv = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(settingsWin).OfType<Avalonia.Controls.ScrollViewer>().First();
+    var rewindTitle = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(settingsWin).OfType<Avalonia.Controls.TextBlock>().First(t => t.Text == CapriceForever.Core.Localization.Lang.T("Settings.Rewind"));
+    sv.Offset = new Avalonia.Vector(0, Math.Max(0, rewindTitle.TranslatePoint(new Avalonia.Point(0, 0), (Avalonia.Visual)sv.Content)?.Y ?? 0) - 20);
+    Pump(400);
+    settingsWin.CaptureRenderedFrame()?.Save(Path.Combine(rewindDir, "5_parametres.png"));
+    settingsWin.Close();
+}
+
 if (Environment.GetEnvironmentVariable("NETDIALOG") is string netDialogShot)
 {
     // the two boxes of the Réseau menu

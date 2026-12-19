@@ -40,6 +40,7 @@ public sealed unsafe partial class CpcMachine
     /// <summary>TEmulator::EjectDisk</summary>
     void EjectDiskCore(DiskDrive d)
     {
+        RewindClear();       // its buffers change: the states kept no longer fit
         tDiskOperation* op = DiskOperation;
         op->NativeCPC = NativeCPC;
         op->Drive = GetDrive(d);
@@ -65,6 +66,7 @@ public sealed unsafe partial class CpcMachine
 
     void InsertDiskCore(DiskDrive d, byte[] image, string name, bool writeProtected)
     {
+        RewindClear();       // its buffers change: the states kept no longer fit
         // IPF / RAW (TEmulator: TIPFContainer / TRAWContainer then BuildDSKStructure)
         if (Disk.FluxDiskImage.IsIpf(image)) image = Disk.FluxDiskImage.IpfToDsk(image, checkPlatform: false);
         else if (Disk.FluxDiskImage.IsRaw(image)) image = Disk.FluxDiskImage.RawToDsk(image);
@@ -340,6 +342,7 @@ public sealed unsafe partial class CpcMachine
     /// <summary>TEmulator::EjectTape</summary>
     void EjectTapeCore()
     {
+        RewindClear();       // its buffers change: the states kept no longer fit
         tTape* t = Tape;
         t->tape_play_button = 0;
         t->tape_rec_button = 0;
@@ -353,6 +356,7 @@ public sealed unsafe partial class CpcMachine
     /// <summary>TEmulator::InsertTape: CDT/TZX, CSW or WAV image, chosen by the file extension.</summary>
     void InsertTapeCore(byte[] image, string name)
     {
+        RewindClear();       // its buffers change: the states kept no longer fit
         string ext = Path.GetExtension(name).ToLowerInvariant();
         EjectTape();
         if (ext == ".wav")

@@ -27,7 +27,12 @@ public partial class MainWindow
         IntegerScaleItem.IsEnabled = _settings.KeepAspect;     // the zoom in whole pixels keeps the proportions
         Screen.Scanlines = _settings.Scanlines / 100.0;
         // applied to each new machine (start, model change, snapshot)
-        _runner.MachineCreated = m => m.SetDisplay((CpcMachine.Monitor)_settings.Monitor, _settings.Brightness);
+        _runner.MachineCreated = m =>
+        {
+            m.SetDisplay((CpcMachine.Monitor)_settings.Monitor, _settings.Brightness);
+            // rewind: the seconds kept of the machine (Paramètres de la machine)
+            m.RewindSeconds = _profile?.RewindSeconds ?? MachineProfile.DefaultRewindSeconds;
+        };
         BuildDisplayMenus();
     }
 

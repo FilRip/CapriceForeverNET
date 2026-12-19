@@ -215,13 +215,21 @@
     </DockPanel>
     <Border x:Name="StatusBar" DockPanel.Dock="Bottom" Background="{DynamicResource CfStatusBackground}" Padding="8,3">
       <DockPanel>
+      <!-- rewind: held, goes back (the machine paused) -->
+      <Button x:Name="RewindBackButton" DockPanel.Dock="Left" Padding="6,2" MinHeight="0" Margin="0,0,4,0" VerticalAlignment="Center">
+        <Path Data="M7,0 L7,12 L0,6 Z M14,0 L14,12 L7,6 Z" Fill="#E0E0E0" Width="14" Height="12" />
+      </Button>
       <!-- Pause / Play: the icon shows what a click does -->
-      <Button x:Name="PauseButton" DockPanel.Dock="Left" Padding="6,2" MinHeight="0" Margin="0,0,10,0" VerticalAlignment="Center"
+      <Button x:Name="PauseButton" DockPanel.Dock="Left" Padding="6,2" MinHeight="0" Margin="0,0,4,0" VerticalAlignment="Center"
               Click="OnPause" ToolTip.Tip="{v:Tr Menu.PauseMachinePause}">
         <Panel Width="12" Height="12">
           <Path x:Name="PauseIcon" Data="M1,0 H4.5 V12 H1 Z M7.5,0 H11 V12 H7.5 Z" Fill="#E0E0E0" />
           <Path x:Name="PlayIcon" Data="M1.5,0 L11.5,6 L1.5,12 Z" Fill="#40C060" IsVisible="False" />
         </Panel>
+      </Button>
+      <!-- held, after going back: forward again -->
+      <Button x:Name="RewindForwardButton" DockPanel.Dock="Left" Padding="6,2" MinHeight="0" Margin="0,0,10,0" VerticalAlignment="Center">
+        <Path Data="M0,0 L0,12 L7,6 Z M7,0 L7,12 L14,6 Z" Fill="#E0E0E0" Width="14" Height="12" />
       </Button>
       <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto">
         <TextBlock x:Name="StatusModel" Foreground="{DynamicResource CfStatusText}" FontSize="12" Margin="0,0,16,0" />
@@ -266,7 +274,25 @@
     <!-- screen, with the touch joystick over it and the visual keyboard of the CPC below (portrait) or at the right -->
     <DockPanel x:Name="ScreenArea">
       <Border x:Name="VirtualKeyboardHost" DockPanel.Dock="Bottom" IsVisible="False" Background="#181818">
-        <v:CpcVirtualKeyboard x:Name="VirtualKeyboard" />
+        <DockPanel>
+          <!-- rewind over the keyboard (phones, tablets): held, goes back / forward again; Pause / Play between -->
+          <StackPanel x:Name="KeyboardRewindBar" DockPanel.Dock="Top" Orientation="Horizontal" HorizontalAlignment="Center"
+                      Spacing="12" Margin="0,4,0,2" Height="36">
+            <Button x:Name="KbRewindBackButton" Padding="16,4" MinHeight="0" VerticalAlignment="Center">
+              <Path Data="M9,0 L9,16 L0,8 Z M18,0 L18,16 L9,8 Z" Fill="#E0E0E0" Width="18" Height="16" />
+            </Button>
+            <Button x:Name="KbPauseButton" Padding="16,4" MinHeight="0" VerticalAlignment="Center" Click="OnPause">
+              <Panel Width="16" Height="16">
+                <Path x:Name="KbPauseIcon" Data="M1,0 H6 V16 H1 Z M10,0 H15 V16 H10 Z" Fill="#E0E0E0" />
+                <Path x:Name="KbPlayIcon" Data="M2,0 L15,8 L2,16 Z" Fill="#40C060" IsVisible="False" />
+              </Panel>
+            </Button>
+            <Button x:Name="KbRewindForwardButton" Padding="16,4" MinHeight="0" VerticalAlignment="Center">
+              <Path Data="M0,0 L0,16 L9,8 Z M9,0 L9,16 L18,8 Z" Fill="#E0E0E0" Width="18" Height="16" />
+            </Button>
+          </StackPanel>
+          <v:CpcVirtualKeyboard x:Name="VirtualKeyboard" />
+        </DockPanel>
       </Border>
       <Panel>
         <v:CpcScreen x:Name="Screen" />

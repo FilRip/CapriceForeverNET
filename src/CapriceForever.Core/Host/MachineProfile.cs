@@ -60,6 +60,15 @@ public sealed class MachineProfile
     public bool Multiface2 { get; set; }
     /// <summary>ROM of the Multiface 2: empty or "Default Multiface Two" = ROM built into the emulator.</summary>
     public string Multiface2ROM { get; set; } = "";
+    /// <summary>Rewind: seconds kept (0: no rewind; CpcMachine.Rewind.cs).</summary>
+    public int RewindSeconds { get; set; } = DefaultRewindSeconds;
+    public const int DefaultRewindSeconds = 300, MaxRewindSeconds = 3600;
+    /// <summary>Keys of the PC (names of Avalonia.Input.PhysicalKey): go back (held), forward again (held), pause / play.</summary>
+    public string RewindKey { get; set; } = DefaultRewindKey;
+    public string ForwardKey { get; set; } = DefaultForwardKey;
+    public string PauseKey { get; set; } = DefaultPauseKey;
+    public const string DefaultRewindKey = "PageUp", DefaultForwardKey = "PageDown", DefaultPauseKey = "Pause";
+
     /// <summary>Le Hacker / Hackit connected (red button: End key; CpcMachine.Hacker.cs).</summary>
     public bool Hacker { get; set; }
     /// <summary>ROM of Le Hacker (a file of the user: not built into the emulator).</summary>
@@ -196,6 +205,10 @@ public sealed class MachineProfile
         p.Memory4M = GetBool("4MMemoryExtension", false);
         p.Multiface2 = GetBool("Multiface2", false);
         p.Hacker = GetBool("Hacker", false);
+        p.RewindSeconds = int.TryParse(Get("Rewind", "Seconds", DefaultRewindSeconds.ToString()), out int rw) ? Math.Clamp(rw, 0, MaxRewindSeconds) : DefaultRewindSeconds;
+        p.RewindKey = Get("Rewind", "BackKey", DefaultRewindKey);
+        p.ForwardKey = Get("Rewind", "ForwardKey", DefaultForwardKey);
+        p.PauseKey = Get("Rewind", "PauseKey", DefaultPauseKey);
         p.HackerROM = Get("Roms", "HackerROM", "");
         p.TechniMusique = GetBool("TechniMusique", false);
         p.PlayCity = GetBool("PlayCity", false);
@@ -272,6 +285,10 @@ public sealed class MachineProfile
         Set("Emulator", "4MMemoryExtension", B(Memory4M));
         Set("Emulator", "Multiface2", B(Multiface2));
         Set("Emulator", "Hacker", B(Hacker));
+        Set("Rewind", "Seconds", RewindSeconds.ToString());
+        Set("Rewind", "BackKey", RewindKey ?? "");
+        Set("Rewind", "ForwardKey", ForwardKey ?? "");
+        Set("Rewind", "PauseKey", PauseKey ?? "");
         Set("Roms", "HackerROM", HackerROM ?? "");
         Set("Emulator", "TechniMusique", B(TechniMusique));
         Set("Emulator", "PlayCity", B(PlayCity));

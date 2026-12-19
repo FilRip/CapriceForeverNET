@@ -255,7 +255,7 @@ public partial class MainWindow : IMobileWindowHost
         {
             _mobileDock.Width = double.NaN;
             _mobileDock.Height = _activeWindow == null
-                ? Math.Min(h * 0.45, w / VirtualKeyboard.AspectRatio + pad) + tabs
+                ? Math.Min(h * 0.45, w / VirtualKeyboard.AspectRatio + pad + KeyboardRewindBarHeight) + tabs
                 // a window: the place left by the screen of the CPC with its proportions
                 : Math.Clamp(h - w / CpcScreen.AspectRatio, h * 0.35, h * 0.65);
         }
@@ -263,7 +263,7 @@ public partial class MainWindow : IMobileWindowHost
         {
             _mobileDock.Height = double.NaN;
             _mobileDock.Width = _activeWindow == null
-                ? Math.Min(w * 0.45, (h - tabs) * VirtualKeyboard.AspectRatio + pad)
+                ? Math.Min(w * 0.45, (h - tabs - KeyboardRewindBarHeight) * VirtualKeyboard.AspectRatio + pad)
                 : Math.Clamp(w - h * CpcScreen.AspectRatio, w * 0.35, w * 0.6);
         }
     }

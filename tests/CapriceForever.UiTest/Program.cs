@@ -648,6 +648,80 @@ if (Environment.GetEnvironmentVariable("THEME") is string themeDir)
     File.Delete(Path.Combine(AppTheme.Folder, "Bleu CPC.ini"));
 }
 
+if (Environment.GetEnvironmentVariable("UPDATE") is string updateDir)
+{
+    // Aide > Vérifier les mises à jour (Updater.cs)
+    string[] assets = { "CapriceForever-1.6-win-x64.zip", "CapriceForever-1.6-win-arm64.zip", "CapriceForever-1.6-linux-x64.tar.gz",
+        "CapriceForever-1.6-linux-arm64.tar.gz", "CapriceForever-1.6-android.apk", "CapriceForever-1.6-macos-arm64.zip", "CapriceForever-1.6-ios.ipa" };
+    foreach (var (sys, arch) in new[] { ("win", "x64"), ("win", "arm"), ("linux", "x64"), ("linux", "arm") })
+        Console.WriteLine($"Paquet {sys}-{arch} : {Updater.ChooseAsset(assets, sys, arch)}");
+    Console.WriteLine($"Versions : v1.5 = 1.5.0 {Updater.ParseVersion("v1.5") == Updater.ParseVersion("1.5.0")}, v1.10 > v1.9 {Updater.ParseVersion("v1.10") > Updater.ParseVersion("v1.9")}, en cours {Updater.CurrentVersion}");
+    // an installation into a copy of the program: a package with a folder, a new file, a changed file
+    if (Directory.Exists(updateDir)) Directory.Delete(updateDir, true);
+    string app = Path.Combine(updateDir, "app"), pkg = Path.Combine(updateDir, "pkg", "CapriceForever-9.9-linux-x64");
+    Directory.CreateDirectory(app); Directory.CreateDirectory(Path.Combine(app, "Snap"));
+    File.WriteAllText(Path.Combine(app, "CapriceForever"), "old program");
+    if (!OperatingSystem.IsWindows())
+        File.SetUnixFileMode(Path.Combine(app, "CapriceForever"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    File.WriteAllText(Path.Combine(app, "lib.so"), "old lib");
+    File.WriteAllText(Path.Combine(app, "Snap", "mine.sna"), "user file");
+    Directory.CreateDirectory(Path.Combine(pkg, "languages"));
+    File.WriteAllText(Path.Combine(pkg, "CapriceForever"), "new program");
+    File.WriteAllText(Path.Combine(pkg, "lib.so"), "new lib");
+    File.WriteAllText(Path.Combine(pkg, "languages", "fr.ini"), "new language");
+    string tgz = Path.Combine(updateDir, "CapriceForever-9.9-linux-x64.tar.gz");
+    using (var fs = File.Create(tgz))
+    using (var gz = new System.IO.Compression.GZipStream(fs, System.IO.Compression.CompressionLevel.Fastest))
+        System.Formats.Tar.TarFile.CreateFromDirectory(Path.Combine(updateDir, "pkg"), gz, false);
+    string root = Updater.Extract(tgz, "CapriceForever");
+    int n = Updater.Install(root, app);
+    string Read(string f) => File.Exists(Path.Combine(app, f)) ? File.ReadAllText(Path.Combine(app, f)) : "(absent)";
+    Console.WriteLine($"Installés : {n} ; programme \"{Read("CapriceForever")}\" exécutable {OperatingSystem.IsWindows() || (File.GetUnixFileMode(Path.Combine(app, "CapriceForever")) & UnixFileMode.UserExecute) != 0}, lib \"{Read("lib.so")}\", langue \"{Read("languages/fr.ini")}\", snapshot de l'utilisateur \"{Read("Snap/mine.sna")}\"");
+    Console.WriteLine("Anciens : " + string.Join(", ", Directory.GetFiles(app, "*.old-update*", SearchOption.AllDirectories).Select(Path.GetFileName)));
+    Updater.DeleteOldFiles(app);
+    Console.WriteLine("Après nettoyage : " + string.Join(", ", Directory.GetFiles(app, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(app, f))));
+    // an error in the middle (a folder where a file must go): all back as before
+    File.WriteAllText(Path.Combine(root, "lib.so"), "newer lib");
+    Directory.CreateDirectory(Path.Combine(root, "zz")); File.WriteAllText(Path.Combine(root, "zz", "f"), "x");
+    Directory.CreateDirectory(Path.Combine(app, "zz", "f"));
+    try { Updater.Install(root, app); Console.WriteLine("Erreur attendue : non"); }
+    catch (Exception ex) { Console.WriteLine($"Erreur : {ex.GetType().Name} ; lib \"{Read("lib.so")}\", anciens {Directory.GetFiles(app, "*.old-update*", SearchOption.AllDirectories).Length}"); }
+    // the real search on GitHub
+    try
+    {
+        var t = Updater.FindLatestAsync(CancellationToken.None); while (!t.IsCompleted) Pump(50);
+        var r = t.Result;
+        Console.WriteLine($"GitHub : {r.Tag} ({r.Version}), page {r.PageUrl}, paquet {r.AssetName} {r.AssetUrl}");
+    }
+    catch (Exception ex) { Console.WriteLine($"GitHub : {ex.GetBaseException().GetType().Name} {ex.GetBaseException().Message}"); }
+    // CAPRICEFOREVER_UPDATE_TEST (a local server in place of GitHub) and UPDATE_APP (a copy of the program):
+    // search, download, installation
+    if (Environment.GetEnvironmentVariable("UPDATE_APP") is string updateApp)
+    {
+        var t = Updater.FindLatestAsync(CancellationToken.None); while (!t.IsCompleted) Pump(20);
+        var r = t.Result;
+        Console.WriteLine($"Serveur : {r.Tag} ({r.Version} > {Updater.CurrentVersion} : {r.Version > Updater.CurrentVersion}), paquet {r.AssetName}");
+        long seen = 0;
+        var d = Updater.DownloadAsync(r, new Progress<(long Done, long Total)>(p => seen = p.Done), CancellationToken.None); while (!d.IsCompleted) Pump(20);
+        Pump(100);
+        Console.WriteLine($"Téléchargé : {new FileInfo(d.Result).Length / 1024} Ko (progression {seen / 1024} Ko)");
+        string newRoot = Updater.Extract(d.Result, "CapriceForever");
+        int count = Updater.Install(newRoot, updateApp);
+        Updater.DeleteDownload(d.Result);
+        Console.WriteLine($"Installés : {count}, marqueur {File.Exists(Path.Combine(updateApp, "NOUVELLE_VERSION.txt"))}, anciens {Directory.GetFiles(updateApp, "*.old-update*", SearchOption.AllDirectories).Length}, téléchargement effacé {!Directory.Exists(Path.GetDirectoryName(d.Result))}");
+    }
+
+    // the item of the menu, and the search from the menu (its answer)
+    window.CheckUpdatesForTest();
+    var tu = window.CheckUpdates(); 
+    for (int i = 0; i < 400 && window.OwnedWindows.Count == 0; i++) Pump(25);
+    for (int i = 0; i < 600 && window.OwnedWindows.Count > 0 && window.OwnedWindows.Last().Title == CapriceForever.Core.Localization.Lang.T("Update.Title") && window.OwnedWindows.Last().Content is Avalonia.Controls.StackPanel sp && sp.Children.OfType<Avalonia.Controls.ProgressBar>().Any(); i++) Pump(50);
+    Pump(500);
+    if (window.OwnedWindows.Count > 0) window.OwnedWindows.Last().CaptureRenderedFrame()?.Save(Path.Combine(updateDir, "reponse.png"));
+    foreach (var w in window.OwnedWindows.ToList()) w.Close();
+    Pump(300);
+}
+
 if (Environment.GetEnvironmentVariable("NETDIALOG") is string netDialogShot)
 {
     // the two boxes of the Réseau menu

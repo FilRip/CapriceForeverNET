@@ -54,6 +54,7 @@ public partial class MainWindow : AppWindow
         InitTouch();
         InitLanguage();
         InitNet();
+        InitUpdates();
 #if MOBILE
         InitMobile();
 #endif
@@ -94,6 +95,7 @@ public partial class MainWindow : AppWindow
                     _closeConfirmed = true;
                     Close();
                 }
+                else UpdateCloseCancelled();
                 return;
             }
             // a network game: the other player is told

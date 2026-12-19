@@ -206,6 +206,8 @@
       </MenuItem>
       <MenuItem Header="{v:Tr Menu.Help}">
         <MenuItem Header="{v:Tr Menu.Keyboard}" Click="OnKeyboardHelp" />
+        <Separator x:Name="CheckUpdatesSeparator" />
+        <MenuItem x:Name="CheckUpdatesItem" Header="{v:Tr Menu.CheckUpdates}" Click="OnCheckUpdates" />
         <MenuItem Header="{v:Tr Menu.About}" Click="OnAbout" />
       </MenuItem>
     </Menu>

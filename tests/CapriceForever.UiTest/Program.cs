@@ -1,6 +1,7 @@
 // Headless test of the desktop application: opens the main window without a screen,
 // types a BASIC command with the simulated PC keyboard and saves a capture of the window.
 using System;
+using System.IO;
 using System.Linq;
 using System.Diagnostics;
 using System.Threading;
@@ -592,6 +593,59 @@ if (Environment.GetEnvironmentVariable("NETREMAP") is string netRemapShot)
     // in the machine: the up of the joystick is sent as A
     var t = window.Runner.InvokeAsync(m => { m.SetNetRemap(CapriceForever.Desktop.Views.NetRemapWindow.Active(saved)); return 0; }); while (!t.IsCompleted) Pump(5);
     window.SettingsForTest.NetRemap = before;
+}
+
+if (Environment.GetEnvironmentVariable("THEME") is string themeDir)
+{
+    // Fichier > Préférences > Thème: the colours change at once, a theme saved in Themes, chosen again, kept
+    Directory.CreateDirectory(themeDir);
+    var beforeTheme = window.SettingsForTest.Theme;
+    var beforeColours = window.SettingsForTest.ThemeColors;
+    typeof(MainWindow).GetMethod("OnPreferences", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+        .Invoke(window, new object[] { null, null });
+    Pump(800);
+    var prefs = window.OwnedWindows.OfType<CapriceForever.Desktop.Views.PreferencesWindow>().Last();
+    prefs.CaptureRenderedFrame()?.Save(Path.Combine(themeDir, "1_defaut.png"));
+    // a theme "Bleu CPC": the colours of the CPC at power-on
+    prefs.SetColourForTest("Background", Avalonia.Media.Color.Parse("#000080"));
+    prefs.SetColourForTest("Controls", Avalonia.Media.Color.Parse("#0000FF"));
+    prefs.SetColourForTest("Text", Avalonia.Media.Color.Parse("#FFFF80"));
+    prefs.SetColourForTest("Accent", Avalonia.Media.Color.Parse("#00FFFF"));
+    Pump(500);
+    prefs.CaptureRenderedFrame()?.Save(Path.Combine(themeDir, "2_bleu.png"));
+    window.CaptureRenderedFrame()?.Save(Path.Combine(themeDir, "2_bleu_main.png"));
+    prefs.SaveThemeForTest("Bleu CPC");
+    Console.WriteLine($"Enregistrer : {prefs.ThemeStatusForTest}, fichier {File.Exists(Path.Combine(AppTheme.Folder, "Bleu CPC.ini"))}");
+    prefs.SaveThemeForTest("defaut");
+    Console.WriteLine($"Enregistrer sous Defaut : {prefs.ThemeStatusForTest}");
+    // the colour picker
+    var pick = new CapriceForever.Desktop.Views.ColorPickWindow("Fond", Avalonia.Media.Color.Parse("#000080"));
+    _ = pick.ShowDialog(prefs);
+    Pump(500);
+    pick.CaptureRenderedFrame()?.Save(Path.Combine(themeDir, "3_couleur.png"));
+    pick.Close();
+    Pump(200);
+    // back to Defaut, then Bleu CPC chosen again (read from its file)
+    prefs.ChooseThemeForTest("Defaut");
+    Pump(400);
+    prefs.CaptureRenderedFrame()?.Save(Path.Combine(themeDir, "4_retour_defaut.png"));
+    prefs.ChooseThemeForTest("Bleu CPC");
+    Pump(400);
+    prefs.OkForTest();
+    Pump(500);
+    var st = window.SettingsForTest;
+    Console.WriteLine($"Préférences : thème {st.Theme}, fond {st.ThemeColors?.Background}, menus {st.ThemeColors?.Controls}, texte {st.ThemeColors?.Text}, accent {st.ThemeColors?.Accent}");
+    Console.WriteLine("Thèmes : " + string.Join(", ", AppTheme.List()));
+    // a menu open with the theme
+    var fileMenu = (Avalonia.Controls.MenuItem)Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.Menu>(window, "MainMenu").Items[0];
+    fileMenu.IsSubMenuOpen = true;
+    Pump(300);
+    window.CaptureRenderedFrame()?.Save(Path.Combine(themeDir, "5_menu.png"));
+    fileMenu.IsSubMenuOpen = false;
+    // back as before
+    st.Theme = beforeTheme; st.ThemeColors = beforeColours;
+    AppTheme.FromSettings(st).Apply();
+    File.Delete(Path.Combine(AppTheme.Folder, "Bleu CPC.ini"));
 }
 
 if (Environment.GetEnvironmentVariable("NETDIALOG") is string netDialogShot)

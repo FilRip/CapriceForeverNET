@@ -42,6 +42,8 @@
   <ItemGroup>
     <!-- the languages of the interface, next to the program (languages/fr.ini, en.ini...) -->
     <Content Include="..\CapriceForever.Core\Languages\*.ini" Link="languages\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- the themes of the interface (Fichier > Préférences): Themes/Defaut.ini, the colours of the beginning -->
+    <Content Include="Themes\*.ini" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

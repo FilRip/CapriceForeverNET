@@ -5,7 +5,7 @@
              Title="Caprice Forever .NET"
              Icon="avares://CapriceForever/Assets/CapriceForever.ico"
              Width="820" Height="660" MinWidth="420" MinHeight="340"
-             Background="Black"
+             Background="{DynamicResource CfWindowBackground}"
              DragDrop.AllowDrop="True">
   <DockPanel>
     <!-- menu bar: when the window is too narrow for all the titles, they go on two lines; still too narrow: < and > buttons scroll it -->
@@ -211,7 +211,7 @@
     </Menu>
       </ScrollViewer>
     </DockPanel>
-    <Border x:Name="StatusBar" DockPanel.Dock="Bottom" Background="#202020" Padding="8,3">
+    <Border x:Name="StatusBar" DockPanel.Dock="Bottom" Background="{DynamicResource CfStatusBackground}" Padding="8,3">
       <DockPanel>
       <!-- Pause / Play: the icon shows what a click does -->
       <Button x:Name="PauseButton" DockPanel.Dock="Left" Padding="6,2" MinHeight="0" Margin="0,0,10,0" VerticalAlignment="Center"
@@ -222,40 +222,40 @@
         </Panel>
       </Button>
       <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto">
-        <TextBlock x:Name="StatusModel" Foreground="#C0C0C0" FontSize="12" Margin="0,0,16,0" />
+        <TextBlock x:Name="StatusModel" Foreground="{DynamicResource CfStatusText}" FontSize="12" Margin="0,0,16,0" />
         <DockPanel Grid.Column="1">
           <!-- drive light: shown while the CPC reads (or writes) a disk -->
           <StackPanel x:Name="DiskLedPanel" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="3" Margin="8,0,0,0" IsVisible="False">
             <Image Source="avares://CapriceForever/Assets/DiskLed.png" Height="16" VerticalAlignment="Center"
                    RenderOptions.BitmapInterpolationMode="HighQuality" />
-            <TextBlock x:Name="DiskLedDrive" FontSize="12" Foreground="#E0E0E0" VerticalAlignment="Center" Text="A" />
+            <TextBlock x:Name="DiskLedDrive" FontSize="12" Foreground="{DynamicResource CfStatusTextBright}" VerticalAlignment="Center" Text="A" />
           </StackPanel>
-          <TextBlock x:Name="StatusMedia" Foreground="#C0C0C0" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+          <TextBlock x:Name="StatusMedia" Foreground="{DynamicResource CfStatusText}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                      Background="Transparent" PointerMoved="OnStatusMediaPointerMoved" />
         </DockPanel>
-        <TextBlock x:Name="StatusAudio" Grid.Column="2" Foreground="#C0C0C0" FontSize="12" Margin="16,0,16,0" />
-        <TextBlock x:Name="StatusSpeed" Grid.Column="3" Foreground="#C0C0C0" FontSize="12" />
+        <TextBlock x:Name="StatusAudio" Grid.Column="2" Foreground="{DynamicResource CfStatusText}" FontSize="12" Margin="16,0,16,0" />
+        <TextBlock x:Name="StatusSpeed" Grid.Column="3" Foreground="{DynamicResource CfStatusText}" FontSize="12" />
         <Button x:Name="SnrStopButton" Grid.Column="5" IsVisible="False" Margin="8,0,0,0" Padding="6,0" MinHeight="0"
                 VerticalAlignment="Center" Click="OnSnrStop">
           <StackPanel Orientation="Horizontal" Spacing="5">
             <Ellipse x:Name="SnrIconRecord" Width="9" Height="9" Fill="#E04040" VerticalAlignment="Center" />
             <Path x:Name="SnrIconPlay" Data="M0,0 L8,4.5 L0,9 Z" Fill="#40C060" VerticalAlignment="Center" />
-            <TextBlock x:Name="SnrTime" FontSize="12" Foreground="#E0E0E0" Text="SNR 00:00" />
-            <Border Width="9" Height="9" Background="#C0C0C0" CornerRadius="1" VerticalAlignment="Center" Margin="2,0,0,0" />
+            <TextBlock x:Name="SnrTime" FontSize="12" Foreground="{DynamicResource CfStatusTextBright}" Text="SNR 00:00" />
+            <Border Width="9" Height="9" Background="{DynamicResource CfStatusText}" CornerRadius="1" VerticalAlignment="Center" Margin="2,0,0,0" />
           </StackPanel>
         </Button>
         <Button x:Name="RecordStopButton" Grid.Column="4" IsVisible="False" Margin="12,0,0,0" Padding="6,0" MinHeight="0"
                 VerticalAlignment="Center" Click="OnStopRecording" ToolTip.Tip="{v:Tr Menu.StopSoundRecording2}">
           <StackPanel Orientation="Horizontal" Spacing="5">
             <Border Width="9" Height="9" Background="#E04040" CornerRadius="1" VerticalAlignment="Center" />
-            <TextBlock x:Name="RecordTime" FontSize="12" Foreground="#E0E0E0" Text="REC 00:00" />
+            <TextBlock x:Name="RecordTime" FontSize="12" Foreground="{DynamicResource CfStatusTextBright}" Text="REC 00:00" />
           </StackPanel>
         </Button>
         <Button x:Name="VideoStopButton" Grid.Column="6" IsVisible="False" Margin="8,0,0,0" Padding="6,0" MinHeight="0"
                 VerticalAlignment="Center" Click="OnStopVideo" ToolTip.Tip="{v:Tr Menu.StopVideoRecording2}">
           <StackPanel Orientation="Horizontal" Spacing="5">
             <Border Width="9" Height="9" Background="#E04040" CornerRadius="1" VerticalAlignment="Center" />
-            <TextBlock x:Name="VideoTime" FontSize="12" Foreground="#E0E0E0" Text="{v:Tr Menu.VIDEO0000}" />
+            <TextBlock x:Name="VideoTime" FontSize="12" Foreground="{DynamicResource CfStatusTextBright}" Text="{v:Tr Menu.VIDEO0000}" />
           </StackPanel>
         </Button>
       </Grid>

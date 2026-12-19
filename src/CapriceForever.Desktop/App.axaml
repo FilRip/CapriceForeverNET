@@ -7,8 +7,18 @@
     <!-- Fluent caps the drop-down menus at 456 pixels wide: a longer text (« Afficher raccourcis pour voir le menu et
          le clavier », or a translation) lost its last letters. -->
     <x:Double x:Key="FlyoutThemeMaxWidth">900</x:Double>
+    <!-- colours of the main window, replaced by those of the theme (AppTheme.Apply) -->
+    <SolidColorBrush x:Key="CfWindowBackground" Color="Black" />
+    <SolidColorBrush x:Key="CfStatusBackground" Color="#202020" />
+    <SolidColorBrush x:Key="CfStatusText" Color="#C0C0C0" />
+    <SolidColorBrush x:Key="CfStatusTextBright" Color="#E0E0E0" />
   </Application.Resources>
   <Application.Styles>
-    <FluentTheme />
+    <!-- the colours of the dark palette are set by AppTheme.Apply (Fichier > Préférences > Thème) -->
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
   </Application.Styles>
 </Application>

@@ -31,6 +31,7 @@ src/CapriceForever.Desktop/       Application de bureau Avalonia (Windows, Linux
     Audio/OpenALAudioOutput.cs    Son via OpenAL Soft (comme l'original)
     Input/KeyboardMapper.cs       Clavier PC -> matrice clavier du CPC (par position)
     Mobile/MobileWindow.cs        Android, iOS : les fenêtres deviennent des onglets de la vue principale
+    AppTheme.cs                   Thème de l'interface : ses 4 couleurs, les fichiers du dossier Themes
 src/CapriceForever.Android/       Version Android (même code que le bureau, compilé avec MOBILE)
 src/CapriceForever.iOS/           Version iOS, iPhone et iPad (même code, compilé avec MOBILE, en code natif)
 tests/CapriceForever.BootTest/    Test de démarrage, de saisie clavier et ZEXDOC/ZEXALL
@@ -698,6 +699,24 @@ pendant les accès disquette (moteur allumé et contrôleur actif) et/ou pendant
 manette actionnée pendant que le moteur tourne arrête le turbo jusqu'au prochain démarrage du moteur (jeux qui
 laissent le moteur allumé). L'option « Disquette rapide » de la machine (F4) ne fait que supprimer les
 attentes du contrôleur, comme dans l'original : gain d'environ 25 % seulement.
+
+Thème de l'interface (*Fichier > Préférences*, ajout par rapport à l'original) : quatre couleurs, le fond des
+fenêtres, les menus et boutons (avec la barre d'état), le texte, et l'accent (cases à cocher, boutons radio,
+sélections ; « Celle du système » : la couleur d'accent de Windows ou du système). Un clic sur une couleur ouvre
+un choix : les 27 couleurs du CPC, rouge / vert / bleu ou `#RRGGBB`. Les couleurs changent tout de suite dans
+toutes les fenêtres (Annuler revient aux précédentes) ; l'écran du CPC garde toujours ses propres couleurs.
+Les thèmes sont les fichiers `.ini` du dossier `Themes` à côté de l'exe (dans le dossier des réglages sur
+Android et iOS) : *Enregistrer sous* y ajoute le thème, la liste permet d'en choisir un, *Recharger* relit la
+liste et le fichier du thème choisi (modifié à la main par exemple). Le thème `Defaut` (les couleurs d'origine)
+est toujours là et ne peut pas être remplacé. Le thème choisi et ses couleurs sont retenus dans les préférences.
+
+```ini
+[Theme]
+Background=#000080
+Controls=#0000FF
+Text=#FFFF80
+Accent=
+```
 
 ## Jeu à deux en réseau
 

@@ -75,6 +75,10 @@ public sealed class AppSettings
     public string NetAddress { get; set; }
     /// <summary>Port of the network games (Créer / Rejoindre une partie).</summary>
     public int NetPort { get; set; } = Core.Net.NetLink.DefaultPort;
+    /// <summary>Theme of the interface (Fichier > Préférences): its name (Themes/name.ini) and the colours in use.</summary>
+    public string Theme { get; set; }
+    public ThemeColours ThemeColors { get; set; }
+
     /// <summary>Réseau > Remapper les touches envoyées: key pressed -> key sent (codes of the CPC matrix, -1: none).</summary>
     public System.Collections.Generic.List<NetKeyRemap> NetRemap { get; set; }
 

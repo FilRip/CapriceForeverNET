@@ -1,0 +1,262 @@
+// Colours of the interface (Fichier > Préférences > Thème): 4 colours, kept in the "Themes" folder as .ini files.
+//   Background  the windows (black)
+//   Controls    the menus, the buttons, the lists that open, the status bar (grey)
+//   Text        the texts (white)
+//   Accent      the ticked boxes, the radio buttons, the selections (empty: the accent colour of the system)
+// The brushes of the Fluent theme (dark) get them in place of their colours of origin (the black of the background,
+// the white of the text and their transparent shades, the greys of the menus), so all the controls of all the
+// windows follow; the accent goes into the Fluent palette (App.axaml). The theme "Defaut" (the colours of the
+// beginning) is always in the folder.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.Themes.Fluent;
+
+namespace CapriceForever.Desktop;
+
+public sealed class AppTheme
+{
+    /// <summary>Name of the theme of the beginning (file Defaut.ini, always there, not replaced).</summary>
+    public const string DefaultName = "Defaut";
+
+    public string Name { get; set; } = DefaultName;
+    public Color Background { get; set; } = Color.FromRgb(0x00, 0x00, 0x00);
+    public Color Controls { get; set; } = Color.FromRgb(0x2B, 0x2B, 0x2B);
+    public Color Text { get; set; } = Color.FromRgb(0xFF, 0xFF, 0xFF);
+    /// <summary>Null: the accent colour of the system.</summary>
+    public Color? Accent { get; set; }
+
+    public static AppTheme Default => new();
+
+    public AppTheme Clone() => (AppTheme)MemberwiseClone();
+
+    public bool SameColours(AppTheme o) =>
+        o != null && Background == o.Background && Controls == o.Controls && Text == o.Text && Accent == o.Accent;
+
+    // ------------------------------------------------------------------ files
+    /// <summary>Folder of the themes: "Themes" next to the program (the files of the user on Android and iOS).</summary>
+    public static string Folder =>
+#if MOBILE
+        Path.Combine(AppSettings.Folder, "Themes");
+#else
+        Path.Combine(AppContext.BaseDirectory, "Themes");
+#endif
+
+    static string FileOf(string name) => Path.Combine(Folder, name + ".ini");
+
+    /// <summary>The names of the themes of the folder ("Defaut" first; written there if missing).</summary>
+    public static List<string> List()
+    {
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            if (!File.Exists(FileOf(DefaultName))) Default.Save();
+            return Directory.GetFiles(Folder, "*.ini").Select(Path.GetFileNameWithoutExtension)
+                .OrderBy(n => n.Equals(DefaultName, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                .ThenBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+        catch (Exception)
+        {
+            return new List<string> { DefaultName };
+        }
+    }
+
+    /// <summary>The theme of this name, read from its file (missing or unreadable: the default colours).</summary>
+    public static AppTheme Load(string name)
+    {
+        var t = Default;
+        if (string.IsNullOrWhiteSpace(name)) return t;
+        t.Name = name;
+        try
+        {
+            if (!File.Exists(FileOf(name))) return name == DefaultName ? t : Load(DefaultName);
+            foreach (string raw in File.ReadAllLines(FileOf(name)))
+            {
+                string line = raw.Trim();
+                int eq = line.IndexOf('=');
+                if (eq <= 0 || line.StartsWith(";") || line.StartsWith("[")) continue;
+                string key = line[..eq].Trim(), value = line[(eq + 1)..].Trim();
+                Color? c = Parse(value);
+                switch (key.ToLowerInvariant())
+                {
+                    case "background": if (c != null) t.Background = c.Value; break;
+                    case "controls": if (c != null) t.Controls = c.Value; break;
+                    case "text": if (c != null) t.Text = c.Value; break;
+                    case "accent": t.Accent = c; break;
+                }
+            }
+        }
+        catch (Exception) { }
+        return t;
+    }
+
+    /// <summary>Writes the theme into the folder (Themes/name.ini); returns an error message or null.</summary>
+    public string Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            var sb = new StringBuilder();
+            sb.AppendLine("; Caprice Forever .NET: theme of the interface (Fichier > Préférences).");
+            sb.AppendLine("; Colours #RRGGBB. Background: the windows; Controls: menus, buttons, status bar; Text: the texts;");
+            sb.AppendLine("; Accent: ticked boxes, radio buttons, selections (empty: the accent colour of the system).");
+            sb.AppendLine("[Theme]");
+            sb.AppendLine("Background=" + Hex(Background));
+            sb.AppendLine("Controls=" + Hex(Controls));
+            sb.AppendLine("Text=" + Hex(Text));
+            sb.AppendLine("Accent=" + (Accent is Color a ? Hex(a) : ""));
+            File.WriteAllText(FileOf(Name), sb.ToString());
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return ex.Message;
+        }
+    }
+
+    /// <summary>A name that can be a file name (the characters that cannot are removed).</summary>
+    public static string CleanName(string name)
+    {
+        if (name == null) return "";
+        var bad = Path.GetInvalidFileNameChars().Concat(new[] { '/', '\\', ':', '*', '?', '"', '<', '>', '|' }).ToHashSet();
+        return new string(name.Where(c => !bad.Contains(c)).ToArray()).Trim().TrimEnd('.');
+    }
+
+    public static string Hex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+
+    /// <summary>#RRGGBB (or RRGGBB, #RGB); null: empty or not a colour.</summary>
+    public static Color? Parse(string s)
+    {
+        s = s?.Trim().TrimStart('#');
+        if (string.IsNullOrEmpty(s)) return null;
+        if (s.Length == 3) s = string.Concat(s.Select(ch => $"{ch}{ch}"));
+        if (s.Length != 6 || !int.TryParse(s, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int v)) return null;
+        return Color.FromRgb((byte)(v >> 16), (byte)(v >> 8), (byte)v);
+    }
+
+    // ------------------------------------------------------------------ settings
+    /// <summary>The theme of the user (settings: its name and its colours, even not saved as a theme).</summary>
+    public static AppTheme FromSettings(AppSettings s)
+    {
+        var t = Load(string.IsNullOrWhiteSpace(s.Theme) ? DefaultName : s.Theme);
+        if (s.ThemeColors is { } c)
+        {
+            if (Parse(c.Background) is Color b) t.Background = b;
+            if (Parse(c.Controls) is Color k) t.Controls = k;
+            if (Parse(c.Text) is Color x) t.Text = x;
+            t.Accent = Parse(c.Accent);
+        }
+        return t;
+    }
+
+    public void ToSettings(AppSettings s)
+    {
+        s.Theme = Name;
+        s.ThemeColors = new ThemeColours
+        {
+            Background = Hex(Background), Controls = Hex(Controls), Text = Hex(Text), Accent = Accent is Color a ? Hex(a) : null,
+        };
+    }
+
+    // ------------------------------------------------------------------ the interface
+    /// <summary>The theme in use (Apply).</summary>
+    public static AppTheme Current { get; private set; } = Default;
+
+    /// <summary>Colours of the whole interface (all the windows, at once).</summary>
+    public void Apply()
+    {
+        Current = Clone();
+        var app = Application.Current;
+        if (app == null) return;
+        Color B = Background, C = Controls, T = Text;
+
+        var fluent = app.Styles.OfType<FluentTheme>().FirstOrDefault();
+        if (fluent != null)
+        {
+            // the accent: the Fluent palette (its brushes follow it); nothing: the accent colour of the system
+            if (!fluent.Palettes.TryGetValue(ThemeVariant.Dark, out var p))
+                fluent.Palettes[ThemeVariant.Dark] = p = new ColorPaletteResources();
+            p.Accent = Accent ?? default;
+
+            // the other brushes of the theme are made once with the colours of the dark palette: each one gets the
+            // colour of the theme that takes the place of its colour of origin (the black of the background...)
+            FindBrushes(fluent);
+            foreach (var (brush, origin) in _brushes)
+                if (Recolour(origin, B, C, T) is Color c) brush.Color = c;
+        }
+
+        // the buttons (Fluent: the text at 20 %, grey on black): the colour of the controls, a little lighter
+        var button = new SolidColorBrush(Mix(C, T, 0.04));
+        foreach (string key in new[] { "ButtonBackground", "ToggleButtonBackground", "RepeatButtonBackground", "SplitButtonBackground" })
+            app.Resources[key] = button;
+        // the main window and its status bar (MainWindow.axaml)
+        app.Resources["CfWindowBackground"] = new SolidColorBrush(B);
+        app.Resources["CfStatusBackground"] = new SolidColorBrush(Mix(C, B, 0.25));
+        app.Resources["CfStatusText"] = new SolidColorBrush(Mix(T, B, 0.25));
+        app.Resources["CfStatusTextBright"] = new SolidColorBrush(Mix(T, B, 0.12));
+    }
+
+    // the brushes of the Fluent theme and their colour of origin (found once)
+    static List<(SolidColorBrush Brush, Color Origin)> _brushes;
+
+    static void FindBrushes(FluentTheme fluent)
+    {
+        if (_brushes != null) return;
+        var seen = new HashSet<SolidColorBrush>();
+        _brushes = new List<(SolidColorBrush, Color)>();
+        var dictionaries = new HashSet<IResourceDictionary>();
+        void Walk(IResourceDictionary d)
+        {
+            if (d == null || !dictionaries.Add(d)) return;
+            foreach (object key in d.Keys.ToList())
+                if (d.TryGetResource(key, ThemeVariant.Dark, out object v) && v is SolidColorBrush brush && seen.Add(brush))
+                    _brushes.Add((brush, brush.Color));
+            foreach (var m in d.MergedDictionaries) Walk(m as IResourceDictionary);
+            foreach (var (variant, provider) in d.ThemeDictionaries)
+                if (variant == ThemeVariant.Dark || variant == ThemeVariant.Default) Walk(provider as IResourceDictionary);
+        }
+        Walk(fluent.Resources);
+    }
+
+    /// <summary>The colour of the theme for a colour of the dark palette of Fluent (null: not one of them, kept).</summary>
+    static Color? Recolour(Color o, Color B, Color C, Color T)
+    {
+        uint rgb = (uint)(o.R << 16 | o.G << 8 | o.B);
+        if (rgb == 0x000000) return Alpha(B, o.A);                 // background (and its transparent shades)
+        if (rgb == 0xFFFFFF) return Alpha(T, o.A);                 // text (and its transparent shades)
+        if (o.A != 0xFF) return null;
+        return rgb switch
+        {
+            0x2B2B2B => C,                                         // menus, lists that open, tooltips
+            0x1F1F1F => Mix(C, B, 0.28),
+            0x171717 => Mix(C, B, 0.46),
+            0x767676 => Mix(C, T, 0.35),
+            0x333333 => Mix(C, T, 0.04),
+            0x858585 => Mix(C, T, 0.42),
+            0xF2F2F2 => Mix(T, C, 0.06),
+            _ => null,
+        };
+    }
+
+    static Color Alpha(Color c, byte a) => Color.FromArgb(a, c.R, c.G, c.B);
+
+    /// <summary>a, moved by <paramref name="k"/> (0..1) towards b.</summary>
+    static Color Mix(Color a, Color b, double k) => Color.FromRgb(
+        (byte)Math.Round(a.R + (b.R - a.R) * k), (byte)Math.Round(a.G + (b.G - a.G) * k), (byte)Math.Round(a.B + (b.B - a.B) * k));
+}
+
+/// <summary>The colours of the theme of the user, in the settings (#RRGGBB; Accent null: that of the system).</summary>
+public sealed class ThemeColours
+{
+    public string Background { get; set; }
+    public string Controls { get; set; }
+    public string Text { get; set; }
+    public string Accent { get; set; }
+}

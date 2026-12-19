@@ -206,12 +206,15 @@ public partial class MainWindow
     async void OnPreferences(object s, RoutedEventArgs e)
     {
         var dlg = new PreferencesWindow(_settings.RomsDirectory, _settings.SnapshotsDirectory, DefaultSnapshotsDirectory,
-            _settings.AutoTurboDisk, _settings.AutoTurboTape) { Icon = Icon };
+            _settings.AutoTurboDisk, _settings.AutoTurboTape, AppTheme.Current) { Icon = Icon };
         WindowPlacement.Attach(dlg, "Preferences", _settings);
         await dlg.ShowDialog(this);
         if (!dlg.Accepted) return;
         _runner.AutoTurboDisk = _settings.AutoTurboDisk = dlg.AutoTurboDisk;
         _runner.AutoTurboTape = _settings.AutoTurboTape = dlg.AutoTurboTape;
+        // the theme of the interface (already applied while it was chosen)
+        dlg.ChosenTheme.Apply();
+        dlg.ChosenTheme.ToSettings(_settings);
         _settings.SnapshotsDirectory = dlg.SnapshotsDirectory;
         string error = EnsureSnapshotsDirectory();
         if (error != null) ShowMessage("Snapshots", error);

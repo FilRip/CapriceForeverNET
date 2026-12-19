@@ -12,6 +12,10 @@ Une version Amiga 680x0 et une version Core pour RetroArch sera planifiée
 
 Voyez les pages wiki pour de la documentation sur cet émulateur https://github.com/FilRip/CapriceForeverNET/wiki
 
+Merci de me supporter par don, Thank you to support me please :
+
+[![Donate with PayPal](https://raw.githubusercontent.com/stefan-niedermann/paypal-donate-button/master/paypal-donate-button.png)](https://www.paypal.com/donate/?hosted_button_id=ZFAW8GC4FZMXW)
+
 ## Organisation
 
 ```

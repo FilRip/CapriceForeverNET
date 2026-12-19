@@ -16,10 +16,10 @@
     <Description>Émulateur Amstrad CPC / CPC+ (portage .NET de Caprice Forever)</Description>
     <!-- version of the application (Aide > À propos, properties of the exe); the engine has its own -->
     <AssemblyTitle>Caprice Forever .NET</AssemblyTitle>
-    <Version>1.4</Version>
-    <AssemblyVersion>1.4.0.0</AssemblyVersion>
-    <FileVersion>1.4.0.0</FileVersion>
-    <InformationalVersion>1.4</InformationalVersion>
+    <Version>1.5</Version>
+    <AssemblyVersion>1.5.0.0</AssemblyVersion>
+    <FileVersion>1.5.0.0</FileVersion>
+    <InformationalVersion>1.5</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Copyright>Code d'origine © Frédéric Coste - Licence GPL v3</Copyright>
   </PropertyGroup>

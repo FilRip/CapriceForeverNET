@@ -48,6 +48,7 @@ public sealed unsafe partial class CpcMachine
 {
     INetPlay _net;
     readonly List<byte[]> _netOut = new();      // actions of the host to send at the next frame
+    byte[] _remapFrom = Array.Empty<byte>(), _remapTo = Array.Empty<byte>();   // Réseau > Remapper les touches envoyées
     byte[] _netLocal;           // keys pressed on this side (10 lines of the matrix, a bit at 0 = pressed)
 
     /// <summary>A network game is going on.</summary>
@@ -84,8 +85,7 @@ public sealed unsafe partial class CpcMachine
     void NetFrame()
     {
         if (_net == null) return;
-        var keys = new byte[10];
-        Array.Copy(_netLocal, keys, 10);
+        var keys = RemapKeys(_netLocal);
         List<byte[]> mine = null;
         if (_netOut.Count > 0) { mine = new List<byte[]>(_netOut); _netOut.Clear(); }
         var frame = _net.Exchange(keys, mine, StateHash);
@@ -161,6 +161,48 @@ public sealed unsafe partial class CpcMachine
         // wait for the BASIC prompt (TEmulator: AUTOTYPERESETTIME_MS = 2 s); the keys typed by the host go to the
         // two machines
         if (_net == null || _net.IsHost) AutoType(AutoTypeStartBasic + (cmd != null ? cmd + "\n" : "cat\n"), 100);
+    }
+
+    // ------------------------------------------------------------------ keys sent
+    /// <summary>
+    /// Réseau > Remapper les touches envoyées: during a network game, a key pressed on this side (code of the matrix,
+    /// line * 16 + bit: a key, a direction of the joystick) is sent as another one (the up of the joystick as the A of
+    /// the second player...). Empty: the keys are sent as they are.
+    /// </summary>
+    public void SetNetRemap(IReadOnlyList<(byte From, byte To)> pairs)
+    {
+        var from = new List<byte>();
+        var to = new List<byte>();
+        foreach (var (f, t) in pairs ?? Array.Empty<(byte, byte)>())
+        {
+            if (f >> 4 > 9 || t >> 4 > 9 || (f & 15) > 7 || (t & 15) > 7) continue;
+            from.Add(f); to.Add(t);
+        }
+        _remapFrom = from.ToArray();
+        _remapTo = to.ToArray();
+    }
+
+    /// <summary>The 10 lines of the matrix sent: the keys pressed here, the remapped ones replaced by their keys.</summary>
+    byte[] RemapKeys(byte[] local)
+    {
+        var keys = new byte[10];
+        Array.Copy(local, keys, 10);
+        byte[] from = _remapFrom, to = _remapTo;
+        if (from.Length == 0) return keys;
+        // the remapped keys no longer go as they are (even one remapped to another one: an exchange works)
+        foreach (byte f in from) keys[f >> 4] |= (byte)(1 << (f & 7));
+        for (int i = 0; i < from.Length; i++)
+            if ((local[from[i] >> 4] & (1 << (from[i] & 7))) == 0) keys[to[i] >> 4] &= (byte)~(1 << (to[i] & 7));
+        return keys;
+    }
+
+    /// <summary>The keys pressed on this side now (10 lines of the matrix, a bit at 0 = pressed): keyboard, joysticks...</summary>
+    public byte[] LocalKeys()
+    {
+        var keys = new byte[10];
+        if (_netLocal != null) Array.Copy(_netLocal, keys, 10);
+        else for (int i = 0; i < 10; i++) keys[i] = NativeCPC->keyboard_matrix[i];
+        return keys;
     }
 
     /// <summary>Imprint of the state of the machine: all its RAM and the registers of the Z80 (FNV-1a 64 bits).</summary>

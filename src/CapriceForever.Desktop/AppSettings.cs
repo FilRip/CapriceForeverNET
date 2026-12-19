@@ -75,6 +75,8 @@ public sealed class AppSettings
     public string NetAddress { get; set; }
     /// <summary>Port of the network games (Créer / Rejoindre une partie).</summary>
     public int NetPort { get; set; } = Core.Net.NetLink.DefaultPort;
+    /// <summary>Réseau > Remapper les touches envoyées: key pressed -> key sent (codes of the CPC matrix, -1: none).</summary>
+    public System.Collections.Generic.List<NetKeyRemap> NetRemap { get; set; }
 
     /// <summary>Position and size of each window (Views/WindowPlacement.cs), by name.</summary>
     public System.Collections.Generic.Dictionary<string, Views.WindowBounds> Windows { get; set; } = new();
@@ -132,4 +134,11 @@ public sealed class AppSettings
         }
         catch (Exception) { }
     }
+}
+
+/// <summary>A line of Réseau > Remapper les touches envoyées (codes of the CPC matrix: line * 16 + bit; -1: none).</summary>
+public sealed class NetKeyRemap
+{
+    public int From { get; set; } = -1;
+    public int To { get; set; } = -1;
 }

@@ -127,6 +127,34 @@ public partial class MainWindow
 
     void OnNetLeave(object sender, RoutedEventArgs e) => LeaveNetGame();
 
+    /// <summary>Réseau > Remapper les touches envoyées (saved; applied at once if a game is going on).</summary>
+    async void OnNetRemap(object sender, RoutedEventArgs e) => await OpenNetRemap();
+
+    public async Task OpenNetRemap(Action<NetRemapWindow> test = null)
+    {
+        int layout = (_profile?.Device ?? -1) switch
+        {
+            Core.Native.CPC_MODEL_464_FR or Core.Native.CPC_MODEL_664_FR or Core.Native.CPC_MODEL_6128_FR
+                or Core.Native.PLUS_MODEL_464_FR or Core.Native.PLUS_MODEL_6128_FR => 1,
+            Core.Native.CPC_MODEL_464_SP or Core.Native.CPC_MODEL_6128_SP
+                or Core.Native.PLUS_MODEL_464_SP or Core.Native.PLUS_MODEL_6128_SP => 2,
+            _ => 0,
+        };
+        ReleaseAllKeys();
+        var dlg = new NetRemapWindow(_settings.NetRemap, layout, _settings.KeyboardJoystick,
+            () => _runner.InvokeAsync(m => m.LocalKeys())) { Icon = Icon };
+        if (test != null) dlg.Opened += (_, _) => Dispatcher.UIThread.Post(() => test(dlg));
+        await dlg.ShowDialog(this);
+        if (dlg.Result != null)
+        {
+            _settings.NetRemap = dlg.Result;
+            _settings.Save();
+            var active = NetRemapWindow.Active(dlg.Result);
+            _runner.Post(m => m.SetNetRemap(active));
+        }
+        Screen.Focus();
+    }
+
     /// <summary>This player leaves the game (the other one is told); the machine goes on alone.</summary>
     public void LeaveNetGame()
     {
@@ -190,6 +218,7 @@ public partial class MainWindow
                 try { await StartNetGame(link, s, resync: true); }
                 catch (Exception ex) { LeaveNetGame(); ShowMessage(Lang.T("Menu.Network"), ex.Message); }
             });
+            m.SetNetRemap(NetRemapWindow.Active(_settings.NetRemap));
             m.StartNetGame(link);
         });
         UpdateNetMenu();

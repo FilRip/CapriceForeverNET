@@ -632,10 +632,35 @@ public partial class MainWindow : AppWindow
         Lang.T("Main.PausePauseF11FullScreenF12Debugger") +
         Lang.T("Main.YouCanAlsoDragDropDskSnaCdtWavFile"));
 
-    void OnAbout(object sender, RoutedEventArgs e) => ShowMessage(Lang.T("Main.About"),
-        Lang.F("Main.CapriceForeverNETVNCapriceForever", AppVersion, CoreVersion) +
-        Lang.T("Main.PortFaceliftCCapriceForeverAmstrad") +
-        Lang.T("Main.OriginalCodeFrDRicCosteGPLV3License"));
+    /// <summary>Page of the project (Aide > À propos).</summary>
+    public const string ProjectUrl = "https://www.github.com/filrip/CapriceForeverNET";
+
+    void OnAbout(object sender, RoutedEventArgs e)
+    {
+        // the versions, "Site officiel :" and the link to the project (clickable), then the rest of the text
+        var link = new TextBlock
+        {
+            Text = ProjectUrl,
+            Foreground = Brushes.DodgerBlue,
+            TextDecorations = TextDecorations.Underline,
+            Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
+        };
+        link.PointerReleased += async (_, _) =>
+        {
+            try { await Launcher.LaunchUriAsync(new Uri(ProjectUrl)); }
+            catch (Exception) { }
+        };
+        ShowMessage(Lang.T("Main.About"),
+            Lang.F("Main.CapriceForeverNETVNCapriceForever", AppVersion, CoreVersion).TrimEnd('\n'),
+            new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 6,
+                Margin = new Thickness(0, 4, 0, 12),
+                Children = { new TextBlock { Text = Lang.T("Main.OfficialSite") }, link },
+            },
+            Lang.T("Main.PortFaceliftCCapriceForeverAmstrad") + Lang.T("Main.OriginalCodeFrDRicCosteGPLV3License"));
+    }
 
     /// <summary>Version of the application (InformationalVersion of the exe: &lt;Version&gt; of its project).</summary>
     public static string AppVersion => VersionOf(typeof(MainWindow).Assembly);
@@ -647,7 +672,10 @@ public partial class MainWindow : AppWindow
         (System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(a)?.InformationalVersion
          ?? a.GetName().Version?.ToString(2) ?? "?").Split('+')[0];
 
-    void ShowMessage(string title, string text)
+    void ShowMessage(string title, string text) => ShowMessage(title, text, null, null);
+
+    /// <summary>A message with a control (<paramref name="middle"/>: a link...) between two texts.</summary>
+    void ShowMessage(string title, string text, Control middle, string after)
     {
         if (_quiet)
         {
@@ -667,9 +695,13 @@ public partial class MainWindow : AppWindow
             {
                 Margin = new Thickness(20),
                 MaxWidth = 560,
-                Children = { new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, ok }
+                Children = { new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap } }
             }
         };
+        var panel = (StackPanel)dlg.Content;
+        if (middle != null) panel.Children.Add(middle);
+        if (after != null) panel.Children.Add(new TextBlock { Text = after, TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(ok);
         ok.Click += (_, _) => dlg.Close();
         if (IsVisible) dlg.ShowDialog(this); else dlg.Show();
     }

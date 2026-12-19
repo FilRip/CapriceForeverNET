@@ -385,4 +385,5 @@ public partial class MainWindow
     public string StatusMediaForTest => StatusMedia.Text;
     public string StatusSpeedForTest => StatusSpeed.Text;
     public MachineProfile ProfileForTest => _profile;
+    public AppSettings SettingsForTest => _settings;
 }

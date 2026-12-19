@@ -201,6 +201,8 @@
         <MenuItem x:Name="NetJoinItem" Header="{v:Tr Menu.NetJoin}" Click="OnNetJoin" />
         <Separator />
         <MenuItem x:Name="NetLeaveItem" Header="{v:Tr Menu.NetLeave}" Click="OnNetLeave" />
+        <Separator />
+        <MenuItem Header="{v:Tr Menu.NetRemap}" Click="OnNetRemap" />
       </MenuItem>
       <MenuItem Header="{v:Tr Menu.Help}">
         <MenuItem Header="{v:Tr Menu.Keyboard}" Click="OnKeyboardHelp" />

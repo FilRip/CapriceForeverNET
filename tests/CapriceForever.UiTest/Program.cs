@@ -542,6 +542,58 @@ if (Environment.GetEnvironmentVariable("NETPLAY") is string netRole)
     }
 }
 
+if (Environment.GetEnvironmentVariable("NETREMAP") is string netRemapShot)
+{
+    // Réseau > Remapper les touches envoyées: the joystick of the second player of Double Dragon (French CPC)
+    var pn = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name == "CPC 6128 FR").Clone();
+    var apn = window.ApplyProfile(pn); while (!apn.IsCompleted) Pump(10);
+    Pump(1500);
+    var before = window.SettingsForTest.NetRemap;
+    window.SettingsForTest.NetRemap = null;
+    CapriceForever.Desktop.Views.NetRemapWindow remapDlg = null;
+    var open = window.OpenNetRemap(d => remapDlg = d);
+    while (remapDlg == null) Pump(20);
+    Pump(500);
+    remapDlg.CaptureRenderedFrame()?.Save(netRemapShot.Replace(".png", "_vide.png"));
+    byte M(int line, int bit) => (byte)(line << 4 | bit);
+    remapDlg.PressForTest(0, false, M(8, 3));   // A
+    remapDlg.PressForTest(1, false, M(8, 5));   // Q
+    remapDlg.PressForTest(2, false, M(4, 2));   // O
+    remapDlg.PressForTest(3, false, M(3, 3));   // P
+    remapDlg.PressForTest(4, false, M(5, 7));   // ESPACE
+    remapDlg.AddRowForTest();
+    remapDlg.PressForTest(6, true, M(2, 2));    // RETURN -> 2
+    remapDlg.PressForTest(6, false, M(8, 1));
+    // a real click on the box of fire 2, then SPACE: it goes to the box (and does not click a button)
+    var toFire2 = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(remapDlg).OfType<Avalonia.Controls.Button>()
+        .Where(b => Avalonia.Controls.Grid.GetColumn(b) == 2 && Avalonia.Controls.Grid.GetRow(b) == 5).First();
+    toFire2.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+    Pump(200);
+    Console.WriteLine($"Case tir 2 : {toFire2.Content}");
+    remapDlg.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+    remapDlg.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+    Pump(300);
+    Console.WriteLine($"Case tir 2 : {toFire2.Content}, fenêtre ouverte {remapDlg.IsVisible}");
+    // a gamepad seen by the machine while a box waits (here a key pressed on the CPC: line 6 = joystick 1)
+    remapDlg.AddRowForTest();
+    var from8 = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(remapDlg).OfType<Avalonia.Controls.Button>()
+        .First(b => Avalonia.Controls.Grid.GetColumn(b) == 0 && Avalonia.Controls.Grid.GetRow(b) == 7);
+    from8.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+    Pump(300);
+    window.Runner.Post(m => m.PressMatrixKey(6 << 4 | 0));
+    Pump(400);
+    window.Runner.Post(m => m.ReleaseMatrixKey(6 << 4 | 0));
+    Console.WriteLine($"Manette vue : {from8.Content}");
+    remapDlg.CaptureRenderedFrame()?.Save(netRemapShot);
+    remapDlg.OkForTest();
+    while (!open.IsCompleted) Pump(20);
+    var saved = window.SettingsForTest.NetRemap;
+    Console.WriteLine("Remappage : " + string.Join(", ", saved.Select(l => $"{l.From:X2}>{(l.To < 0 ? "-" : l.To.ToString("X2"))}")));
+    // in the machine: the up of the joystick is sent as A
+    var t = window.Runner.InvokeAsync(m => { m.SetNetRemap(CapriceForever.Desktop.Views.NetRemapWindow.Active(saved)); return 0; }); while (!t.IsCompleted) Pump(5);
+    window.SettingsForTest.NetRemap = before;
+}
+
 if (Environment.GetEnvironmentVariable("NETDIALOG") is string netDialogShot)
 {
     // the two boxes of the Réseau menu

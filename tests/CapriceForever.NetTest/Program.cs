@@ -1,5 +1,5 @@
 // Network game test (see the .csproj): Double Dragon for two players, the host at the joystick, the guest with the
-// keys A Q O P SPACE; the two machines must stay identical (imprint of RAM + Z80 at each frame).
+// keys A Q O P SPACE (a joystick remapped to them); the two machines must stay identical (imprint of RAM + Z80 at each frame).
 // During the game the host inserts a disk in B, swaps the disks twice, ejects B (actions sent to the two machines),
 // changes the speed, then sends its whole machine again (as after a snapshot) and the game goes on from it.
 using System;
@@ -52,6 +52,9 @@ var host = FromState(sent);
 var guest = FromState(received);
 host.StartNetGame(hostLink);
 guest.StartNetGame(guestLink);
+// the guest plays with the joystick, sent as the keys A Q O P SPACE of the second player (French CPC)
+var remap = new List<(byte, byte)> { (9 << 4 | 0, 8 << 4 | 3), (9 << 4 | 1, 8 << 4 | 5), (9 << 4 | 2, 4 << 4 | 2), (9 << 4 | 3, 3 << 4 | 3), (9 << 4 | 4, 5 << 4 | 7) };
+guest.SetNetRemap(remap);
 hostLink.Desynchronized += f => Console.WriteLine($"  !! désynchronisé (hôte) à l'image {f}");
 
 const int Play = 3500;      // the two players play from this frame
@@ -96,11 +99,12 @@ void GuestPlay(CpcMachine m, int f, Random rnd)
     // the key 2 of the CPC (line 8, bit 1: the place of the key, whatever the keyboard of the machine)
     if (f == Play - 100) m.PressMatrixKey(8 << 4 | 1);
     if (f == Play - 94) m.ReleaseMatrixKey(8 << 4 | 1);
+    // with a gamepad: the joystick remapped to A Q O P SPACE (Réseau > Remapper les touches envoyées)
     if (f >= Play && f % 6 == 0)
     {
-        foreach (char c in "aqop ") m.AsciiKeyUp(c);
-        char k = "aqop  x"[rnd.Next(7)];
-        if (k != 'x') m.AsciiKeyDown(k);
+        for (int bit = 0; bit < 5; bit++) m.ReleaseMatrixKey((ushort)(9 << 4 | bit));
+        int k = rnd.Next(7);
+        if (k < 5) m.PressMatrixKey((ushort)(9 << 4 | k));
     }
 }
 
@@ -153,6 +157,7 @@ var t2 = Task.Run(() =>
             guest = FromState(pending);
             guest.NetStateReceived += s => pending = s;
             pending = null;
+            guest.SetNetRemap(remap);
             guest.StartNetGame(guestLink);
             guestEpoch++;
             Console.WriteLine($"  invité : machine du hôte reçue (sa {g}e image)");

@@ -742,6 +742,13 @@ de retour arrière pendant une partie en réseau, une session SNR, ni pendant l'
 d'une cassette. Insérer ou éjecter une disquette ou une cassette efface ce qui était gardé (ce n'est plus la même
 machine). Les écritures du CPC sur une disquette ne sont pas annulées par le retour arrière.
 
+## Insérer, cataloguer et lancer
+
+**Disquettes > Lecteur A** (ou **Lecteur B**) **> Insérer, cataloguer et lancer...** insère la disquette choisie puis
+affiche ses fichiers (nom, extension, taille ; le programme de démarrage est présélectionné). Un double-clic sur un
+fichier tape `|A` (ou `|B`, ùA / ùB sur un clavier français) puis `RUN"FICHIER` au clavier du CPC, sans
+redémarrage : le CPC doit être au BASIC. Si la disquette utilise d'autres utilisateurs que 0, `|USER,n` est tapé aussi.
+
 ## Fichiers récents
 
 Chaque menu garde ses 10 derniers fichiers, le dernier utilisé en premier :

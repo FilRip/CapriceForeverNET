@@ -70,6 +70,7 @@
         <MenuItem Header="{v:Tr Menu.Drive}">
           <MenuItem Header="{v:Tr Menu.Insert}" Click="OnInsertDiskA" />
           <MenuItem Header="{v:Tr Menu.InsertRun}" Click="OnInsertDiskAndRun" />
+          <MenuItem Header="{v:Tr Menu.InsertCatalogRun}" Click="OnInsertCatalogRunA" />
           <MenuItem x:Name="RecentDiskAMenu" Header="{v:Tr Menu.RecentFiles}" />
           <MenuItem Header="{v:Tr Menu.Save}" Click="OnSaveDiskA" />
           <MenuItem Header="{v:Tr Menu.SaveAs}" Click="OnSaveDiskAAs" />
@@ -78,6 +79,7 @@
         </MenuItem>
         <MenuItem Header="{v:Tr Menu.DriveB}">
           <MenuItem Header="{v:Tr Menu.Insert}" Click="OnInsertDiskB" />
+          <MenuItem Header="{v:Tr Menu.InsertCatalogRun}" Click="OnInsertCatalogRunB" />
           <MenuItem x:Name="RecentDiskBMenu" Header="{v:Tr Menu.RecentFiles}" />
           <MenuItem Header="{v:Tr Menu.Save}" Click="OnSaveDiskB" />
           <MenuItem Header="{v:Tr Menu.SaveAs}" Click="OnSaveDiskBAs" />

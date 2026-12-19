@@ -722,6 +722,28 @@ if (Environment.GetEnvironmentVariable("UPDATE") is string updateDir)
     Pump(300);
 }
 
+if (Environment.GetEnvironmentVariable("CATALOG") is string catDir)
+{
+    // Disquettes > Lecteur B > Insérer, cataloguer et lancer: the list of the files, then |B and RUN"FILE typed
+    Directory.CreateDirectory(catDir);
+    Pump(3000);                                         // the BASIC prompt
+    var t = window.InsertCatalogRunForTest(1, Environment.GetEnvironmentVariable("CATALOG_DSK"));
+    for (int i = 0; i < 400 && window.CatalogDialogForTest == null; i++) Pump(10);
+    var dlg = window.CatalogDialogForTest;
+    Pump(500);
+    var lb = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.ListBox>().First();
+    Console.WriteLine($"Fenêtre « {dlg.Title} », sélection {lb.SelectedIndex} :");
+    foreach (var it in lb.Items) Console.WriteLine("  " + it);
+    dlg.CaptureRenderedFrame()?.Save(Path.Combine(catDir, "1_liste.png"));
+    var okButton = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.Button>().First(b => b.IsDefault);
+    okButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+    while (!t.IsCompleted) Pump(5);
+    Pump(4000);
+    window.CaptureRenderedFrame()?.Save(Path.Combine(catDir, "2_tape.png"));
+    Pump(15000);
+    window.CaptureRenderedFrame()?.Save(Path.Combine(catDir, "3_lance.png"));
+}
+
 if (Environment.GetEnvironmentVariable("RECENT") is string recentDir)
 {
     // fichiers récents: 12 disks in A (10 kept, the last one first), one of an archive, a disk in B, a missing file

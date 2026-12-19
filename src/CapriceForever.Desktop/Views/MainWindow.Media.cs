@@ -181,12 +181,13 @@ public partial class MainWindow
     }
 
     // ------------------------------------------------------------------ disks
-    async Task InsertDisk(DiskDrive drive, string path, bool run)
+    /// <summary>Inserts a disk (and starts it); returns the path inserted ("archive.zip|entry" for an archive), or null.</summary>
+    async Task<string> InsertDisk(DiskDrive drive, string path, bool run)
     {
-        if (NetRefuses()) return;
+        if (NetRefuses()) return null;
         path = await ResolveArchive(path, MediaKind.Disk);
-        if (path == null) return;
-        if (!await ConfirmSaveDisk(drive)) return;
+        if (path == null) return null;
+        if (!await ConfirmSaveDisk(drive)) return null;
         byte[] data;
         bool readOnly;
         try
@@ -194,12 +195,12 @@ public partial class MainWindow
             data = await Task.Run(() => MediaArchive.Read(path));
             readOnly = MediaArchive.IsReadOnly(path);
         }
-        catch (Exception ex) { ShowMessage(Lang.T("Main.CannotRead"), ex.Message); return; }
+        catch (Exception ex) { ShowMessage(Lang.T("Main.CannotRead"), ex.Message); return null; }
         // IPF for another computer (TEmulator asks before loading it)
         if (Core.Disk.FluxDiskImage.IsIpf(data) && !Core.Disk.FluxDiskImage.IpfIsAmstrad(data))
         {
             int answer = await Ask(Lang.T("Main.IPFImage"), Lang.F("Main.NotIPFImageAmstradCPCNLoadAnyway", MediaArchive.DisplayName(path)), Lang.T("BasicDebugger.Load"), Lang.T("Main.Cancel"));
-            if (answer != 0) return;
+            if (answer != 0) return null;
         }
         string name = MediaArchive.DisplayName(path);
         string error = await _runner.InvokeAsync(m =>
@@ -212,11 +213,12 @@ public partial class MainWindow
             }
             catch (Exception ex) { return ex.Message; }
         });
-        if (error != null) { ShowMessage(Lang.T("Main.Disk2"), error); return; }
+        if (error != null) { ShowMessage(Lang.T("Main.Disk2"), error); return null; }
         _diskPaths[(int)drive] = path;
         AddRecent(drive == DiskDrive.A ? RecentList.DiskA : RecentList.DiskB, path);
         (drive == DiskDrive.A ? WriteProtectAItem : WriteProtectBItem).IsChecked = readOnly;
         UpdateStatus();
+        return path;
     }
 
     async Task<bool> SaveDisk(DiskDrive drive, string path)
@@ -263,6 +265,8 @@ public partial class MainWindow
     async void OnInsertDiskA(object s, RoutedEventArgs e) { var p = await PickFile(Lang.T("Main.Drive"), WithZip(DiskOpenFiles)); if (p != null) await InsertDisk(DiskDrive.A, p, false); }
     async void OnInsertDiskAndRun(object s, RoutedEventArgs e) { var p = await PickFile(Lang.T("Main.Drive"), WithZip(DiskOpenFiles)); if (p != null) await InsertDisk(DiskDrive.A, p, true); }
     async void OnInsertDiskB(object s, RoutedEventArgs e) { var p = await PickFile(Lang.T("Main.DriveB"), WithZip(DiskOpenFiles)); if (p != null) await InsertDisk(DiskDrive.B, p, false); }
+    async void OnInsertCatalogRunA(object s, RoutedEventArgs e) { var p = await PickFile(Lang.T("Main.Drive"), WithZip(DiskOpenFiles)); if (p != null) await InsertCatalogRun(DiskDrive.A, p); }
+    async void OnInsertCatalogRunB(object s, RoutedEventArgs e) { var p = await PickFile(Lang.T("Main.DriveB"), WithZip(DiskOpenFiles)); if (p != null) await InsertCatalogRun(DiskDrive.B, p); }
     async void OnSaveDiskA(object s, RoutedEventArgs e) => await SaveDiskMenu(DiskDrive.A, false);
     async void OnSaveDiskB(object s, RoutedEventArgs e) => await SaveDiskMenu(DiskDrive.B, false);
     async void OnSaveDiskAAs(object s, RoutedEventArgs e) => await SaveDiskMenu(DiskDrive.A, true);

@@ -10,6 +10,8 @@ je voulais surtout apporter des modifications, mais n'étant pas un grand fan du
 
 Une version Amiga 680x0 et une version Core pour RetroArch sera planifiée
 
+Voyez les pages wiki pour de la documentation sur cet émulateur https://github.com/FilRip/CapriceForeverNET/wiki
+
 ## Organisation
 
 ```

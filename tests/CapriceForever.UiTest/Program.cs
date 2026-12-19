@@ -727,9 +727,22 @@ if (Environment.GetEnvironmentVariable("CATALOG") is string catDir)
     // Disquettes > Lecteur B > Insérer, cataloguer et lancer: the list of the files, then |B and RUN"FILE typed
     Directory.CreateDirectory(catDir);
     Pump(3000);                                         // the BASIC prompt
-    var t = window.InsertCatalogRunForTest(1, Environment.GetEnvironmentVariable("CATALOG_DSK"));
-    for (int i = 0; i < 400 && window.CatalogDialogForTest == null; i++) Pump(10);
+    int catDrive = Environment.GetEnvironmentVariable("CATALOG_DRIVE") == "A" ? 0 : 1;
+    var t = window.InsertCatalogRunForTest(catDrive, Environment.GetEnvironmentVariable("CATALOG_DSK"));
+    for (int i = 0; i < 400 && window.CatalogDialogForTest == null && !t.IsCompleted; i++) Pump(10);
     var dlg = window.CatalogDialogForTest;
+    if (dlg == null)
+    {
+        // a disk started by |CPM: no list, |CPM typed (drive A) or a message (drive B)
+        Console.WriteLine("Pas de liste (disquette |CPM)");
+        Pump(1500);
+        window.CaptureRenderedFrame()?.Save(Path.Combine(catDir, $"cpm_{(catDrive == 0 ? "A" : "B")}_1.png"));
+        foreach (var w in window.OwnedWindows)
+        { Console.WriteLine("Fenêtre : " + w.Title); w.CaptureRenderedFrame()?.Save(Path.Combine(catDir, $"cpm_{(catDrive == 0 ? "A" : "B")}_message.png")); }
+        Pump(12000);
+        window.CaptureRenderedFrame()?.Save(Path.Combine(catDir, $"cpm_{(catDrive == 0 ? "A" : "B")}_2.png"));
+        return;
+    }
     Pump(500);
     var lb = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.ListBox>().First();
     Console.WriteLine($"Fenêtre « {dlg.Title} », sélection {lb.SelectedIndex} :");

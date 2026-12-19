@@ -1,6 +1,6 @@
 // Disquettes > Lecteur A / Lecteur B > Insérer, cataloguer et lancer (not in the original Caprice Forever):
 // the disk is inserted, its files are listed (name, extension, size, as in Outils > Fichiers), and a double click
-// on one types |A (or |B) then RUN"FILE on the CPC, without a reset.
+// on one types |A (or |B) then RUN"FILE on the CPC, without a reset. A disk started by |CPM: |CPM is typed.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -26,6 +26,19 @@ public partial class MainWindow
         if (inserted == null) return;
         // the program that "Insérer et lancer" would start (RUN"DISC): selected first
         var start = await _runner.InvokeAsync(m => (m.DetectAmsdosFormat(drive) ?? AmsdosFormat.Data, m.DetectAutoStart(drive)));
+        // a disk started by |CPM (as Fichier > Ouvrir et lancer detects it): no file to choose, |CPM is typed.
+        // |CPM always starts on drive A: from drive B, the user is told so.
+        if (start.Item2?.Trim().StartsWith("|CPM", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            if (drive == DiskDrive.A)
+            {
+                _runner.Post(m => m.AutoType("|cpm\n"));
+                Flash(Lang.T("Main.CatalogRunCpm"));
+            }
+            else ShowMessage(Lang.T("Main.CatalogRun"), Lang.F("Main.CatalogRunCpmDriveB", MediaArchive.DisplayName(inserted)));
+            Screen.Focus();
+            return;
+        }
         var choice = await ChooseDiskFile(drive, MediaArchive.DisplayName(inserted), start.Item1, AutoStartName(start.Item2));
         if (choice == null) { Screen.Focus(); return; }
         var (file, users) = choice.Value;

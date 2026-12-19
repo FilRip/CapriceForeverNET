@@ -749,6 +749,8 @@ affiche ses fichiers (nom, extension, taille ; le programme de démarrage est pr
 et la piste du catalogue se choisissent dans la fenêtre, comme dans Outils > Fichiers. Un double-clic sur un
 fichier tape `|A` (ou `|B`, ùA / ùB sur un clavier français) puis `RUN"FICHIER` au clavier du CPC, sans
 redémarrage : le CPC doit être au BASIC. Si la disquette utilise d'autres utilisateurs que 0, `|USER,n` est tapé aussi.
+Une disquette qui se lance par `|CPM` (détectée comme dans **Fichier > Ouvrir et lancer**) n'a pas de fichier à
+choisir : `|CPM` est tapé directement. Depuis le lecteur B, un message rappelle que `|CPM` démarre toujours sur le lecteur A.
 
 ## Fichiers récents
 

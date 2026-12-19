@@ -24,30 +24,25 @@ public partial class MainWindow
     {
         string inserted = await InsertDisk(drive, path, run: false);
         if (inserted == null) return;
-        var cat = await _runner.InvokeAsync(m =>
-        {
-            var format = m.DetectAmsdosFormat(drive) ?? AmsdosFormat.Data;
-            var fs = m.OpenFileSystem(drive, format, AmsdosFileSystem.DefaultDirectoryTrack(format));
-            var files = fs?.Files.ToList() ?? new List<AmsdosFile>();
-            // the program that "Insérer et lancer" would start (RUN"DISC): selected first
-            string auto = m.DetectAutoStart(drive);
-            return (files, auto);
-        });
-        string diskName = MediaArchive.DisplayName(inserted);
-        if (cat.files.Count == 0)
-        {
-            ShowMessage(Lang.T("Main.CatalogRun"), Lang.F("Main.CatalogRunNoFile", diskName));
-            return;
-        }
-        var file = await ChooseDiskFile(diskName, cat.files, AutoStartName(cat.auto));
-        if (file == null) { Screen.Focus(); return; }
+        // the program that "Insérer et lancer" would start (RUN"DISC): selected first
+        var start = await _runner.InvokeAsync(m => (m.DetectAmsdosFormat(drive) ?? AmsdosFormat.Data, m.DetectAutoStart(drive)));
+        var choice = await ChooseDiskFile(drive, MediaArchive.DisplayName(inserted), start.Item1, AutoStartName(start.Item2));
+        if (choice == null) { Screen.Focus(); return; }
+        var (file, users) = choice.Value;
         // |A or |B (ùA / ùB on a French keyboard) to choose the drive, |USER if the disk uses other users than 0
-        string typed = (drive == DiskDrive.A ? "|a\n" : "|b\n");
-        if (cat.files.Any(f => f.User != 0)) typed += $"|user,{file.User}\n";
+        string typed = drive == DiskDrive.A ? "|a\n" : "|b\n";
+        if (users) typed += $"|user,{file.User}\n";
         typed += $"run\"{file.FullName}\n";
         _runner.Post(m => m.AutoType(typed));
         Screen.Focus();
     }
+
+    /// <summary>The files of the catalogue of a disk (format and track of the catalogue chosen); empty if unreadable.</summary>
+    Task<List<AmsdosFile>> ReadCatalog(DiskDrive drive, AmsdosFormat format, int track) => _runner.InvokeAsync(m =>
+    {
+        if (!m.IsDiskInserted(drive)) return new List<AmsdosFile>();
+        return m.OpenFileSystem(drive, format, track)?.Files.ToList() ?? new List<AmsdosFile>();
+    });
 
     /// <summary>The name in RUN"NAME of the auto-start command, or null.</summary>
     static string AutoStartName(string command)
@@ -58,35 +53,34 @@ public partial class MainWindow
         return command[(q + 1)..].Trim().Trim('"').Trim();
     }
 
-    /// <summary>Dialog listing the files of the disk: a double click (or Lancer) gives the one to start.</summary>
-    Task<AmsdosFile> ChooseDiskFile(string diskName, List<AmsdosFile> files, string autoName)
+    /// <summary>
+    /// Dialog listing the files of the disk, with the format and the track of the catalogue (as in Outils > Fichiers):
+    /// a double click (or Lancer) gives the one to start, and whether the disk uses other users than 0.
+    /// </summary>
+    async Task<(AmsdosFile File, bool Users)?> ChooseDiskFile(DiskDrive drive, string diskName, AmsdosFormat format, string autoName)
     {
-        var tcs = new TaskCompletionSource<AmsdosFile>();
+        var tcs = new TaskCompletionSource<(AmsdosFile, bool)?>();
         var mono = new FontFamily("Cascadia Mono, Consolas, DejaVu Sans Mono, Liberation Mono, monospace");
-        bool users = files.Any(f => f.User != 0);
-        string Line(AmsdosFile f) =>
-            (users ? $"{f.User,2}: " : "") + $"{f.Name,-8} {f.Extension,-3} {f.SizeKB,4} Ko" + (f.Hidden ? "  " + Lang.T("Main.CatalogRunHidden") : "");
-        var list = new ListBox { ItemsSource = files.Select(Line).ToList(), FontFamily = mono, FontSize = 14, MinHeight = 160, MaxHeight = 420 };
-        int first = 0;
-        if (autoName != null)
+        var formatBox = new ComboBox
         {
-            int i = files.FindIndex(f => f.User == 0 && (string.Equals(f.FullName, autoName, StringComparison.OrdinalIgnoreCase)
-                                                         || string.Equals(f.Name, autoName, StringComparison.OrdinalIgnoreCase)));
-            if (i >= 0) first = i;
-        }
-        list.SelectedIndex = first;
-        var head = new TextBlock
-        {
-            Text = (users ? "    " : "") + $"{Lang.T("Main.CatalogRunName"),-8} {Lang.T("Main.CatalogRunExt"),-3} {Lang.T("Main.CatalogRunSize"),7}",
-            FontFamily = mono, FontSize = 14, Margin = new Thickness(12, 0, 0, 0), Opacity = 0.7,
+            ItemsSource = new[] { "AMSDOS DATA (&C1-&C9)", "AMSDOS SYSTEM (&41-&49)" },
+            SelectedIndex = format == AmsdosFormat.System ? 1 : 0, MinWidth = 220,
         };
+        var trackBox = new NumericUpDown
+        {
+            Minimum = 0, Maximum = 79, Increment = 1, FormatString = "0", Width = 120,
+            Value = AmsdosFileSystem.DefaultDirectoryTrack(format),
+        };
+        var list = new ListBox { FontFamily = mono, FontSize = 14, Height = 260 };
+        var head = new TextBlock { FontFamily = mono, FontSize = 14, Margin = new Thickness(12, 0, 0, 0), Opacity = 0.7 };
+        var empty = new TextBlock { Text = Lang.T("Main.CatalogRunEmpty"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12), IsVisible = false, Opacity = 0.8 };
         var ok = new Button { Content = Lang.T("Main.CatalogRunRun"), IsDefault = true, MinWidth = 90 };
         var cancel = new Button { Content = Lang.T("Main.Cancel"), IsCancel = true, MinWidth = 90 };
         var dlg = new Window
         {
             Icon = Icon,
             Title = Lang.T("Main.CatalogRun") + " - " + diskName,
-            Width = 460,
+            Width = 480,
             SizeToContent = SizeToContent.Height,
             CanResize = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -97,27 +91,77 @@ public partial class MainWindow
                 Children =
                 {
                     new TextBlock { Text = Lang.T("Main.CatalogRunHint"), TextWrapping = TextWrapping.Wrap },
+                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children =
+                    {
+                        new TextBlock { Text = Lang.T("TapeToDisk.Format"), VerticalAlignment = VerticalAlignment.Center, Width = 140 }, formatBox,
+                    } },
+                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children =
+                    {
+                        new TextBlock { Text = Lang.T("Files.CatalogueTrack"), VerticalAlignment = VerticalAlignment.Center, Width = 140 }, trackBox,
+                    } },
                     head,
-                    list,
+                    new Panel { Children = { list, empty } },
                     new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Margin = new Thickness(0, 4, 0, 0), Children = { ok, cancel } },
                 },
             },
         };
-        AmsdosFile result = null;
+
+        List<AmsdosFile> files = new();
+        bool users = false, filling = false, firstFill = true;
+        async Task Fill()
+        {
+            var f = formatBox.SelectedIndex == 1 ? AmsdosFormat.System : AmsdosFormat.Data;
+            int t = (int)(trackBox.Value ?? 0);
+            var read = await ReadCatalog(drive, f, t);
+            // the format or the track changed again meanwhile: that reading is not shown
+            if (f != (formatBox.SelectedIndex == 1 ? AmsdosFormat.System : AmsdosFormat.Data) || t != (int)(trackBox.Value ?? 0)) return;
+            files = read;
+            users = files.Any(x => x.User != 0);
+            string Line(AmsdosFile x) =>
+                (users ? $"{x.User,2}: " : "") + $"{x.Name,-8} {x.Extension,-3} {x.SizeKB,4} Ko" + (x.Hidden ? "  " + Lang.T("Main.CatalogRunHidden") : "");
+            head.Text = (users ? "    " : "") + $"{Lang.T("Main.CatalogRunName"),-8} {Lang.T("Main.CatalogRunExt"),-3} {Lang.T("Main.CatalogRunSize"),7}";
+            list.ItemsSource = files.Select(Line).ToList();
+            int first = 0;
+            if (firstFill && autoName != null)
+            {
+                int i = files.FindIndex(x => x.User == 0 && (string.Equals(x.FullName, autoName, StringComparison.OrdinalIgnoreCase)
+                                                             || string.Equals(x.Name, autoName, StringComparison.OrdinalIgnoreCase)));
+                if (i >= 0) first = i;
+            }
+            firstFill = false;
+            list.SelectedIndex = files.Count > 0 ? first : -1;
+            if (files.Count > 0) list.ScrollIntoView(first);
+            empty.IsVisible = files.Count == 0;
+            head.IsVisible = files.Count > 0;
+            ok.IsEnabled = files.Count > 0;
+        }
+        formatBox.SelectionChanged += async (_, _) =>
+        {
+            if (filling) return;
+            // the track of the catalogue of this format (as in Outils > Fichiers)
+            filling = true;
+            trackBox.Value = AmsdosFileSystem.DefaultDirectoryTrack(formatBox.SelectedIndex == 1 ? AmsdosFormat.System : AmsdosFormat.Data);
+            filling = false;
+            await Fill();
+        };
+        trackBox.ValueChanged += async (_, _) => { if (!filling && trackBox.Value != null) await Fill(); };
+        await Fill();
+
+        (AmsdosFile, bool)? result = null;
         void Accept()
         {
-            if (list.SelectedIndex < 0) return;
-            result = files[list.SelectedIndex];
+            if (list.SelectedIndex < 0 || list.SelectedIndex >= files.Count) return;
+            result = (files[list.SelectedIndex], users);
             dlg.Close();
         }
         ok.Click += (_, _) => Accept();
         list.DoubleTapped += (_, _) => Accept();
         cancel.Click += (_, _) => dlg.Close();
         dlg.Closed += (_, _) => { _catalogDialog = null; tcs.TrySetResult(result); };
-        dlg.Opened += (_, _) => { list.Focus(); list.ScrollIntoView(first); };
+        dlg.Opened += (_, _) => list.Focus();
         _catalogDialog = dlg;
-        dlg.ShowDialog(this);
-        return tcs.Task;
+        _ = dlg.ShowDialog(this);
+        return await tcs.Task;
     }
 
     public Task InsertCatalogRunForTest(int drive, string path) => InsertCatalogRun((DiskDrive)drive, path);

@@ -735,6 +735,18 @@ if (Environment.GetEnvironmentVariable("CATALOG") is string catDir)
     Console.WriteLine($"Fenêtre « {dlg.Title} », sélection {lb.SelectedIndex} :");
     foreach (var it in lb.Items) Console.WriteLine("  " + it);
     dlg.CaptureRenderedFrame()?.Save(Path.Combine(catDir, "1_liste.png"));
+    // format and track of the catalogue: SYSTEM (track 2), then track 5, then back to DATA (track 0)
+    var fmt = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.ComboBox>().First();
+    var trk = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.NumericUpDown>().First();
+    fmt.SelectedIndex = 1; Pump(500);
+    Console.WriteLine($"SYSTEM : piste {trk.Value}, {lb.ItemCount} fichiers, Lancer {(okOf(dlg).IsEnabled ? "actif" : "inactif")}");
+    dlg.CaptureRenderedFrame()?.Save(Path.Combine(catDir, "1b_system.png"));
+    fmt.SelectedIndex = 0; Pump(500);
+    trk.Value = 5; Pump(500);
+    Console.WriteLine($"DATA piste 5 : {lb.ItemCount} fichiers");
+    trk.Value = 0; Pump(500);
+    Console.WriteLine($"DATA piste 0 : {lb.ItemCount} fichiers, sélection {lb.SelectedIndex}");
+    static Avalonia.Controls.Button okOf(Avalonia.Controls.Window w) => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(w).OfType<Avalonia.Controls.Button>().First(b => b.IsDefault);
     var okButton = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.Button>().First(b => b.IsDefault);
     okButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
     while (!t.IsCompleted) Pump(5);

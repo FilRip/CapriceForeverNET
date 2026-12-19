@@ -2,7 +2,8 @@
 //   Background  the windows (black)
 //   Controls    the menus, the buttons, the lists that open, the status bar (grey)
 //   Text        the texts (white)
-//   Accent      the ticked boxes, the radio buttons, the selections (empty: the accent colour of the system)
+//   Accent      the ticked boxes, the radio buttons, the selections
+// Each one can be "the accent colour" of the user (empty in the file): that of the system, followed when it changes.
 // The brushes of the Fluent theme (dark) get them in place of their colours of origin (the black of the background,
 // the white of the text and their transparent shades, the greys of the menus), so all the controls of all the
 // windows follow; the accent goes into the Fluent palette (App.axaml). The theme "Defaut" (the colours of the
@@ -27,11 +28,45 @@ public sealed class AppTheme
     public const string DefaultName = "Defaut";
 
     public string Name { get; set; } = DefaultName;
-    public Color Background { get; set; } = Color.FromRgb(0x00, 0x00, 0x00);
-    public Color Controls { get; set; } = Color.FromRgb(0x2B, 0x2B, 0x2B);
-    public Color Text { get; set; } = Color.FromRgb(0xFF, 0xFF, 0xFF);
-    /// <summary>Null: the accent colour of the system.</summary>
+    /// <summary>The 4 colours of the theme; null: the accent colour of the user (SystemAccent).</summary>
+    public Color? Background { get; set; } = Color.FromRgb(0x00, 0x00, 0x00);
+    public Color? Controls { get; set; } = Color.FromRgb(0x2B, 0x2B, 0x2B);
+    public Color? Text { get; set; } = Color.FromRgb(0xFF, 0xFF, 0xFF);
     public Color? Accent { get; set; }
+
+    /// <summary>The names of the 4 colours (Background, Controls, Text, Accent).</summary>
+    public static readonly string[] Colours = { "Background", "Controls", "Text", "Accent" };
+
+    /// <summary>A colour of the theme by its name (null: the accent colour of the user).</summary>
+    public Color? this[string which]
+    {
+        get => which switch { "Background" => Background, "Controls" => Controls, "Text" => Text, _ => Accent };
+        set
+        {
+            switch (which)
+            {
+                case "Background": Background = value; break;
+                case "Controls": Controls = value; break;
+                case "Text": Text = value; break;
+                default: Accent = value; break;
+            }
+        }
+    }
+
+    /// <summary>The colour in use: that of the theme, or the accent colour of the user.</summary>
+    public Color Effective(string which) => this[which] ?? SystemAccent();
+
+    /// <summary>The accent colour of the user (that of Windows or of the system).</summary>
+    public static Color SystemAccent()
+    {
+        try
+        {
+            var values = Application.Current?.PlatformSettings?.GetColorValues();
+            if (values != null && values.AccentColor1.A != 0) return values.AccentColor1;
+        }
+        catch (Exception) { }
+        return Color.FromRgb(0x00, 0x78, 0xD7);
+    }
 
     public static AppTheme Default => new();
 
@@ -83,12 +118,13 @@ public sealed class AppTheme
                 int eq = line.IndexOf('=');
                 if (eq <= 0 || line.StartsWith(";") || line.StartsWith("[")) continue;
                 string key = line[..eq].Trim(), value = line[(eq + 1)..].Trim();
+                // empty (or not a colour): that of the system
                 Color? c = Parse(value);
                 switch (key.ToLowerInvariant())
                 {
-                    case "background": if (c != null) t.Background = c.Value; break;
-                    case "controls": if (c != null) t.Controls = c.Value; break;
-                    case "text": if (c != null) t.Text = c.Value; break;
+                    case "background": t.Background = c; break;
+                    case "controls": t.Controls = c; break;
+                    case "text": t.Text = c; break;
                     case "accent": t.Accent = c; break;
                 }
             }
@@ -106,12 +142,9 @@ public sealed class AppTheme
             var sb = new StringBuilder();
             sb.AppendLine("; Caprice Forever .NET: theme of the interface (Fichier > Préférences).");
             sb.AppendLine("; Colours #RRGGBB. Background: the windows; Controls: menus, buttons, status bar; Text: the texts;");
-            sb.AppendLine("; Accent: ticked boxes, radio buttons, selections (empty: the accent colour of the system).");
+            sb.AppendLine("; Accent: ticked boxes, radio buttons, selections. Empty: the accent colour of the user (of the system).");
             sb.AppendLine("[Theme]");
-            sb.AppendLine("Background=" + Hex(Background));
-            sb.AppendLine("Controls=" + Hex(Controls));
-            sb.AppendLine("Text=" + Hex(Text));
-            sb.AppendLine("Accent=" + (Accent is Color a ? Hex(a) : ""));
+            foreach (string which in Colours) sb.AppendLine(which + "=" + HexOrEmpty(this[which]));
             File.WriteAllText(FileOf(Name), sb.ToString());
             return null;
         }
@@ -131,6 +164,9 @@ public sealed class AppTheme
 
     public static string Hex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
 
+    /// <summary>#RRGGBB, or "" for the accent colour of the user.</summary>
+    static string HexOrEmpty(Color? c) => c is Color x ? Hex(x) : "";
+
     /// <summary>#RRGGBB (or RRGGBB, #RGB); null: empty or not a colour.</summary>
     public static Color? Parse(string s)
     {
@@ -146,22 +182,25 @@ public sealed class AppTheme
     public static AppTheme FromSettings(AppSettings s)
     {
         var t = Load(string.IsNullOrWhiteSpace(s.Theme) ? DefaultName : s.Theme);
+        // null: the accent colour of the user
         if (s.ThemeColors is { } c)
         {
-            if (Parse(c.Background) is Color b) t.Background = b;
-            if (Parse(c.Controls) is Color k) t.Controls = k;
-            if (Parse(c.Text) is Color x) t.Text = x;
+            t.Background = Parse(c.Background);
+            t.Controls = Parse(c.Controls);
+            t.Text = Parse(c.Text);
             t.Accent = Parse(c.Accent);
         }
         return t;
     }
+
+    static string NullOrHex(Color? c) => c is Color x ? Hex(x) : null;
 
     public void ToSettings(AppSettings s)
     {
         s.Theme = Name;
         s.ThemeColors = new ThemeColours
         {
-            Background = Hex(Background), Controls = Hex(Controls), Text = Hex(Text), Accent = Accent is Color a ? Hex(a) : null,
+            Background = NullOrHex(Background), Controls = NullOrHex(Controls), Text = NullOrHex(Text), Accent = NullOrHex(Accent),
         };
     }
 
@@ -175,7 +214,8 @@ public sealed class AppTheme
         Current = Clone();
         var app = Application.Current;
         if (app == null) return;
-        Color B = Background, C = Controls, T = Text;
+        Color B = Effective("Background"), C = Effective("Controls"), T = Effective("Text");
+        FollowSystem(app);
 
         var fluent = app.Styles.OfType<FluentTheme>().FirstOrDefault();
         if (fluent != null)
@@ -183,7 +223,7 @@ public sealed class AppTheme
             // the accent: the Fluent palette (its brushes follow it); nothing: the accent colour of the system
             if (!fluent.Palettes.TryGetValue(ThemeVariant.Dark, out var p))
                 fluent.Palettes[ThemeVariant.Dark] = p = new ColorPaletteResources();
-            p.Accent = Accent ?? default;
+            p.Accent = Accent ?? SystemAccent();
 
             // the other brushes of the theme are made once with the colours of the dark palette: each one gets the
             // colour of the theme that takes the place of its colour of origin (the black of the background...)
@@ -201,6 +241,21 @@ public sealed class AppTheme
         app.Resources["CfStatusBackground"] = new SolidColorBrush(Mix(C, B, 0.25));
         app.Resources["CfStatusText"] = new SolidColorBrush(Mix(T, B, 0.25));
         app.Resources["CfStatusTextBright"] = new SolidColorBrush(Mix(T, B, 0.12));
+    }
+
+    static bool _following;
+
+    /// <summary>The accent colour of the system changes: the theme in use takes it again where it has it.</summary>
+    static void FollowSystem(Application app)
+    {
+        if (_following || app.PlatformSettings == null) return;
+        _following = true;
+        app.PlatformSettings.ColorValuesChanged += (_, _) =>
+        {
+            var t = Current;
+            if (t.Background == null || t.Controls == null || t.Text == null || t.Accent == null)
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => t.Apply());
+        };
     }
 
     // the brushes of the Fluent theme and their colour of origin (found once)
@@ -252,7 +307,7 @@ public sealed class AppTheme
         (byte)Math.Round(a.R + (b.R - a.R) * k), (byte)Math.Round(a.G + (b.G - a.G) * k), (byte)Math.Round(a.B + (b.B - a.B) * k));
 }
 
-/// <summary>The colours of the theme of the user, in the settings (#RRGGBB; Accent null: that of the system).</summary>
+/// <summary>The colours of the theme of the user, in the settings (#RRGGBB; null: the accent colour of the user).</summary>
 public sealed class ThemeColours
 {
     public string Background { get; set; }

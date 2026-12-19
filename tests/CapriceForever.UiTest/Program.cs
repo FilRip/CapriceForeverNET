@@ -631,6 +631,16 @@ if (Environment.GetEnvironmentVariable("THEME") is string themeDir)
     prefs.CaptureRenderedFrame()?.Save(Path.Combine(themeDir, "4_retour_defaut.png"));
     prefs.ChooseThemeForTest("Bleu CPC");
     Pump(400);
+    // "Couleur accent" for the menus and the text, then unticked for the text (the accent colour kept)
+    prefs.SetSystemForTest("Controls", true);
+    prefs.SetSystemForTest("Text", true);
+    Pump(1500);
+    prefs.CaptureRenderedFrame()?.Save(Path.Combine(themeDir, "4b_systeme.png"));
+    Console.WriteLine($"Courant : menus {AppTheme.Current.Effective("Controls")}, texte {AppTheme.Current.Effective("Text")}, fenêtre {prefs.Background} {(prefs.Background as Avalonia.Media.ISolidColorBrush)?.Color}, texte fenêtre {(prefs.Foreground as Avalonia.Media.ISolidColorBrush)?.Color}");
+    prefs.SetSystemForTest("Text", false);
+    Pump(300);
+    prefs.SaveThemeForTest("Bleu CPC");
+    Console.WriteLine("Fichier Bleu CPC.ini : " + string.Join(" | ", File.ReadAllLines(Path.Combine(AppTheme.Folder, "Bleu CPC.ini")).Where(l => l.Contains('=') && !l.StartsWith(";"))));
     prefs.OkForTest();
     Pump(500);
     var st = window.SettingsForTest;

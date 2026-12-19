@@ -708,7 +708,8 @@ attentes du contrôleur, comme dans l'original : gain d'environ 25 % seulement.
 
 Thème de l'interface (*Fichier > Préférences*, ajout par rapport à l'original) : quatre couleurs, le fond des
 fenêtres, les menus et boutons (avec la barre d'état), le texte, et l'accent (cases à cocher, boutons radio,
-sélections ; « Celle du système » : la couleur d'accent de Windows ou du système). Un clic sur une couleur ouvre
+sélections). Chaque couleur a sa case *Couleur accent* : elle prend la couleur d'accent de l'utilisateur (celle de
+Windows ou du système, suivie quand elle change ; vide dans le fichier). Un clic sur une couleur ouvre
 un choix : les 27 couleurs du CPC, rouge / vert / bleu ou `#RRGGBB`. Les couleurs changent tout de suite dans
 toutes les fenêtres (Annuler revient aux précédentes) ; l'écran du CPC garde toujours ses propres couleurs.
 Les thèmes sont les fichiers `.ini` du dossier `Themes` à côté de l'exe (dans le dossier des réglages sur

@@ -34,7 +34,8 @@ public sealed class PreferencesWindow : Window
     AppTheme _theme;
     readonly ComboBox _themes = new() { MinWidth = 220 };
     readonly Dictionary<string, (Border Swatch, TextBlock Text)> _swatches = new();
-    readonly CheckBox _systemAccent = new() { Content = Lang.T("Preferences.ThemeSystemAccent") };
+    /// <summary>"Couleur accent" of each colour.</summary>
+    readonly Dictionary<string, CheckBox> _system = new();
     readonly TextBox _saveName = new() { MinWidth = 220 };
     readonly TextBlock _themeStatus = new() { TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.8 };
     bool _loadingTheme;
@@ -133,23 +134,23 @@ public sealed class PreferencesWindow : Window
         Put(Label("Preferences.ThemeName"), 0, 0);
         Put(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _themes, reload } }, 0, 1, 2);
 
-        Put(Label("Preferences.ThemeBackground"), 1, 0);
-        Put(SwatchButton("Background"), 1, 1);
-        Put(Label("Preferences.ThemeControls"), 2, 0);
-        Put(SwatchButton("Controls"), 2, 1);
-        Put(Label("Preferences.ThemeText"), 3, 0);
-        Put(SwatchButton("Text"), 3, 1);
-        Put(Label("Preferences.ThemeAccent"), 4, 0);
-        Put(SwatchButton("Accent"), 4, 1);
-        _systemAccent.Margin = new Thickness(12, 0, 0, 0);
-        _systemAccent.IsCheckedChanged += (_, _) =>
+        // each colour: its button, and "Couleur accent" (ticked: the accent colour of the user, followed when it
+        // changes; unticked: that accent colour becomes the colour of the theme, to change with the button)
+        for (int i = 0; i < AppTheme.Colours.Length; i++)
         {
-            if (_loadingTheme) return;
-            if (_systemAccent.IsChecked == true) _theme.Accent = null;
-            else _theme.Accent ??= SystemAccent();
-            Changed();
-        };
-        Put(_systemAccent, 4, 2);
+            string which = AppTheme.Colours[i];
+            Put(Label(ColourKey(which)), i + 1, 0);
+            Put(SwatchButton(which), i + 1, 1);
+            var system = new CheckBox { Content = Lang.T("Preferences.ThemeSystemAccent"), Margin = new Thickness(12, 0, 0, 0) };
+            system.IsCheckedChanged += (_, _) =>
+            {
+                if (_loadingTheme) return;
+                _theme[which] = system.IsChecked == true ? null : _theme.Effective(which);
+                Changed();
+            };
+            _system[which] = system;
+            Put(system, i + 1, 2);
+        }
 
         // saved as a theme of the folder
         var save = new Button { Content = Lang.T("Preferences.ThemeSave") };
@@ -183,43 +184,20 @@ public sealed class PreferencesWindow : Window
         var b = new Button { Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { swatch, text } }, MinWidth = 140 };
         b.Click += async (_, _) =>
         {
-            Color now = which switch
-            {
-                "Background" => _theme.Background, "Controls" => _theme.Controls, "Text" => _theme.Text,
-                _ => _theme.Accent ?? SystemAccent(),
-            };
-            string title = Lang.T(which switch
-            {
-                "Background" => "Preferences.ThemeBackground", "Controls" => "Preferences.ThemeControls",
-                "Text" => "Preferences.ThemeText", _ => "Preferences.ThemeAccent",
-            });
-            var dlg = new ColorPickWindow(title, now) { Icon = Icon };
+            var dlg = new ColorPickWindow(Lang.T(ColourKey(which)), _theme.Effective(which)) { Icon = Icon };
             await dlg.ShowDialog(this);
             if (dlg.Result is not Color c) return;
-            switch (which)
-            {
-                case "Background": _theme.Background = c; break;
-                case "Controls": _theme.Controls = c; break;
-                case "Text": _theme.Text = c; break;
-                default: _theme.Accent = c; break;
-            }
+            _theme[which] = c;                     // a colour chosen: no longer the accent colour
             Changed();
         };
         return b;
     }
 
-    /// <summary>The accent colour of the system (that of the palette when the theme has none).</summary>
-    static Color SystemAccent()
+    static string ColourKey(string which) => which switch
     {
-        // that of the platform (the resource keeps the last accent of a theme)
-        try
-        {
-            var values = Application.Current?.PlatformSettings?.GetColorValues();
-            if (values != null && values.AccentColor1.A != 0) return values.AccentColor1;
-        }
-        catch (Exception) { }
-        return Color.FromRgb(0x00, 0x78, 0xD7);
-    }
+        "Background" => "Preferences.ThemeBackground", "Controls" => "Preferences.ThemeControls",
+        "Text" => "Preferences.ThemeText", _ => "Preferences.ThemeAccent",
+    };
 
     void ReloadThemes(bool reloadColours)
     {
@@ -261,11 +239,11 @@ public sealed class PreferencesWindow : Window
             swatch.Background = new SolidColorBrush(c);
             t.Text = text;
         }
-        Show("Background", _theme.Background, AppTheme.Hex(_theme.Background));
-        Show("Controls", _theme.Controls, AppTheme.Hex(_theme.Controls));
-        Show("Text", _theme.Text, AppTheme.Hex(_theme.Text));
-        Show("Accent", _theme.Accent ?? SystemAccent(), _theme.Accent is Color a ? AppTheme.Hex(a) : Lang.T("Preferences.ThemeSystem"));
-        _systemAccent.IsChecked = _theme.Accent == null;
+        foreach (string which in AppTheme.Colours)
+        {
+            Show(which, _theme.Effective(which), _theme[which] is Color c ? AppTheme.Hex(c) : Lang.T("Preferences.ThemeSystem"));
+            _system[which].IsChecked = _theme[which] == null;
+        }
         if (!_saveName.IsFocused) _saveName.Text = _theme.Name == AppTheme.DefaultName ? "" : _theme.Name;
         _loadingTheme = false;
     }
@@ -292,15 +270,10 @@ public sealed class PreferencesWindow : Window
     public void ChooseThemeForTest(string name) => _themes.SelectedItem = name;
     public void SetColourForTest(string which, Color c)
     {
-        switch (which)
-        {
-            case "Background": _theme.Background = c; break;
-            case "Controls": _theme.Controls = c; break;
-            case "Text": _theme.Text = c; break;
-            default: _theme.Accent = c; break;
-        }
+        _theme[which] = c;
         Changed();
     }
+    public void SetSystemForTest(string which, bool system) => _system[which].IsChecked = system;
     public void SaveThemeForTest(string name) { _saveName.Text = name; SaveTheme(); }
     public string ThemeStatusForTest => _themeStatus.Text;
     public void OkForTest() => _accept();

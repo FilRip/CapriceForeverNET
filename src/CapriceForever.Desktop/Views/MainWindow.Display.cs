@@ -73,6 +73,9 @@ public partial class MainWindow
         Screen.KeepAspect = _settings.KeepAspect;
         KeepAspectItem.IsChecked = _settings.KeepAspect;
         IntegerScaleItem.IsEnabled = _settings.KeepAspect;
+#if MOBILE
+        PlaceStatusBar();
+#endif
     }
 
     void OnIntegerScale(object sender, RoutedEventArgs e)

@@ -595,8 +595,9 @@ public partial class MainWindow : AppWindow
         _settings.ShowStatusBar = !_settings.ShowStatusBar;
         ShowStatusBarItem.IsChecked = _settings.ShowStatusBar;
 #if MOBILE
-        StatusBar.IsVisible = _chromeVisible && _settings.ShowStatusBar;
+        StatusBar.IsVisible = _settings.ShowStatusBar;
         UpdateMobileDock();
+        PlaceStatusBar();
 #else
         StatusBar.IsVisible = _settings.ShowStatusBar && (WindowState != WindowState.FullScreen || MenuBar.IsVisible);
 #endif

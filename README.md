@@ -996,10 +996,12 @@ Il n'y a pas de copie du code : le projet compile les fichiers de `CapriceForeve
 Particularités :
 - **Plein écran** : au démarrage, l'écran du CPC occupe tout l'écran du téléphone (sans barre d'état ni de
   navigation, qui reviennent un instant en glissant depuis le bord).
-- **Touche Retour** : affiche le menu, la barre d'état et le clavier visuel du CPC ; un nouvel appui les cache. Deux
+- **Touche Retour** : affiche le menu et le clavier visuel du CPC ; un nouvel appui les cache. Deux
   appuis en moins d'une seconde quittent l'émulateur (avec la même proposition d'enregistrer une disquette
   modifiée que sur PC). Les touches ◀ et ▶ (*Machine > Afficher raccourcis pour voir le menu et le clavier*) font
   la même chose au doigt.
+- **Barre d'état** : juste sous l'image du CPC (qui rapetisse en gardant ses proportions, l'ensemble centré), menu
+  affiché ou non ; *Affichage > Voir la barre d'état* l'affiche ou la cache (le CPC reprend alors toute la place).
 - **Fenêtres** (Débogueur Z80, Réglages, messages...) : elles s'ouvrent dans des onglets sous l'écran du CPC en
   portrait, à sa droite en paysage, à la place du clavier ; le clavier est le premier onglet, chaque fenêtre a son
   ✕ pour la fermer. Les fenêtres rouvertes au démarrage ne sortent pas du plein écran ; un message ou un point

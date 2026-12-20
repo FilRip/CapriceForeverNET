@@ -6,6 +6,8 @@
 //   them, the two always there; an application of iOS does not quit itself (no Fichier > Quitter).
 // - The other windows (Débogueur Z80, Réglages, messages...) are tabs in the same place as the keyboard: the
 //   keyboard is the first tab (when it is shown: Entrées > Afficher le clavier visuel du CPC).
+// - The status bar is just below the image of the CPC (which gets smaller, with its proportions, the two centred
+//   together), shown or not by Affichage > Voir la barre d'état only (with the menu hidden too).
 #if MOBILE
 using System;
 using System.Collections.Generic;
@@ -63,6 +65,16 @@ public partial class MainWindow : IMobileWindowHost
         _mobileDockGrid.Children.Add(_tabPages);
         _mobileDock = new Border { Background = new SolidColorBrush(Color.FromRgb(0x18, 0x18, 0x18)), Child = _mobileDockGrid, IsVisible = false };
         ScreenArea.Children.Insert(0, _mobileDock);
+
+        // the status bar just below the image of the CPC (not below the keyboard), with or without the menu
+        if (StatusBar.Parent is Panel statusParent && Screen.Parent is Panel screenPanel)
+        {
+            statusParent.Children.Remove(StatusBar);
+            StatusBar.VerticalAlignment = VerticalAlignment.Top;
+            screenPanel.Children.Add(StatusBar);
+            screenPanel.SizeChanged += (_, _) => PlaceStatusBar();
+            StatusBar.SizeChanged += (_, _) => PlaceStatusBar();
+        }
 
         // no window to put in full screen, no F1/F11: the Back key shows the menu
         FullScreenItem.IsVisible = false;
@@ -128,11 +140,12 @@ public partial class MainWindow : IMobileWindowHost
     {
         _chromeVisible = visible;
         MenuBar.IsVisible = visible;
-        StatusBar.IsVisible = visible && _settings.ShowStatusBar;
+        StatusBar.IsVisible = _settings.ShowStatusBar;
         ShowMenuItem.IsChecked = visible;
         if (!visible) VirtualKeyboard.ReleaseAll();
         UpdateMobileDock();
         UpdateChromeShortcut();
+        PlaceStatusBar();
         Screen.Focus();
     }
 
@@ -241,6 +254,40 @@ public partial class MainWindow : IMobileWindowHost
         return tab;
     }
 
+    /// <summary>Height of the status bar (its margin, which places it below the image, not counted).</summary>
+    double StatusBarHeight() => StatusBar.Bounds.Height > 0 ? StatusBar.Bounds.Height
+        : Math.Max(0, StatusBar.DesiredSize.Height - StatusBar.Margin.Top - StatusBar.Margin.Bottom);
+
+    /// <summary>
+    /// The status bar just below the image of the CPC: the image gets smaller (with its proportions) so that the two
+    /// fit, and they are centred together; the touch joystick stays above the bar.
+    /// </summary>
+    void PlaceStatusBar()
+    {
+        if (StatusBar.Parent is not Panel panel) return;
+        double w = panel.Bounds.Width, h = panel.Bounds.Height;
+        if (!StatusBar.IsVisible || w <= 0 || h <= 0)
+        {
+            Screen.VerticalAlignment = VerticalAlignment.Stretch;
+            Screen.Height = double.NaN;
+            Screen.Margin = default;
+            TouchJoystickPad.Margin = default;
+            return;
+        }
+        double bar = StatusBarHeight();
+        double image = h - bar;
+        if (_settings.KeepAspect) image = Math.Min(image, w / CpcScreen.AspectRatio);
+        image = Math.Max(0, image);
+        double top = Math.Max(0, (h - image - bar) / 2);
+        Screen.VerticalAlignment = VerticalAlignment.Top;
+        Screen.Height = image;
+        Screen.Margin = new Thickness(0, top, 0, 0);
+        StatusBar.Margin = new Thickness(0, top + image, 0, 0);
+        // the touch joystick (its pads in the corners at the bottom) not over the bar when it is at the bottom
+        double below = h - top - image - bar;
+        TouchJoystickPad.Margin = new Thickness(0, 0, 0, below < bar * 3 ? below + bar : 0);
+    }
+
     /// <summary>Portrait: the tabs below the screen; landscape: at its right.</summary>
     void PlaceMobileDock()
     {
@@ -251,20 +298,23 @@ public partial class MainWindow : IMobileWindowHost
         VirtualKeyboard.Stacked = !portrait;
         DockPanel.SetDock(_mobileDock, portrait ? Dock.Bottom : Dock.Right);
         double tabs = _tabStripScroll.IsVisible ? 34 : 0, pad = 8;
+        // the status bar is below the screen of the CPC: the screen has that much less
+        double status = StatusBar.IsVisible ? StatusBarHeight() : 0;
+        if (StatusBar.IsVisible && status <= 0) Dispatcher.UIThread.Post(PlaceMobileDock, DispatcherPriority.Loaded);
         if (portrait)
         {
             _mobileDock.Width = double.NaN;
             _mobileDock.Height = _activeWindow == null
                 ? Math.Min(h * 0.45, w / VirtualKeyboard.AspectRatio + pad + KeyboardRewindBarHeight) + tabs
                 // a window: the place left by the screen of the CPC with its proportions
-                : Math.Clamp(h - w / CpcScreen.AspectRatio, h * 0.35, h * 0.65);
+                : Math.Clamp(h - status - w / CpcScreen.AspectRatio, h * 0.35, h * 0.65);
         }
         else
         {
             _mobileDock.Height = double.NaN;
             _mobileDock.Width = _activeWindow == null
                 ? Math.Min(w * 0.45, (h - tabs - KeyboardRewindBarHeight) * VirtualKeyboard.AspectRatio + pad)
-                : Math.Clamp(w - h * CpcScreen.AspectRatio, w * 0.35, w * 0.6);
+                : Math.Clamp(w - (h - status) * CpcScreen.AspectRatio, w * 0.35, w * 0.6);
         }
     }
 

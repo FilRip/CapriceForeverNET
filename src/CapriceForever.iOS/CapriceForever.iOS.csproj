@@ -22,16 +22,16 @@
     <ApplicationId>com.filrip.capriceforever</ApplicationId>
     <ApplicationTitle>Caprice Forever</ApplicationTitle>
     <!-- CFBundleShortVersionString and CFBundleVersion (packaging/ios/build.sh can give them: -p:...) -->
-    <ApplicationDisplayVersion>1.8</ApplicationDisplayVersion>
-    <ApplicationVersion>1.8</ApplicationVersion>
+    <ApplicationDisplayVersion>1.9</ApplicationDisplayVersion>
+    <ApplicationVersion>1.9</ApplicationVersion>
     <AppIcon>AppIcon</AppIcon>
     <Product>Caprice Forever .NET</Product>
     <Description>Émulateur Amstrad CPC / CPC+ (portage .NET de Caprice Forever)</Description>
     <AssemblyTitle>Caprice Forever .NET</AssemblyTitle>
-    <Version>1.8</Version>
-    <AssemblyVersion>1.8.0.0</AssemblyVersion>
-    <FileVersion>1.8.0.0</FileVersion>
-    <InformationalVersion>1.8</InformationalVersion>
+    <Version>1.9</Version>
+    <AssemblyVersion>1.9.0.0</AssemblyVersion>
+    <FileVersion>1.9.0.0</FileVersion>
+    <InformationalVersion>1.9</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Copyright>Code d'origine © Frédéric Coste - Licence GPL v3</Copyright>
   </PropertyGroup>

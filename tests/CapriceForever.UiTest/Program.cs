@@ -333,6 +333,64 @@ if (Environment.GetEnvironmentVariable("DBGRCLICK") is string rclickShot)
         Pump(20);
 }
 
+// Débogueur Z80: double click in the list of the breakpoints (DBGBPSHOW: the capture): the disassembly goes there
+// (a breakpoint of the RAM at &BB00, one of the ROM 7 at &C006), the PC does not move
+if (Environment.GetEnvironmentVariable("DBGBPSHOW") is string bpShowShot)
+{
+    Pump(2500);
+    DebuggerWindow dbg = window.OpenDebugger();
+    Pump(800);
+    void Wait(Task t)
+    {
+        while (!t.IsCompleted)
+            Pump(20);
+        Pump(300);
+    }
+    ushort Pc()
+    {
+        Task<ushort> t = window.Runner.InvokeAsync(m => m.GetZ80State().PC);
+        while (!t.IsCompleted)
+            Pump(10);
+        return t.Result;
+    }
+    Wait(dbg.RunCommand(Key.F5));
+    ushort pc = Pc();
+    Wait(dbg.ToggleBreakpointAtForTest(0xBB00));
+    Wait(dbg.SetBlockForTest(CapriceForever.Core.Host.CpcMachine.UpperRomBlock(7)));
+    Wait(dbg.ToggleBreakpointAtForTest(0xC006));
+    Wait(dbg.SetBlockForTest(0));
+    Wait(dbg.ToggleBreakpointAtForTest(0x4000));        // the view elsewhere (and a 3rd breakpoint)
+    Wait(dbg.ToggleBreakpointAtForTest(0x4000));        // removed
+    Avalonia.Controls.ListBox bpList = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dbg).OfType<Avalonia.Controls.ListBox>().ElementAt(1);
+    foreach (int n in new[] { 1, 0 })
+    {
+        // a real double click on the line n of the list
+        Control item = bpList.ContainerFromIndex(n);
+        Point p = item.TranslatePoint(new Point(30, item.Bounds.Height / 2), dbg) ?? default;
+        dbg.MouseDown(p, MouseButton.Left);
+        dbg.MouseUp(p, MouseButton.Left);
+        dbg.MouseDown(p, MouseButton.Left, RawInputModifiers.None);
+        dbg.MouseUp(p, MouseButton.Left);
+        for (int i = 0; i < 50; i++)
+            Pump(20);
+        int line = dbg.SelectedLineForTest;
+        Console.WriteLine($"Double-clic sur {(bpList.ItemsSource as System.Collections.IList)?[n]} : vue {dbg.MemoryLabelForTest}, ligne choisie {(line >= 0 ? dbg.DasmTextForTest[line] : "-")}, PC &{Pc():X4} (avant &{pc:X4})");
+        if (n == 1)
+            dbg.CaptureRenderedFrame()?.Save(bpShowShot);
+    }
+    // "Follow PC" checked again (a real click): the view goes back to the PC
+    Avalonia.Controls.CheckBox follow = dbg.FollowPcForTest;
+    Point fp = follow.TranslatePoint(new Point(8, follow.Bounds.Height / 2), dbg) ?? default;
+    dbg.MouseDown(fp, MouseButton.Left);
+    dbg.MouseUp(fp, MouseButton.Left);
+    for (int i = 0; i < 50; i++)
+        Pump(20);
+    string pcLine = dbg.DasmTextForTest.FirstOrDefault(l => l.Contains($"{Pc():X4}  ")) ?? "-";
+    Console.WriteLine($"Suivre le PC recoché ({follow.IsChecked}) : vue {dbg.MemoryLabelForTest}, ligne du PC {pcLine.Trim()}");
+    dbg.CaptureRenderedFrame()?.Save(bpShowShot.Replace(".png", "_pc.png"));
+    Wait(dbg.RunCommand(Key.F5));
+}
+
 if (Environment.GetEnvironmentVariable("CRTCADJ") is string adjShot)
 {
     HardwareWindow w = window.OpenHardware(CapriceForever.Core.Host.HardwareComponent.Crtc);

@@ -185,6 +185,15 @@ public sealed class DebuggerWindow : Window
             _followPc.IsChecked = false;
             await ScrollDasm(e.Delta.Y < 0 ? 3 : -3);
         };
+        // "Follow PC" checked again by the user: the disassembly goes back at once where the Z80 is (memory seen by the Z80)
+        _followPc.Click += async (_, _) =>
+        {
+            if (_followPc.IsChecked != true)
+                return;
+            if (_block != 0)
+                SetBlock(0);
+            await RefreshAsync(centerOnPc: true);
+        };
         Button go = new() { Content = Lang.T("Debugger.Go") };
         go.Click += async (_, _) => await GoTo();
         _dasmAddress.KeyDown += async (_, e) =>
@@ -285,6 +294,8 @@ public sealed class DebuggerWindow : Window
                 _bpList,
             },
         };
+        _bpList.DoubleTapped += async (_, _) => await ShowBreakpoint(_bpList.SelectedIndex);
+        ToolTip.SetTip(_bpList, Lang.T("Debugger.DoubleClickBreakpointShows"));
 
         Grid right = new() { RowDefinitions = new RowDefinitions("Auto,Auto,*"), Margin = new Thickness(12, 0, 0, 0) };
         memPanel.Margin = new Thickness(0, 12);
@@ -831,6 +842,52 @@ public sealed class DebuggerWindow : Window
         await PushBreakpoints();
     }
 
+    /// <summary>
+    /// Double click in the list of the breakpoints: the disassembly goes to it (the view only, not the PC); in the
+    /// ROM of the breakpoint when it is not the one mapped (machine paused); the memory at its address for a
+    /// breakpoint on the reads or the writes.
+    /// </summary>
+    async Task ShowBreakpoint(int i)
+    {
+        if (i < 0 || i >= _breakpoints.Count)
+            return;
+        DebugBreakpoint bp = _breakpoints[i];
+        ushort address = bp.Address;
+        int block = 0;
+        if (_runner.Paused)
+        {
+            if (bp.LowerRom && address < 0x4000)
+                block = CpcMachine.LowerRomBlock;
+            else if (bp.UpperRom && address >= 0xC000)
+                block = CpcMachine.UpperRomBlock(bp.UpperRomIndex);
+            int romBlock = block;
+            if (block != 0 && await _runner.InvokeAsync(m => m.IsRomOfBlockMapped(romBlock)))
+                block = 0;          // the ROM is mapped: the memory seen by the Z80 shows it
+        }
+        if (block != _block)
+            SetBlock(block);
+        _followPc.IsChecked = false;
+        _dasmStart = await _runner.InvokeAsync(m => m.DisassemblyStartBefore(address, 6, block));
+        _dasmAddress.Text = $"&{address:X4}";
+        if (bp.Kind != BreakpointKind.Execute)
+        {
+            _memStart = (ushort)(address & 0xFFF0);
+            _memory.Highlight = address;
+            _memAddress.Text = $"&{address:X4}";
+        }
+        await RefreshAsync();
+        while (_refreshing)
+            await Task.Delay(10);
+        // the cursor on the line of the breakpoint
+        int line = _lines.FindIndex(l => l.Address == address);
+        if (line >= 0)
+        {
+            _dasm.SelectedIndex = line;
+            FocusDasmLine();
+        }
+        _status.Text = bp.Description;
+    }
+
     async Task RemoveSelectedBreakpoint()
     {
         int i = _bpList.SelectedIndex;
@@ -989,11 +1046,15 @@ public sealed class DebuggerWindow : Window
     public List<CpcMachine.DasmLine> LinesForTest => _lines;
     public string MemoryLabelForTest => _memLabel.Text;
     public string StatusForTest => _status.Text;
+    public Task ShowBreakpointForTest(int i) => ShowBreakpoint(i);
+    public int SelectedLineForTest => _dasm.SelectedIndex;
+    public CheckBox FollowPcForTest => _followPc;
     public IReadOnlyList<string> DasmTextForTest => _dasm.ItemsSource as IReadOnlyList<string> ?? [];
 
     /// <summary>For the tests: F9 on the line of this address (the disassembly starts there).</summary>
     public async Task ToggleBreakpointAtForTest(ushort address)
     {
+        _followPc.IsChecked = false;
         _dasmStart = address;
         await RefreshAsync();
         while (_refreshing)

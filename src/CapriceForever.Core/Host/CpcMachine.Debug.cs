@@ -19,21 +19,53 @@ public sealed unsafe partial class CpcMachine
         return bank == null ? (byte)0xFF : bank[address & 0x3FFF];
     }
 
+    /// <summary>Block of the debugger showing the lower ROM in &amp;0000-&amp;3FFF (the rest: what the Z80 reads).</summary>
+    public const int LowerRomBlock = -1;
+
+    /// <summary>Block of the debugger showing the upper ROM <paramref name="rom"/> in &amp;C000-&amp;FFFF (the rest: what the Z80 reads).</summary>
+    public static int UpperRomBlock(int rom) => -2 - rom;
+
+    /// <summary>Upper ROM shown by a block (-1: none).</summary>
+    public static int UpperRomOfBlock(int block) => block <= -2 ? -2 - block : -1;
+
+    /// <summary>The block shows a ROM chosen in the list (not the mapping of the Z80) at this address.</summary>
+    public static bool BlockShowsRomAt(int block, ushort address) => block == LowerRomBlock ? address < 0x4000 : block <= -2 && address >= 0xC000;
+
+    /// <summary>The ROM shown by the block is the one mapped now (the Z80 runs it).</summary>
+    public bool IsRomOfBlockMapped(int block)
+    {
+        tGateArray* ga = NativeCPC->GateArray;
+        if (block == LowerRomBlock)
+            return (ga->ROM_config & 0x04) == 0;
+        return block <= -2 && (ga->ROM_config & 0x08) == 0 && ga->upper_ROM == UpperRomOfBlock(block);
+    }
+
     /// <summary>
     /// Byte of the memory shown by the debugger: block 0 is what the Z80 reads (<see cref="PeekZ80"/>), block n the
-    /// RAM from n × 64 KB (6128, extensions; &amp;FF beyond the RAM).
+    /// RAM from n × 64 KB (6128, extensions; &amp;FF beyond the RAM), <see cref="LowerRomBlock"/> and
+    /// <see cref="UpperRomBlock"/> what the Z80 reads with that ROM in its place, mapped or not.
     /// </summary>
     public byte PeekBlock(int block, ushort address)
     {
+        if (BlockShowsRomAt(block, address))
+        {
+            byte* rom = block == LowerRomBlock ? NativeCPC->pbROMlo : NativeCPC->memmap_ROM[UpperRomOfBlock(block)];
+            return rom == null ? (byte)0xFF : rom[address & 0x3FFF];
+        }
         if (block <= 0)
             return PeekZ80(address);
         long a = (long)block * 0x10000 + address;
         return a < (long)NativeCPC->ram_size * 1024 ? NativeCPC->pbRAM[a] : (byte)0xFF;
     }
 
-    /// <summary>Writes in the memory shown by the debugger (block 0: where the Z80 would write, as <see cref="PokeZ80"/>).</summary>
+    /// <summary>
+    /// Writes in the memory shown by the debugger (block 0: where the Z80 would write, as <see cref="PokeZ80"/>). The
+    /// ROMs are read only: nothing is written there.
+    /// </summary>
     public void PokeBlock(int block, ushort address, byte value)
     {
+        if (BlockShowsRomAt(block, address))
+            return;
         if (block <= 0)
         {
             PokeZ80(address, value);
@@ -42,6 +74,50 @@ public sealed unsafe partial class CpcMachine
         long a = (long)block * 0x10000 + address;
         if (a < (long)NativeCPC->ram_size * 1024)
             NativeCPC->pbRAM[a] = value;
+    }
+
+    /// <summary>
+    /// The ROMs that the debugger can show: the lower ROM, then the upper ROMs present (number, name read in the ROM:
+    /// BASIC, AMSDOS...).
+    /// </summary>
+    public List<(int Block, string Name)> DebugRoms()
+    {
+        List<(int Block, string Name)> roms = [(LowerRomBlock, Lang.T("Hardware.LowerROM"))];
+        for (int i = 0; i < Native.NB_UPPER_ROMS; i++)
+        {
+            byte* rom = NativeCPC->memmap_ROM[i];
+            if (rom == null)
+                continue;
+            string name = UpperRomName(rom);
+            roms.Add((UpperRomBlock(i), name == null ? $"ROM {i}" : $"ROM {i} : {name}"));
+        }
+        return roms;
+    }
+
+    /// <summary>
+    /// Name of an upper ROM from its header: byte 0 the type (0 foreground, 1 background, 2 extension, &amp;80 BASIC),
+    /// bytes 4-5 the address of the table of the commands, whose first one is the name of the ROM (last letter + &amp;80).
+    /// Null when it does not look like one.
+    /// </summary>
+    static string UpperRomName(byte* rom)
+    {
+        if ((rom[0] & 0x7F) > 2)
+            return null;
+        int table = rom[4] | rom[5] << 8;
+        if (table < 0xC000)
+            return null;
+        StringBuilder name = new();
+        for (int a = table - 0xC000; a < 0x4000 && name.Length < 16; a++)
+        {
+            byte c = rom[a];
+            char ch = (char)(c & 0x7F);
+            if (ch < ' ' || ch > '~')
+                return null;
+            name.Append(ch);
+            if ((c & 0x80) != 0)
+                return name.ToString().Trim();
+        }
+        return null;
     }
 
     /// <summary>Writes a byte where the Z80 would write it (RAM under the ROMs).</summary>
@@ -119,12 +195,18 @@ public sealed unsafe partial class CpcMachine
     }
 
     // ------------------------------------------------------------------ disassembly
-    /// <summary>Block of 64 KB disassembled (0: what the Z80 reads), for <see cref="DasmRead"/>.</summary>
+    /// <summary>Block of 64 KB disassembled (0: what the Z80 reads; a ROM chosen), for <see cref="DasmRead"/>.</summary>
     [ThreadStatic] static int t_dasmBlock;
 
     static byte DasmRead(tNativeCPC* cpc, uint address)
     {
         address &= 0xFFFF;
+        if (BlockShowsRomAt(t_dasmBlock, (ushort)address))
+        {
+            // a ROM chosen in the debugger, mapped or not
+            byte* rom = t_dasmBlock == LowerRomBlock ? cpc->pbROMlo : cpc->memmap_ROM[UpperRomOfBlock(t_dasmBlock)];
+            return rom == null ? (byte)0xFF : rom[address & 0x3FFF];
+        }
         if (t_dasmBlock > 0)
         {
             long a = (long)t_dasmBlock * 0x10000 + address;
@@ -151,7 +233,7 @@ public sealed unsafe partial class CpcMachine
             Marshal.PtrToStringAnsi((nint)p.Instruction)?.Trim() ?? "");
     }
 
-    /// <summary>Disassembles in a block of 64 KB of the RAM (0: what the Z80 reads).</summary>
+    /// <summary>Disassembles in a block of 64 KB of the RAM (0: what the Z80 reads) or in a ROM chosen.</summary>
     public List<DasmLine> Disassemble(ushort address, int count, int block)
     {
         t_dasmBlock = block;
@@ -243,13 +325,49 @@ public sealed unsafe partial class CpcMachine
 
     public IReadOnlyList<DebugBreakpoint> Breakpoints => _breakpoints;
 
-    /// <summary>Breakpoint for the ROM/RAM currently mapped at this address.</summary>
-    public DebugBreakpoint CreateBreakpoint(BreakpointKind kind, ushort address)
+    /// <summary>
+    /// Breakpoint for the ROM/RAM currently mapped at this address; in the ROM shown by <paramref name="block"/> (a ROM
+    /// chosen in the debugger, mapped or not) when it is at this address.
+    /// </summary>
+    public DebugBreakpoint CreateBreakpoint(BreakpointKind kind, ushort address, int block = 0)
     {
+        if (BlockShowsRomAt(block, address))
+            return block == LowerRomBlock
+                ? new DebugBreakpoint(kind, address, true, false, 0)
+                : new DebugBreakpoint(kind, address, false, true, UpperRomOfBlock(block));
         tGateArray* ga = NativeCPC->GateArray;
         bool lower = address < 0x4000 && (ga->ROM_config & 0x04) == 0;
         bool upper = address >= 0xC000 && (ga->ROM_config & 0x08) == 0;
         return new DebugBreakpoint(kind, address, lower, upper, (int)ga->upper_ROM);
+    }
+
+    /// <summary>
+    /// An execution breakpoint applies to what is mapped now at its address: one tied to a ROM only when that ROM is
+    /// mapped (the engine also stops on it when the RAM is there).
+    /// </summary>
+    bool AppliesNow(DebugBreakpoint bp)
+    {
+        tGateArray* ga = NativeCPC->GateArray;
+        if (bp.LowerRom && bp.Address < 0x4000)
+            return (ga->ROM_config & 0x04) == 0;
+        if (bp.UpperRom && bp.Address >= 0xC000)
+            return (ga->ROM_config & 0x08) == 0 && ga->upper_ROM == bp.UpperRomIndex;
+        return true;
+    }
+
+    /// <summary>The engine stopped on a breakpoint: false when it is only an execution breakpoint of a ROM not mapped.</summary>
+    bool IsRealBreakpoint(ushort pc)
+    {
+        if (_tempBreakpoint == pc)
+            return true;
+        foreach (DebugBreakpoint bp in _breakpoints)
+        {
+            if (bp.Kind != BreakpointKind.Execute)
+                return true;        // read / write: as the engine says
+            if (bp.Address == pc && AppliesNow(bp))
+                return true;
+        }
+        return false;
     }
 
     public void AddBreakpoint(DebugBreakpoint bp)
@@ -342,6 +460,9 @@ public sealed unsafe partial class CpcMachine
     /// <summary>Called by RunFrame for EC_BREAKPOINT: true = stop the frame here.</summary>
     bool OnBreakpoint()
     {
+        // a breakpoint of a ROM while the RAM (or another ROM) is there: the engine goes on (it does not stop again here)
+        if (!IsRealBreakpoint(NativeCPC->Z80->Regs.PC.UShort.l))
+            return false;
         if (_tempBreakpoint.HasValue)
         {
             _tempBreakpoint = null;
@@ -432,7 +553,7 @@ public sealed unsafe partial class CpcMachine
             if (inVsync && !wasInVsync)
                 return VsyncResult.Reached;
             wasInVsync = inVsync;
-            if (executeBreakpoints.Contains(cpc->Z80->Regs.PC.UShort.l))
+            if (executeBreakpoints.Contains(cpc->Z80->Regs.PC.UShort.l) && IsRealBreakpoint(cpc->Z80->Regs.PC.UShort.l))
                 return VsyncResult.Breakpoint;
             if (FrameCount - startFrame > 3)
                 break;

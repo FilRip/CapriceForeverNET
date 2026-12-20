@@ -41,11 +41,14 @@ public sealed class DebuggerWindow : Window
     readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
     readonly Button _runButton = new();
     readonly TextBox _dasmAddress = new() { Width = 80, Watermark = "&0000" };
-    // block of 64 KB shown (0: what the Z80 sees; 1: the RAM from 64 KB...), only while paused
+    // block of 64 KB shown (0: what the Z80 sees; 1: the RAM from 64 KB...; a ROM: what the Z80 sees with that ROM in
+    // its place, mapped or not: CpcMachine.LowerRomBlock, UpperRomBlock), only while paused
     readonly ComboBox _blockBox = new() { MinWidth = 120, ItemsSource = new[] { "0 - 64" }, SelectedIndex = 0, VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock _memLabel = Label(Lang.T("Debugger.MemorySeenZ80"));
     int _block;
     int _blocks = 1;
+    List<int> _blockCodes = [0];                     // block of each line of _blockBox
+    List<(int Block, string Name)> _roms = [];       // the ROMs of the list (name of each one)
     readonly CheckBox _followPc = new() { Content = Lang.T("Debugger.FollowPC"), IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
     readonly TextBox _memAddress = new() { Width = 80, Text = "&0000" };
     readonly TextBox _pokeAddress = new() { Width = 80, Watermark = Lang.T("Debugger.Address") };
@@ -294,12 +297,13 @@ public sealed class DebuggerWindow : Window
         };
         // top right: the block of 64 KB of the RAM shown (6128, extensions)
         ToolTip.SetTip(_blockBox, Lang.T("Debugger.64KBBlockShownDisassemblyMemory064")
-                                  + Lang.T("Debugger.OthersRAMItself6128ExpansionsCan"));
+                                  + Lang.T("Debugger.OthersRAMItself6128ExpansionsCan") + "\n" + Lang.T("Debugger.RomsInList"));
         _blockBox.SelectionChanged += async (_, _) =>
         {
             if (_fillingBlocks)
                 return;
-            int b = Math.Max(0, _blockBox.SelectedIndex);
+            int line = _blockBox.SelectedIndex;
+            int b = line >= 0 && line < _blockCodes.Count ? _blockCodes[line] : 0;
             if (b != 0 && !_runner.Paused)
             {
                 SetBlock(0);
@@ -310,7 +314,15 @@ public sealed class DebuggerWindow : Window
                 return;
             SetBlock(b);
             _followPc.IsChecked = b == 0 && _followPc.IsChecked == true;
-            _status.Text = b == 0 ? Lang.T("Debugger.MemorySeenZ802") : Lang.F("Debugger.RAMFromKB", b * 64, b * 64 + 64);
+            _status.Text = b == 0 ? Lang.T("Debugger.MemorySeenZ802")
+                : b < 0 ? Lang.F("Debugger.RomShown", RomName(b), b == CpcMachine.LowerRomBlock ? "&0000-&3FFF" : "&C000-&FFFF")
+                : Lang.F("Debugger.RAMFromKB", b * 64, b * 64 + 64);
+            if (b < 0)
+            {
+                // the start of the ROM
+                _dasmStart = _memStart = b == CpcMachine.LowerRomBlock ? (ushort)0x0000 : (ushort)0xC000;
+                _dasmAddress.Text = _memAddress.Text = $"&{_dasmStart:X4}";
+            }
             await RefreshAsync(centerOnPc: b == 0);
         };
         StackPanel blockPanel = new()
@@ -751,18 +763,21 @@ public sealed class DebuggerWindow : Window
     {
         if (_dasm.SelectedIndex < 0 || _dasm.SelectedIndex >= _lines.Count)
             return;
-        if (_block != 0)
+        if (_block > 0)
         {
             _status.Text = Lang.T("Debugger.BreakpointsAreMemorySeenZ80064");
             return;
         }
         ushort address = _lines[_dasm.SelectedIndex].Address;
         int index = _dasm.SelectedIndex;
-        DebugBreakpoint existing = _breakpoints.FirstOrDefault(b => b.Kind == BreakpointKind.Execute && b.Address == address);
+        int block = _block;
+        // in a ROM shown: the breakpoint of that ROM at this address (another ROM can have one at the same address)
+        DebugBreakpoint existing = _breakpoints.FirstOrDefault(b => b.Kind == BreakpointKind.Execute && b.Address == address
+                                                                    && (!CpcMachine.BlockShowsRomAt(block, address) || ShownBy(b, block)));
         if (existing != null)
             _breakpoints.Remove(existing);
         else
-            _breakpoints.Add(await _runner.InvokeAsync(m => m.CreateBreakpoint(BreakpointKind.Execute, address)));
+            _breakpoints.Add(await _runner.InvokeAsync(m => m.CreateBreakpoint(BreakpointKind.Execute, address, block)));
         await PushBreakpoints();
         _dasm.SelectedIndex = index;
     }
@@ -795,7 +810,8 @@ public sealed class DebuggerWindow : Window
             return;
         }
         BreakpointKind kind = (BreakpointKind)Math.Max(0, _bpKind.SelectedIndex);
-        DebugBreakpoint bp = await _runner.InvokeAsync(m => m.CreateBreakpoint(kind, address));
+        int block = Math.Min(0, _block);       // a ROM shown: the breakpoint is in that ROM
+        DebugBreakpoint bp = await _runner.InvokeAsync(m => m.CreateBreakpoint(kind, address, block));
         if (bp != null && !_breakpoints.Contains(bp))
             _breakpoints.Add(bp);
         await PushBreakpoints();
@@ -895,26 +911,49 @@ public sealed class DebuggerWindow : Window
 
     bool _fillingBlocks;
 
-    /// <summary>Shows a block of 64 KB (0: the memory seen by the Z80).</summary>
+    /// <summary>Shows a block of 64 KB (0: the memory seen by the Z80) or a ROM.</summary>
     void SetBlock(int block)
     {
         _block = block;
         _fillingBlocks = true;
-        _blockBox.SelectedIndex = block;
+        _blockBox.SelectedIndex = Math.Max(0, _blockCodes.IndexOf(block));
         _fillingBlocks = false;
-        _memLabel.Text = block == 0 ? Lang.T("Debugger.MemorySeenZ80") : Lang.F("Debugger.MemoryRAMKB", block * 64, block * 64 + 64);
+        _memLabel.Text = block == 0 ? Lang.T("Debugger.MemorySeenZ80")
+            : block < 0 ? Lang.F("Debugger.MemoryRom", RomName(block))
+            : Lang.F("Debugger.MemoryRAMKB", block * 64, block * 64 + 64);
     }
 
-    /// <summary>The list of the blocks follows the RAM of the machine (464: 1, 6128: 2, extensions: more).</summary>
-    void UpdateBlocks(int blocks)
+    string RomName(int block)
     {
-        if (blocks == _blocks && _blockBox.ItemCount == blocks)
+        foreach ((int b, string name) in _roms)
+            if (b == block)
+                return name;
+        return block == CpcMachine.LowerRomBlock ? Lang.T("Hardware.LowerROM") : $"ROM {CpcMachine.UpperRomOfBlock(block)}";
+    }
+
+    /// <summary>
+    /// The list follows the RAM of the machine (464: 1 block, 6128: 2, extensions: more), then its ROMs (lower ROM,
+    /// upper ROMs present).
+    /// </summary>
+    void UpdateBlocks(int blocks, List<(int Block, string Name)> roms)
+    {
+        if (blocks == _blocks && roms.SequenceEqual(_roms) && _blockBox.ItemCount == _blockCodes.Count)
             return;
         _blocks = blocks;
+        _roms = roms;
+        _blockCodes = [.. Enumerable.Range(0, blocks), .. roms.Select(r => r.Block)];
         _fillingBlocks = true;
-        _blockBox.ItemsSource = Enumerable.Range(0, blocks).Select(i => $"{i * 64} - {i * 64 + 64}").ToArray();
+        _blockBox.ItemsSource = Enumerable.Range(0, blocks).Select(i => $"{i * 64} - {i * 64 + 64}").Concat(roms.Select(r => r.Name)).ToArray();
         _fillingBlocks = false;
-        SetBlock(_block < blocks ? _block : 0);
+        SetBlock(_blockCodes.Contains(_block) ? _block : 0);
+    }
+
+    /// <summary>An execution breakpoint is marked in the ROM shown by the block (or in the memory seen by the Z80).</summary>
+    static bool ShownBy(DebugBreakpoint bp, int block)
+    {
+        if (!CpcMachine.BlockShowsRomAt(block, bp.Address))
+            return true;
+        return block == CpcMachine.LowerRomBlock ? bp.LowerRom : bp.UpperRom && bp.UpperRomIndex == CpcMachine.UpperRomOfBlock(block);
     }
 
     /// <summary>The Z80 runs: back to the memory it sees (it cannot run code in the other blocks).</summary>
@@ -927,7 +966,7 @@ public sealed class DebuggerWindow : Window
     /// <summary>For the tests.</summary>
     public async Task SetBlockForTest(int block)
     {
-        _blockBox.SelectedIndex = block;
+        _blockBox.SelectedIndex = Math.Max(0, _blockCodes.IndexOf(block));
         await RefreshAsync();
         while (_refreshing)
             await Task.Delay(10);
@@ -935,6 +974,19 @@ public sealed class DebuggerWindow : Window
     public (int Block, int Blocks, string[] Items, bool Enabled) BlockStateForTest => (_block, _blocks, (string[])_blockBox.ItemsSource, _blockBox.IsEnabled);
     public List<CpcMachine.DasmLine> LinesForTest => _lines;
     public string MemoryLabelForTest => _memLabel.Text;
+    public string StatusForTest => _status.Text;
+    public IReadOnlyList<string> DasmTextForTest => _dasm.ItemsSource as IReadOnlyList<string> ?? [];
+
+    /// <summary>For the tests: F9 on the line of this address (the disassembly starts there).</summary>
+    public async Task ToggleBreakpointAtForTest(ushort address)
+    {
+        _dasmStart = address;
+        await RefreshAsync();
+        while (_refreshing)
+            await Task.Delay(10);
+        _dasm.SelectedIndex = 0;
+        await ToggleBreakpointAtCursor();
+    }
 
     void UpdateRunButton()
     {
@@ -944,7 +996,8 @@ public sealed class DebuggerWindow : Window
 
     // ------------------------------------------------------------------ refresh
     sealed record Snapshot(Z80State Regs, string Mapping, List<CpcMachine.DasmLine> Lines, ushort DasmStart,
-                           string Stack, byte[] Memory, List<DebugBreakpoint> Breakpoints, int Blocks);
+                           string Stack, byte[] Memory, List<DebugBreakpoint> Breakpoints, int Blocks,
+                           List<(int Block, string Name)> Roms, bool PcInView);
 
     // a refresh asked while another one runs is done right after it (never lost: breakpoint, step...)
     bool _pendingRefresh, _pendingCenter;
@@ -1020,12 +1073,14 @@ public sealed class DebuggerWindow : Window
                     ushort w = (ushort)(m.PeekZ80(a) | m.PeekZ80((ushort)(a + 1)) << 8);
                     sb.AppendLine($"{a:X4}  {w:X4}{(i == 0 ? "  <- SP" : "")}");
                 }
+                // a ROM shown: the PC is marked when it runs that ROM (or outside the area of the ROM)
+                bool pcInView = block == 0 || (block < 0 && (!CpcMachine.BlockShowsRomAt(block, r.PC) || m.IsRomOfBlockMapped(block)));
                 return new Snapshot(r, m.MappingAt(r.PC), m.Disassemble(start, DasmLines, block), start, sb.ToString(),
-                                    ReadMemory(m, memStart, block), [.. m.Breakpoints], m.RamBlocks);
+                                    ReadMemory(m, memStart, block), [.. m.Breakpoints], m.RamBlocks, m.DebugRoms(), pcInView);
             });
             if (snap == null)
                 return;
-            UpdateBlocks(snap.Blocks);
+            UpdateBlocks(snap.Blocks, snap.Roms);
             if (block != _block)
             {
                 _pendingRefresh = true;
@@ -1033,14 +1088,15 @@ public sealed class DebuggerWindow : Window
             }    // block changed meanwhile: again
             _dasmStart = snap.DasmStart;
             _lines = snap.Lines;
-            HashSet<ushort> bpSet = block != 0 ? []     // breakpoints and PC: in the memory of the Z80 only
-                : snap.Breakpoints.Where(b => b.Kind == BreakpointKind.Execute).Select(b => b.Address).ToHashSet();
+            // breakpoints and PC: in the memory of the Z80, or in a ROM shown (its breakpoints)
+            HashSet<ushort> bpSet = block > 0 ? []
+                : snap.Breakpoints.Where(b => b.Kind == BreakpointKind.Execute && (block == 0 || ShownBy(b, block))).Select(b => b.Address).ToHashSet();
             int selected = _dasm.SelectedIndex;
             // new lines = new containers: the focused line disappears, the focus must stay in the list
             bool hadFocus = _dasm.IsKeyboardFocusWithin;
             _dasm.ItemsSource = snap.Lines.Select(l =>
-                $"{(bpSet.Contains(l.Address) ? "●" : " ")}{(block == 0 && l.Address == snap.Regs.PC ? "▶" : " ")} {l.Address:X4}  {l.Bytes,-12} {l.Text}").ToList();
-            int pcIndex = block != 0 ? -1 : snap.Lines.FindIndex(l => l.Address == snap.Regs.PC);
+                $"{(bpSet.Contains(l.Address) ? "●" : " ")}{(snap.PcInView && l.Address == snap.Regs.PC ? "▶" : " ")} {l.Address:X4}  {l.Bytes,-12} {l.Text}").ToList();
+            int pcIndex = !snap.PcInView ? -1 : snap.Lines.FindIndex(l => l.Address == snap.Regs.PC);
             _dasm.SelectedIndex = centerOnPc && pcIndex >= 0 ? pcIndex : Math.Min(selected, snap.Lines.Count - 1);
             if (hadFocus && !_asmInput.IsFocused)
                 FocusDasmLine();

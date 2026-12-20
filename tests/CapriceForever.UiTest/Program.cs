@@ -232,6 +232,78 @@ if (Environment.GetEnvironmentVariable("DEBUGGER") is string dbgShot)
     Pump(500);
 }
 
+// Débogueur Z80, a ROM chosen in the list "Mémoire" (DBGROM: the captures): ROM 7 (AMSDOS) shown at &C000 while BASIC is
+// mapped, a breakpoint in it (&C006, its start, called at the reset), stop there and steps; then a breakpoint in the
+// lower ROM at &0038 (the interrupts): it stops only when the lower ROM is mapped, not on the RAM at &0038
+if (Environment.GetEnvironmentVariable("DBGROM") is string romShot)
+{
+    Pump(3000);
+    DebuggerWindow dbg = window.OpenDebugger();
+    Pump(800);
+    void K(Key k)
+    {
+        Task t = dbg.RunCommand(k);
+        while (!t.IsCompleted)
+            Pump(20);
+        Pump(300);
+    }
+    void Wait(Task t)
+    {
+        while (!t.IsCompleted)
+            Pump(20);
+        Pump(300);
+    }
+    (ushort Pc, string Map) Where()
+    {
+        Task<(ushort, string)> t = window.Runner.InvokeAsync(m => (m.GetZ80State().PC, m.MappingAt(m.GetZ80State().PC)));
+        while (!t.IsCompleted)
+            Pump(10);
+        return t.Result;
+    }
+    K(Key.F5);                                          // pause
+    Console.WriteLine("Liste : " + string.Join(" | ", dbg.BlockStateForTest.Items));
+    Wait(dbg.SetBlockForTest(CapriceForever.Core.Host.CpcMachine.UpperRomBlock(7)));
+    Console.WriteLine($"Vue : {dbg.MemoryLabelForTest} ; {dbg.StatusForTest}");
+    Console.WriteLine($"Z80 en &C000 : {Where().Map} sur le PC ; 1res lignes : " + string.Join(" / ", dbg.DasmTextForTest.Take(3)));
+    Wait(dbg.ToggleBreakpointAtForTest(0xC006));
+    Console.WriteLine("Ligne : " + dbg.DasmTextForTest[0]);
+    dbg.CaptureRenderedFrame()?.Save(romShot + "_vue.png");
+    K(Key.F5);                                          // continue
+    window.Runner.Post(m => m.Reset());
+    for (int i = 0; i < 300 && !window.Runner.Paused; i++)
+        Pump(20);
+    Pump(500);
+    (ushort pc, string map) = Where();
+    Console.WriteLine($"Arrêt : pause {window.Runner.Paused}, PC &{pc:X4}, {map} ; vue {dbg.MemoryLabelForTest} ; {dbg.StatusForTest}");
+    dbg.CaptureRenderedFrame()?.Save(romShot + "_arret.png");
+    for (int i = 0; i < 3; i++)
+    {
+        K(Key.F7);
+        (pc, map) = Where();
+        Console.WriteLine($"  F7 : PC &{pc:X4}, {map}");
+    }
+    // the lower ROM: breakpoint at &0038
+    Wait(dbg.ToggleBreakpointAtForTest(0xC006));        // removed (view of the Z80: ROM 7 mapped there now)
+    Wait(dbg.SetBlockForTest(CapriceForever.Core.Host.CpcMachine.LowerRomBlock));
+    Wait(dbg.ToggleBreakpointAtForTest(0x0038));
+    int stops = 0, lower = 0;
+    for (int n = 0; n < 5; n++)
+    {
+        K(Key.F5);
+        for (int i = 0; i < 100 && !window.Runner.Paused; i++)
+            Pump(20);
+        if (!window.Runner.Paused)
+            break;
+        (pc, map) = Where();
+        stops++;
+        if (pc == 0x38 && map == CapriceForever.Core.Localization.Lang.T("Hardware.LowerROM"))
+            lower++;
+    }
+    Console.WriteLine($"&0038 ROM basse : {stops} arrêts, dont {lower} avec la ROM basse connectée");
+    if (window.Runner.Paused)
+        K(Key.F5);
+}
+
 if (Environment.GetEnvironmentVariable("CRTCADJ") is string adjShot)
 {
     HardwareWindow w = window.OpenHardware(CapriceForever.Core.Host.HardwareComponent.Crtc);

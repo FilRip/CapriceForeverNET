@@ -15,11 +15,12 @@ public sealed unsafe partial class CpcMachine
 {
     // commands (m4cmds.i of the ROM)
     const ushort M4Open = 0x4301, M4Read = 0x4302, M4Write = 0x4303, M4Close = 0x4304, M4Seek = 0x4305, M4ReadDir = 0x4306,
-        M4Eof = 0x4307, M4Cd = 0x4308, M4Free = 0x4309, M4Ftell = 0x430A, M4ReadSector = 0x430B, M4EraseFile = 0x430E,
+        M4Eof = 0x4307, M4Cd = 0x4308, M4Free = 0x4309, M4Ftell = 0x430A, M4ReadSector = 0x430B, M4WriteSector = 0x430C,
+        M4EraseFile = 0x430E,
         M4Rename = 0x430F, M4MakeDir = 0x4310, M4Fsize = 0x4311, M4Read2 = 0x4312, M4GetPath = 0x4313, M4Fstat = 0x4316,
         M4Write2 = 0x431B, M4HttpGet = 0x4320, M4SetNetwork = 0x4321, M4NetStat = 0x4323, M4Time = 0x4324,
         M4DirSetArgs = 0x4325, M4Version = 0x4326, M4Upgrade = 0x4327, M4CopyFile = 0x432A, M4NetRssi = 0x4337,
-        M4GetNetwork = 0x433B, M4RomCopy = 0x43FC, M4RomWrite = 0x43FD, M4Config = 0x43FE;
+        M4GetNetwork = 0x433B, M4DskExtract = 0x4330, M4RomCopy = 0x43FC, M4RomWrite = 0x43FD, M4Config = 0x43FE;
 
     const int M4ResponseMax = 0xC00;                // &E800-&F3FF
 
@@ -335,8 +336,25 @@ public sealed unsafe partial class CpcMachine
                     break;
                 }
             case M4ReadSector:
-                M4RespondText(command, "No disk image.\r\n", 1);
+                {
+                    // track, sector, drive (not used): result, the 512 bytes (of the DSK entered by |CD)
+                    byte[] sector = data.Length >= 2 ? _m4Sd.ReadSector(data[0], data[1]) : null;
+                    M4Respond(command, sector == null ? [1, .. new byte[512]] : [0, .. sector]);
+                    break;
+                }
+            case M4WriteSector:
+                // track, sector, drive (not used), the 512 bytes
+                M4Respond(command, [(byte)(data.Length >= 3 && _m4Sd.WriteSector(data[0], data[1], data[3..]) ? 0 : 1)]);
                 break;
+            case M4DskExtract:
+                {
+                    // two names (the image, the folder): a line by call, 0 while there are more
+                    string first = M4String(data, 0);
+                    string second = M4String(data, Array.IndexOf(data, (byte)0) + 1);
+                    (byte status, string text) = _m4Sd.ExtractNext(first, second);
+                    M4RespondText(command, text, status);
+                    break;
+                }
             case M4Version:
                 M4RespondText(command, "Caprice Forever M4 emulation (SD card: folder of the PC, no network)\r\n");
                 break;

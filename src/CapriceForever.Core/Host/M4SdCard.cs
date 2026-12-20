@@ -3,12 +3,15 @@
 // case; a name without extension read by AMSDOS is looked for as it is, then with .BAS and .BIN. A file written
 // without extension gets .BAS or .BIN at its close, from the type of its AMSDOS header (as AMSDOS does).
 // The paths never go out of the folder.
+// A DSK image is entered as a folder (|CD,"GAME.DSK", |CD,".." to leave): its AMSDOS files are read and written
+// there, the sectors read and written by the BIOS commands are its own; the image is written again at each change.
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using CapriceForever.Core.Disk;
 
 namespace CapriceForever.Core.Host;
 
@@ -23,12 +26,20 @@ public sealed class M4SdCard : IDisposable
     readonly Dictionary<int, OpenFile> _files = [];
     readonly List<string[]> _dirEntries = [];
     int _dirIndex;
+    readonly Queue<(byte Status, string Text)> _extract = [];   // |DSKX: one line per call
+
+    // DSK image entered (|CD into it)
+    DskImage _dsk;
+    AmsdosFileSystem _dskFs;
+    string _dskFile;                                          // its file on the PC
+    string _dskName;                                          // its name in the folder
 
     sealed class OpenFile
     {
-        public FileStream Stream;
-        public string Path;
+        public Stream Stream;
+        public string Path;                                   // file of the PC (null: a file of the DSK)
         public bool AddExtension;                             // written without extension: .BAS / .BIN at the close
+        public string DskName;                                // file written in the DSK: its name (8.3)
     }
 
     public M4SdCard(string root)
@@ -41,7 +52,10 @@ public sealed class M4SdCard : IDisposable
     public string Root => _root;
 
     /// <summary>Current folder, as the M4 gives it ("/" or "/GAMES/OLD").</summary>
-    public string CurrentPath => "/" + _current;
+    public string CurrentPath => "/" + (_dsk == null ? _current : _current.Length == 0 ? _dskName : _current + "/" + _dskName);
+
+    /// <summary>A DSK image is entered.</summary>
+    public bool InDsk => _dsk != null;
 
     /// <summary>All the files closed, the current folder back to the root (reset of the CPC).</summary>
     public void Reset()
@@ -49,6 +63,7 @@ public sealed class M4SdCard : IDisposable
         foreach (OpenFile f in _files.Values)
             Close(f);
         _files.Clear();
+        LeaveDsk();
         _current = "";
         _dirEntries.Clear();
         _dirIndex = 0;
@@ -189,6 +204,8 @@ public sealed class M4SdCard : IDisposable
             fd = write ? 2 : 1;
         if (_files.Remove(fd, out OpenFile old))
             Close(old);
+        if (_dsk != null && IsDskName(name))
+            return OpenInDsk(fd, write, name);
         if (Split(name) is not (string dir, string file) || file.Length == 0)
             return (0xFF, FrNoPath);
         try
@@ -239,8 +256,13 @@ public sealed class M4SdCard : IDisposable
         return 0;
     }
 
-    static void Close(OpenFile f)
+    void Close(OpenFile f)
     {
+        if (f.Path == null)
+        {
+            CloseInDsk(f);
+            return;
+        }
         try
         {
             byte[] head = new byte[128];
@@ -254,13 +276,7 @@ public sealed class M4SdCard : IDisposable
             if (!f.AddExtension)
                 return;
             // as AMSDOS: a BASIC program .BAS, a binary .BIN (an ASCII file keeps its name)
-            Disk.AmsdosHeader h = header ? Disk.AmsdosHeader.Read(head) : null;
-            string ext = h == null ? null : (h.Type & 0x0E) switch
-            {
-                0 => ".BAS",
-                2 => ".BIN",
-                _ => null,
-            };
+            string ext = TypeExtension(header ? head : null);
             if (ext == null)
                 return;
             string target = f.Path + ext;
@@ -273,12 +289,24 @@ public sealed class M4SdCard : IDisposable
         }
     }
 
-    FileStream Stream(int fd) => _files.TryGetValue(fd, out OpenFile f) ? f.Stream : null;
+    /// <summary>The extension AMSDOS gives to a file written without one: .BAS, .BIN, or null (ASCII).</summary>
+    static string TypeExtension(byte[] data)
+    {
+        AmsdosHeader h = data != null && data.Length >= 128 ? AmsdosHeader.Read(data) : null;
+        return h == null ? null : (h.Type & 0x0E) switch
+        {
+            0 => ".BAS",
+            2 => ".BIN",
+            _ => null,
+        };
+    }
+
+    Stream Stream(int fd) => _files.TryGetValue(fd, out OpenFile f) ? f.Stream : null;
 
     /// <summary>Reads up to <paramref name="count"/> bytes (C_READ, C_READ2); null when the file is not open.</summary>
     public byte[] Read(int fd, int count)
     {
-        FileStream s = Stream(fd);
+        Stream s = Stream(fd);
         if (s == null || !s.CanRead)
             return null;
         byte[] buffer = new byte[count];
@@ -296,7 +324,7 @@ public sealed class M4SdCard : IDisposable
     /// <summary>Writes bytes (C_WRITE, C_WRITE2): the result of FatFs.</summary>
     public byte Write(int fd, ReadOnlySpan<byte> data)
     {
-        FileStream s = Stream(fd);
+        Stream s = Stream(fd);
         if (s == null || !s.CanWrite)
             return FrDenied;
         try
@@ -312,7 +340,7 @@ public sealed class M4SdCard : IDisposable
 
     public byte Seek(int fd, long offset)
     {
-        FileStream s = Stream(fd);
+        Stream s = Stream(fd);
         if (s == null)
             return FrDiskErr;
         s.Position = Math.Max(0, offset);
@@ -323,15 +351,39 @@ public sealed class M4SdCard : IDisposable
 
     public long Size(int fd) => Stream(fd)?.Length ?? 0;
 
-    public bool AtEnd(int fd) => Stream(fd) is not FileStream s || s.Position >= s.Length;
+    public bool AtEnd(int fd) => Stream(fd) is not Stream s || s.Position >= s.Length;
 
     // ------------------------------------------------------------------ folders
     /// <summary>Changes the current folder (C_CD): true if it exists.</summary>
     public bool ChangeDirectory(string path)
     {
-        path = (path ?? "").Trim();
+        path = (path ?? "").Trim().Replace('\\', '/');
         if (path.Length == 0)
             return true;
+        if (_dsk != null)
+        {
+            // in a DSK: no folder, ".." or a path from the root leave it
+            string rest = path.TrimEnd('/');
+            if (rest == "..")
+            {
+                LeaveDsk();
+                return true;
+            }
+            if (!path.StartsWith('/') && !rest.StartsWith("../"))
+                return false;
+            string dskCurrent = _current;
+            LeaveDsk();
+            if (rest.StartsWith("../"))
+                path = rest[3..];
+            if (ChangeDirectory(path))
+                return true;
+            _current = dskCurrent;
+            return false;
+        }
+        // a DSK image: entered as a folder
+        if (Split(path.TrimEnd('/')) is (string d, string n) && n.Length > 0 && n != ".." && n != "."
+            && FindName(d, n, false) is string dskName && dskName.EndsWith(".dsk", StringComparison.OrdinalIgnoreCase))
+            return EnterDsk(d, dskName);
         if (Split(path.TrimEnd('/') + "/.") is not (string dir, _))
             return false;
         if (!Directory.Exists(FullDir(dir)))
@@ -349,6 +401,11 @@ public sealed class M4SdCard : IDisposable
         _dirEntries.Clear();
         _dirIndex = 0;
         pattern = (pattern ?? "").Trim().Replace('\\', '/');
+        if (_dsk != null && !pattern.Contains('/'))
+        {
+            DskDirectory(pattern.Length == 0 ? "*" : pattern);
+            return;
+        }
         string dir = _current;
         string mask = "*";
         if (pattern.Length > 0)
@@ -451,6 +508,8 @@ public sealed class M4SdCard : IDisposable
     /// <summary>The free space of the card (C_FREE): "\r\n123K free\r\n".</summary>
     public string FreeText()
     {
+        if (_dskFs != null)
+            return $"\r\n{_dskFs.FreeKB}K free\r\n\r\n";
         long kb;
         try
         {
@@ -460,7 +519,7 @@ public sealed class M4SdCard : IDisposable
         {
             kb = 0;
         }
-        return $"\r\n{Math.Min(kb, 9_999_999)}K free\r\n";
+        return $"\r\n{kb}K free\r\n\r\n";
     }
 
     static string Ascii(string s) => new(s.Select(c => c is >= ' ' and < (char)127 ? c : '_').ToArray());
@@ -469,6 +528,8 @@ public sealed class M4SdCard : IDisposable
     /// <summary>Erases files (C_ERASEFILE, * and ? allowed): null, or the error to show.</summary>
     public string Erase(string name)
     {
+        if (_dsk != null && IsDskName(name))
+            return EraseInDsk(name);
         if (Split(name) is not (string dir, string mask) || mask.Length == 0)
             return "Bad file name.";
         string full = FullDir(dir);
@@ -502,6 +563,8 @@ public sealed class M4SdCard : IDisposable
     /// <summary>Renames (C_RENAME): the order of the two names does not matter (the one that exists is renamed).</summary>
     public string Rename(string first, string second)
     {
+        if (_dsk != null && IsDskName(first) && IsDskName(second))
+            return RenameInDsk(first, second);
         if (Split(first) is not (string d1, string n1) || Split(second) is not (string d2, string n2))
             return "Bad file name.";
         string r1 = FindName(d1, n1);
@@ -551,6 +614,8 @@ public sealed class M4SdCard : IDisposable
     /// <summary>Makes a folder (C_MAKEDIR).</summary>
     public string MakeDirectory(string name)
     {
+        if (_dsk != null && IsDskName(name))
+            return "No folder in a DSK image.";
         if (Split(name) is not (string dir, string n) || n.Length == 0)
             return "Bad directory name.";
         if (FindName(dir, n) != null)
@@ -569,8 +634,244 @@ public sealed class M4SdCard : IDisposable
     /// <summary>The real (long) name of a file or folder (C_FSTAT), null if none.</summary>
     public string LongName(string name)
     {
+        if (_dsk != null && IsDskName(name))
+            return FindInDsk(name)?.FullName;
         if (Split(name) is not (string dir, string n))
             return null;
         return FindName(dir, n);
+    }
+
+    // ------------------------------------------------------------------ DSK images
+    /// <summary>A name of a file of the DSK entered (no folder in it).</summary>
+    static bool IsDskName(string name) => !(name ?? "").Replace('\\', '/').Contains('/');
+
+    bool EnterDsk(string dir, string name)
+    {
+        string file = System.IO.Path.Combine(FullDir(dir), name);
+        try
+        {
+            DskImage image = new(File.ReadAllBytes(file));
+            AmsdosFileSystem fs = AmsdosFileSystem.Open(image);
+            if (fs == null)
+                return false;
+            _current = dir;
+            _dsk = image;
+            _dskFs = fs;
+            _dskFile = file;
+            _dskName = name;
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    void LeaveDsk()
+    {
+        foreach (int fd in _files.Where(f => f.Value.Path == null).Select(f => f.Key).ToList())
+            Close(fd);
+        _dsk = null;
+        _dskFs = null;
+        _dskFile = null;
+        _dskName = null;
+    }
+
+    /// <summary>The image written again on the PC (after a change of a file or a sector).</summary>
+    string SaveDsk()
+    {
+        try
+        {
+            File.WriteAllBytes(_dskFile, _dsk.Image);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return ex.Message;
+        }
+    }
+
+    /// <summary>A file of the DSK by its name ("NAME.EXT", any case; user 0 first), null if none.</summary>
+    AmsdosFile FindInDsk(string name)
+    {
+        name = (name ?? "").Trim();
+        if (name.Length >= 2 && name[1] == ':' && char.IsLetter(name[0]))
+            name = name[2..];
+        (string b, string e) = SplitExtension(name);
+        return _dskFs.Files.Where(f => string.Equals(f.Name, b.Trim(), StringComparison.OrdinalIgnoreCase)
+                && string.Equals(f.Extension, e.Trim(), StringComparison.OrdinalIgnoreCase))
+            .OrderBy(f => f.User).FirstOrDefault();
+    }
+
+    (byte Fd, byte Result) OpenInDsk(int fd, bool write, string name)
+    {
+        if (!write)
+        {
+            AmsdosFile f = FindInDsk(name);
+            // AMSDOS: a name without extension is also NAME.BAS, NAME.BIN
+            if (f == null && !name.Contains('.'))
+                f = FindInDsk(name + ".BAS") ?? FindInDsk(name + ".BIN");
+            if (f == null)
+                return (0xFF, FrNoFile);
+            _files[fd] = new OpenFile { Stream = new MemoryStream(_dskFs.ReadFile(f, true), false) };
+            return ((byte)fd, FrOk);
+        }
+        (string b, string e) = SplitExtension(name.Trim());
+        if (AmsdosFileSystem.CheckName(b.ToUpperInvariant(), e.ToUpperInvariant()) != null)
+            return (0xFF, FrNoPath);
+        _files[fd] = new OpenFile { Stream = new MemoryStream(), DskName = name.Trim().ToUpperInvariant(), AddExtension = !name.Contains('.') };
+        return ((byte)fd, FrOk);
+    }
+
+    /// <summary>A file of the DSK closed: written into the image when it was written.</summary>
+    void CloseInDsk(OpenFile f)
+    {
+        if (f.DskName == null || _dskFs == null || f.Stream is not MemoryStream m)
+            return;
+        byte[] data = m.ToArray();
+        string name = f.DskName;
+        if (f.AddExtension && TypeExtension(data) is string ext)
+            name += ext;
+        (string b, string e) = SplitExtension(name);
+        try
+        {
+            _dskFs.Write(0, b, e, data);
+            SaveDsk();
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    void DskDirectory(string mask)
+    {
+        Regex regex = Mask(mask);
+        foreach (AmsdosFile f in _dskFs.Files.Where(f => !f.Hidden).OrderBy(f => f.FullName, StringComparer.Ordinal))
+            if (regex.IsMatch(f.FullName) || (f.Extension.Length == 0 && regex.IsMatch(f.Name + ".")))
+                _dirEntries.Add([f.FullName, f.FullName, (f.SizeKB * 1024L).ToString(), f.ReadOnly ? "1" : "0"]);
+    }
+
+    string EraseInDsk(string mask)
+    {
+        Regex regex = Mask(mask.Trim());
+        List<AmsdosFile> files = _dskFs.Files.Where(f => regex.IsMatch(f.FullName)).ToList();
+        if (files.Count == 0)
+            return $"{mask} not found.";
+        try
+        {
+            foreach (AmsdosFile f in files)
+                _dskFs.Delete(_dskFs.Files.First(x => x.Key == f.Key));
+        }
+        catch (Exception ex)
+        {
+            return ex.Message;
+        }
+        return SaveDsk();
+    }
+
+    string RenameInDsk(string first, string second)
+    {
+        AmsdosFile f1 = FindInDsk(first);
+        AmsdosFile f2 = FindInDsk(second);
+        (AmsdosFile from, string to) = f1 != null && f2 == null ? (f1, second) : f2 != null && f1 == null ? (f2, first) : (null, null);
+        if (from == null)
+            return f1 == null ? $"{first} not found." : $"{second} already exists.";
+        (string b, string e) = SplitExtension(to.Trim().ToUpperInvariant());
+        try
+        {
+            byte[] data = _dskFs.ReadFile(from, true);
+            _dskFs.Delete(from);
+            _dskFs.Write(from.User, b, e, data, from.ReadOnly);
+        }
+        catch (Exception ex)
+        {
+            return ex.Message;
+        }
+        return SaveDsk();
+    }
+
+    /// <summary>A sector of the DSK entered (C_READSECTOR), 512 bytes; null without DSK or sector.</summary>
+    public byte[] ReadSector(int track, byte sector)
+    {
+        byte[] data = _dsk?.Read(track, sector);
+        if (data == null)
+            return null;
+        byte[] result = new byte[512];
+        data.AsSpan(0, Math.Min(512, data.Length)).CopyTo(result);
+        return result;
+    }
+
+    /// <summary>A sector written in the DSK entered (C_WRITESECTOR): false without DSK or sector.</summary>
+    public bool WriteSector(int track, byte sector, byte[] data)
+    {
+        if (_dsk == null || !_dsk.Write(track, sector, data))
+            return false;
+        // the catalogue may have changed
+        _dskFs = AmsdosFileSystem.Open(_dsk) ?? _dskFs;
+        return SaveDsk() == null;
+    }
+
+    /// <summary>
+    /// |DSKX (C_DSKEXT): the files of a DSK image of the card extracted to a folder (made if needed), one line by call;
+    /// status 0 while there are more lines, 1 at the last.
+    /// </summary>
+    public (byte Status, string Text) ExtractNext(string first, string second)
+    {
+        if (_extract.Count == 0)
+        {
+            // which one is the image
+            bool firstIsDsk = first.Trim().EndsWith(".dsk", StringComparison.OrdinalIgnoreCase);
+            Extract(firstIsDsk ? first : second, firstIsDsk ? second : first);
+        }
+        return _extract.Dequeue();
+    }
+
+    void Extract(string dskPath, string target)
+    {
+        string dskFile = Split(dskPath) is (string d, string n) && FindName(d, n, false) is string real ? System.IO.Path.Combine(FullDir(d), real) : null;
+        if (dskFile == null)
+        {
+            _extract.Enqueue((1, $"{dskPath} not found.\r\n"));
+            return;
+        }
+        AmsdosFileSystem fs;
+        try
+        {
+            fs = AmsdosFileSystem.Open(new DskImage(File.ReadAllBytes(dskFile)));
+        }
+        catch (Exception)
+        {
+            fs = null;
+        }
+        if (fs == null)
+        {
+            _extract.Enqueue((1, "Not an AMSDOS DSK image.\r\n"));
+            return;
+        }
+        string folder;
+        if (Split((target ?? "").TrimEnd('/') + "/.") is (string td, _))
+            folder = FullDir(td);
+        else if (Split(target ?? "") is (string pd, string pn) && pn.Length > 0)
+            folder = System.IO.Path.Combine(FullDir(pd), pn);
+        else
+        {
+            _extract.Enqueue((1, "Bad path.\r\n"));
+            return;
+        }
+        try
+        {
+            Directory.CreateDirectory(folder);
+            foreach (AmsdosFile f in fs.Files.Where(f => !f.Hidden))
+            {
+                File.WriteAllBytes(System.IO.Path.Combine(folder, f.FullName), fs.ReadFile(f, true));
+                _extract.Enqueue((0, $"{f.FullName}\r\n"));
+            }
+            _extract.Enqueue((1, $"{fs.Files.Count(f => !f.Hidden)} files extracted.\r\n"));
+        }
+        catch (Exception ex)
+        {
+            _extract.Clear();
+            _extract.Enqueue((1, ex.Message + "\r\n"));
+        }
     }
 }

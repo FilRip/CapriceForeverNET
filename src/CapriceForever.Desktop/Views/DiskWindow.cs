@@ -32,6 +32,8 @@ public sealed class DiskWindow : Window
     readonly ComboBox _sectors = new() { MinWidth = 260, MaxDropDownHeight = 400 };
     readonly CheckBox _physicalOrder = new() { Content = Lang.T("Disk.PhysicalOrder"), Margin = new Thickness(0, 0, 0, 2) };
     int[] _sectorOrder = [];             // index on the track (physical order) of each line of _sectors
+    readonly Button _prevTrack = NavButton("<", "Disk.PreviousTrack"), _nextTrack = NavButton(">", "Disk.NextTrack");
+    readonly Button _prevSector = NavButton("<", "Disk.PreviousSector"), _nextSector = NavButton(">", "Disk.NextSector");
     readonly TextBlock _sectorInfo = new() { FontFamily = Mono, FontSize = 12, Margin = new Thickness(0, 8, 0, 4), TextWrapping = TextWrapping.Wrap };
     readonly SectorView _view = new(Mono, 13);
     readonly ScrollViewer _scroll;
@@ -85,9 +87,14 @@ public sealed class DiskWindow : Window
         };
         _sectors.SelectionChanged += (_, _) =>
         {
+            UpdateNavButtons();
             if (!_filling)
                 _ = RefreshAsync();
         };
+        _prevTrack.Click += (_, _) => MoveTrack(-1);
+        _nextTrack.Click += (_, _) => MoveTrack(1);
+        _prevSector.Click += (_, _) => MoveSector(-1);
+        _nextSector.Click += (_, _) => MoveSector(1);
         ToolTip.SetTip(_physicalOrder, Lang.T("Disk.PhysicalOrderTip"));
         _physicalOrder.IsCheckedChanged += (_, _) =>
         {
@@ -166,24 +173,41 @@ public sealed class DiskWindow : Window
                 await Search(e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift));
             }
         };
-        // Piste, Secteur, and "Ordre physique" just above the list of the sectors
-        Grid lists = new()
+        // Piste, Secteur, and "Ordre physique" just above the list of the sectors; < and > on each side of the lists
+        // (previous / next track or sector); the sectors under the tracks when the window is too narrow
+        static Grid Group(string label, Button previous, ComboBox list, Button next, Control above)
         {
-            ColumnDefinitions = new ColumnDefinitions("Auto,8,Auto,20,Auto,8,Auto"),
-            RowDefinitions = new RowDefinitions("Auto,Auto"),
-            Margin = new Thickness(0, 12, 0, 0),
-        };
-        void Cell(Control c, int row, int column)
-        {
-            Grid.SetRow(c, row);
-            Grid.SetColumn(c, column);
-            lists.Children.Add(c);
+            Grid g = new()
+            {
+                ColumnDefinitions = new ColumnDefinitions("Auto,8,Auto,Auto,Auto"),
+                RowDefinitions = new RowDefinitions("Auto,Auto"),
+                Margin = new Thickness(0, 0, 20, 4),
+                VerticalAlignment = VerticalAlignment.Bottom,
+            };
+            void Cell(Control c, int row, int column)
+            {
+                Grid.SetRow(c, row);
+                Grid.SetColumn(c, column);
+                g.Children.Add(c);
+            }
+            if (above != null)
+                Cell(above, 0, 3);
+            Cell(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center }, 1, 0);
+            Cell(previous, 1, 2);
+            Cell(list, 1, 3);
+            Cell(next, 1, 4);
+            return g;
         }
-        Cell(_physicalOrder, 0, 6);
-        Cell(new TextBlock { Text = Lang.T("Disk.Track"), VerticalAlignment = VerticalAlignment.Center }, 1, 0);
-        Cell(_tracks, 1, 2);
-        Cell(new TextBlock { Text = Lang.T("Disk.Sector"), VerticalAlignment = VerticalAlignment.Center }, 1, 4);
-        Cell(_sectors, 1, 6);
+        WrapPanel lists = new()
+        {
+            Margin = new Thickness(0, 12, 0, 0),
+            ItemsAlignment = WrapPanelItemsAlignment.Start,
+            Children =
+            {
+                Group(Lang.T("Disk.Track"), _prevTrack, _tracks, _nextTrack, null),
+                Group(Lang.T("Disk.Sector"), _prevSector, _sectors, _nextSector, _physicalOrder),
+            },
+        };
         _scroll = new ScrollViewer
         {
             Content = new Border { Background = Brushes.Transparent, Padding = new Thickness(6, 4), Child = _view },
@@ -333,10 +357,85 @@ public sealed class DiskWindow : Window
         FillSectors(sector);
     }
 
+    static Button NavButton(string text, string tip)
+    {
+        Button b = new()
+        {
+            Content = text,
+            MinWidth = 32,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(text == "<" ? 0 : 4, 0, text == "<" ? 4 : 0, 0),
+            IsEnabled = false,
+        };
+        ToolTip.SetTip(b, Lang.T(tip));
+        return b;
+    }
+
+    /// <summary>The track before or after the one shown (the list of its sectors at its first line).</summary>
+    void MoveTrack(int delta)
+    {
+        int t = _tracks.SelectedIndex + delta;
+        if (_disk != null && t >= 0 && t < _disk.TrackList.Length)
+            _tracks.SelectedIndex = t;
+    }
+
+    /// <summary>
+    /// The sector before or after the one shown, in the order of the list; past the first or the last one, the last
+    /// or the first sector of the previous or next track (not formatted tracks skipped).
+    /// </summary>
+    void MoveSector(int delta)
+    {
+        int line = _sectors.SelectedIndex + delta;
+        if (line >= 0 && line < _sectorOrder.Length)
+        {
+            _sectors.SelectedIndex = line;
+            return;
+        }
+        int t = NextFormattedTrack(delta);
+        if (t < 0)
+            return;
+        _filling = true;
+        _tracks.SelectedIndex = t;
+        _filling = false;
+        FillSectors(-1);
+        _sectors.SelectedIndex = delta > 0 ? 0 : _sectorOrder.Length - 1;
+        _ = RefreshAsync();
+    }
+
+    /// <summary>The track with sectors before (-1) or after (1) the one shown, -1 when none.</summary>
+    int NextFormattedTrack(int delta)
+    {
+        if (_disk == null)
+            return -1;
+        for (int t = _tracks.SelectedIndex + delta; t >= 0 && t < _disk.TrackList.Length; t += delta)
+            if (_disk.TrackList[t].Sectors.Length > 0)
+                return t;
+        return -1;
+    }
+
+    void UpdateNavButtons()
+    {
+        int t = _tracks.SelectedIndex, count = _disk?.TrackList.Length ?? 0, line = _sectors.SelectedIndex;
+        _prevTrack.IsEnabled = t > 0;
+        _nextTrack.IsEnabled = t >= 0 && t < count - 1;
+        _prevSector.IsEnabled = line > 0 || (t >= 0 && NextFormattedTrack(-1) >= 0);
+        _nextSector.IsEnabled = (line >= 0 && line < _sectorOrder.Length - 1) || (t >= 0 && NextFormattedTrack(1) >= 0);
+    }
+
     /// <summary>For the tests: the lines of the list of the sectors, the line chosen, Ordre physique.</summary>
     public IReadOnlyList<string> SectorLinesForTest => _sectors.ItemsSource as IReadOnlyList<string> ?? [];
     public int SectorLineForTest => _sectors.SelectedIndex;
     public void SetPhysicalOrderForTest(bool on) => _physicalOrder.IsChecked = on;
+    public string TrackLineForTest => _tracks.SelectedItem as string;
+    public void MoveForTest(bool sector, int delta)
+    {
+        if (sector)
+            MoveSector(delta);
+        else
+            MoveTrack(delta);
+    }
 
     /// <summary>
     /// The list of the sectors of the track chosen: by ID (&C1, &C2...), or in the order they are on the track
@@ -356,6 +455,7 @@ public sealed class DiskWindow : Window
         int line = Array.IndexOf(_sectorOrder, select);
         _sectors.SelectedIndex = count == 0 ? -1 : line >= 0 ? line : 0;
         _filling = false;
+        UpdateNavButtons();
     }
 
     void ShowInfo(DiskInfo disk)

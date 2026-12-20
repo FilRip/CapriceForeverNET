@@ -2971,6 +2971,33 @@ if (Environment.GetEnvironmentVariable("DISKORDER") is string orderDsk)
     Console.WriteLine($"Ordre physique : choisi ligne {dw.SectorLineForTest} = {dw.SectorLinesForTest[dw.SectorLineForTest]}");
     Console.WriteLine("  " + string.Join(" | ", dw.SectorLinesForTest));
     dw.CaptureRenderedFrame()?.Save(orderShot + "_physique.png");
+    // DISKORDER_NAV: the buttons < and > of the tracks and the sectors
+    if (Environment.GetEnvironmentVariable("DISKORDER_NAV") != null)
+    {
+        dw.SetPhysicalOrderForTest(false);
+        dw.SelectSector(0, 0, 0);
+        Pump(400);
+        void Show(string what)
+        {
+            Pump(300);
+            Console.WriteLine($"{what,-28} {dw.TrackLineForTest} / {dw.SectorLinesForTest[dw.SectorLineForTest]}");
+        }
+        Show("début");
+        dw.MoveForTest(true, -1); Show("secteur < (au début)");
+        dw.MoveForTest(true, 1); Show("secteur >");
+        for (int i = 0; i < 7; i++)
+            dw.MoveForTest(true, 1);
+        Show("secteur > x7");
+        dw.MoveForTest(true, 1); Show("secteur > (piste suivante)");
+        dw.MoveForTest(true, -1); Show("secteur < (piste précédente)");
+        dw.MoveForTest(false, 1); Show("piste >");
+        dw.MoveForTest(false, -1); Show("piste <");
+        dw.MoveForTest(false, -1); Show("piste < (au début)");
+        dw.CaptureRenderedFrame()?.Save(orderShot + "_nav.png");
+        dw.Width = 900;
+        Pump(500);
+        dw.CaptureRenderedFrame()?.Save(orderShot + "_nav900.png");
+    }
 }
 
 if (Environment.GetEnvironmentVariable("DISKVIEW") is string diskShot)

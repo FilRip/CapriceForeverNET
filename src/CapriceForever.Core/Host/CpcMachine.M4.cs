@@ -1,10 +1,10 @@
-// CapriceForever.Core - M4 Board (Duke, www.spinpoint.org): its ROM (M4ROM, usually in slot 6) talks to the board
-// by the ports: the bytes of a command are written to &FE00 (DATAPORT; byte 0: size, bytes 1-2: command, then the
-// data), a write to &FC00 (ACKPORT) runs it. The board answers in its own ROM, which it can write: the response at
-// the address given at &FF02 of the ROM (&E800: byte 0 size, bytes 1-2 command, data from byte 3), the configuration
-// kept until a power cycle at the address given at &FF04 (&F400, written by C_CONFIG).
-// Step 1: the ROM starts (its configuration, the writes into the ROM); no SD card nor network yet: the commands of
-// files answer "not found" / end of directory.
+// CapriceForever.Core - M4 Board (Duke, www.spinpoint.org), an option of the machine (Machine > Réglages): its ROM
+// (M4ROM, put by the user in the list of the ROMs, usually in slot 6) talks to the board by the ports: the bytes of a
+// command are written to &FE00 (DATAPORT; byte 0: size, bytes 1-2: command, then the data), a write to &FC00
+// (ACKPORT) runs it. The board answers in its own ROM, which it can write: the response at the address given at &FF02
+// of the ROM (&E800: byte 0 size, bytes 1-2 command, data from byte 3), the configuration kept until a power cycle at
+// the address given at &FF04 (&F400, written by C_CONFIG). Its micro SD card is a folder of the PC (M4SdCard).
+// No network.
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -27,6 +27,7 @@ public sealed unsafe partial class CpcMachine
     internal static bool M4PortsActive;
 
     int _m4Slot = -1;                               // slot of the M4 ROM (-1: no M4 Board)
+    M4SdCard _m4Sd;                                 // its micro SD card
     byte[] _m4RomImage;                             // the ROM as loaded (the board writes into its copy)
     readonly List<byte> _m4Command = [];            // bytes written to DATAPORT since the last command
 
@@ -36,15 +37,24 @@ public sealed unsafe partial class CpcMachine
     /// <summary>Commands run by the M4 Board since the start (tests, monitoring).</summary>
     public int M4Commands { get; private set; }
 
+    /// <summary>Folder of the PC used as the micro SD card of the M4 Board, null when there is no M4 Board.</summary>
+    public string M4Folder => _m4Sd?.Root;
+
     /// <summary>
-    /// The M4 Board is there when one of the upper ROMs is the M4 ROM (its first RSX name is "M4 BOARD"); its slot is
-    /// kept, with a copy of the ROM to restore it at the next reset (the configuration of the board is lost).
+    /// The M4 Board (option of the machine) works when one of the upper ROMs is the M4 ROM (its first RSX name is
+    /// "M4 BOARD"); its slot is kept, with a copy of the ROM to restore it at the next reset (the configuration of the
+    /// board is lost).
     /// </summary>
     void SetupM4()
     {
         tNativeCPC* cpc = NativeCPC;
         _m4Slot = -1;
         _m4RomImage = null;
+        _m4Sd?.Dispose();
+        _m4Sd = null;
+        M4PortsActive = false;
+        if (_settings.M4Folder == null)
+            return;
         for (int i = 1; i < Native.NB_UPPER_ROMS && _m4Slot < 0; i++)
         {
             byte* rom = cpc->memmap_ROM[i];
@@ -55,9 +65,19 @@ public sealed unsafe partial class CpcMachine
             _m4RomImage = new ReadOnlySpan<byte>(cpc->memmap_ROM[_m4Slot], Native.ROM_SIZE).ToArray();
         M4PortsActive = _m4Slot >= 0;
         _m4Command.Clear();
+        if (_m4Slot >= 0)
+            _m4Sd = new M4SdCard(_settings.M4Folder);
     }
 
-    /// <summary>A background ROM (type 1) whose name (first RSX name) is "M4 BOARD".</summary>
+    /// <summary>The ROM of the M4 Board: a background ROM (type 1) whose name (first RSX name) is "M4 BOARD".</summary>
+    public static bool IsM4Rom(byte[] rom)
+    {
+        if (rom == null || rom.Length < Native.ROM_SIZE)
+            return false;
+        fixed (byte* p = rom)
+            return IsM4Rom(p);
+    }
+
     static bool IsM4Rom(byte* rom)
     {
         if (rom[0] != 1)
@@ -76,6 +96,7 @@ public sealed unsafe partial class CpcMachine
     void ResetM4()
     {
         _m4Command.Clear();
+        _m4Sd?.Reset();
         if (_m4Slot < 0 || _m4RomImage == null || NativeCPC->memmap_ROM[_m4Slot] == null)
             return;
         _m4RomImage.AsSpan().CopyTo(new Span<byte>(NativeCPC->memmap_ROM[_m4Slot], Native.ROM_SIZE));
@@ -149,11 +170,29 @@ public sealed unsafe partial class CpcMachine
         M4Respond(command, [.. data]);
     }
 
+    /// <summary>A text of the data (ASCII, up to its 0).</summary>
+    static string M4String(byte[] data, int start)
+    {
+        if (start < 0 || start >= data.Length)
+            return "";
+        int end = Array.IndexOf(data, (byte)0, start);
+        return Encoding.ASCII.GetString(data, start, (end < 0 ? data.Length : end) - start);
+    }
+
+    /// <summary>The result of a change: 0, or 1 and the error to show.</summary>
+    void M4Result(ushort command, string error)
+    {
+        if (error == null)
+            M4Respond(command, [0]);
+        else
+            M4RespondText(command, error + "\r\n", 1);
+    }
+
     // ------------------------------------------------------------------ commands
     void RunM4Command()
     {
         List<byte> c = _m4Command;
-        if (c.Count < 3)
+        if (c.Count < 3 || _m4Sd == null)
             return;
         M4Commands++;
         ushort command = (ushort)(c[1] | c[2] << 8);
@@ -198,48 +237,108 @@ public sealed unsafe partial class CpcMachine
                 }
                 break;
             case M4Open:
-                // no SD card yet: fd 255, FR_NO_FILE
-                M4Respond(command, [0xFF, 4]);
-                break;
+                {
+                    // mode (FatFs), name: number of the file, result
+                    (byte fd, byte result) = data.Length > 0 ? _m4Sd.Open(data[0], M4String(data, 1)) : ((byte)0xFF, M4SdCard.FrNoFile);
+                    M4Respond(command, [fd, result]);
+                    break;
+                }
             case M4Close:
-                // no file open: 255 (the ROM counts these at the start, its second shows "M4 Board v2.0.6")
-                M4Respond(command, [0xFF]);
+                // 255 when the file is not open (the ROM counts these at the start, its second shows "M4 Board v2.0.6")
+                M4Respond(command, [data.Length > 0 ? _m4Sd.Close(data[0]) : (byte)0xFF]);
                 break;
             case M4Read:
+                {
+                    // file, size: result, the bytes
+                    byte[] bytes = data.Length >= 3 ? _m4Sd.Read(data[0], Math.Min(data[1] | data[2] << 8, 0x800)) : null;
+                    M4Respond(command, bytes == null ? [M4SdCard.FrDiskErr] : [M4SdCard.FrOk, .. bytes]);
+                    break;
+                }
             case M4Read2:
-                // error, nothing read (READ2: result 20 = end of file, size 0)
-                M4Respond(command, command == M4Read ? [1] : [20, 0, 0]);
-                break;
+                {
+                    // file, size: result (20: end of the file reached), size read (2), 2 bytes, the bytes
+                    byte[] bytes = data.Length >= 3 ? _m4Sd.Read(data[0], Math.Min(data[1] | data[2] << 8, 0x800)) : null;
+                    bytes ??= [];
+                    bool end = bytes.Length < (data.Length >= 3 ? data[1] | data[2] << 8 : 1) || _m4Sd.AtEnd(data.Length > 0 ? data[0] : 0);
+                    M4Respond(command, [(byte)(end ? 20 : 0), (byte)bytes.Length, (byte)(bytes.Length >> 8), 0, 0, .. bytes]);
+                    break;
+                }
             case M4Write:
+                // file, the bytes
+                M4Respond(command, [data.Length > 0 ? _m4Sd.Write(data[0], data.AsSpan(1)) : M4SdCard.FrDiskErr]);
+                break;
             case M4Write2:
+                {
+                    // file, size (2), the bytes
+                    int length = data.Length >= 3 ? Math.Min(data[1] | data[2] << 8, data.Length - 3) : 0;
+                    M4Respond(command, [data.Length >= 3 ? _m4Sd.Write(data[0], data.AsSpan(3, length)) : M4SdCard.FrDiskErr]);
+                    break;
+                }
             case M4Seek:
-                M4Respond(command, [1]);
+                // file, offset (4)
+                M4Respond(command, [data.Length >= 5 ? _m4Sd.Seek(data[0], (long)(uint)(data[1] | data[2] << 8 | data[3] << 16 | data[4] << 24)) : M4SdCard.FrDiskErr]);
                 break;
             case M4Eof:
-                M4Respond(command, [1]);
+                M4Respond(command, [(byte)(_m4Sd.AtEnd(data.Length > 0 ? data[0] : 1) ? 1 : 0)]);
                 break;
             case M4Ftell:
             case M4Fsize:
-                M4Respond(command, [0, 0, 0, 0]);
-                break;
-            case M4ReadDir:
-                // end of the directory: no data
-                M4Respond(command, []);
-                break;
+                {
+                    long value = command == M4Ftell ? _m4Sd.Tell(data.Length > 0 ? data[0] : 1) : _m4Sd.Size(data.Length > 0 ? data[0] : 1);
+                    M4Respond(command, [(byte)value, (byte)(value >> 8), (byte)(value >> 16), (byte)(value >> 24)]);
+                    break;
+                }
             case M4DirSetArgs:
+                // a folder or a mask (|DIR,"*.BAS"), or nothing
+                _m4Sd.SetDirectoryArguments(M4String(data, 0));
                 M4Respond(command, [0]);
                 break;
+            case M4ReadDir:
+                {
+                    // an entry; at the end, no data. A byte given: the length of the names (|LS)
+                    byte[] entry = _m4Sd.ReadDirectory(data.Length > 0 ? data[0] : null);
+                    M4Respond(command, entry ?? []);
+                    break;
+                }
             case M4GetPath:
-                M4RespondText(command, "/");
+                M4RespondText(command, _m4Sd.CurrentPath);
                 break;
             case M4Free:
-                M4RespondText(command, "\r\n0K free\r\n");
+                M4RespondText(command, _m4Sd.FreeText());
                 break;
             case M4Cd:
-                M4Respond(command, [0xFF]);
+                M4Respond(command, [(byte)(_m4Sd.ChangeDirectory(M4String(data, 0)) ? 0 : 0xFF)]);
+                break;
+            case M4EraseFile:
+                M4Result(command, _m4Sd.Erase(M4String(data, 0)));
+                break;
+            case M4MakeDir:
+                M4Result(command, _m4Sd.MakeDirectory(M4String(data, 0)));
+                break;
+            case M4Rename:
+            case M4CopyFile:
+                {
+                    // two names, one after the other
+                    string first = M4String(data, 0);
+                    string second = M4String(data, Array.IndexOf(data, (byte)0) + 1);
+                    M4Result(command, command == M4Rename ? _m4Sd.Rename(first, second) : _m4Sd.Copy(first, second));
+                    break;
+                }
+            case M4Fstat:
+                {
+                    // result, 22 bytes (date, size, attributes: not given), the long name
+                    string name = _m4Sd.LongName(M4String(data, 0));
+                    if (name == null)
+                        M4RespondText(command, "File not found.\r\n", M4SdCard.FrNoFile);
+                    else
+                        M4Respond(command, [M4SdCard.FrOk, .. new byte[22], .. Encoding.ASCII.GetBytes(name), 0]);
+                    break;
+                }
+            case M4ReadSector:
+                M4RespondText(command, "No disk image.\r\n", 1);
                 break;
             case M4Version:
-                M4RespondText(command, "Caprice Forever M4 emulation (no SD card)\r\n");
+                M4RespondText(command, "Caprice Forever M4 emulation (SD card: folder of the PC, no network)\r\n");
                 break;
             case M4Time:
                 M4RespondText(command, DateTime.Now.ToString("HH:mm:ss yyyy-MM-dd") + "\r\n");
@@ -253,14 +352,6 @@ public sealed unsafe partial class CpcMachine
                 }
             case M4NetRssi:
                 M4Respond(command, [31]);
-                break;
-            case M4EraseFile:
-            case M4Rename:
-            case M4MakeDir:
-            case M4CopyFile:
-            case M4Fstat:
-            case M4ReadSector:
-                M4RespondText(command, "No SD card.\r\n", 1);
                 break;
             case M4HttpGet:
             case M4SetNetwork:

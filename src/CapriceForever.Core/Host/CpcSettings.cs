@@ -57,4 +57,6 @@ public sealed class CpcSettings
     public string XMassPath;
     /// <summary>Albireo (USB, CH376): folder of the PC seen as the USB key; null = no Albireo.</summary>
     public string AlbireoFolder;
+    /// <summary>M4 Board (its ROM given in the upper ROMs): folder of the PC seen as its micro SD card; null = no M4 Board.</summary>
+    public string M4Folder;
 }

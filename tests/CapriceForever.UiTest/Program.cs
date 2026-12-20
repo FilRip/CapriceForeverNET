@@ -111,6 +111,16 @@ if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
         Pump(400);
         dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_peripheriques.png"));
     }
+    // the M4 Board (its SD card folder under it)
+    CheckBox m4Box = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.CheckBox>()
+        .FirstOrDefault(b => (b.Content as string)?.StartsWith("M4 ") == true || (b.Content as string)?.StartsWith("Carte M4") == true);
+    if (m4Box != null)
+    {
+        m4Box.IsChecked = true;
+        Avalonia.Controls.ControlExtensions.BringIntoView(m4Box);
+        Pump(400);
+        dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_m4.png"));
+    }
     // the row of the cartridge (CPC+), its list of built-in cartridges open
     Button builtIn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.Button>().FirstOrDefault(b => (b.Content as string)?.StartsWith("Intégrée") == true);
     if (builtIn != null)

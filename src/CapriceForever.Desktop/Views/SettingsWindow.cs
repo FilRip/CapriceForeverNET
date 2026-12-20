@@ -40,6 +40,8 @@ public sealed class SettingsWindow : Window
     readonly CheckBox _mf2 = new() { Content = Lang.T("Settings.Multiface2STOPButtonF10") };
     readonly TextBox _mf2Rom = new() { MinWidth = 260 };
     readonly CheckBox _hacker = new() { Content = Lang.T("Settings.HackerButtonEnd") };
+    readonly CheckBox _m4 = new() { Content = Lang.T("Settings.M4Board") };
+    readonly TextBox _m4Folder = new() { MinWidth = 260 };
     // rewind (CpcMachine.Rewind.cs): seconds kept, keys
     readonly NumericUpDown _rewindSeconds = new()
     {
@@ -98,6 +100,8 @@ public sealed class SettingsWindow : Window
         _mf2.IsChecked = _p.Multiface2;
         _mf2Rom.Text = string.IsNullOrEmpty(_p.Multiface2ROM) ? MachineProfile.DefaultMultiface2 : _p.Multiface2ROM;
         _hacker.IsChecked = _p.Hacker;
+        _m4.IsChecked = _p.M4Board;
+        _m4Folder.Text = _p.M4Folder;
         _rewindSeconds.Value = _p.RewindSeconds;
         _rewindKey.KeyName = _p.RewindKey;
         _forwardKey.KeyName = _p.ForwardKey;
@@ -202,7 +206,7 @@ public sealed class SettingsWindow : Window
                             Section(Lang.T("Settings.Machine")), machine,
                             Section(Lang.T("Settings.Disks")), _floppy, _fastFdc,
                             Section(Lang.T("Settings.Memory")), _mem64, _mem256, _silicon, _mem4m,
-                            Section(Lang.T("Settings.Peripherals")), _mf2, mf2, _hacker, hacker, Hint(Lang.T("Settings.HackerHint")), _tmpi, _speechDk, _speechSsa1, _playCity, _digiblaster,
+                            Section(Lang.T("Settings.Peripherals")), _mf2, mf2, _hacker, hacker, Hint(Lang.T("Settings.HackerHint")), _m4, M4Panel(), _tmpi, _speechDk, _speechSsa1, _playCity, _digiblaster,
                             Section(Lang.T("Settings.Rewind")), RewindPanel(),
                             Section(Lang.T("Settings.StorageXMemXMassAlbireo")),
                             ExpansionsPanel(),
@@ -372,6 +376,33 @@ public sealed class SettingsWindow : Window
         _albireo.IsCheckedChanged += (_, _) => Enable();
         Enable();
         return new StackPanel { Spacing = 4, Children = { _xmem, xmemPanel, _xmass, xmassPanel, _albireo, albireoPanel, _expansionMessage } };
+    }
+
+    /// <summary>M4 Board: the folder of its micro SD card, enabled with the check box.</summary>
+    Control M4Panel()
+    {
+        Button browse = new() { Content = "..." };
+        browse.Click += async (_, _) =>
+        {
+            IStorageFolder start = await StorageProvider.TryGetFolderFromPathAsync(MachineProfile.DataFolder);
+            IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = Lang.T("Settings.M4FolderTitle"), SuggestedStartLocation = start });
+            string path = folders.FirstOrDefault()?.LocalPath();
+            if (path != null)
+                _m4Folder.Text = ShortData(path, "");
+        };
+        StackPanel panel = new()
+        {
+            Spacing = 2,
+            Children =
+            {
+                FileRow(Lang.T("Settings.M4SDCard"), _m4Folder, browse),
+                Hint(Lang.T("Settings.M4Hint")),
+            },
+        };
+        void Enable() => panel.IsEnabled = _m4.IsChecked == true;
+        _m4.IsCheckedChanged += (_, _) => Enable();
+        Enable();
+        return panel;
     }
 
     /// <summary>A name alone for a file of the folder of the settings ("X-Mem", "X-Mass", the shared folder), otherwise the full path.</summary>
@@ -613,6 +644,8 @@ public sealed class SettingsWindow : Window
         _p.Memory4M = _mem4m.IsChecked == true;
         _p.Multiface2 = _mf2.IsChecked == true;
         _p.Hacker = _hacker.IsChecked == true;
+        _p.M4Board = _m4.IsChecked == true;
+        _p.M4Folder = Clean(_m4Folder.Text, MachineProfile.DefaultM4Folder);
         _p.RewindSeconds = (int)Math.Clamp(_rewindSeconds.Value ?? MachineProfile.DefaultRewindSeconds, 0, MachineProfile.MaxRewindSeconds);
         _p.RewindKey = _rewindKey.KeyName;
         _p.ForwardKey = _forwardKey.KeyName;

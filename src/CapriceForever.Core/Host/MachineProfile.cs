@@ -73,6 +73,10 @@ public sealed class MachineProfile
     public bool Hacker { get; set; }
     /// <summary>ROM of Le Hacker (a file of the user: not built into the emulator).</summary>
     public string HackerROM { get; set; } = "";
+    /// <summary>M4 Board (Duke): its ROM is put by the user in the upper ROMs (usually 6); its micro SD card is a folder of the PC.</summary>
+    public bool M4Board { get; set; }
+    /// <summary>Folder used as the micro SD card of the M4 Board: a name (in the folder of the settings) or a full path.</summary>
+    public string M4Folder { get; set; } = DefaultM4Folder;
     /// <summary>Techni-Musique speech synthesizer (TMPI).</summary>
     public bool TechniMusique { get; set; }
     /// <summary>PlayCity (two extra AY chips).</summary>
@@ -102,6 +106,7 @@ public sealed class MachineProfile
     public const string DefaultXMemFile = "New X-Mem.xmem";        // NewXMEMRomName
     public const string DefaultXMassFile = "New X-Mass.xmass";     // NewXMassFilename
     public const string DefaultSharedFolder = "Share";             // DEFAULT_SHARED_DIRECTORY
+    public const string DefaultM4Folder = "M4 SD";
 
     /// <summary>Folder of the files of the X-Mem, X-Mass and Albireo given by a name only (the settings folder).</summary>
     public static string DataFolder { get; set; } = AppContext.BaseDirectory;
@@ -122,6 +127,8 @@ public sealed class MachineProfile
     public string XMemPath => ResolveData(XMemFile, "X-Mem");
     public string XMassPath => ResolveData(XMassFile, "X-Mass");
     public string SharedPath => ResolveData(SharedFolder, "");
+    /// <summary>Full path of the micro SD card of the M4 Board.</summary>
+    public string M4Path => ResolveData(M4Folder, "");
 
     public string LowerROM { get; set; } = DefaultOS;
     public string[] UpperROMs { get; set; } = DefaultUpperROMs(true);
@@ -214,6 +221,9 @@ public sealed class MachineProfile
         p.ForwardKey = Get("Rewind", "ForwardKey", DefaultForwardKey);
         p.PauseKey = Get("Rewind", "PauseKey", DefaultPauseKey);
         p.HackerROM = Get("Roms", "HackerROM", "");
+        p.M4Board = GetBool("M4Board", false);
+        string m4 = Get("Storage", "M4Directory", "").Trim().TrimEnd('\\', '/');
+        p.M4Folder = m4.Length == 0 ? DefaultM4Folder : m4;
         p.TechniMusique = GetBool("TechniMusique", false);
         p.PlayCity = GetBool("PlayCity", false);
         p.Digiblaster = GetBool("Digiblaster", false);
@@ -298,6 +308,8 @@ public sealed class MachineProfile
         Set("Rewind", "ForwardKey", ForwardKey ?? "");
         Set("Rewind", "PauseKey", PauseKey ?? "");
         Set("Roms", "HackerROM", HackerROM ?? "");
+        Set("Emulator", "M4Board", B(M4Board));
+        Set("Storage", "M4Directory", M4Folder ?? DefaultM4Folder);
         Set("Emulator", "TechniMusique", B(TechniMusique));
         Set("Emulator", "PlayCity", B(PlayCity));
         Set("Emulator", "Digiblaster", B(Digiblaster));
@@ -515,6 +527,20 @@ public sealed class MachineProfile
             else
                 warnings.Add(Lang.F("MachineProfile.XMassDisabledImageNotFoundCreate", path));
         }
+        // M4 Board: its micro SD card (made if needed)
+        if (M4Board)
+        {
+            string path = M4Path;
+            try
+            {
+                Directory.CreateDirectory(path);
+                s.M4Folder = path;
+            }
+            catch (Exception ex)
+            {
+                warnings.Add(Lang.F("MachineProfile.M4DisabledFolder", path, ex.Message));
+            }
+        }
         // Albireo: the shared folder (made if needed)
         if (Albireo)
         {
@@ -571,6 +597,9 @@ public sealed class MachineProfile
         }
         // ROM 0 is always mapped (BASIC by default)
         s.UpperROMs[0] ??= sys.AsSpan(Native.ROM_SIZE, Native.ROM_SIZE).ToArray();
+        // M4 Board: its ROM is not built in, the user puts it in the list
+        if (s.M4Folder != null && !s.UpperROMs.Any(r => r != null && CpcMachine.IsM4Rom(r)))
+            warnings.Add(Lang.T("MachineProfile.M4NoRom"));
         return s;
     }
 

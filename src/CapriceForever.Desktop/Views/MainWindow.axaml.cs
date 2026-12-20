@@ -354,7 +354,7 @@ public partial class MainWindow : AppWindow
                 2 => "  X-Mass ●",
                 _ => "  X-Mass"
             }) : "")
-            + (_runner.HasAlbireo ? "  Albireo" : "") + NetStatus();
+            + (_runner.HasAlbireo ? "  Albireo" : "") + (_runner.HasM4 ? "  M4" : "") + NetStatus();
         Multiface2Item.IsEnabled = Multiface2ResetItem.IsEnabled = _profile?.Multiface2 == true;
         HackerItem.IsEnabled = _profile?.Hacker == true;
         StatusAudio.Text = !_runner.AudioAvailable ? Lang.T("Main.SoundUnavailable") : _runner.Muted ? Lang.T("Main.SoundMuted") : Lang.T("Main.Sound");

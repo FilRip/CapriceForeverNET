@@ -36,6 +36,7 @@ public sealed unsafe class EmulatorRunner : IDisposable
     public bool HasXMem => _machine?.HasXMem == true;
     public bool HasXMass => _machine?.HasXMass == true;
     public bool HasAlbireo => _machine?.HasAlbireo == true;
+    public bool HasM4 => _machine?.HasM4 == true;
     /// <summary>X-Mass: 0 idle, 1 reading, 2 writing.</summary>
     public int XMassActivity => _machine?.XMassActivity ?? 0;
     /// <summary>Auto-type in progress (text of the clipboard, command line) and characters left.</summary>

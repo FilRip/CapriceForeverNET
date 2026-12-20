@@ -191,6 +191,7 @@ public sealed unsafe partial class CpcMachine
 
     /// <summary>Albireo present.</summary>
     public bool HasAlbireo => _albireo != null;
+    public bool HasM4 => _m4Sd != null;
 
     /// <summary>Folder of the PC seen as the USB key of the Albireo.</summary>
     public string AlbireoFolder => _albireo?.Root;

@@ -762,6 +762,13 @@ if (Environment.GetEnvironmentVariable("SOUNDCLICK") != null)
         Pump(400);
     }
     Console.WriteLine($"Après : « {audio.Text} », coupé {window.SettingsForTest.Muted}, infobulle « {Avalonia.Controls.ToolTip.GetTip(audio)} »");
+    // right button: Son > Mixage (the sound unchanged)
+    window.MouseDown(Centre(), Avalonia.Input.MouseButton.Right, RawInputModifiers.None);
+    window.MouseUp(Centre(), Avalonia.Input.MouseButton.Right, RawInputModifiers.None);
+    Pump(800);
+    var mixer = window.OwnedWindows.LastOrDefault();
+    Console.WriteLine($"Clic droit : fenêtre « {mixer?.Title} », coupé {window.SettingsForTest.Muted}");
+    mixer?.Close();
 }
 
 if (Environment.GetEnvironmentVariable("CATALOG") is string catDir)

@@ -318,7 +318,7 @@ public partial class MainWindow : AppWindow
         Multiface2Item.IsEnabled = Multiface2ResetItem.IsEnabled = _profile?.Multiface2 == true;
         HackerItem.IsEnabled = _profile?.Hacker == true;
         StatusAudio.Text = !_runner.AudioAvailable ? Lang.T("Main.SoundUnavailable") : _runner.Muted ? Lang.T("Main.SoundMuted") : Lang.T("Main.Sound");
-        ToolTip.SetTip(StatusAudio, _runner.AudioAvailable ? Lang.T("Main.SoundClickTip") : null);
+        ToolTip.SetTip(StatusAudio, Lang.T(_runner.AudioAvailable ? "Main.SoundClickTip" : "Main.SoundClickTipMixer"));
         StatusSpeed.Text = PasteStatus() + (_settings.KeyboardJoystick ? Lang.T("Main.KeyboardJoystick") : "") +
             (_mouseDevice != CpcMouseDevice.None ? Lang.F("Main.Mouse", MouseDeviceName(_mouseDevice)) : "") +
             (_cheatMode != CheatMode.None ? CheatStatus() + "   " : "") +
@@ -604,10 +604,20 @@ public partial class MainWindow : AppWindow
         Screen.Focus();
     }
 
-    /// <summary>A click on "Actif" / "Coupé" in the status bar: the sound is muted or comes back.</summary>
+    /// <summary>
+    /// A click on "Actif" / "Coupé" in the status bar: left button, the sound is muted or comes back; right button,
+    /// Son > Mixage (also without a sound output: its list of the outputs).
+    /// </summary>
     void OnStatusAudioPressed(object sender, PointerPressedEventArgs e)
     {
-        if (!_runner.AudioAvailable) return;
+        var point = e.GetCurrentPoint(StatusAudio);
+        if (point.Properties.IsRightButtonPressed)
+        {
+            e.Handled = true;
+            OnMixer(null, null);
+            return;
+        }
+        if (!point.Properties.IsLeftButtonPressed || !_runner.AudioAvailable) return;
         e.Handled = true;
         OnMute(null, null);
         Screen.Focus();

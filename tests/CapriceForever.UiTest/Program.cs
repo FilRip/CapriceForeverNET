@@ -1299,6 +1299,13 @@ if (Environment.GetEnvironmentVariable("DISKMENU") is string diskMenuShot)
     MenuItem menu = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.MenuItem>().First(x => x.Name == "DisksMenu");
     menu.Open();
     Pump(600);
+    // DISKMENU_SUB=A or B: the sub-menu of the drive open too
+    if (Environment.GetEnvironmentVariable("DISKMENU_SUB") is string sub)
+    {
+        string header = CapriceForever.Core.Localization.Lang.T(sub == "B" ? "Menu.DriveB" : "Menu.Drive");
+        menu.Items.OfType<Avalonia.Controls.MenuItem>().First(x => (x.Header as string) == header).Open();
+        Pump(600);
+    }
     window.CaptureRenderedFrame()?.Save(diskMenuShot);
     menu.Close();
 }
@@ -2309,6 +2316,24 @@ if (Environment.GetEnvironmentVariable("CMDLINE_ARG") is string startArg)
     Pump(14000);
     Console.WriteLine($"Ligne de commande [{System.IO.Path.GetFileName(startArg)}] : {window.StatusMediaForTest}");
     window.CaptureRenderedFrame()?.Save(Environment.GetEnvironmentVariable("CMDLINE_SHOT") ?? "/tmp/cmdline.png");
+}
+
+// Disques > Lecteur A / B > Insérer un répertoire (INSERTFOLDER: the folder, the same one in both drives;
+// INSERTFOLDER_SHOT: the capture): the disks made, the machine not reset and nothing started
+if (Environment.GetEnvironmentVariable("INSERTFOLDER") is string insertDir)
+{
+    Pump(3000);                                         // the BASIC prompt
+    window.Runner.Post(m => m.AutoType("PRINT 1234\n"));
+    Pump(1500);
+    foreach (int drive in new[] { 0, 1 })
+    {
+        Task t = window.InsertFolderForTest(drive, insertDir);
+        for (int i = 0; i < 300 && !t.IsCompleted; i++)
+            Pump(10);
+    }
+    Pump(2000);
+    Console.WriteLine($"Insérer un répertoire : {window.StatusMediaForTest}");
+    window.CaptureRenderedFrame()?.Save(Environment.GetEnvironmentVariable("INSERTFOLDER_SHOT") ?? "/tmp/insertfolder.png");
 }
 
 if (Environment.GetEnvironmentVariable("ABOUT") is string aboutShot)

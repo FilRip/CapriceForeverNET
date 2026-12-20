@@ -401,6 +401,14 @@ public partial class MainWindow
     /// </summary>
     public async Task RunFolder(string folder)
     {
+        List<(string FileName, byte[] Data)> items = await ReadFolder(folder);
+        if (items != null)
+            await FolderDisk(Path.GetFileName(folder), items, Core.Host.DiskDrive.A, true);
+    }
+
+    /// <summary>The files of a folder of the PC (not its sub-folders), by name; null (message shown) when one can not be read.</summary>
+    async Task<List<(string FileName, byte[] Data)>> ReadFolder(string folder)
+    {
         string[] paths;
         try
         {
@@ -409,34 +417,46 @@ public partial class MainWindow
         catch (Exception ex)
         {
             ShowMessage(Lang.T("Main.CannotRead"), ex.Message);
-            return;
+            return null;
         }
-        List<(string Name, string Ext, byte[] Data)> files = [];
-        HashSet<string> names = [];
+        List<(string FileName, byte[] Data)> items = [];
         foreach (string p in paths)
         {
-            byte[] data;
             try
             {
-                data = await File.ReadAllBytesAsync(p);
+                items.Add((Path.GetFileName(p), await File.ReadAllBytesAsync(p)));
             }
             catch (Exception ex)
             {
                 ShowMessage(Lang.T("Main.CannotRead"), $"{Path.GetFileName(p)} : {ex.Message}");
-                return;
+                return null;
             }
-            string name = AmsdosName(Path.GetFileNameWithoutExtension(p));
-            string ext = AmsdosName(Path.GetExtension(p), 3, "");
+        }
+        return items;
+    }
+
+    /// <summary>
+    /// The files of a folder on a new DATA disk in <paramref name="drive"/>: started as a disk is when
+    /// <paramref name="start"/> (the command line), only inserted otherwise (Disques > Lecteur > Insérer un
+    /// répertoire). Nothing is done when they do not fit on a DATA disk (178 KB, 64 entries).
+    /// </summary>
+    async Task FolderDisk(string folderName, List<(string FileName, byte[] Data)> items, Core.Host.DiskDrive drive, bool start)
+    {
+        List<(string Name, string Ext, byte[] Data)> files = [];
+        HashSet<string> names = [];
+        foreach ((string fileName, byte[] data) in items)
+        {
+            string name = AmsdosName(Path.GetFileNameWithoutExtension(fileName));
+            string ext = AmsdosName(Path.GetExtension(fileName), 3, "");
             // two files of the PC can give the same AMSDOS name: a number at the end of the second one
             for (int n = 1; !names.Add($"{name}.{ext}"); n++)
             {
                 string suffix = n.ToString();
-                name = AmsdosName(Path.GetFileNameWithoutExtension(p), 8 - suffix.Length) + suffix;
+                name = AmsdosName(Path.GetFileNameWithoutExtension(fileName), 8 - suffix.Length) + suffix;
             }
             (string Name, string Ext, byte[] Data, bool Header) f = DiskFile(name, ext, data);
             files.Add((f.Name, f.Ext, f.Data));
         }
-        string folderName = Path.GetFileName(folder);
         if (files.Count == 0)
         {
             ShowMessage(folderName, Lang.T("Main.FolderContainsNoFile"));
@@ -449,37 +469,44 @@ public partial class MainWindow
                 + Lang.F("Main.KBEntriesMostNothingDone", DataDiskKB, DataDiskEntries));
             return;
         }
-        await MakeDisk(AmsdosName(folderName, 8, "DOSSIER"), files, null, folderName);
+        await MakeDisk(AmsdosName(folderName, 8, "DOSSIER"), files, null, folderName, start, drive);
     }
 
     /// <summary>
-    /// A new DATA disk with these files, saved in the temporary folder (CapriceForever\NAME.dsk) and put in drive A,
-    /// then a reset and RUN"<paramref name="run"/> (null: the program found on the disk, otherwise CAT).
+    /// A new DATA disk with these files, saved in the temporary folder (CapriceForever\NAME.dsk) and put in
+    /// <paramref name="drive"/>, then (<paramref name="start"/>) a reset and RUN"<paramref name="run"/> (null: the
+    /// program found on the disk, otherwise CAT).
     /// </summary>
-    async Task<bool> MakeDisk(string diskName, IEnumerable<(string Name, string Ext, byte[] Data)> files, string run, string what, bool start = true)
+    async Task<bool> MakeDisk(string diskName, IEnumerable<(string Name, string Ext, byte[] Data)> files, string run, string what, bool start = true,
+        Core.Host.DiskDrive drive = Core.Host.DiskDrive.A)
     {
         if (_profile != null && !_profile.FloppyDrive)
         {
             ShowMessage(what, Lang.T("Main.MachineHasNoDiskDriveCPC464Without"));
             return false;
         }
-        if (!await ConfirmSaveDisk(Core.Host.DiskDrive.A))
+        if (!await ConfirmSaveDisk(drive))
             return false;
+        // not the file of the disk of the other drive (the same folder in A and B): a number after the name
         string diskPath = Path.Combine(TempDisksFolder, diskName + ".dsk");
+        string otherPath = _diskPaths[drive == Core.Host.DiskDrive.A ? (int)Core.Host.DiskDrive.B : (int)Core.Host.DiskDrive.A];
+        for (int n = 2; string.Equals(diskPath, otherPath, StringComparison.OrdinalIgnoreCase); n++)
+            diskPath = Path.Combine(TempDisksFolder, $"{diskName}-{n}.dsk");
+        string diskFile = Path.GetFileName(diskPath);
         List<(string Name, string Ext, byte[] Data)> list = files.ToList();
         string error = await _runner.InvokeAsync(m =>
         {
             try
             {
                 // the disk is made in the drive, then inserted again from its image (not "modified")
-                m.InsertDisk(Core.Host.DiskDrive.A, BlankDisk.Create(BlankDiskFormat.Data), diskName + ".dsk", false);
-                AmsdosFileSystem fs = m.OpenFileSystem(Core.Host.DiskDrive.A, AmsdosFormat.Data);
+                m.InsertDisk(drive, BlankDisk.Create(BlankDiskFormat.Data), diskFile, false);
+                AmsdosFileSystem fs = m.OpenFileSystem(drive, AmsdosFormat.Data);
                 foreach ((string Name, string Ext, byte[] Data) f in list)
                     fs.Write(0, f.Name, f.Ext, f.Data);
-                byte[] image = m.GetDiskImage(Core.Host.DiskDrive.A);
+                byte[] image = m.GetDiskImage(drive);
                 Directory.CreateDirectory(Path.GetDirectoryName(diskPath));
                 File.WriteAllBytes(diskPath, image);
-                m.InsertDisk(Core.Host.DiskDrive.A, image, diskName + ".dsk", false);
+                m.InsertDisk(drive, image, diskFile, false);
                 if (!start)
                 {
                 }
@@ -502,8 +529,8 @@ public partial class MainWindow
             ShowMessage(what, error);
             return false;
         }
-        _diskPaths[(int)Core.Host.DiskDrive.A] = diskPath;
-        WriteProtectAItem.IsChecked = false;
+        _diskPaths[(int)drive] = diskPath;
+        (drive == Core.Host.DiskDrive.A ? WriteProtectAItem : WriteProtectBItem).IsChecked = false;
         UpdateStatus();
         Screen.Focus();
         return true;

@@ -361,6 +361,65 @@ public partial class MainWindow
         if (p != null)
             await InsertCatalogRun(DiskDrive.B, p);
     }
+    async void OnInsertFolderA(object s, RoutedEventArgs e) => await InsertFolder(DiskDrive.A);
+    async void OnInsertFolderB(object s, RoutedEventArgs e) => await InsertFolder(DiskDrive.B);
+
+    /// <summary>
+    /// Disques > Lecteur > Insérer un répertoire: the files of a folder on a new DATA disk in the drive, as with a
+    /// folder on the command line, but nothing is started.
+    /// </summary>
+    async Task InsertFolder(DiskDrive drive)
+    {
+        IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = Lang.T(drive == DiskDrive.A ? "Main.Drive" : "Main.DriveB"),
+            AllowMultiple = false,
+        });
+        IStorageFolder folder = folders.FirstOrDefault();
+        if (folder == null)
+            return;
+        List<(string FileName, byte[] Data)> items;
+#if MOBILE
+        // Android, iOS: a folder chosen outside the application has no path that can be read, only its items
+        items = [];
+        try
+        {
+            List<IStorageFile> files = [];
+            await foreach (IStorageItem item in folder.GetItemsAsync())
+                if (item is IStorageFile file)
+                    files.Add(file);
+            foreach (IStorageFile file in files.OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                await using Stream stream = await file.OpenReadAsync();
+                using MemoryStream memory = new();
+                await stream.CopyToAsync(memory);
+                items.Add((file.Name, memory.ToArray()));
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(Lang.T("Main.CannotRead"), ex.Message);
+            return;
+        }
+#else
+        string path = folder.TryGetLocalPath();
+        if (path == null)
+            return;
+        items = await ReadFolder(path);
+        if (items == null)
+            return;
+#endif
+        await FolderDisk(folder.Name, items, drive, false);
+    }
+
+    /// <summary>For the tests: Insérer un répertoire without the dialog box.</summary>
+    public async Task InsertFolderForTest(int drive, string folder)
+    {
+        List<(string FileName, byte[] Data)> items = await ReadFolder(folder);
+        if (items != null)
+            await FolderDisk(Path.GetFileName(folder), items, (DiskDrive)drive, false);
+    }
+
     async void OnSaveDiskA(object s, RoutedEventArgs e) => await SaveDiskMenu(DiskDrive.A, false);
     async void OnSaveDiskB(object s, RoutedEventArgs e) => await SaveDiskMenu(DiskDrive.B, false);
     async void OnSaveDiskAAs(object s, RoutedEventArgs e) => await SaveDiskMenu(DiskDrive.A, true);

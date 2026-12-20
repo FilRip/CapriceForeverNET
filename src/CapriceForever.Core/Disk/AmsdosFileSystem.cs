@@ -34,16 +34,16 @@ public sealed class AmsdosFileSystem
     public int Tracks { get; }
     /// <summary>Number of blocks of the disk (catalogue included).</summary>
     public int BlockCount { get; }
-    public IReadOnlyList<AmsdosFile> Files { get; }
-    public int FreeBlocks { get; }
+    public IReadOnlyList<AmsdosFile> Files { get; private set; }
+    public int FreeBlocks { get; private set; }
     public int FreeKB => FreeBlocks;
-    public int FreeEntries { get; }
+    public int FreeEntries { get; private set; }
     public bool WriteProtected => _disk.WriteProtected;
 
     /// <summary>Use of each sector: [track * 9 + logical sector (ID - first ID)].</summary>
-    public SectorUse[] Map { get; }
+    public SectorUse[] Map { get; private set; }
     /// <summary>File of each sector (index in Files, -1: none), same order as Map.</summary>
-    public int[] Owner { get; }
+    public int[] Owner { get; private set; }
 
     /// <summary>Format of the disk from the IDs of its first track, null when it is not an AMSDOS one.</summary>
     public static AmsdosFormat? Detect(ISectorDisk disk)
@@ -101,6 +101,16 @@ public sealed class AmsdosFileSystem
             Array.Copy(data, 0, dir, s * SectorSize, SectorSize);
         }
         _directory = dir;
+        ReadCatalogue();
+    }
+
+    /// <summary>
+    /// Files, free space and map of the sectors from the catalogue: done again after each change (Write, Delete),
+    /// so that a second Write does not take the blocks of the first.
+    /// </summary>
+    void ReadCatalogue()
+    {
+        byte[] dir = _directory;
         // files: entries grouped by user and name, extents in order
         Dictionary<string, List<int>> groups = [];
         int freeEntries = 0;
@@ -164,7 +174,7 @@ public sealed class AmsdosFileSystem
         Owner = Enumerable.Repeat(-1, Map.Length).ToArray();
         for (int t = 0; t < Tracks; t++)
             for (int s = 0; s < SectorsPerTrack; s++)
-                Map[t * SectorsPerTrack + s] = disk.Read(t, (byte)(FirstSectorId + s)) == null ? SectorUse.Missing
+                Map[t * SectorsPerTrack + s] = _disk.Read(t, (byte)(FirstSectorId + s)) == null ? SectorUse.Missing
                     : t < ReservedTracks ? SectorUse.Reserved : SectorUse.Free;
         for (int b = 0; b < DirBlocks; b++)
             MarkBlock(b, SectorUse.Directory, -1);
@@ -370,5 +380,6 @@ public sealed class AmsdosFileSystem
             Array.Copy(_directory, s * SectorSize, data, 0, SectorSize);
             _disk.Write(t, id, data);
         }
+        ReadCatalogue();
     }
 }

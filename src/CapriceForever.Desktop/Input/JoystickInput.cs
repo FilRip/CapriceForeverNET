@@ -24,7 +24,7 @@ public sealed unsafe partial class JoystickInput : IDisposable
     public volatile int TouchMask;
 
     /// <summary>Names of the connected game controllers.</summary>
-    public string[] ControllerNames { get; private set; } = Array.Empty<string>();
+    public string[] ControllerNames { get; private set; } = [];
 
     /// <summary>The START button presses SPACE (most games start with it).</summary>
     public bool StartIsSpace { get; set; } = true;

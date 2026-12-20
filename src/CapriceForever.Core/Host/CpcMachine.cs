@@ -425,7 +425,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
     /// </summary>
     public AudioHandler AudioOutput;
 
-    short[] _mix = Array.Empty<short>();
+    short[] _mix = [];
 
     /// <summary>
     /// Speaker samples (stereo 16 bits) mixed with the sound peripherals, which all produce one sample per

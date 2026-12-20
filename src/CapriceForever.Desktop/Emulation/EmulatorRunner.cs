@@ -193,7 +193,7 @@ public sealed unsafe class EmulatorRunner : IDisposable
             PublishFrame();
     }
 
-    short[] _out = Array.Empty<short>();
+    short[] _out = [];
     double _dcInL, _dcInR, _dcOutL, _dcOutR;
 
     /// <summary>Volume of the sound card (1 = 100 %; audiovolume= of the scripts, up to 3 = 300 %).</summary>

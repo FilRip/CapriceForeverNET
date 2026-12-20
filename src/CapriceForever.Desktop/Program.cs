@@ -6,12 +6,12 @@ namespace CapriceForever.Desktop;
 internal static class Program
 {
     /// <summary>Arguments of the command line (a file to load at the start).</summary>
-    public static string[] Args { get; private set; } = Array.Empty<string>();
+    public static string[] Args { get; private set; } = [];
 
     [STAThread]
     public static void Main(string[] args)
     {
-        Args = args ?? Array.Empty<string>();
+        Args = args ?? [];
         // the old files of the last update (Aide > Vérifier les mises à jour), no longer in use
         System.Threading.Tasks.Task.Run(() => Updater.DeleteOldFiles());
         LinuxX11.PrepareClipboard();

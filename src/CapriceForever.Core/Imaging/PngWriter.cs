@@ -37,7 +37,7 @@ public static unsafe class PngWriter
             }
         }
         Chunk(fs, "IDAT", raw.ToArray());
-        Chunk(fs, "IEND", Array.Empty<byte>());
+        Chunk(fs, "IEND", []);
     }
 
     static void WriteBE(byte[] b, int o, uint v)

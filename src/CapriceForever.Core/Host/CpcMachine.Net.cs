@@ -19,7 +19,7 @@ public sealed unsafe partial class CpcMachine
 {
     INetPlay _net;
     readonly List<byte[]> _netOut = [];      // actions of the host to send at the next frame
-    byte[] _remapFrom = Array.Empty<byte>(), _remapTo = Array.Empty<byte>();   // Réseau > Remapper les touches envoyées
+    byte[] _remapFrom = [], _remapTo = [];   // Réseau > Remapper les touches envoyées
     byte[] _netLocal;           // keys pressed on this side (10 lines of the matrix, a bit at 0 = pressed)
 
     /// <summary>A network game is going on.</summary>

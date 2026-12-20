@@ -94,8 +94,8 @@ public sealed class AmsdosFileSystem
             {
                 _directory = null;
                 Files = Array.Empty<AmsdosFile>();
-                Map = Array.Empty<SectorUse>();
-                Owner = Array.Empty<int>();
+                Map = [];
+                Owner = [];
                 return;
             }
             Array.Copy(data, 0, dir, s * SectorSize, SectorSize);

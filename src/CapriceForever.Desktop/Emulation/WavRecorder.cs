@@ -10,7 +10,7 @@ public sealed partial class WavRecorder : IDisposable
     readonly int _sampleRate;           // of the file
     readonly Resampler _resampler;      // null: the sound of the emulator is written as it is
     long _dataBytes;
-    byte[] _buffer = Array.Empty<byte>();
+    byte[] _buffer = [];
 
     public string Path { get; }
 

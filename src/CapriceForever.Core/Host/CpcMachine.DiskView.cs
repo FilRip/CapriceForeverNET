@@ -43,7 +43,7 @@ public sealed unsafe partial class CpcMachine
     /// <summary>Format from the sectors of the first track (AMSDOS Data / System, IBM, or other).</summary>
     static string GuessFormat(List<DiskTrackInfo> tracks)
     {
-        DiskSectorInfo[] first = tracks.Count > 0 ? tracks[0].Sectors : Array.Empty<DiskSectorInfo>();
+        DiskSectorInfo[] first = tracks.Count > 0 ? tracks[0].Sectors : [];
         if (first.Length == 0)
             return Lang.T("DiskView.NotFormatted");
         int min = 255;

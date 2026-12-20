@@ -15,7 +15,7 @@ public sealed class PixelEditView : Control
     static readonly IBrush LightBrush = new SolidColorBrush(Color.FromRgb(0xC0, 0xC0, 0xC0));
     static readonly IBrush DarkBrush = new SolidColorBrush(Color.FromRgb(0x70, 0x70, 0x70));
 
-    byte[] _data = Array.Empty<byte>();
+    byte[] _data = [];
     int _mode, _tileX = 1, _tileY = 1, _zoom = 8;
     int[] _pens = new int[16];
     bool _lines = true;

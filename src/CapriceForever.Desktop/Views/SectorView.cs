@@ -18,7 +18,7 @@ public sealed partial class SectorView : Control
     readonly Typeface _typeface;
     readonly double _fontSize;
     readonly double _charWidth, _lineHeight;
-    byte[] _bytes = Array.Empty<byte>();
+    byte[] _bytes = [];
     EditMode _mode;
     int _edit;                                        // offset of the edited byte
     int _nibble;                                      // 0 = high digit, 1 = low digit
@@ -63,7 +63,7 @@ public sealed partial class SectorView : Control
     public void SetContent(byte[] bytes, bool sameSector)
     {
         bool resized = (bytes?.Length ?? 0) != _bytes.Length;
-        _bytes = bytes ?? Array.Empty<byte>();
+        _bytes = bytes ?? [];
         if (!sameSector || _edit >= _bytes.Length)
             _mode = EditMode.None;
         if (!sameSector)

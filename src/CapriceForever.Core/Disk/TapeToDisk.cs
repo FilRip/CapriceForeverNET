@@ -203,11 +203,11 @@ public static class TapeToDisk
                 if (length > 0)
                     data = Segments(records[i], (length + 255) / 256);
                 else
-                    data = Array.Empty<byte>();
+                    data = [];
             }
             else if (length == 0)
             {
-                data = Array.Empty<byte>();
+                data = [];
                 dataFound = true;
             }
 

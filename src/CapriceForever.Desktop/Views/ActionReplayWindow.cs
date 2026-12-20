@@ -171,7 +171,7 @@ public sealed class ActionReplayWindow : Window
         return ApplyFilter(f);
     }
     public int CountForTest => _search.Count;
-    public string[] ShownForTest => _list.ItemsSource is System.Collections.IEnumerable e ? e.Cast<object>().Select(o => o.ToString()).ToArray() : Array.Empty<string>();
+    public string[] ShownForTest => _list.ItemsSource is System.Collections.IEnumerable e ? e.Cast<object>().Select(o => o.ToString()).ToArray() : [];
     public void SelectForTest(int i) => _list.SelectedIndex = i;
     public Task<bool> BreakpointForTest() => AddBreakpoint();
     public Task PokeForTest(int value)

@@ -19,11 +19,11 @@ public sealed class TileGridView : Control
 
     GraphicsLayout _layout = new(false, 2, 8, 1, 1);
     int _zoom = 2, _mode = 1, _selected = -1;
-    short[] _data = Array.Empty<short>();
+    short[] _data = [];
     int[] _pens = new int[16];
     bool _lines = true;
     WriteableBitmap _bitmap;
-    uint[] _pixels = Array.Empty<uint>();
+    uint[] _pixels = [];
 
     /// <summary>The pointer is over a byte: column, row of the tile, then byte x and line y in the tile (-1: outside).</summary>
     public event Action<int, int, int, int> PointerOverByte;

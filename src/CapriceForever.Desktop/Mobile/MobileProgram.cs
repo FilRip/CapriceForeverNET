@@ -6,6 +6,6 @@ namespace CapriceForever.Desktop;
 
 internal static class Program
 {
-    public static string[] Args { get; } = Array.Empty<string>();
+    public static string[] Args { get; } = [];
 }
 #endif

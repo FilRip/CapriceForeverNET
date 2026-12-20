@@ -14,8 +14,8 @@ public partial class WavRecorder
         readonly double _step;               // input samples per output sample
         readonly float[] _kernel;            // [phase * Taps + tap]
         readonly float[] _history = new float[Taps * 2];     // last input frames (L, R)
-        float[] _input = Array.Empty<float>();
-        short[] _output = Array.Empty<short>();
+        float[] _input = [];
+        short[] _output = [];
         double _position;                    // position of the next output, in the input of the call (+ history)
 
         public Resampler(int inputRate, int outputRate)

@@ -47,7 +47,7 @@ public sealed class CommandLine
                 list.RemoveAt(0);                // the executable
             return Parse(list);
         }
-        return Parse(args ?? Array.Empty<string>());
+        return Parse(args ?? []);
     }
 
     /// <summary>GetCommandParamList of the original.</summary>

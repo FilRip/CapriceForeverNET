@@ -86,12 +86,12 @@ public sealed class GraphicsExplorerWindow : Window
     int _first, _last, _mapStart;
     bool _preview;
     int _selectedCell = -1;
-    int[] _mapTiles = Array.Empty<int>(), _mapAddresses = Array.Empty<int>();
+    int[] _mapTiles = [], _mapAddresses = [];
 
     int _topLeft = 0xC000;
     int _max = 0xFFFF;
     int? _selectedTile;                  // address of the tile selected
-    short[] _data = Array.Empty<short>();
+    short[] _data = [];
     int[] _pens = new int[16];
     int _drawMode = 1;
     GraphicsLayout _layout;
@@ -579,8 +579,8 @@ public sealed class GraphicsExplorerWindow : Window
                     Refresh();
                     return;
                 }       // mode changed meanwhile
-                _mapTiles = r.Map?.Tiles ?? Array.Empty<int>();
-                _mapAddresses = r.Map?.Addresses ?? Array.Empty<int>();
+                _mapTiles = r.Map?.Tiles ?? [];
+                _mapAddresses = r.Map?.Addresses ?? [];
                 _layout = layout;
                 _drawMode = choice <= 0 ? r.Mode : choice - 1;
                 _screenMode.Text = Lang.F("GraphicsExplorer.ScreenMode2", r.Mode);

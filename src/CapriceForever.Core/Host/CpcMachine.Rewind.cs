@@ -23,7 +23,7 @@ public sealed unsafe partial class CpcMachine
     int _rwSize;
     byte[] _rwCur, _rwTmp;          // state at the position _rwPos; buffer of the next one
     // differences: _rwDeltas[i] goes from the state i to i+1 (and back); circular list
-    byte[][] _rwDeltas = Array.Empty<byte[]>();
+    byte[][] _rwDeltas = [];
     int _rwFirst, _rwCount;         // first difference, number of differences (states = _rwCount + 1)
     int _rwPos;                     // position of _rwCur: 0 (oldest) .. _rwCount (newest)
     long _rwBytes;                  // size of the differences
@@ -62,7 +62,7 @@ public sealed unsafe partial class CpcMachine
     {
         _rwCur = null;
         _rwTmp = null;
-        _rwDeltas = Array.Empty<byte[]>();
+        _rwDeltas = [];
         _rwFirst = _rwCount = _rwPos = 0;
         _rwBytes = 0;
     }

@@ -33,8 +33,8 @@ public sealed class SectorMapView : Control
         (DirectoryBrush, Lang.T("SectorMapView.Catalogue")), (ReservedBrush, Lang.T("SectorMapView.ReservedTracks")), (MissingBrush, Lang.T("SectorMapView.MissingSector")),
     };
 
-    SectorUse[] _map = Array.Empty<SectorUse>();
-    int[] _owner = Array.Empty<int>();
+    SectorUse[] _map = [];
+    int[] _owner = [];
     int _tracks;
     byte _firstId;
     int _selected = -1;
@@ -45,8 +45,8 @@ public sealed class SectorMapView : Control
     public void SetMap(SectorUse[] map, int[] owner, int tracks, byte firstId)
     {
         bool resized = tracks != _tracks;
-        _map = map ?? Array.Empty<SectorUse>();
-        _owner = owner ?? Array.Empty<int>();
+        _map = map ?? [];
+        _owner = owner ?? [];
         _tracks = map == null ? 0 : tracks;
         _firstId = firstId;
         if (resized)

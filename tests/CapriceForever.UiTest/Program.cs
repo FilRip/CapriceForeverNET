@@ -769,6 +769,21 @@ if (Environment.GetEnvironmentVariable("SOUNDCLICK") != null)
     var mixer = window.OwnedWindows.LastOrDefault();
     Console.WriteLine($"Clic droit : fenêtre « {mixer?.Title} », coupé {window.SettingsForTest.Muted}");
     mixer?.Close();
+    // a click on the speed: the menu of Machine > Vitesse, 150 % chosen in it
+    var speed = Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.TextBlock>(window, "StatusSpeed");
+    var sc = speed.TranslatePoint(new Avalonia.Point(speed.Bounds.Width / 2, speed.Bounds.Height / 2), window) ?? default;
+    window.MouseDown(sc, Avalonia.Input.MouseButton.Left, RawInputModifiers.None);
+    window.MouseUp(sc, Avalonia.Input.MouseButton.Left, RawInputModifiers.None);
+    Pump(600);
+    var spMenu = window.StatusSpeedMenuForTest;
+    Console.WriteLine($"Menu vitesse : ouvert {spMenu?.IsOpen}, " + string.Join(" | ", spMenu.Items.Select(x => x is Avalonia.Controls.MenuItem mi ? $"{mi.Header}{(mi.IsChecked ? " *" : "")}" : "---")));
+    window.CaptureRenderedFrame()?.Save("/tmp/menu_vitesse.png");
+    var item150 = spMenu.Items.OfType<Avalonia.Controls.MenuItem>().First(mi => (mi.Header as string) == "150 %");
+    item150.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.MenuItem.ClickEvent));
+    spMenu.Close();
+    Pump(500);
+    Console.WriteLine($"Après 150 % : réglage {window.SettingsForTest.SpeedPercent}, barre « {speed.Text} »");
+    window.SetSpeed(100);
 }
 
 if (Environment.GetEnvironmentVariable("CATALOG") is string catDir)

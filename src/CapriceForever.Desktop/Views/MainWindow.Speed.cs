@@ -5,6 +5,7 @@ using System;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 
@@ -30,6 +31,38 @@ public partial class MainWindow
         SpeedCustomItem.Header = preset ? Lang.T("Main.ChooseSpeed") : Lang.F("Main.ChooseSpeed2", percent);
         if (IsVisible) UpdateStatus();
     }
+
+    /// <summary>A click on the speed in the status bar: the items of Machine > Vitesse in a menu just above.</summary>
+    void OnStatusSpeedPressed(object sender, PointerPressedEventArgs e)
+    {
+        e.Handled = true;
+        var menu = new ContextMenu
+        {
+            Placement = Avalonia.Controls.PlacementMode.TopEdgeAlignedRight,
+            PlacementTarget = StatusSpeed,
+        };
+        foreach (var x in SpeedMenu.Items)
+        {
+            if (x is not MenuItem item) { menu.Items.Add(new Separator()); continue; }
+            var copy = new MenuItem
+            {
+                Header = item.Header, ToggleType = MenuItemToggleType.Radio, GroupName = "StatusSpeed", IsChecked = item.IsChecked,
+            };
+            // the item of the menu Machine > Vitesse does it (its Tag: the speed; none: Choisir la vitesse...)
+            copy.Click += (_, a) =>
+            {
+                if (item.Tag != null) OnSpeed(item, a);
+                else OnSpeedCustom(item, a);
+            };
+            menu.Items.Add(copy);
+        }
+        menu.Closed += (_, _) => Screen.Focus();
+        _speedMenuForTest = menu;
+        menu.Open(StatusSpeed);
+    }
+
+    ContextMenu _speedMenuForTest;
+    public ContextMenu StatusSpeedMenuForTest => _speedMenuForTest;
 
     void OnSpeed(object sender, RoutedEventArgs e)
     {

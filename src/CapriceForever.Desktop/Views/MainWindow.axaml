@@ -90,6 +90,7 @@
         </MenuItem>
         <Separator />
         <MenuItem Header="{v:Tr Menu.RunProgramDrive}" Click="OnRunDiskA" />
+        <MenuItem Header="{v:Tr Menu.InsertDisks}" Click="OnInsertDisks" />
       </MenuItem>
       <MenuItem Header="{v:Tr Menu.Tape}">
         <MenuItem Header="{v:Tr Menu.Insert}" Click="OnInsertTape" />

@@ -2376,6 +2376,23 @@ if (Environment.GetEnvironmentVariable("INSERTFOLDER") is string insertDir)
     window.CaptureRenderedFrame()?.Save(Environment.GetEnvironmentVariable("INSERTFOLDER_SHOT") ?? "/tmp/insertfolder.png");
 }
 
+// Disques > Insérer des disquettes (INSERTDISKS: the files, separated by |; INSERTDISKS_SHOT: the capture of the
+// message about the disks not inserted)
+if (Environment.GetEnvironmentVariable("INSERTDISKS") is string insertDisks)
+{
+    Pump(2000);
+    Task t = window.InsertDisks(insertDisks.Split('|'));
+    for (int i = 0; i < 300 && !t.IsCompleted; i++)
+        Pump(10);
+    Pump(500);
+    Console.WriteLine($"Insérer des disquettes : {window.StatusMediaForTest}");
+    foreach (Window w in window.OwnedWindows)
+    {
+        Console.WriteLine("Fenêtre : " + w.Title + " | " + string.Join(" / ", Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(w).OfType<TextBlock>().Select(x => x.Text).Where(x => !string.IsNullOrEmpty(x))));
+        w.CaptureRenderedFrame()?.Save(Environment.GetEnvironmentVariable("INSERTDISKS_SHOT") ?? "/tmp/insertdisks.png");
+    }
+}
+
 if (Environment.GetEnvironmentVariable("ABOUT") is string aboutShot)
 {
     typeof(MainWindow).GetMethod("OnAbout", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)

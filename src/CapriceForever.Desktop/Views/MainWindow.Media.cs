@@ -361,6 +361,35 @@ public partial class MainWindow
         if (p != null)
             await InsertCatalogRun(DiskDrive.B, p);
     }
+    /// <summary>Disques > Insérer des disquettes: several disks chosen at once, the first in drive A, the second in B.</summary>
+    async void OnInsertDisks(object s, RoutedEventArgs e)
+    {
+        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = Lang.T("Main.InsertDisks"),
+            AllowMultiple = true,
+            FileTypeFilter = new[] { WithZip(DiskOpenFiles) },
+        });
+        await InsertDisks([.. files.Select(f => f.LocalPath()).Where(p => p != null)]);
+    }
+
+    /// <summary>
+    /// The disks in the drives, in the order of their names (Face A, Face B...): the first in A, the second in B; the
+    /// others are not inserted (a message gives them).
+    /// </summary>
+    public async Task InsertDisks(IReadOnlyList<string> paths)
+    {
+        List<string> sorted = [.. paths.OrderBy(p => Path.GetFileName(p), StringComparer.OrdinalIgnoreCase)];
+        if (sorted.Count == 0)
+            return;
+        await InsertDisk(DiskDrive.A, sorted[0], false);
+        if (sorted.Count > 1)
+            await InsertDisk(DiskDrive.B, sorted[1], false);
+        if (sorted.Count > 2)
+            ShowMessage(Lang.T("Main.InsertDisks"), Lang.F("Main.OnlyTwoDisksInserted", Path.GetFileName(sorted[0]), Path.GetFileName(sorted[1]))
+                + "\n" + string.Join("\n", sorted.Skip(2).Select(p => "  " + Path.GetFileName(p))));
+    }
+
     async void OnInsertFolderA(object s, RoutedEventArgs e) => await InsertFolder(DiskDrive.A);
     async void OnInsertFolderB(object s, RoutedEventArgs e) => await InsertFolder(DiskDrive.B);
 

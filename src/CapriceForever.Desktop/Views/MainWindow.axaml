@@ -198,6 +198,7 @@
         <MenuItem Header="{v:Tr Menu.BASICDebugger}" Click="OnBasicDebugger" />
         <MenuItem Header="{v:Tr Menu.Disk}" Click="OnDiskViewer" />
         <MenuItem Header="{v:Tr Menu.Files}" Click="OnFiles" />
+        <MenuItem Header="{v:Tr Menu.Disassembler}" Click="OnDisassembler" />
         <MenuItem Header="{v:Tr Menu.GraphicsExplorer}" Click="OnGraphicsExplorer" />
         <Separator />
         <MenuItem Header="{v:Tr Menu.CRTC6845}" Tag="Crtc" Click="OnHardware" />

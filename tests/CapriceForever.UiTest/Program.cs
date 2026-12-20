@@ -1576,6 +1576,56 @@ if (Environment.GetEnvironmentVariable("WPCLICK") is string wpDsk)
     window.CaptureRenderedFrame()?.Save("/tmp/wp.png");
 }
 
+// Outils > Désassembler un binaire (DISASM: the capture; DISASM_DSK: a disk): a binary file of drive A, the same file
+// with its AMSDOS header as a file of the computer, a file of the computer without header (start address given)
+if (Environment.GetEnvironmentVariable("DISASM") is string disasmShot)
+{
+    Task<int> ins = window.Runner.InvokeAsync(m =>
+    {
+        m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, System.IO.File.ReadAllBytes(Environment.GetEnvironmentVariable("DISASM_DSK")), "disque.dsk");
+        return 0;
+    });
+    while (!ins.IsCompleted)
+        Pump(5);
+    DisassemblerWindow dw = window.OpenDisassembler();
+    Pump(600);
+    void WaitTask(Task t)
+    {
+        while (!t.IsCompleted)
+            Pump(10);
+        Pump(200);
+    }
+    WaitTask(dw.ShowCatalogueForTest(CapriceForever.Core.Host.DiskDrive.A));
+    Console.WriteLine("CAT : " + string.Join(" | ", dw.CatalogueForTest));
+    Console.WriteLine("État : " + dw.StatusForTest);
+    int bin = dw.CatalogueForTest.ToList().FindIndex(l => l.Contains(" BIN "));
+    WaitTask(dw.LoadDiskFileForTest(Math.Max(0, bin)));
+    string[] diskLines = dw.TextForTest.Split('\n');
+    Console.WriteLine("Disquette :\n  " + string.Join("\n  ", diskLines.Take(8)) + $"\n  ... {diskLines.Length} lignes ; {dw.StatusForTest}");
+    dw.CaptureRenderedFrame()?.Save(disasmShot);
+    // the same file with its header, as a file of the computer
+    string catLine = dw.CatalogueForTest[Math.Max(0, bin)];
+    string name = catLine[..8].Trim(), ext = catLine[9..12].Trim();
+    Task<byte[]> withHeader = window.Runner.InvokeAsync(m =>
+    {
+        CapriceForever.Core.Disk.AmsdosFileSystem fs = m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.A, m.DetectAmsdosFormat(CapriceForever.Core.Host.DiskDrive.A));
+        return fs.ReadFile(fs.Files.First(f => f.Name == name && f.Extension == ext), true);
+    });
+    while (!withHeader.IsCompleted)
+        Pump(5);
+    dw.LoadComputerFileForTest(name + "." + ext, withHeader.Result);
+    Pump(200);
+    string[] pcLines = dw.TextForTest.Split('\n');
+    Console.WriteLine($"Ordinateur avec en-tête ({withHeader.Result.Length} octets) : {pcLines[0]} ; mêmes instructions que la disquette : {pcLines.Skip(1).SequenceEqual(diskLines.Skip(1).Select(l => l.Replace("A: ", "")))} / {pcLines.Skip(3).SequenceEqual(diskLines.Skip(3))}");
+    // without header: from 0, then from &8000
+    dw.LoadComputerFileForTest("brut.bin", [0x21, 0x00, 0xC0, 0x11, 0x01, 0xC0, 0x01, 0xFF, 0x3F, 0xED, 0xB0, 0xC9, 0xCD]);
+    Pump(200);
+    Console.WriteLine("Sans en-tête :\n  " + dw.TextForTest.Replace("\n", "\n  "));
+    dw.SetOriginForTest("&8000");
+    Pump(200);
+    Console.WriteLine("Début &8000 :\n  " + dw.TextForTest.Replace("\n", "\n  "));
+}
+
 if (Environment.GetEnvironmentVariable("FILES") is string filesShot)
 {
     Task<int> ins = window.Runner.InvokeAsync(m =>

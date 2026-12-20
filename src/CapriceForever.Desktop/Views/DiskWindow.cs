@@ -3,6 +3,7 @@
 // then the bytes of the sector with their text, which can be changed by a double-click as in the memory of the
 // debugger. Refreshed 4 times a second: the writes of the CPC are seen at once.
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -29,6 +30,8 @@ public sealed class DiskWindow : Window
     readonly Grid _info = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(0, 10, 0, 0) };
     readonly ComboBox _tracks = new() { MinWidth = 220, MaxDropDownHeight = 400 };
     readonly ComboBox _sectors = new() { MinWidth = 260, MaxDropDownHeight = 400 };
+    readonly CheckBox _physicalOrder = new() { Content = Lang.T("Disk.PhysicalOrder"), Margin = new Thickness(0, 0, 0, 2) };
+    int[] _sectorOrder = [];             // index on the track (physical order) of each line of _sectors
     readonly TextBlock _sectorInfo = new() { FontFamily = Mono, FontSize = 12, Margin = new Thickness(0, 8, 0, 4), TextWrapping = TextWrapping.Wrap };
     readonly SectorView _view = new(Mono, 13);
     readonly ScrollViewer _scroll;
@@ -76,7 +79,7 @@ public sealed class DiskWindow : Window
         {
             if (!_filling)
             {
-                FillSectors(0);
+                FillSectors(-1);
                 _ = RefreshAsync();
             }
         };
@@ -84,6 +87,13 @@ public sealed class DiskWindow : Window
         {
             if (!_filling)
                 _ = RefreshAsync();
+        };
+        ToolTip.SetTip(_physicalOrder, Lang.T("Disk.PhysicalOrderTip"));
+        _physicalOrder.IsCheckedChanged += (_, _) =>
+        {
+            // the same sector stays chosen, at its place in the new order
+            int index = Selected().Index;
+            FillSectors(index);
         };
         _view.WriteByte += OnWriteByte;
         _view.LineVisible += (top, height) =>
@@ -156,17 +166,24 @@ public sealed class DiskWindow : Window
                 await Search(e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift));
             }
         };
-        StackPanel lists = new()
+        // Piste, Secteur, and "Ordre physique" just above the list of the sectors
+        Grid lists = new()
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
+            ColumnDefinitions = new ColumnDefinitions("Auto,8,Auto,20,Auto,8,Auto"),
+            RowDefinitions = new RowDefinitions("Auto,Auto"),
             Margin = new Thickness(0, 12, 0, 0),
-            Children =
-            {
-                new TextBlock { Text = Lang.T("Disk.Track"), VerticalAlignment = VerticalAlignment.Center }, _tracks,
-                new TextBlock { Text = Lang.T("Disk.Sector"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) }, _sectors,
-            },
         };
+        void Cell(Control c, int row, int column)
+        {
+            Grid.SetRow(c, row);
+            Grid.SetColumn(c, column);
+            lists.Children.Add(c);
+        }
+        Cell(_physicalOrder, 0, 6);
+        Cell(new TextBlock { Text = Lang.T("Disk.Track"), VerticalAlignment = VerticalAlignment.Center }, 1, 0);
+        Cell(_tracks, 1, 2);
+        Cell(new TextBlock { Text = Lang.T("Disk.Sector"), VerticalAlignment = VerticalAlignment.Center }, 1, 4);
+        Cell(_sectors, 1, 6);
         _scroll = new ScrollViewer
         {
             Content = new Border { Background = Brushes.Transparent, Padding = new Thickness(6, 4), Child = _view },
@@ -281,9 +298,9 @@ public sealed class DiskWindow : Window
             return (-1, -1, -1);
         DiskTrackInfo t = _disk.TrackList[_tracks.SelectedIndex];
         int s = _sectors.SelectedIndex;
-        if (s < 0 || s >= t.Sectors.Length)
+        if (s < 0 || s >= _sectorOrder.Length || _sectorOrder[s] >= t.Sectors.Length)
             return (-1, -1, -1);
-        return (t.Track, t.Side, s);
+        return (t.Track, t.Side, _sectorOrder[s]);
     }
 
     void ShowDisk(DiskInfo disk)
@@ -296,7 +313,7 @@ public sealed class DiskWindow : Window
             return;
         bool first = _layout == null;
         _layout = layout;
-        int track = first ? 0 : _tracks.SelectedIndex, sector = first ? 0 : _sectors.SelectedIndex;
+        int track = first ? 0 : _tracks.SelectedIndex, sector = first ? -1 : Selected().Index;
         if (_pending is { } p && disk != null)
         {
             int i = Array.FindIndex(disk.TrackList, x => x.Track == p.Track && x.Side == p.Side);
@@ -313,16 +330,31 @@ public sealed class DiskWindow : Window
             + (t.Sectors.Length == 0 ? Lang.T("Disk.NotFormatted") : Lang.F("Disk.Sector2", t.Sectors.Length, (t.Sectors.Length > 1 ? "s" : "")))).ToList();
         _tracks.SelectedIndex = disk == null || disk.TrackList.Length == 0 ? -1 : Math.Clamp(track, 0, disk.TrackList.Length - 1);
         _filling = false;
-        FillSectors(Math.Max(0, sector));
+        FillSectors(sector);
     }
 
+    /// <summary>For the tests: the lines of the list of the sectors, the line chosen, Ordre physique.</summary>
+    public IReadOnlyList<string> SectorLinesForTest => _sectors.ItemsSource as IReadOnlyList<string> ?? [];
+    public int SectorLineForTest => _sectors.SelectedIndex;
+    public void SetPhysicalOrderForTest(bool on) => _physicalOrder.IsChecked = on;
+
+    /// <summary>
+    /// The list of the sectors of the track chosen: by ID (&C1, &C2...), or in the order they are on the track
+    /// (Ordre physique: &C1, &C6, &C2... for an interleaved format). <paramref name="select"/>: the index on the track
+    /// (physical order) of the sector to choose, -1 for the first line.
+    /// </summary>
     void FillSectors(int select)
     {
         _filling = true;
         DiskTrackInfo t = _disk != null && _tracks.SelectedIndex >= 0 && _tracks.SelectedIndex < _disk.TrackList.Length
             ? _disk.TrackList[_tracks.SelectedIndex] : null;
-        _sectors.ItemsSource = t?.Sectors.Select(s => Lang.F("Disk.NoBytes", s.R, s.Index + 1, s.Size)).ToList();
-        _sectors.SelectedIndex = t == null || t.Sectors.Length == 0 ? -1 : Math.Clamp(select, 0, t.Sectors.Length - 1);
+        int count = t?.Sectors.Length ?? 0;
+        _sectorOrder = [.. Enumerable.Range(0, count)];
+        if (_physicalOrder.IsChecked != true)
+            _sectorOrder = [.. _sectorOrder.OrderBy(i => t.Sectors[i].R)];          // stable: the same IDs in the track order
+        _sectors.ItemsSource = _sectorOrder.Select(i => t.Sectors[i]).Select(s => Lang.F("Disk.NoBytes", s.R, s.Index + 1, s.Size)).ToList();
+        int line = Array.IndexOf(_sectorOrder, select);
+        _sectors.SelectedIndex = count == 0 ? -1 : line >= 0 ? line : 0;
         _filling = false;
     }
 

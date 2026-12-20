@@ -2947,6 +2947,32 @@ if (Environment.GetEnvironmentVariable("POKE") is string pokeShot)
     w.CaptureRenderedFrame()?.Save(pokeShot);
 }
 
+// Outils > Disquette, Ordre physique (DISKORDER: the disk; DISKORDER_SHOT: the captures): the sectors of track 0 by
+// ID, then in the order of the track, the sector chosen (the 2nd on the track) kept
+if (Environment.GetEnvironmentVariable("DISKORDER") is string orderDsk)
+{
+    Task<int> ins = window.Runner.InvokeAsync(m =>
+    {
+        m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, System.IO.File.ReadAllBytes(orderDsk), System.IO.Path.GetFileName(orderDsk));
+        return 0;
+    });
+    while (!ins.IsCompleted)
+        Pump(5);
+    DiskWindow dw = window.OpenDiskViewer();
+    Pump(600);
+    dw.SelectSector(0, 0, 1);
+    Pump(600);
+    string orderShot = Environment.GetEnvironmentVariable("DISKORDER_SHOT") ?? "/tmp/diskorder";
+    Console.WriteLine($"Par ID : choisi ligne {dw.SectorLineForTest} = {dw.SectorLinesForTest[dw.SectorLineForTest]}");
+    Console.WriteLine("  " + string.Join(" | ", dw.SectorLinesForTest));
+    dw.CaptureRenderedFrame()?.Save(orderShot + "_id.png");
+    dw.SetPhysicalOrderForTest(true);
+    Pump(600);
+    Console.WriteLine($"Ordre physique : choisi ligne {dw.SectorLineForTest} = {dw.SectorLinesForTest[dw.SectorLineForTest]}");
+    Console.WriteLine("  " + string.Join(" | ", dw.SectorLinesForTest));
+    dw.CaptureRenderedFrame()?.Save(orderShot + "_physique.png");
+}
+
 if (Environment.GetEnvironmentVariable("DISKVIEW") is string diskShot)
 {
     // Outils > Disquette: Gunfright in A:, track 0 sector &C1 (catalogue), text input on the first name

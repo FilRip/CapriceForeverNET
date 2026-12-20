@@ -177,8 +177,8 @@ public sealed unsafe partial class CpcMachine
             from.Add(f);
             to.Add(t);
         }
-        _remapFrom = from.ToArray();
-        _remapTo = to.ToArray();
+        _remapFrom = [.. from];
+        _remapTo = [.. to];
     }
 
     /// <summary>The 10 lines of the matrix sent: the keys pressed here, the remapped ones replaced by their keys.</summary>

@@ -251,7 +251,7 @@ public sealed class MachineProfile
     public void Save(string path)
     {
         // keeps the keys of the original file that are not managed here (devices, directories...)
-        List<string> lines = File.Exists(path) ? File.ReadAllLines(path, Encoding.Latin1).ToList() : [];
+        List<string> lines = File.Exists(path) ? [.. File.ReadAllLines(path, Encoding.Latin1)] : [];
         void Set(string section, string key, string value)
         {
             int s = lines.FindIndex(l => l.Trim().Equals("[" + section + "]", StringComparison.OrdinalIgnoreCase));

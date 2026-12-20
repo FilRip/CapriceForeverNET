@@ -104,7 +104,7 @@ public sealed unsafe partial class CpcMachine
                 pos = end;
                 level = !level;
             }
-            return samples.ToArray();
+            return [.. samples];
         }
         // CDT / TZX: a copy of the tape played from its start
         tTape copy = *Tape;

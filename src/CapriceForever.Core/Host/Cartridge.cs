@@ -111,7 +111,7 @@ public static class Cartridge
         }
         if (pages.Count == 0)
             throw new InvalidDataException(Lang.T("Cartridge.EmptyCartridge"));
-        return pages.ToArray();
+        return [.. pages];
     }
 
     static long ChunkSize(byte[] d, int p) =>

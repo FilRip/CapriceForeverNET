@@ -37,7 +37,7 @@ public sealed unsafe partial class CpcMachine
                 list.Add(new DiskTrackInfo(t, s, sectors));
             }
         return new DiskInfo(_diskNames[(int)d], extended, tracks, sides, GuessFormat(list), drive->write_protected != 0,
-            drive->altered != 0, list.ToArray());
+            drive->altered != 0, [.. list]);
     }
 
     /// <summary>Format from the sectors of the first track (AMSDOS Data / System, IBM, or other).</summary>

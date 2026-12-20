@@ -74,7 +74,7 @@ public static unsafe class Z80Assembler
                 if (ddcb)
                     bytes = [opcode[0], 0xCB, ops[0], opcode[1], 0, 0];
                 else
-                    bytes = opcode.Concat(ops).ToArray();
+                    bytes = [.. opcode, .. ops];
                 (string t, int l) = Dasm(bytes);
                 texts.Add((t, l, ops));
             }
@@ -430,7 +430,7 @@ public static unsafe class Z80Assembler
         }
         if (bytes.Count == 0)
             throw new Z80AssemblerException(Lang.T("Z80Assembler.NoData"));
-        return bytes.ToArray();
+        return [.. bytes];
     }
 
     /// <summary>
@@ -453,7 +453,7 @@ public static unsafe class Z80Assembler
                         bytes[offset + 1] = (byte)rnd.Next(256);
                 }
                 (string text, int length) = Dasm(t.Bytes.Length >= 4 && t.Bytes[1] == 0xCB && t.Bytes[0] is 0xDD or 0xFD
-                    ? bytes.Concat(new byte[2]).ToArray() : bytes.Concat(new byte[4]).ToArray());
+                    ? [.. bytes, .. new byte[2]] : [.. bytes, .. new byte[4]]);
                 try
                 {
                     byte[] back = Assemble(text, 0x8000);

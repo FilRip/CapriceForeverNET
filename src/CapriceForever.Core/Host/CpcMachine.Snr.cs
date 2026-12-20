@@ -129,7 +129,7 @@ public unsafe partial class CpcMachine
         file.AddRange(_snrStream);
         _snrStream = null;
         _snrSnapshot = null;
-        return file.ToArray();
+        return [.. file];
     }
 
     // ------------------------------------------------------------------ playing

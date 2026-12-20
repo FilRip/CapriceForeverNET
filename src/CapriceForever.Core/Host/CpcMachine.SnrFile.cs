@@ -53,7 +53,7 @@ public unsafe partial class CpcMachine
                 throw new System.IO.InvalidDataException(Lang.T("Snr.SnrSessionWithoutGameData"));
             if (version > 1)
                 throw new System.IO.InvalidDataException(Lang.F("Snr.SnrSessionVersionNotSupported2", version));
-            byte[] sna = snapshot.ToArray();
+            byte[] sna = [.. snapshot];
             Encoding.ASCII.GetBytes("MV - SNA").CopyTo(sna, 0);
             r.Snapshot = sna;
             return r;

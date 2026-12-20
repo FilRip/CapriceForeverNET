@@ -106,9 +106,12 @@ public sealed class AppTheme
             Directory.CreateDirectory(Folder);
             if (!File.Exists(FileOf(DefaultName)))
                 Default.Save();
-            return Directory.GetFiles(Folder, "*.ini").Select(Path.GetFileNameWithoutExtension)
-                .OrderBy(n => n.Equals(DefaultName, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
-                .ThenBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
+            return
+            [
+                .. Directory.GetFiles(Folder, "*.ini").Select(Path.GetFileNameWithoutExtension)
+                    .OrderBy(n => n.Equals(DefaultName, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                    .ThenBy(n => n, StringComparer.CurrentCultureIgnoreCase),
+            ];
         }
         catch (Exception)
         {
@@ -186,7 +189,7 @@ public sealed class AppTheme
     {
         if (name == null)
             return "";
-        HashSet<char> bad = Path.GetInvalidFileNameChars().Concat(new[] { '/', '\\', ':', '*', '?', '"', '<', '>', '|' }).ToHashSet();
+        HashSet<char> bad = [.. Path.GetInvalidFileNameChars(), .. new[] { '/', '\\', ':', '*', '?', '"', '<', '>', '|' }];
         return new string(name.Where(c => !bad.Contains(c)).ToArray()).Trim().TrimEnd('.');
     }
 

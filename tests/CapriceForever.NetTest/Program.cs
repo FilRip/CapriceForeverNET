@@ -207,7 +207,7 @@ Task t2 = Task.Run(() =>
 });
 await Task.WhenAll(t1, t2);
 Console.WriteLine($"{frames} images ({frames / 50} s de jeu) en {sw.ElapsedMilliseconds} ms, en réseau : {host.InNetGame} / {guest.InNetGame}");
-List<long> common = hostHash.Keys.Where(guestHash.ContainsKey).OrderBy(k => k).ToList();
+List<long> common = [.. hostHash.Keys.Where(guestHash.ContainsKey).OrderBy(k => k)];
 long first = common.FirstOrDefault(k => hostHash[k] != guestHash[k], -1);
 Console.WriteLine($"{common.Count} images comparées (hôte {hostHash.Count}, invité {guestHash.Count}), vitesse reçue : {speedSeen} %");
 Console.WriteLine(first < 0 ? "Identiques à chaque image." : $"DIFFÉRENTS à partir de l'image {first % 1_000_000} (époque {first / 1_000_000})");

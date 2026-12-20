@@ -812,7 +812,7 @@ public sealed class DebuggerWindow : Window
 
     async Task PushBreakpoints()
     {
-        List<DebugBreakpoint> copy = _breakpoints.ToList();
+        List<DebugBreakpoint> copy = [.. _breakpoints];
         await _runner.InvokeAsync(m =>
         {
             m.ClearBreakpoints();
@@ -1021,7 +1021,7 @@ public sealed class DebuggerWindow : Window
                     sb.AppendLine($"{a:X4}  {w:X4}{(i == 0 ? "  <- SP" : "")}");
                 }
                 return new Snapshot(r, m.MappingAt(r.PC), m.Disassemble(start, DasmLines, block), start, sb.ToString(),
-                                    ReadMemory(m, memStart, block), m.Breakpoints.ToList(), m.RamBlocks);
+                                    ReadMemory(m, memStart, block), [.. m.Breakpoints], m.RamBlocks);
             });
             if (snap == null)
                 return;

@@ -127,8 +127,11 @@ public sealed unsafe class AlbireoHost : IDisposable
             list.Add(("..", dir.Parent ?? dir));
         }
         HashSet<string> used = new(StringComparer.OrdinalIgnoreCase);
-        List<FileSystemInfo> all = dir.EnumerateFileSystemInfos().Where(e => (e.Attributes & FileAttributes.System) == 0)
-                     .OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        List<FileSystemInfo> all =
+        [
+            .. dir.EnumerateFileSystemInfos().Where(e => (e.Attributes & FileAttributes.System) == 0)
+                .OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase),
+        ];
         foreach (FileSystemInfo e in all.Where(e => IsShortName(e.Name)))
             used.Add(e.Name.ToUpperInvariant());
         foreach (FileSystemInfo e in all)

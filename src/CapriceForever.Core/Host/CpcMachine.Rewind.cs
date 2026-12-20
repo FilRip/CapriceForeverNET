@@ -251,7 +251,7 @@ public sealed unsafe partial class CpcMachine
             list.Add(new((nint)n->ASIC->RegisterPage, 16384, Array.Empty<(int, int)>()));
             list.Add(new((nint)n->ASIC->sprites, 4096, Array.Empty<(int, int)>()));
         }
-        _rwRegions = list.ToArray();
+        _rwRegions = [.. list];
         _rwSize = 0;
         foreach (RewindRegion r in _rwRegions)
             _rwSize += r.Size;
@@ -274,7 +274,7 @@ public sealed unsafe partial class CpcMachine
             list.Add((offset, size));
         }
         list.Sort();
-        return list.ToArray();
+        return [.. list];
     }
 
     void ReadState(byte[] dst)

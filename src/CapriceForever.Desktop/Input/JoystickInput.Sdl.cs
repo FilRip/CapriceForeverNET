@@ -70,7 +70,7 @@ public sealed unsafe partial class JoystickInput
             _joysticks.Add((nint)j);
             names.Add(string.IsNullOrEmpty(name) ? Lang.T("JoystickInput.Gamepad") : name);
         }
-        ControllerNames = names.ToArray();
+        ControllerNames = [.. names];
     }
 
     void Close()

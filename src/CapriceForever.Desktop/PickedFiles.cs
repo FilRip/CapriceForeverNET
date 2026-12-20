@@ -166,7 +166,7 @@ public static class PickedFiles
     {
         List<KeyValuePair<string, Link>> links;
         lock (Links)
-            links = Links.ToList();
+            links = [.. Links];
         foreach ((string path, Link link) in links)
             WriteBack(path, link);
     }

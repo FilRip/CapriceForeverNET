@@ -546,7 +546,7 @@ public sealed unsafe partial class CpcMachine
             }
             if (run > 0)
                 seconds.Add(run);
-            return new TapePulses(seconds.ToArray(), startHigh);
+            return new TapePulses([.. seconds], startHigh);
         }
         finally
         {

@@ -192,7 +192,7 @@ public partial class MainWindow : AppWindow
             UpdateRewindKeys();
             _settings.Profile = profile;
             ReleaseAllKeys();
-            string[] disks = _diskPaths.ToArray();
+            string[] disks = [.. _diskPaths];
             string tape = _tapePath;
             _runner.Restart(settings, NetResyncAfter(m =>
             {
@@ -250,7 +250,7 @@ public partial class MainWindow : AppWindow
         string dir = ProfilesDirectory;
         if (dir != null)
         {
-            List<string> files = Directory.GetFiles(dir, "*.ini").OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+            List<string> files = [.. Directory.GetFiles(dir, "*.ini").OrderBy(f => f, StringComparer.OrdinalIgnoreCase)];
             if (files.Count > 0)
             {
                 MenuItem sub = new() { Header = Lang.T("Main.CapriceForeverProfilesSettingsFolder") };

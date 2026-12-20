@@ -81,7 +81,7 @@ public partial class MainWindow
 
     static string SafeFolderName(string name)
     {
-        System.Collections.Generic.HashSet<char> invalid = Path.GetInvalidFileNameChars().Concat(new[] { '<', '>', ':', '"', '/', '\\', '|', '?', '*' }).ToHashSet();
+        System.Collections.Generic.HashSet<char> invalid = [.. Path.GetInvalidFileNameChars(), .. new[] { '<', '>', ':', '"', '/', '\\', '|', '?', '*' }];
         StringBuilder sb = new();
         foreach (char c in name)
             sb.Append(invalid.Contains(c) || char.IsControl(c) ? '_' : c);

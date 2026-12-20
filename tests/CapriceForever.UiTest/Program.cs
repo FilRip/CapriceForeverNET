@@ -2224,8 +2224,8 @@ if (Environment.GetEnvironmentVariable("CMDLINE") is string cmdDir)
     // a binary with its AMSDOS header: writes &42 at &9000 then prints "BIN OK"
     // (it loops at the end: a program started by RUN" resets the CPC when it returns)
     byte[] code = [0x3E, 0x42, 0x32, 0x00, 0x90, 0x21, 0x14, 0x40, 0x7E, 0xB7, 0x28, 0x06, 0xCD, 0x5A, 0xBB, 0x23, 0x18, 0xF6, 0x18, 0xFE];
-    byte[] prog = code.Concat(System.Text.Encoding.ASCII.GetBytes("BIN OK")).Concat(new byte[] { 0 }).ToArray();
-    byte[] bin = CapriceForever.Core.Disk.AmsdosHeader.CreateBinary("X", "BIN", prog.Length, 0x4000, 0x4000).Concat(prog).ToArray();
+    byte[] prog = [.. code, .. System.Text.Encoding.ASCII.GetBytes("BIN OK"), .. new byte[] { 0 }];
+    byte[] bin = [.. CapriceForever.Core.Disk.AmsdosHeader.CreateBinary("X", "BIN", prog.Length, 0x4000, 0x4000), .. prog];
     string binPath = System.IO.Path.Combine(cmdDir, "mon prog_1.bin");
     System.IO.File.WriteAllBytes(binPath, bin);
     W4(window.OpenStartupFile(binPath));

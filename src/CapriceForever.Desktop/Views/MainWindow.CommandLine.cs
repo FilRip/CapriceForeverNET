@@ -256,7 +256,7 @@ public partial class MainWindow
         {
             _machineStarted = true;
             RestoreToolWindows();
-            List<string> files = _systemFiles.ToList();
+            List<string> files = [.. _systemFiles];
             _systemFiles.Clear();
             OpenFromSystem(files);
         });
@@ -404,7 +404,7 @@ public partial class MainWindow
         string[] paths;
         try
         {
-            paths = Directory.GetFiles(folder).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToArray();
+            paths = [.. Directory.GetFiles(folder).OrderBy(p => p, StringComparer.OrdinalIgnoreCase)];
         }
         catch (Exception ex)
         {

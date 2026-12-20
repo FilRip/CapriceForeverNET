@@ -357,7 +357,7 @@ public static class TapeToDisk
             byte[] data = (f.Type & 0x0F) == 1 ? ProtectForDisk(f.Data) : f.Data;
             byte[] content = f.IsAscii
                 ? data
-                : AmsdosHeader.Create(f.DiskName, f.DiskExt, f.Type, data.Length, f.Load, f.Entry).Concat(data).ToArray();
+                : [.. AmsdosHeader.Create(f.DiskName, f.DiskExt, f.Type, data.Length, f.Load, f.Entry), .. data];
             try
             {
                 fs.Write(0, f.DiskName, f.DiskExt, content);

@@ -420,7 +420,7 @@ public sealed class FilesWindow : Window
             AmsdosHeader.Rename(content, a.Name, a.Ext, a.User);
         }
         else if (a.AddHeader)
-            content = AmsdosHeader.CreateBinary(a.Name, a.Ext, data.Length, a.Load, a.Entry, a.User).Concat(data).ToArray();
+            content = [.. AmsdosHeader.CreateBinary(a.Name, a.Ext, data.Length, a.Load, a.Entry, a.User), .. data];
         await WriteFile(_drive, a.Name, a.Ext, a.User, content, Lang.F("Files.Imported", Path.GetFileName(path)));
     }
 

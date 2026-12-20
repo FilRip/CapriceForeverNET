@@ -2414,6 +2414,32 @@ if (Environment.GetEnvironmentVariable("KBSWAP") is string kbSwapShot)
     window.CaptureRenderedFrame()?.Save(kbSwapShot.Replace(".png", "_portrait.png"));
 }
 
+// Son > Enregistrer le son dans un fichier YM (YMREC: the file; YMREC_SHOT: the status bar): BASIC plays 2 notes,
+// one with an envelope, the REC YM of the status bar, the stop
+if (Environment.GetEnvironmentVariable("YMREC") is string ymPath)
+{
+    Pump(2500);
+    Task start = window.StartYmRecording(ymPath);
+    while (!start.IsCompleted)
+        Pump(5);
+    window.Runner.Post(m => m.AutoType("SOUND 1,284,100,15:ENV 1,=10,600:SOUND 2,142,200,15,1:SOUND 2,190,100,15,1\r"));
+    Pump(int.Parse(Environment.GetEnvironmentVariable("YMREC_MS") ?? "9000"));
+    Console.WriteLine($"En cours : {window.StatusMediaForTest}");
+    window.Width = 1100;                                // the status bar wide enough for REC YM
+    window.Height = 700;
+    Pump(600);
+    window.CaptureRenderedFrame()?.Save(Environment.GetEnvironmentVariable("YMREC_SHOT") ?? "/tmp/ymrec.png");
+    Button stop = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Button>().First(b => b.Name == "YmStopButton");
+    Console.WriteLine($"Bouton : visible {stop.IsVisible}, {(stop.Content as StackPanel)?.Children.OfType<TextBlock>().First().Text}");
+    stop.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    for (int i = 0; i < 200 && stop.IsVisible; i++)
+        Pump(10);
+    Pump(300);
+    Console.WriteLine($"Arrêté : bouton visible {stop.IsVisible}, fichier {new FileInfo(ymPath).Length} octets");
+    foreach (Window w in window.OwnedWindows)
+        Console.WriteLine("Fenêtre : " + w.Title + " | " + string.Join(" / ", Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(w).OfType<TextBlock>().Select(x => x.Text).Where(x => !string.IsNullOrEmpty(x))));
+}
+
 if (Environment.GetEnvironmentVariable("ABOUT") is string aboutShot)
 {
     typeof(MainWindow).GetMethod("OnAbout", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)

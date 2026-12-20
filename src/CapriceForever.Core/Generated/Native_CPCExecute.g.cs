@@ -61961,6 +61961,8 @@ public static unsafe partial class Native
     {
         unchecked
         {
+            if (YmHookActive)
+                YmRegisterWrite(PSG, Num);
             switch (Num)
             {
                 case 0u:

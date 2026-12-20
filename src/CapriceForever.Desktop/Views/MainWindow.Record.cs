@@ -1,4 +1,4 @@
-// Son > Mixage (volume of each source) and Son > Enregistrer le son dans un fichier WAV: everything that goes to the sound card (PSG, DMA of the CPC+,
+// Son > Mixage (volume of each source), Son > Enregistrer le son dans un fichier WAV: everything that goes to the sound card (PSG, DMA of the CPC+,
 // Techni-Musique, PlayCity, Digiblaster...). A stop button in the status bar ends it at any time.
 using System;
 using Avalonia.Interactivity;
@@ -91,6 +91,66 @@ public partial class MainWindow
         ShowMessage(Lang.T("Main.SoundRecording"), Lang.F("Main.SoundSavedHzN", duration, recorder.SampleRate, recorder.Path));
     }
 
+    /// <summary>Son > Enregistrer le son dans un fichier YM: the registers of the PSG at each frame, until the stop.</summary>
+    async void OnRecordYm(object sender, RoutedEventArgs e)
+    {
+        if (_runner.YmPath != null)
+        {
+            await StopYmRecording();
+            return;
+        }
+        IStorageFile file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
+        {
+            Title = Lang.T("Main.RecordYm"),
+            SuggestedFileName = Lang.F("Main.CapriceYm", DateTime.Now),
+            ShowOverwritePrompt = true,
+            DefaultExtension = "ym",
+            FileTypeChoices = new[] { new FilePickerFileType(Lang.T("Main.YmMusic")) { Patterns = new[] { "*.ym" } } },
+        });
+        string path = file?.LocalPath();
+        if (path != null)
+            await StartYmRecording(path);
+    }
+
+    /// <summary>Starts the recording of a YM file.</summary>
+    public async System.Threading.Tasks.Task StartYmRecording(string path)
+    {
+        try
+        {
+            await _runner.StartYmRecording(path);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(Lang.T("Main.YmRecording"), Lang.F("Main.CannotCreateFileN", ex.Message));
+            return;
+        }
+        UpdateRecordStatus();
+    }
+
+    async void OnStopYmRecording(object sender, RoutedEventArgs e) => await StopYmRecording();
+
+    /// <summary>Stops the YM recording: the file is written.</summary>
+    public async System.Threading.Tasks.Task StopYmRecording()
+    {
+        string path = _runner.YmPath;
+        if (path == null)
+            return;
+        TimeSpan? duration;
+        try
+        {
+            duration = await _runner.StopYmRecording();
+        }
+        catch (Exception ex)
+        {
+            UpdateRecordStatus();
+            ShowMessage(Lang.T("Main.YmRecording"), Lang.F("Main.CannotCreateFileN", ex.Message));
+            return;
+        }
+        UpdateRecordStatus();
+        if (duration != null)
+            ShowMessage(Lang.T("Main.YmRecording"), Lang.F("Main.YmSavedN", duration.Value, path));
+    }
+
     void UpdateRecordStatus()
     {
         WavRecorder recorder = _runner.Recorder;
@@ -99,5 +159,11 @@ public partial class MainWindow
         RecordStopItem.IsVisible = recorder != null;
         if (recorder != null)
             RecordTime.Text = $"REC {recorder.Duration:mm\\:ss}";
+        bool ym = _runner.YmPath != null;
+        YmStopButton.IsVisible = ym;
+        RecordYmItem.IsVisible = !ym;
+        RecordYmStopItem.IsVisible = ym;
+        if (ym)
+            YmTime.Text = $"REC YM {_runner.YmDuration:mm\\:ss}";
     }
 }

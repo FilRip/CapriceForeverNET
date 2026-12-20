@@ -3,7 +3,9 @@
 // otherwise a 20 ms clock.
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Threading;
 using CapriceForever.Core.Host;
 using CapriceForever.Desktop.Audio;
@@ -149,10 +151,13 @@ public sealed unsafe class EmulatorRunner : IDisposable
                 Error?.Invoke(ex);
             }
         }
+        List<byte[]> ym = _machine?.StopYmRecording();     // a YM recording goes on with the new machine
         _machine?.Dispose();
         _machine = null;
         _audio?.Stop();
         CpcMachine m = new(settings);
+        if (ym != null)
+            m.StartYmRecording(ym);
         uint err = m.Start();
         if (err != 0)
             throw new InvalidOperationException(Lang.F("EmulatorRunner.EngineDidNotStartCode0x", err));
@@ -307,6 +312,57 @@ public sealed unsafe class EmulatorRunner : IDisposable
             m.AudioEnabled = _audio != null || _video != null;
             return d;
         });
+    }
+
+    // ------------------------------------------------------------------ YM
+    string _ymPath;
+
+    /// <summary>File of the YM recording in progress (null: none). Read on any thread.</summary>
+    public string YmPath => _ymPath;
+
+    /// <summary>Duration of the YM recording in progress (50 frames per second).</summary>
+    public TimeSpan YmDuration => TimeSpan.FromSeconds((_machine?.YmFrameCount ?? 0) / 50.0);
+
+    /// <summary>
+    /// Starts recording the registers of the PSG for a YM file (on the emulation thread). The file is made at once:
+    /// throws if it cannot be created.
+    /// </summary>
+    public System.Threading.Tasks.Task<int> StartYmRecording(string path)
+    {
+        File.WriteAllBytes(path, []);
+        return InvokeAsync(m =>
+        {
+            m.StartYmRecording();
+            _ymPath = path;
+            return 0;
+        });
+    }
+
+    /// <summary>Stops the YM recording and writes the file. Returns its duration (null: none running).</summary>
+    public System.Threading.Tasks.Task<TimeSpan?> StopYmRecording()
+    {
+        string path = _ymPath;
+        return InvokeAsync(m =>
+        {
+            _ymPath = null;
+            return m.StopYmRecording();
+        }).ContinueWith(t =>
+        {
+            List<byte[]> frames = t.Result;
+            if (frames == null || path == null)
+                return (TimeSpan?)null;
+            WriteYmFile(frames, path);
+            return TimeSpan.FromSeconds(frames.Count / 50.0);
+        }, System.Threading.Tasks.TaskScheduler.Default);
+    }
+
+    /// <summary>Writes the YM file of these frames (nothing when null).</summary>
+    void WriteYmFile(List<byte[]> frames, string path = null)
+    {
+        path ??= _ymPath;
+        if (frames == null || path == null)
+            return;
+        File.WriteAllBytes(path, YmFile.Build(frames, Path.GetFileNameWithoutExtension(path), "", "Caprice Forever .NET (Amstrad CPC)"));
     }
 
     // ------------------------------------------------------------------ video
@@ -715,6 +771,7 @@ public sealed unsafe class EmulatorRunner : IDisposable
         _recorder = null;
         _video?.Dispose();            // the video is completed
         _video = null;
+        WriteYmFile(_machine?.StopYmRecording());   // the YM file with what was recorded
         _machine?.Dispose();
         _audio?.Dispose();
     }

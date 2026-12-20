@@ -1,5 +1,5 @@
 // CapriceForever.Core - Hooks called by the generated engine (put there by tools/patches.py): debugging tools, drive noises,
-// speech synthesizers.
+// speech synthesizers, YM recording.
 using CapriceForever.Core.Host;
 
 namespace CapriceForever.Core;
@@ -44,4 +44,13 @@ public static unsafe partial class Native
 
     /// <summary>A speech synthesizer is plugged: the hooks are called.</summary>
     public static bool SpeechPortsActive => CpcMachine.SpeechPortsActive;
+}
+
+public static unsafe partial class Native
+{
+    /// <summary>A YM recording runs (Son > Enregistrer le son dans un fichier YM): the hook is called.</summary>
+    public static bool YmHookActive => CpcMachine.YmHookActive;
+
+    /// <summary>Write of a register of a PSG (hook put in audio_set_AY_Register by tools/patches.py): YM recording.</summary>
+    public static void YmRegisterWrite(tPSG* PSG, uint register) => CpcMachine.OnAyRegisterWrite(PSG, register);
 }

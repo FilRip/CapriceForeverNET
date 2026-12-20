@@ -1,7 +1,7 @@
 # Hooks added to the generated C# for the debugging tools (run after c2cs.py, idempotent).
 # - DMA of the CPC+ (ASIC): the 3 writes of a channel into the PSG go through Native.AsicDmaWriteAY
 #   (CpcMachine.Asic.cs), which follows the level of each channel and can mute it.
-# - (more hooks below: drive noises, speech synthesizers)
+# - (more hooks below: drive noises, speech synthesizers, YM recording)
 import pathlib, re, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent / "src" / "CapriceForever.Core" / "Generated"
@@ -49,5 +49,15 @@ if at < 0:
 if not text.startswith(new, at):
     text = text[:at] + new + text[at + len(old):]
 
+# - YM recording (Son > Enregistrer le son dans un fichier YM): each write of a PSG register calls
+#   Native.YmRegisterWrite (CpcMachine.YmRecord.cs) while a recording runs, to know when register 13
+#   (shape of the envelope, which restarts it) was written during a frame.
+old = ("  public static void audio_set_AY_Register(tPSG* PSG, uint Num, byte Value)\n  {\n    unchecked\n    {\n")
+new = old + "        if (YmHookActive) YmRegisterWrite(PSG, Num);\n"
+if new not in text:
+    if old not in text:
+        sys.exit("patches.py: audio_set_AY_Register not found in Native_CPCExecute.g.cs")
+    text = text.replace(old, new, 1)
+
 path.write_text(text, encoding="utf-8")
-print("patches.py: DMA, FDC head and speech hooks in place")
+print("patches.py: DMA, FDC head, speech and YM hooks in place")

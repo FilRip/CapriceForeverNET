@@ -555,6 +555,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         TickSnr2();
         TickPrinter();
         TickXMem();
+        TickYmRecording();
         return code;
     }
 

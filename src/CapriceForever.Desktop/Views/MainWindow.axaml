@@ -190,6 +190,8 @@
           <MenuItem Header="{v:Tr Menu.CDQuality44100Hz}" Tag="44100" Click="OnRecordSound" />
         </MenuItem>
         <MenuItem x:Name="RecordStopItem" Header="{v:Tr Menu.StopSoundRecording}" Click="OnStopRecording" IsVisible="False" />
+        <MenuItem x:Name="RecordYmItem" Header="{v:Tr Menu.RecordSoundYmFile}" Click="OnRecordYm" />
+        <MenuItem x:Name="RecordYmStopItem" Header="{v:Tr Menu.StopYmRecording}" Click="OnStopYmRecording" IsVisible="False" />
       </MenuItem>
       <MenuItem Header="{v:Tr Menu.Tools}">
         <MenuItem Header="{v:Tr Menu.Z80Debugger}" InputGesture="F12" Click="OnDebugger" />
@@ -242,7 +244,7 @@
       <Button x:Name="RewindForwardButton" DockPanel.Dock="Left" Padding="6,2" MinHeight="0" Margin="0,0,10,0" VerticalAlignment="Center">
         <Path Data="M0,0 L0,12 L7,6 Z M7,0 L7,12 L14,6 Z" Fill="#E0E0E0" Width="14" Height="12" />
       </Button>
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto,Auto">
         <TextBlock x:Name="StatusModel" Foreground="{DynamicResource CfStatusText}" FontSize="12" Margin="0,0,16,0" />
         <DockPanel Grid.Column="1">
           <!-- drive light: shown while the CPC reads (or writes) a disk -->
@@ -282,6 +284,13 @@
           <StackPanel Orientation="Horizontal" Spacing="5">
             <Border Width="9" Height="9" Background="#E04040" CornerRadius="1" VerticalAlignment="Center" />
             <TextBlock x:Name="RecordTime" FontSize="12" Foreground="{DynamicResource CfStatusTextBright}" Text="REC 00:00" />
+          </StackPanel>
+        </Button>
+        <Button x:Name="YmStopButton" Grid.Column="7" IsVisible="False" Margin="8,0,0,0" Padding="6,0" MinHeight="0"
+                VerticalAlignment="Center" Click="OnStopYmRecording" ToolTip.Tip="{v:Tr Menu.StopYmRecording2}">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <Border Width="9" Height="9" Background="#E04040" CornerRadius="1" VerticalAlignment="Center" />
+            <TextBlock x:Name="YmTime" FontSize="12" Foreground="{DynamicResource CfStatusTextBright}" Text="REC YM 00:00" />
           </StackPanel>
         </Button>
         <Button x:Name="VideoStopButton" Grid.Column="6" IsVisible="False" Margin="8,0,0,0" Padding="6,0" MinHeight="0"

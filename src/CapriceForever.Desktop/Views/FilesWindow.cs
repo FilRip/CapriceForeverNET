@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
@@ -102,6 +103,7 @@ public sealed class FilesWindow : Window
         Button copy = new() { Content = Lang.T("Files.Copy") };
         Button delete = new() { Content = Lang.T("Debugger.Delete") };
         import.Click += async (_, _) => await Import();
+        ToolTip.SetTip(import, Lang.T("Files.DropToImport"));
         export.Click += async (_, _) => await Export();
         copy.Click += async (_, _) => await Copy();
         delete.Click += async (_, _) => await Delete();
@@ -163,7 +165,7 @@ public sealed class FilesWindow : Window
                 legend,
                 new TextBlock
                 {
-                    Text = Lang.T("Files.TracksColumnsSectorsRowsOrderAMSDOS"),
+                    Text = Lang.T("Files.TracksColumnsSectorsRowsOrderAMSDOS") + " " + Lang.T("Files.DropToImport"),
                     FontSize = 11, Foreground = Dim, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0),
                 },
             },
@@ -181,6 +183,20 @@ public sealed class FilesWindow : Window
             _timer.Start();
         };
         Closed += (_, _) => _timer.Stop();
+
+        // files dropped on the window: imported one after the other, as with Importer...
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragOverEvent, (_, e) =>
+        {
+            e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
+        });
+        AddHandler(DragDrop.DropEvent, async (_, e) =>
+        {
+            List<string> paths = [.. (e.DataTransfer.TryGetFiles() ?? []).OfType<IStorageFile>().Select(f => f.LocalPath()).Where(p => p != null)];
+            foreach (string path in paths)
+                if (!await ImportPath(path))
+                    break;
+        });
     }
 
     public void SelectDrive(DiskDrive drive)
@@ -395,8 +411,21 @@ public sealed class FilesWindow : Window
         }
         IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = Lang.T("Files.ImportFileDisk"), AllowMultiple = false });
         string path = files.Count > 0 ? files[0].LocalPath() : null;
-        if (path == null)
-            return;
+        if (path != null)
+            await ImportPath(path);
+    }
+
+    /// <summary>
+    /// Imports a file of the PC on the disk of the drive shown (Importer..., or a file dropped on the window), after
+    /// asking its AMSDOS name. False when nothing was done (no disk, file not read, cancelled).
+    /// </summary>
+    async Task<bool> ImportPath(string path)
+    {
+        if (_view == null || !_view.Inserted || _view.Map == null)
+        {
+            Status(Lang.T("Files.NoAMSDOSDiskThisDrive"), true);
+            return false;
+        }
         byte[] data;
         try
         {
@@ -405,13 +434,13 @@ public sealed class FilesWindow : Window
         catch (Exception ex)
         {
             Status(ex.Message, true);
-            return;
+            return false;
         }
         AmsdosHeader header = AmsdosHeader.Read(data);
         (string name, string ext) = SuggestName(Path.GetFileName(path));
         NameAnswer? answer = await AskName(Lang.T("Files.Import2") + Path.GetFileName(path), name, ext, 0, drive: null, header: header, newFile: true);
         if (answer == null)
-            return;
+            return false;
         NameAnswer a = answer.Value;
         byte[] content = data;
         if (header != null)
@@ -422,6 +451,7 @@ public sealed class FilesWindow : Window
         else if (a.AddHeader)
             content = [.. AmsdosHeader.CreateBinary(a.Name, a.Ext, data.Length, a.Load, a.Entry, a.User), .. data];
         await WriteFile(_drive, a.Name, a.Ext, a.User, content, Lang.F("Files.Imported", Path.GetFileName(path)));
+        return true;
     }
 
     async Task Copy()

@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using System.IO.Compression;
 using CapriceForever.Core.Disk;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
 
 string output = args.Length > 0 ? args[0] : "window.png";
 string text = args.Length > 1 ? args[1] : null;
@@ -1372,6 +1373,45 @@ if (Environment.GetEnvironmentVariable("FILES") is string filesShot)
     fw.SetDirectoryTrack(5);
     Pump(800);
     fw.CaptureRenderedFrame()?.Save(filesShot.Replace(".png", "_piste5.png"));
+}
+
+// Outils > Fichiers: files dropped on the window (FILESDROP: the files, separated by |): imported on a new disk of
+// drive A, the dialog box of the name of each one validated
+if (Environment.GetEnvironmentVariable("FILESDROP") is string dropFiles)
+{
+    Task<int> blank = window.Runner.InvokeAsync(m =>
+    {
+        m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, CapriceForever.Core.Disk.BlankDisk.Create(CapriceForever.Core.Disk.BlankDiskFormat.Data), "vierge.dsk");
+        return 0;
+    });
+    while (!blank.IsCompleted)
+        Pump(5);
+    FilesWindow fw = window.OpenFiles();
+    Pump(800);
+    Avalonia.Input.DataTransfer transfer = new();
+    foreach (string f in dropFiles.Split('|'))
+        transfer.Add(Avalonia.Input.DataTransferItem.CreateFile((IStorageFile)Activator.CreateInstance(
+            typeof(IStorageFile).Assembly.GetType("Avalonia.Platform.Storage.FileIO.BclStorageFile"), new FileInfo(f))));   // a file of the PC, as a drop gives
+    fw.RaiseEvent(new Avalonia.Input.DragEventArgs(Avalonia.Input.DragDrop.DropEvent, transfer, fw, new Point(200, 200), Avalonia.Input.KeyModifiers.None));
+    for (int n = 0; n < dropFiles.Split('|').Length; n++)
+    {
+        Window dlg = null;
+        for (int i = 0; i < 300 && dlg == null; i++)
+        {
+            Pump(10);
+            dlg = fw.OwnedWindows.LastOrDefault();
+        }
+        if (dlg == null)
+            break;
+        Console.WriteLine("Fenêtre : " + dlg.Title);
+        Button okButton = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Button>().First(b => b.IsDefault);
+        okButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        for (int i = 0; i < 300 && fw.OwnedWindows.Contains(dlg); i++)
+            Pump(10);
+    }
+    Pump(1500);
+    Console.WriteLine("Fichiers déposés : " + string.Join(" | ", fw.FileLines));
+    fw.CaptureRenderedFrame()?.Save(Environment.GetEnvironmentVariable("FILESDROP_SHOT") ?? "/tmp/filesdrop.png");
 }
 
 if (Environment.GetEnvironmentVariable("GFX") is string gfxShot)

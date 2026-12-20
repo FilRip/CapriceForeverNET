@@ -21,12 +21,15 @@ public static class PickedFiles
     /// <summary>Path of the file (or folder), null if it has none.</summary>
     public static string LocalPath(this IStorageItem item)
     {
-        if (item == null) return null;
+        if (item == null)
+            return null;
         string path = item.TryGetLocalPath();
 #if MOBILE
         // iOS: a path outside the folder of the application can not be read as it is (a folder chosen there: none)
-        if (path != null && OperatingSystem.IsIOS() && !InsideApplication(path)) path = null;
-        if (path == null && item is IStorageFile file) path = LocalCopy(file);
+        if (path != null && OperatingSystem.IsIOS() && !InsideApplication(path))
+            path = null;
+        if (path == null && item is IStorageFile file)
+            path = LocalCopy(file);
 #endif
         return path;
     }
@@ -38,7 +41,8 @@ public static class PickedFiles
     public static Task<IStorageFile> SaveFileAsync(this IStorageProvider provider, FilePickerSaveOptions options)
     {
 #if MOBILE
-        if (!provider.CanSave || OperatingSystem.IsIOS()) return SaveInDocuments(provider, options);
+        if (!provider.CanSave || OperatingSystem.IsIOS())
+            return SaveInDocuments(provider, options);
 #endif
         return provider.SaveFilePickerAsync(options);
     }
@@ -78,19 +82,23 @@ public static class PickedFiles
             string name = SafeName(file.Name);
             string path = Path.Combine(dir, name);
             lock (Links)
-            {
-                if (Links.TryGetValue(path, out var old)) { old.Watcher.Dispose(); old.Timer.Dispose(); Links.Remove(path); }
-            }
+                if (Links.TryGetValue(path, out Link old))
+                {
+                    old.Watcher.Dispose();
+                    old.Timer.Dispose();
+                    Links.Remove(path);
+                }
             // the content of the document (empty for a new document of a "save" dialog box)
             try
             {
-                using var input = file.OpenReadAsync().GetAwaiter().GetResult();
-                using var output = File.Create(path);
+                using Stream input = file.OpenReadAsync().GetAwaiter().GetResult();
+                using FileStream output = File.Create(path);
                 input.CopyTo(output);
             }
             catch (Exception)
             {
-                if (!File.Exists(path)) File.Create(path).Dispose();
+                if (!File.Exists(path))
+                    File.Create(path).Dispose();
             }
             Watch(path, file);
             _ = SaveBookmark(file, path);
@@ -105,13 +113,17 @@ public static class PickedFiles
     static string Hash(string s)
     {
         uint h = 2166136261;
-        foreach (char c in s) { h ^= c; h *= 16777619; }
+        foreach (char c in s)
+        {
+            h ^= c;
+            h *= 16777619;
+        }
         return h.ToString("x8");
     }
 
     static void Watch(string path, IStorageFile file)
     {
-        var link = new Link { File = file, Written = File.GetLastWriteTimeUtc(path) };
+        Link link = new() { File = file, Written = File.GetLastWriteTimeUtc(path) };
         link.Timer = new Timer(_ => WriteBack(path, link), null, Timeout.Infinite, Timeout.Infinite);
         link.Watcher = new FileSystemWatcher(Path.GetDirectoryName(path), Path.GetFileName(path))
         {
@@ -123,20 +135,23 @@ public static class PickedFiles
         link.Watcher.Created += changed;
         link.Watcher.Renamed += (_, _) => link.Timer.Change(1000, Timeout.Infinite);
         link.Watcher.EnableRaisingEvents = true;
-        lock (Links) Links[path] = link;
+        lock (Links)
+            Links[path] = link;
     }
 
     static void WriteBack(string path, Link link)
     {
         try
         {
-            var time = File.GetLastWriteTimeUtc(path);
-            if (time == link.Written) return;
+            DateTime time = File.GetLastWriteTimeUtc(path);
+            if (time == link.Written)
+                return;
             byte[] data = File.ReadAllBytes(path);
-            using (var output = OpenWrite(link.File))
+            using (Stream output = OpenWrite(link.File))
             {
                 output.Write(data, 0, data.Length);
-                if (output.CanSeek) output.SetLength(data.Length);
+                if (output.CanSeek)
+                    output.SetLength(data.Length);
             }
             link.Written = time;
         }
@@ -150,8 +165,10 @@ public static class PickedFiles
     public static void Flush()
     {
         List<KeyValuePair<string, Link>> links;
-        lock (Links) links = Links.ToList();
-        foreach (var (path, link) in links) WriteBack(path, link);
+        lock (Links)
+            links = Links.ToList();
+        foreach ((string path, Link link) in links)
+            WriteBack(path, link);
     }
 
     // ------------------------------------------------------------------ iOS
@@ -183,14 +200,16 @@ public static class PickedFiles
             Directory.CreateDirectory(folder);
             string name = SafeName(options?.SuggestedFileName);
             string ext = options?.DefaultExtension?.TrimStart('.');
-            if (Path.GetExtension(name).Length == 0 && !string.IsNullOrEmpty(ext)) name += "." + ext;
+            if (Path.GetExtension(name).Length == 0 && !string.IsNullOrEmpty(ext))
+                name += "." + ext;
             // never over a file already there (a snapshot of the same game...): "name (2).ext"
             string path = Path.Combine(folder, name);
             for (int i = 2; File.Exists(path); i++)
                 path = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(name)} ({i}){Path.GetExtension(name)}");
             File.Create(path).Dispose();
-            var file = await provider.TryGetFileFromPathAsync(new Uri(path));
-            if (file != null) SavedInDocuments?.Invoke(Path.GetFileName(path));
+            IStorageFile file = await provider.TryGetFileFromPathAsync(new Uri(path));
+            if (file != null)
+                SavedInDocuments?.Invoke(Path.GetFileName(path));
             return file;
         }
         catch (Exception)
@@ -207,17 +226,21 @@ public static class PickedFiles
     {
         try
         {
-            if (!file.CanBookmark) return;
+            if (!file.CanBookmark)
+                return;
             string bookmark = await file.SaveBookmarkAsync();
-            if (bookmark == null) return;
+            if (bookmark == null)
+                return;
             lock (Links)
             {
-                var index = ReadIndex();
+                Dictionary<string, string> index = ReadIndex();
                 index[path] = bookmark;
                 File.WriteAllText(IndexPath, JsonSerializer.Serialize(index, AppJson.Default.DictionaryStringString));
             }
         }
-        catch (Exception) { }
+        catch (Exception)
+        {
+        }
     }
 
     static Dictionary<string, string> ReadIndex()
@@ -225,33 +248,50 @@ public static class PickedFiles
         try
         {
             if (File.Exists(IndexPath))
-                return JsonSerializer.Deserialize(File.ReadAllText(IndexPath), AppJson.Default.DictionaryStringString) ?? new();
+                return JsonSerializer.Deserialize(File.ReadAllText(IndexPath), AppJson.Default.DictionaryStringString) ?? [];
         }
-        catch (Exception) { }
-        return new();
+        catch (Exception)
+        {
+        }
+        return [];
     }
 
     /// <summary>At the start: the copies are linked again to their documents.</summary>
     public static async Task Restore(IStorageProvider provider)
     {
-        if (provider == null) return;
+        if (provider == null)
+            return;
         Dictionary<string, string> index;
-        lock (Links) index = ReadIndex();
-        var kept = new Dictionary<string, string>();
-        foreach (var (path, bookmark) in index)
+        lock (Links)
+            index = ReadIndex();
+        Dictionary<string, string> kept = [];
+        foreach ((string path, string bookmark) in index)
         {
-            if (!File.Exists(path)) continue;
+            if (!File.Exists(path))
+                continue;
             try
             {
-                var file = await provider.OpenFileBookmarkAsync(bookmark);
-                if (file == null) continue;
+                IStorageBookmarkFile file = await provider.OpenFileBookmarkAsync(bookmark);
+                if (file == null)
+                    continue;
                 kept[path] = bookmark;
-                lock (Links) { if (Links.ContainsKey(path)) continue; }
+                lock (Links)
+                    if (Links.ContainsKey(path))
+                        continue;
                 Watch(path, file);
             }
-            catch (Exception) { }
+            catch (Exception)
+            {
+            }
         }
-        try { lock (Links) File.WriteAllText(IndexPath, JsonSerializer.Serialize(kept, AppJson.Default.DictionaryStringString)); } catch (Exception) { }
+        try
+        {
+            lock (Links)
+                File.WriteAllText(IndexPath, JsonSerializer.Serialize(kept, AppJson.Default.DictionaryStringString));
+        }
+        catch (Exception)
+        {
+        }
     }
 #endif
 }

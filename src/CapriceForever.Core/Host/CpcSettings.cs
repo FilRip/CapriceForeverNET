@@ -1,0 +1,60 @@
+namespace CapriceForever.Core.Host;
+
+/// <summary>Machine configuration (subset of TSettings used by the engine).</summary>
+public sealed class CpcSettings
+{
+    public int CPCDevice = Native.CPC_MODEL_6128_UK;
+    public int CPCBrand = 0;            // 0 = Amstrad
+    public int CRTCType = 0;
+    public bool UseFloppyDrive = true;
+    public bool UseFastFDC = false;
+    public bool Use64kMemoryExtension = false;
+    public bool Use256kMemoryExtension = false;
+    public bool Use256kSiliconDisc = false;
+    public bool Use4MMemoryExtension = false;
+    public bool ColorMonitor = true;
+    public int ScreenIntensity = 10;
+    public bool ShowBrightSYNC = false;
+    public int VHoldAdjust = 0;
+    public bool AudioSpeakerStereo = true;
+    public bool AudioSpeaker16Bits = true;
+    public int AudioSpeakerFreq = (int)Native.SND_FREQ;
+
+    /// <summary>Lower ROM (OS), 16 Ko.</summary>
+    public byte[] LowerROM;
+    /// <summary>Upper ROM 0 (BASIC), 16 Ko.</summary>
+    public byte[] BasicROM;
+    /// <summary>Upper ROM 7 (AMSDOS), 16 Ko, or null.</summary>
+    public byte[] AmsdosROM;
+    /// <summary>The 32 upper ROMs (null = empty slot). When null, BasicROM and AmsdosROM are used.</summary>
+    public byte[][] UpperROMs;
+    /// <summary>16 Ko pages of the cartridge (CPC+ only). Page 0 = lower ROM, 1 = BASIC, 3 = AMSDOS.</summary>
+    public byte[][] CartridgePages;
+    /// <summary>Path of the cartridge file (information, snapshots).</summary>
+    public string CartridgePath;
+    /// <summary>ROM of the Multiface 2 (8 Ko); null = no Multiface 2.</summary>
+    public byte[] Multiface2ROM;
+    /// <summary>ROM of Le Hacker / Hackit (16 Ko, foreground); null = no Hacker (CpcMachine.Hacker.cs).</summary>
+    public byte[] HackerROM;
+    /// <summary>Techni-Musique speech synthesizer (TMPI, MEA 8000).</summary>
+    public bool UseTechniMusique;
+    /// <summary>PlayCity (two more AY sound chips, stereo).</summary>
+    public bool UsePlayCity;
+    /// <summary>Digiblaster (8 bits DAC on the printer port).</summary>
+    public bool UseDigiblaster;
+    /// <summary>Speech synthesizer with the SP0256 chip: dk'tronics or Amstrad SSA-1 (one at a time).</summary>
+    public SpeechSynthesizer Speech;
+
+    /// <summary>X-Mem: content of its flash (512 Ko, 32 ROMs of 16 Ko); null = no X-Mem. Its RAM (512 Ko) comes with it.</summary>
+    public byte[] XMemRom;
+    /// <summary>File of the X-Mem flash, written again when the CPC changes the flash.</summary>
+    public string XMemPath;
+    /// <summary>Flash chip of the X-Mem: SST (true) or Winbond (false), which are programmed differently.</summary>
+    public bool XMemSST;
+    /// <summary>Start on the X-Mem: lower ROM = page 7 of the flash, ROM 0 = page 0.</summary>
+    public bool XMemBoot;
+    /// <summary>X-Mass (IDE interface): image file of its disk; null = no X-Mass.</summary>
+    public string XMassPath;
+    /// <summary>Albireo (USB, CH376): folder of the PC seen as the USB key; null = no Albireo.</summary>
+    public string AlbireoFolder;
+}

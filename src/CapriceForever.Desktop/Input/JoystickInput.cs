@@ -12,7 +12,7 @@ namespace CapriceForever.Desktop.Input;
 public sealed unsafe partial class JoystickInput : IDisposable
 {
     public const int Up = 1, Down = 2, Left = 4, Right = 8, Fire1 = 16, Fire2 = 32; // Feu 1 = touche 76 ("X" en BASIC), feu 2 = 77 ("Z")
-    static readonly int[] JoyLine = { 9, 6 };
+    static readonly int[] JoyLine = [9, 6];
 
     readonly int[] _applied = new int[2];      // bits currently pressed by this class
     readonly int[] _startApplied = new int[2];
@@ -38,9 +38,13 @@ public sealed unsafe partial class JoystickInput : IDisposable
     /// <summary>Reads the controllers and updates the CPC keyboard matrix.</summary>
     public void Update(CpcMachine m)
     {
-        if (m != _lastMachine) { Reset(); _lastMachine = m; }
-        var masks = new int[2];
-        var start = new bool[2];
+        if (m != _lastMachine)
+        {
+            Reset();
+            _lastMachine = m;
+        }
+        int[] masks = new int[2];
+        bool[] start = new bool[2];
         ReadControllers(masks, start);
         masks[0] |= KeyboardMask | TouchMask;
 
@@ -50,11 +54,16 @@ public sealed unsafe partial class JoystickInput : IDisposable
             int changedBits = masks[j] ^ _applied[j];
             for (int bit = 0; bit < 6; bit++)
             {
-                if ((changedBits & (1 << bit)) == 0) continue;
+                if ((changedBits & (1 << bit)) == 0)
+                    continue;
                 ushort code = (ushort)((line << 4) | bit);
                 bool down = (masks[j] & (1 << bit)) != 0;
-                if (m.CheatModeTakesKey(code, down)) continue;      // Decathlon / Combat School: left / right = speed
-                if (down) m.PressMatrixKey(code); else m.ReleaseMatrixKey(code);
+                if (m.CheatModeTakesKey(code, down))
+                    continue;      // Decathlon / Combat School: left / right = speed
+                if (down)
+                    m.PressMatrixKey(code);
+                else
+                    m.ReleaseMatrixKey(code);
             }
             _applied[j] = masks[j];
             // START -> SPACE
@@ -62,7 +71,10 @@ public sealed unsafe partial class JoystickInput : IDisposable
             if (s != _startApplied[j])
             {
                 ushort space = 5 << 4 | 7;
-                if (s != 0) m.PressMatrixKey(space); else m.ReleaseMatrixKey(space);
+                if (s != 0)
+                    m.PressMatrixKey(space);
+                else
+                    m.ReleaseMatrixKey(space);
                 _startApplied[j] = s;
             }
         }
@@ -77,13 +89,19 @@ public sealed unsafe partial class JoystickInput : IDisposable
 
     static string Describe(int mask)
     {
-        var parts = new List<string>();
-        if ((mask & Up) != 0) parts.Add(Lang.T("JoystickInput.UP"));
-        if ((mask & Down) != 0) parts.Add(Lang.T("Main.DOWN"));
-        if ((mask & Left) != 0) parts.Add(Lang.T("JoystickInput.LEFT"));
-        if ((mask & Right) != 0) parts.Add(Lang.T("JoystickInput.RIGHT"));
-        if ((mask & Fire1) != 0) parts.Add(Lang.T("JoystickInput.FIRE1"));
-        if ((mask & Fire2) != 0) parts.Add(Lang.T("JoystickInput.FIRE2"));
+        List<string> parts = [];
+        if ((mask & Up) != 0)
+            parts.Add(Lang.T("JoystickInput.UP"));
+        if ((mask & Down) != 0)
+            parts.Add(Lang.T("Main.DOWN"));
+        if ((mask & Left) != 0)
+            parts.Add(Lang.T("JoystickInput.LEFT"));
+        if ((mask & Right) != 0)
+            parts.Add(Lang.T("JoystickInput.RIGHT"));
+        if ((mask & Fire1) != 0)
+            parts.Add(Lang.T("JoystickInput.FIRE1"));
+        if ((mask & Fire2) != 0)
+            parts.Add(Lang.T("JoystickInput.FIRE2"));
         return parts.Count == 0 ? "-" : string.Join(" ", parts);
     }
 
@@ -92,7 +110,11 @@ public sealed unsafe partial class JoystickInput : IDisposable
 #if IOS
     // iOS: no SDL in the application (JoystickInput.Sdl.cs): no game controller
     public bool Available => false;
-    void ReadControllers(int[] masks, bool[] start) { }
-    void CloseControllers() { }
+    void ReadControllers(int[] masks, bool[] start)
+    {
+    }
+    void CloseControllers()
+    {
+    }
 #endif
 }

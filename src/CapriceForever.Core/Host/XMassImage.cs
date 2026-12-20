@@ -32,14 +32,14 @@ public static class XMassImage
         uint clusters = dataSectors / sectorsPerCluster;
 
         string temp = path + ".tmp";
-        using (var f = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+        using (FileStream f = new(temp, FileMode.Create, FileAccess.Write, FileShare.None))
         {
             f.SetLength(size);
-            var sector = new byte[512];
+            byte[] sector = new byte[512];
 
             // MBR: one partition, type &0C (FAT32 LBA)
-            var (cyl, heads, spt) = CpcMachine.XMassGeometry(size);
-            var mbr = new byte[512];
+            (uint cyl, uint heads, uint spt) = CpcMachine.XMassGeometry(size);
+            byte[] mbr = new byte[512];
             int e = 446;
             mbr[e] = 0x00;
             Chs(mbr, e + 1, PartitionStart, heads, spt);
@@ -47,12 +47,15 @@ public static class XMassImage
             Chs(mbr, e + 5, total - 1, heads, spt);
             BinaryPrimitives.WriteUInt32LittleEndian(mbr.AsSpan(e + 8), PartitionStart);
             BinaryPrimitives.WriteUInt32LittleEndian(mbr.AsSpan(e + 12), partSectors);
-            mbr[510] = 0x55; mbr[511] = 0xAA;
+            mbr[510] = 0x55;
+            mbr[511] = 0xAA;
             Write(f, 0, mbr);
 
             // boot sector of the partition (and its copy in sector 6)
-            var boot = new byte[512];
-            boot[0] = 0xEB; boot[1] = 0x58; boot[2] = 0x90;
+            byte[] boot = new byte[512];
+            boot[0] = 0xEB;
+            boot[1] = 0x58;
+            boot[2] = 0x90;
             Encoding.ASCII.GetBytes("MSWIN4.1").CopyTo(boot, 3);
             BinaryPrimitives.WriteUInt16LittleEndian(boot.AsSpan(11), 512);
             boot[13] = sectorsPerCluster;
@@ -72,13 +75,14 @@ public static class XMassImage
             BinaryPrimitives.WriteUInt32LittleEndian(boot.AsSpan(67), (uint)Environment.TickCount);
             Encoding.ASCII.GetBytes(Label11(label)).CopyTo(boot, 71);
             Encoding.ASCII.GetBytes("FAT32   ").CopyTo(boot, 82);
-            boot[510] = 0x55; boot[511] = 0xAA;
+            boot[510] = 0x55;
+            boot[511] = 0xAA;
             long part = PartitionStart;
             Write(f, part, boot);
             Write(f, part + 6, boot);
 
             // FSInfo (and its copy): free clusters, next free (cluster 2 is the root folder)
-            var info = new byte[512];
+            byte[] info = new byte[512];
             BinaryPrimitives.WriteUInt32LittleEndian(info.AsSpan(0), 0x41615252);
             BinaryPrimitives.WriteUInt32LittleEndian(info.AsSpan(484), 0x61417272);
             BinaryPrimitives.WriteUInt32LittleEndian(info.AsSpan(488), clusters - 1);
@@ -87,20 +91,22 @@ public static class XMassImage
             Write(f, part + 1, info);
             Write(f, part + 7, info);
             // sector 2 (and 8): end of the boot area
-            var end = new byte[512];
-            end[510] = 0x55; end[511] = 0xAA;
+            byte[] end = new byte[512];
+            end[510] = 0x55;
+            end[511] = 0xAA;
             Write(f, part + 2, end);
             Write(f, part + 8, end);
 
             // the two FATs: media, end of chain, root folder (one cluster)
-            var fat = new byte[512];
+            byte[] fat = new byte[512];
             BinaryPrimitives.WriteUInt32LittleEndian(fat.AsSpan(0), 0x0FFFFFF8);
             BinaryPrimitives.WriteUInt32LittleEndian(fat.AsSpan(4), 0x0FFFFFFF);
             BinaryPrimitives.WriteUInt32LittleEndian(fat.AsSpan(8), 0x0FFFFFFF);
-            for (int i = 0; i < fats; i++) Write(f, part + reserved + i * fatSize, fat);
+            for (int i = 0; i < fats; i++)
+                Write(f, part + reserved + i * fatSize, fat);
 
             // root folder: the volume label
-            var root = new byte[512];
+            byte[] root = new byte[512];
             Encoding.ASCII.GetBytes(Label11(label)).CopyTo(root, 0);
             root[11] = 0x08;
             Write(f, part + reserved + fats * fatSize, root);
@@ -110,16 +116,22 @@ public static class XMassImage
 
     static string Label11(string label)
     {
-        var s = new StringBuilder();
+        StringBuilder s = new();
         foreach (char c in (label ?? "").ToUpperInvariant())
-            if (c >= ' ' && c < 127 && "\"*+,./:;<=>?[\\]|".IndexOf(c) < 0 && s.Length < 11) s.Append(c);
+            if (c >= ' ' && c < 127 && "\"*+,./:;<=>?[\\]|".IndexOf(c) < 0 && s.Length < 11)
+                s.Append(c);
         return s.ToString().PadRight(11);
     }
 
     static void Chs(byte[] b, int at, long lba, uint heads, uint spt)
     {
         long c = lba / (heads * spt), h = lba / spt % heads, s = lba % spt + 1;
-        if (c > 1023) { c = 1023; h = 254; s = 63; }
+        if (c > 1023)
+        {
+            c = 1023;
+            h = 254;
+            s = 63;
+        }
         b[at] = (byte)h;
         b[at + 1] = (byte)(s | (c >> 2 & 0xC0));
         b[at + 2] = (byte)c;

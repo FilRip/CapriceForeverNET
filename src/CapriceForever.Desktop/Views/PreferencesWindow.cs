@@ -33,9 +33,9 @@ public sealed class PreferencesWindow : Window
     readonly AppTheme _startTheme;
     AppTheme _theme;
     readonly ComboBox _themes = new() { MinWidth = 220 };
-    readonly Dictionary<string, (Border Swatch, TextBlock Text)> _swatches = new();
+    readonly Dictionary<string, (Border Swatch, TextBlock Text)> _swatches = [];
     /// <summary>"Couleur accent" of each colour.</summary>
-    readonly Dictionary<string, CheckBox> _system = new();
+    readonly Dictionary<string, CheckBox> _system = [];
     readonly TextBox _saveName = new() { MinWidth = 220 };
     readonly TextBlock _themeStatus = new() { TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.8 };
     bool _loadingTheme;
@@ -55,21 +55,24 @@ public sealed class PreferencesWindow : Window
         _roms.Text = roms ?? "";
         _snapshots.Text = string.IsNullOrWhiteSpace(snapshots) ? defaultSnapshots : snapshots;
 
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto") };
+        Grid grid = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto") };
         AddRow(grid, 0, Lang.T("Preferences.ROMsFolder"), _roms, null);
         AddRow(grid, 1, Lang.T("Preferences.SnapshotsFolder"), _snapshots, defaultSnapshots);
-        var help = new TextBlock
+        TextBlock help = new()
         {
             Text = Lang.T("Preferences.QuickSavesF3SaveShiftF3ReloadAreKept") +
                    Lang.T("Preferences.NamedAfterCurrentGameDefaultSnap"),
-            TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.8, Margin = new Thickness(0, 6, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 12,
+            Opacity = 0.8,
+            Margin = new Thickness(0, 6, 0, 0),
         };
         Grid.SetRow(help, 2);
         Grid.SetColumnSpan(help, 4);
         grid.Children.Add(help);
 
-        var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 90 };
-        var cancel = new Button { Content = Lang.T("Main.Cancel"), IsCancel = true, MinWidth = 90 };
+        Button ok = new() { Content = "OK", IsDefault = true, MinWidth = 90 };
+        Button cancel = new() { Content = Lang.T("Main.Cancel"), IsCancel = true, MinWidth = 90 };
         ok.Click += (_, _) => Accept();
         void Accept()
         {
@@ -85,7 +88,11 @@ public sealed class PreferencesWindow : Window
         _accept = Accept;
         cancel.Click += (_, _) => Close();
         // cancelled (or closed): the colours of before
-        Closed += (_, _) => { if (!Accepted) _startTheme.Apply(); };
+        Closed += (_, _) =>
+        {
+            if (!Accepted)
+                _startTheme.Apply();
+        };
 
         Content = new StackPanel
         {
@@ -114,21 +121,29 @@ public sealed class PreferencesWindow : Window
     // ------------------------------------------------------------------ theme
     Control ThemePanel()
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,Auto"), RowSpacing = 6 };
+        Grid grid = new() { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,Auto"), RowSpacing = 6 };
         void Put(Control c, int row, int col, int span = 1)
         {
-            Grid.SetRow(c, row); Grid.SetColumn(c, col); Grid.SetColumnSpan(c, span);
+            Grid.SetRow(c, row);
+            Grid.SetColumn(c, col);
+            Grid.SetColumnSpan(c, span);
             grid.Children.Add(c);
         }
-        TextBlock Label(string key) => new() { Text = Lang.T(key), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+        TextBlock Label(string key) => new()
+        {
+            Text = Lang.T(key),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 12, 0)
+        };
 
         // the themes of the folder; another one chosen: its colours
-        var reload = new Button { Content = Lang.T("Preferences.ThemeReload") };
+        Button reload = new() { Content = Lang.T("Preferences.ThemeReload") };
         ToolTip.SetTip(reload, Lang.T("Preferences.ThemeReloadTip"));
         reload.Click += (_, _) => ReloadThemes(true);
         _themes.SelectionChanged += (_, _) =>
         {
-            if (_loadingTheme || _themes.SelectedItem is not string name) return;
+            if (_loadingTheme || _themes.SelectedItem is not string name)
+                return;
             ChooseTheme(AppTheme.Load(name));
         };
         Put(Label("Preferences.ThemeName"), 0, 0);
@@ -141,10 +156,11 @@ public sealed class PreferencesWindow : Window
             string which = AppTheme.Colours[i];
             Put(Label(ColourKey(which)), i + 1, 0);
             Put(SwatchButton(which), i + 1, 1);
-            var system = new CheckBox { Content = Lang.T("Preferences.ThemeSystemAccent"), Margin = new Thickness(12, 0, 0, 0) };
+            CheckBox system = new() { Content = Lang.T("Preferences.ThemeSystemAccent"), Margin = new Thickness(12, 0, 0, 0) };
             system.IsCheckedChanged += (_, _) =>
             {
-                if (_loadingTheme) return;
+                if (_loadingTheme)
+                    return;
                 _theme[which] = system.IsChecked == true ? null : _theme.Effective(which);
                 Changed();
             };
@@ -153,7 +169,7 @@ public sealed class PreferencesWindow : Window
         }
 
         // saved as a theme of the folder
-        var save = new Button { Content = Lang.T("Preferences.ThemeSave") };
+        Button save = new() { Content = Lang.T("Preferences.ThemeSave") };
         save.Click += (_, _) => SaveTheme();
         Put(Label("Preferences.ThemeSaveAs"), 5, 0);
         Put(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _saveName, save } }, 5, 1, 2);
@@ -178,15 +194,16 @@ public sealed class PreferencesWindow : Window
 
     Button SwatchButton(string which)
     {
-        var swatch = new Border { Width = 34, Height = 18, BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(2) };
-        var text = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontFamily = new FontFamily("monospace") };
+        Border swatch = new() { Width = 34, Height = 18, BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(2) };
+        TextBlock text = new() { VerticalAlignment = VerticalAlignment.Center, FontFamily = new FontFamily("monospace") };
         _swatches[which] = (swatch, text);
-        var b = new Button { Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { swatch, text } }, MinWidth = 140 };
+        Button b = new() { Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { swatch, text } }, MinWidth = 140 };
         b.Click += async (_, _) =>
         {
-            var dlg = new ColorPickWindow(Lang.T(ColourKey(which)), _theme.Effective(which)) { Icon = Icon };
+            ColorPickWindow dlg = new(Lang.T(ColourKey(which)), _theme.Effective(which)) { Icon = Icon };
             await dlg.ShowDialog(this);
-            if (dlg.Result is not Color c) return;
+            if (dlg.Result is not Color c)
+                return;
             _theme[which] = c;                     // a colour chosen: no longer the accent colour
             Changed();
         };
@@ -195,15 +212,18 @@ public sealed class PreferencesWindow : Window
 
     static string ColourKey(string which) => which switch
     {
-        "Background" => "Preferences.ThemeBackground", "Controls" => "Preferences.ThemeControls",
-        "Text" => "Preferences.ThemeText", _ => "Preferences.ThemeAccent",
+        "Background" => "Preferences.ThemeBackground",
+        "Controls" => "Preferences.ThemeControls",
+        "Text" => "Preferences.ThemeText",
+        _ => "Preferences.ThemeAccent",
     };
 
     void ReloadThemes(bool reloadColours)
     {
         _loadingTheme = true;
-        var names = AppTheme.List();
-        if (!names.Contains(_theme.Name, StringComparer.OrdinalIgnoreCase)) names.Add(_theme.Name);
+        List<string> names = AppTheme.List();
+        if (!names.Contains(_theme.Name, StringComparer.OrdinalIgnoreCase))
+            names.Add(_theme.Name);
         _themes.ItemsSource = names;
         _themes.SelectedItem = names.Find(n => n.Equals(_theme.Name, StringComparison.OrdinalIgnoreCase));
         _loadingTheme = false;
@@ -235,7 +255,7 @@ public sealed class PreferencesWindow : Window
         _loadingTheme = true;
         void Show(string which, Color c, string text)
         {
-            var (swatch, t) = _swatches[which];
+            (Border swatch, TextBlock t) = _swatches[which];
             swatch.Background = new SolidColorBrush(c);
             t.Text = text;
         }
@@ -244,14 +264,19 @@ public sealed class PreferencesWindow : Window
             Show(which, _theme.Effective(which), _theme[which] is Color c ? AppTheme.Hex(c) : Lang.T("Preferences.ThemeSystem"));
             _system[which].IsChecked = _theme[which] == null;
         }
-        if (!_saveName.IsFocused) _saveName.Text = _theme.Name == AppTheme.DefaultName ? "" : _theme.Name;
+        if (!_saveName.IsFocused)
+            _saveName.Text = _theme.Name == AppTheme.DefaultName ? "" : _theme.Name;
         _loadingTheme = false;
     }
 
     void SaveTheme()
     {
         string name = AppTheme.CleanName(_saveName.Text);
-        if (name.Length == 0) { _themeStatus.Text = Lang.T("Preferences.ThemeNoName"); return; }
+        if (name.Length == 0)
+        {
+            _themeStatus.Text = Lang.T("Preferences.ThemeNoName");
+            return;
+        }
         if (name.Equals(AppTheme.DefaultName, StringComparison.OrdinalIgnoreCase))
         {
             _themeStatus.Text = Lang.F("Preferences.ThemeNotDefault", AppTheme.DefaultName);
@@ -260,7 +285,11 @@ public sealed class PreferencesWindow : Window
         bool existed = File.Exists(Path.Combine(AppTheme.Folder, name + ".ini"));
         _theme.Name = name;
         string error = _theme.Save();
-        if (error != null) { _themeStatus.Text = error; return; }
+        if (error != null)
+        {
+            _themeStatus.Text = error;
+            return;
+        }
         _saveName.Text = name;
         ReloadThemes(false);
         _themeStatus.Text = Lang.F(existed ? "Preferences.ThemeReplaced" : "Preferences.ThemeSaved", name);
@@ -274,7 +303,11 @@ public sealed class PreferencesWindow : Window
         Changed();
     }
     public void SetSystemForTest(string which, bool system) => _system[which].IsChecked = system;
-    public void SaveThemeForTest(string name) { _saveName.Text = name; SaveTheme(); }
+    public void SaveThemeForTest(string name)
+    {
+        _saveName.Text = name;
+        SaveTheme();
+    }
     public string ThemeStatusForTest => _themeStatus.Text;
     public void OkForTest() => _accept();
     readonly Action _accept;
@@ -285,25 +318,34 @@ public sealed class PreferencesWindow : Window
 
     void AddRow(Grid g, int row, string label, TextBox box, string defaultValue)
     {
-        var t = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
-        var browse = new Button { Content = "...", Margin = new Thickness(4, 2, 0, 2) };
-        var def = new Button { Content = Lang.T("Preferences.Default"), Margin = new Thickness(4, 2, 0, 2), IsVisible = defaultValue != null };
+        TextBlock t = new() { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
+        Button browse = new() { Content = "...", Margin = new Thickness(4, 2, 0, 2) };
+        Button def = new() { Content = Lang.T("Preferences.Default"), Margin = new Thickness(4, 2, 0, 2), IsVisible = defaultValue != null };
         browse.Click += async (_, _) =>
         {
-            var p = await PickFolder(label, box.Text);
-            if (p != null) box.Text = p;
+            string p = await PickFolder(label, box.Text);
+            if (p != null)
+                box.Text = p;
         };
         def.Click += (_, _) => box.Text = defaultValue;
         box.Margin = new Thickness(0, 2);
-        Grid.SetRow(t, row); Grid.SetRow(box, row); Grid.SetRow(browse, row); Grid.SetRow(def, row);
-        Grid.SetColumn(box, 1); Grid.SetColumn(browse, 2); Grid.SetColumn(def, 3);
-        g.Children.Add(t); g.Children.Add(box); g.Children.Add(browse); g.Children.Add(def);
+        Grid.SetRow(t, row);
+        Grid.SetRow(box, row);
+        Grid.SetRow(browse, row);
+        Grid.SetRow(def, row);
+        Grid.SetColumn(box, 1);
+        Grid.SetColumn(browse, 2);
+        Grid.SetColumn(def, 3);
+        g.Children.Add(t);
+        g.Children.Add(box);
+        g.Children.Add(browse);
+        g.Children.Add(def);
     }
 
     async Task<string> PickFolder(string title, string current)
     {
-        var start = !string.IsNullOrWhiteSpace(current) && Directory.Exists(current) ? await StorageProvider.TryGetFolderFromPathAsync(current) : null;
-        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, SuggestedStartLocation = start });
+        IStorageFolder start = !string.IsNullOrWhiteSpace(current) && Directory.Exists(current) ? await StorageProvider.TryGetFolderFromPathAsync(current) : null;
+        IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, SuggestedStartLocation = start });
         return folders.FirstOrDefault()?.LocalPath();
     }
 }

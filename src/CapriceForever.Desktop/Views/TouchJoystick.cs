@@ -15,7 +15,13 @@ namespace CapriceForever.Desktop.Views;
 
 public sealed class TouchJoystick : Control, ICustomHitTest
 {
-    enum Part { None, Stick, Fire1, Fire2 }
+    enum Part
+    {
+        None,
+        Stick,
+        Fire1,
+        Fire2
+    }
 
     /// <summary>Transparency in percent (0: opaque, 100: invisible).</summary>
     public static readonly StyledProperty<int> TransparencyProperty =
@@ -30,7 +36,7 @@ public sealed class TouchJoystick : Control, ICustomHitTest
     /// <summary>The directions and buttons pressed changed (bits of JoystickInput).</summary>
     public event Action<int> MaskChanged;
 
-    readonly Dictionary<long, Part> _pointers = new();   // finger -> part it holds
+    readonly Dictionary<long, Part> _pointers = [];   // finger -> part it holds
     Vector _knob;                                        // offset of the knob from the centre of the stick
     int _mask;
 
@@ -58,9 +64,12 @@ public sealed class TouchJoystick : Control, ICustomHitTest
 
     Part PartAt(Point p)
     {
-        if (Distance(p, StickCentre) <= StickRadius * 1.5) return Part.Stick;
-        if (Distance(p, Fire1Centre) <= ButtonRadius * 1.3) return Part.Fire1;
-        if (Distance(p, Fire2Centre) <= ButtonRadius * 1.3) return Part.Fire2;
+        if (Distance(p, StickCentre) <= StickRadius * 1.5)
+            return Part.Stick;
+        if (Distance(p, Fire1Centre) <= ButtonRadius * 1.3)
+            return Part.Fire1;
+        if (Distance(p, Fire2Centre) <= ButtonRadius * 1.3)
+            return Part.Fire2;
         return Part.None;
     }
 
@@ -71,12 +80,14 @@ public sealed class TouchJoystick : Control, ICustomHitTest
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        var p = e.GetPosition(this);
-        var part = PartAt(p);
-        if (part == Part.None) return;
+        Point p = e.GetPosition(this);
+        Part part = PartAt(p);
+        if (part == Part.None)
+            return;
         _pointers[e.Pointer.Id] = part;
         e.Pointer.Capture(this);
-        if (part == Part.Stick) MoveKnob(p);
+        if (part == Part.Stick)
+            MoveKnob(p);
         e.Handled = true;
         Update();
     }
@@ -84,7 +95,7 @@ public sealed class TouchJoystick : Control, ICustomHitTest
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (_pointers.TryGetValue(e.Pointer.Id, out var part) && part == Part.Stick)
+        if (_pointers.TryGetValue(e.Pointer.Id, out Part part) && part == Part.Stick)
         {
             MoveKnob(e.GetPosition(this));
             Update();
@@ -95,7 +106,8 @@ public sealed class TouchJoystick : Control, ICustomHitTest
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (Release(e.Pointer.Id)) e.Handled = true;
+        if (Release(e.Pointer.Id))
+            e.Handled = true;
         e.Pointer.Capture(null);
     }
 
@@ -107,8 +119,10 @@ public sealed class TouchJoystick : Control, ICustomHitTest
 
     bool Release(long id)
     {
-        if (!_pointers.Remove(id, out var part)) return false;
-        if (part == Part.Stick) _knob = default;
+        if (!_pointers.Remove(id, out Part part))
+            return false;
+        if (part == Part.Stick)
+            _knob = default;
         Update();
         return true;
     }
@@ -123,7 +137,7 @@ public sealed class TouchJoystick : Control, ICustomHitTest
 
     void MoveKnob(Point p)
     {
-        var v = p - StickCentre;
+        Point v = p - StickCentre;
         double len = Math.Sqrt(v.X * v.X + v.Y * v.Y), max = StickRadius * 0.6;
         _knob = len > max ? v * (max / len) : v;
     }
@@ -132,18 +146,22 @@ public sealed class TouchJoystick : Control, ICustomHitTest
     {
         int mask = 0;
         bool stick = false;
-        foreach (var part in _pointers.Values)
+        foreach (Part part in _pointers.Values)
         {
-            if (part == Part.Fire1) mask |= JoystickInput.Fire1;
-            else if (part == Part.Fire2) mask |= JoystickInput.Fire2;
-            else if (part == Part.Stick) stick = true;
+            if (part == Part.Fire1)
+                mask |= JoystickInput.Fire1;
+            else if (part == Part.Fire2)
+                mask |= JoystickInput.Fire2;
+            else if (part == Part.Stick)
+                stick = true;
         }
         double len = Math.Sqrt(_knob.X * _knob.X + _knob.Y * _knob.Y);
         if (stick && len > StickRadius * 0.15)
         {
             // 8 directions: sectors of 45°, the diagonals included
             double angle = Math.Atan2(-_knob.Y, _knob.X) * 180 / Math.PI;     // 0 = right, 90 = up
-            if (angle < 0) angle += 360;
+            if (angle < 0)
+                angle += 360;
             int sector = (int)Math.Round(angle / 45) % 8;                    // 0 right, 1 up-right, 2 up...
             mask |= sector switch
             {
@@ -173,28 +191,35 @@ public sealed class TouchJoystick : Control, ICustomHitTest
     /// <summary>A finger put down (or moved, or lifted) at this point (tests).</summary>
     public void TouchForTest(long id, Point p, bool down)
     {
-        if (!down) { Release(id); return; }
+        if (!down)
+        {
+            Release(id);
+            return;
+        }
         if (!_pointers.ContainsKey(id))
         {
-            var part = PartAt(p);
-            if (part == Part.None) return;
+            Part part = PartAt(p);
+            if (part == Part.None)
+                return;
             _pointers[id] = part;
         }
-        if (_pointers[id] == Part.Stick) MoveKnob(p);
+        if (_pointers[id] == Part.Stick)
+            MoveKnob(p);
         Update();
     }
 
     // ------------------------------------------------------------------ drawing
     public override void Render(DrawingContext context)
     {
-        if (Bounds.Width < 50 || Bounds.Height < 50) return;
+        if (Bounds.Width < 50 || Bounds.Height < 50)
+            return;
         double opacity = Math.Clamp(1 - Transparency / 100.0, 0.05, 1);
         using (context.PushOpacity(opacity))
         {
-            var ring = new Pen(new SolidColorBrush(Color.FromRgb(0xF0, 0xF0, 0xF0)), 2.5);
-            var baseFill = new SolidColorBrush(Color.FromArgb(0x90, 0x30, 0x30, 0x30));
-            var arrow = new SolidColorBrush(Color.FromRgb(0xE0, 0xE0, 0xE0));
-            var c = StickCentre;
+            Pen ring = new(new SolidColorBrush(Color.FromRgb(0xF0, 0xF0, 0xF0)), 2.5);
+            SolidColorBrush baseFill = new(Color.FromArgb(0x90, 0x30, 0x30, 0x30));
+            SolidColorBrush arrow = new(Color.FromRgb(0xE0, 0xE0, 0xE0));
+            Point c = StickCentre;
             double r = StickRadius;
             context.DrawEllipse(baseFill, ring, c, r, r);
             // arrows of the 4 directions, lit when pressed
@@ -202,7 +227,7 @@ public sealed class TouchJoystick : Control, ICustomHitTest
             DrawArrow(context, c, r, 0, 1, (_mask & JoystickInput.Down) != 0, arrow);
             DrawArrow(context, c, r, -1, 0, (_mask & JoystickInput.Left) != 0, arrow);
             DrawArrow(context, c, r, 1, 0, (_mask & JoystickInput.Right) != 0, arrow);
-            var knobFill = new SolidColorBrush(_pointers.ContainsValue(Part.Stick) ? Color.FromRgb(0xC8, 0xC8, 0xC8) : Color.FromRgb(0x90, 0x90, 0x90));
+            SolidColorBrush knobFill = new(_pointers.ContainsValue(Part.Stick) ? Color.FromRgb(0xC8, 0xC8, 0xC8) : Color.FromRgb(0x90, 0x90, 0x90));
             context.DrawEllipse(knobFill, ring, c + _knob, r * 0.4, r * 0.4);
 
             DrawButton(context, Fire1Centre, "1", (_mask & JoystickInput.Fire1) != 0, Color.FromRgb(0xD0, 0x30, 0x30), ring);
@@ -213,11 +238,11 @@ public sealed class TouchJoystick : Control, ICustomHitTest
     static void DrawArrow(DrawingContext context, Point c, double r, int dx, int dy, bool lit, IBrush brush)
     {
         double tip = r * 0.88, back = r * 0.66, half = r * 0.14;
-        var t = new Point(c.X + dx * tip, c.Y + dy * tip);
-        var b = new Point(c.X + dx * back, c.Y + dy * back);
-        var side = new Vector(-dy * half, dx * half);
-        var g = new StreamGeometry();
-        using (var ctx = g.Open())
+        Point t = new(c.X + dx * tip, c.Y + dy * tip);
+        Point b = new(c.X + dx * back, c.Y + dy * back);
+        Vector side = new(-dy * half, dx * half);
+        StreamGeometry g = new();
+        using (StreamGeometryContext ctx = g.Open())
         {
             ctx.BeginFigure(t, true);
             ctx.LineTo(b + side);
@@ -230,9 +255,9 @@ public sealed class TouchJoystick : Control, ICustomHitTest
     void DrawButton(DrawingContext context, Point c, string label, bool pressed, Color colour, IPen ring)
     {
         double r = ButtonRadius;
-        var fill = new SolidColorBrush(pressed ? Color.FromRgb((byte)Math.Min(255, colour.R + 60), (byte)Math.Min(255, colour.G + 60), (byte)Math.Min(255, colour.B + 60)) : colour);
+        SolidColorBrush fill = new(pressed ? Color.FromRgb((byte)Math.Min(255, colour.R + 60), (byte)Math.Min(255, colour.G + 60), (byte)Math.Min(255, colour.B + 60)) : colour);
         context.DrawEllipse(fill, ring, c, pressed ? r * 0.94 : r, pressed ? r * 0.94 : r);
-        var text = new FormattedText(label, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+        FormattedText text = new(label, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
             new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.Bold), r * 0.8, Brushes.White);
         context.DrawText(text, new Point(c.X - text.Width / 2, c.Y - text.Height / 2));
     }

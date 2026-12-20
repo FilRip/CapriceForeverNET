@@ -11,7 +11,7 @@ namespace CapriceForever.Desktop.Views;
 public partial class MainWindow
 {
     readonly JoystickInput _joysticks = new();
-    static readonly double[] Gains = { 1, 1.5, 2, 3, 4 };
+    static readonly double[] Gains = [1, 1.5, 2, 3, 4];
 
     void InitInput()
     {
@@ -22,7 +22,7 @@ public partial class MainWindow
         _runner.Gain = _settings.Gain;
         foreach (double g in Gains)
         {
-            var item = new MenuItem
+            MenuItem item = new()
             {
                 Header = g == 1 ? Lang.T("Main.X1OriginalLevel") : $"x{g}",
                 ToggleType = MenuItemToggleType.Radio,
@@ -34,7 +34,8 @@ public partial class MainWindow
             {
                 _settings.Gain = g;
                 _runner.Gain = g;
-                foreach (var i in GainMenu.Items.OfType<MenuItem>()) i.IsChecked = (double)i.Tag == g;
+                foreach (MenuItem i in GainMenu.Items.OfType<MenuItem>())
+                    i.IsChecked = (double)i.Tag == g;
             };
             GainMenu.Items.Add(item);
         }
@@ -44,7 +45,7 @@ public partial class MainWindow
 
     void UpdateControllersItem()
     {
-        var names = _joysticks.ControllerNames;
+        string[] names = _joysticks.ControllerNames;
         ControllersItem.Header = !_joysticks.Available ? Lang.T("Main.GamepadsUnavailableSDL") :
             names.Length == 0 ? Lang.T("Main.NoGamepadDetected") :
             string.Join("\n", names.Select((n, i) => Lang.F("Main.Joystick", i + 1, n)));
@@ -53,7 +54,8 @@ public partial class MainWindow
     /// <summary>Keyboard as joystick: arrows = directions, left Ctrl = fire 1, left Alt = fire 2.</summary>
     bool KeyboardJoystickKey(KeyEventArgs e, bool down)
     {
-        if (!_settings.KeyboardJoystick) return false;
+        if (!_settings.KeyboardJoystick)
+            return false;
         int bit = e.PhysicalKey switch
         {
             PhysicalKey.ArrowUp => JoystickInput.Up,
@@ -64,8 +66,12 @@ public partial class MainWindow
             PhysicalKey.AltLeft => JoystickInput.Fire2,
             _ => 0,
         };
-        if (bit == 0) return false;
-        if (down) _joysticks.KeyboardMask |= bit; else _joysticks.KeyboardMask &= ~bit;
+        if (bit == 0)
+            return false;
+        if (down)
+            _joysticks.KeyboardMask |= bit;
+        else
+            _joysticks.KeyboardMask &= ~bit;
         e.Handled = true;
         return true;
     }
@@ -77,7 +83,11 @@ public partial class MainWindow
     /// <summary>Opens the window to redefine the keys (one only).</summary>
     public KeyboardMappingWindow OpenKeyboardMapping()
     {
-        if (_keyboardMapping != null) { _keyboardMapping.Activate(); return _keyboardMapping; }
+        if (_keyboardMapping != null)
+        {
+            _keyboardMapping.Activate();
+            return _keyboardMapping;
+        }
         _keyboardMapping = new KeyboardMappingWindow(this);
         WindowPlacement.Attach(_keyboardMapping, "Clavier", _settings);
         // new mapping: no CPC key may stay pressed by the old one
@@ -119,8 +129,8 @@ public partial class MainWindow
 
     void OnJoystickTest(object sender, RoutedEventArgs e)
     {
-        var text = new TextBlock { FontFamily = new Avalonia.Media.FontFamily("Consolas, DejaVu Sans Mono, monospace"), MinWidth = 520, MinHeight = 160 };
-        var dlg = new Window
+        TextBlock text = new() { FontFamily = new Avalonia.Media.FontFamily("Consolas, DejaVu Sans Mono, monospace"), MinWidth = 520, MinHeight = 160 };
+        Window dlg = new()
         {
             Icon = Icon,
             Title = Lang.T("Main.GamepadTest"),
@@ -137,11 +147,16 @@ public partial class MainWindow
             },
         };
         _joysticks.DiagnosticEnabled = true;
-        var timer = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(100), Avalonia.Threading.DispatcherPriority.Background,
+        Avalonia.Threading.DispatcherTimer timer = new(TimeSpan.FromMilliseconds(100), Avalonia.Threading.DispatcherPriority.Background,
             (_, _) => text.Text = _joysticks.Diagnostic);
         timer.Start();
         WindowPlacement.Attach(dlg, "TestManettes", _settings);
-        dlg.Closed += (_, _) => { timer.Stop(); _joysticks.DiagnosticEnabled = false; Screen.Focus(); };
+        dlg.Closed += (_, _) =>
+        {
+            timer.Stop();
+            _joysticks.DiagnosticEnabled = false;
+            Screen.Focus();
+        };
         dlg.Show(this);
     }
 

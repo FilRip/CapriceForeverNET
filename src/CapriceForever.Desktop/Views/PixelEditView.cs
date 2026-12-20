@@ -64,7 +64,7 @@ public sealed class PixelEditView : Control
     public override void Render(DrawingContext context)
     {
         int cw = CellWidth, ch = CellHeight, b = Border / 2;
-        var brushes = new IBrush[16];
+        IBrush[] brushes = new IBrush[16];
         for (int i = 0; i < 16; i++)
         {
             int c = _pens[i];
@@ -92,10 +92,12 @@ public sealed class PixelEditView : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        var props = e.GetCurrentPoint(this).Properties;
-        if (!props.IsLeftButtonPressed && !props.IsRightButtonPressed) return;
-        var (x, y) = Hit(e.GetPosition(this));
-        if (x < 0) return;
+        PointerPointProperties props = e.GetCurrentPoint(this).Properties;
+        if (!props.IsLeftButtonPressed && !props.IsRightButtonPressed)
+            return;
+        (int x, int y) = Hit(e.GetPosition(this));
+        if (x < 0)
+            return;
         Focus();
         _right = props.IsRightButtonPressed;
         _drawing = true;
@@ -108,7 +110,7 @@ public sealed class PixelEditView : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        var (x, y) = Hit(e.GetPosition(this));
+        (int x, int y) = Hit(e.GetPosition(this));
         PixelHover?.Invoke(x, y);
         if (_drawing && x >= 0 && (x, y) != _last)
         {

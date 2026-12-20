@@ -1,5 +1,4 @@
 // CapriceForever.Core - Machine models and their ROM files.
-using System;
 using System.Collections.Generic;
 using System.IO;
 
@@ -42,7 +41,8 @@ public sealed class CpcModel
     static byte[] ReadRom(string dir, string name)
     {
         string path = PathCase.FindFile(dir, name) ?? Path.Combine(dir, name);       // case insensitive search (Linux)
-        if (!File.Exists(path)) throw new FileNotFoundException(Lang.T("MachineProfile.ROMNotFound2") + name, path);
+        if (!File.Exists(path))
+            throw new FileNotFoundException(Lang.T("MachineProfile.ROMNotFound2") + name, path);
         return File.ReadAllBytes(path);
     }
 
@@ -51,11 +51,12 @@ public sealed class CpcModel
     /// </summary>
     public static string FindRomsDirectory(string start)
     {
-        var dir = new DirectoryInfo(start);
+        DirectoryInfo dir = new(start);
         while (dir != null)
         {
-            var candidate = Path.Combine(dir.FullName, "Roms");
-            if (Directory.Exists(candidate)) return candidate;
+            string candidate = Path.Combine(dir.FullName, "Roms");
+            if (Directory.Exists(candidate))
+                return candidate;
             dir = dir.Parent;
         }
         return null;

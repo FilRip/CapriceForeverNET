@@ -14,7 +14,11 @@ public partial class MainWindow
     /// <summary>Opens Cassette > Convertir en disquette (the tape inserted as the source).</summary>
     public TapeToDiskWindow OpenTapeToDisk()
     {
-        if (_tapeToDisk != null) { _tapeToDisk.Activate(); return _tapeToDisk; }
+        if (_tapeToDisk != null)
+        {
+            _tapeToDisk.Activate();
+            return _tapeToDisk;
+        }
         _tapeToDisk = new TapeToDiskWindow(this, _runner, _tapePath);
         WindowPlacement.Attach(_tapeToDisk, "CassetteEnDisquette", _settings);
         _tapeToDisk.Closed += (_, _) => _tapeToDisk = null;

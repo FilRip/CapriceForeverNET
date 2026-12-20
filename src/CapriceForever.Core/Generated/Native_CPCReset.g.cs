@@ -2,544 +2,519 @@
 // Outil : tools/c2cs.py. Ne pas modifier à la main : corriger le traducteur ou ajouter un fichier partiel.
 #pragma warning disable CS0162, CS0164, CS0168, CS0219, CS8321, CS0649, CS1717
 using System;
-using System.Runtime.InteropServices;
 
 namespace CapriceForever.Core;
 
 public static unsafe partial class Native
 {
-  // Engine/Native_CPCReset.c:133
-  public static uint Engine_CPCReset(tNativeCPC* NativeCPC)
-  {
-    unchecked
+    // Engine/Native_CPCReset.c:133
+    public static uint Engine_CPCReset(tNativeCPC* NativeCPC)
     {
-        byte n = default;
-        Z80Reset(NativeCPC);
-        CPCReset(NativeCPC);
-        VDUReset(NativeCPC);
-        CRTCReset(NativeCPC);
-        GateArrayReset(NativeCPC);
-        ASICReset(NativeCPC);
-        PPIReset(NativeCPC);
-        PSGReset(NativeCPC->PSG);
-        PlayCity_reset(NativeCPC->PlayCity);
-        FDCReset(NativeCPC);
-        TapeReset(NativeCPC->Tape);
-        TMPISpeechReset(NativeCPC->TMPISpeech);
-        PrinterReset(NativeCPC);
-        DigiblasterReset(NativeCPC->Digiblaster);
-        AlbireoReset(NativeCPC->Albireo);
-        NativeCPC->mf2_flags = 0u;
-        NativeCPC->mf2_stop_pressed = 0u;
-        RAMReset(NativeCPC);
-        for (n = ((byte)0); (((int)n) < 4); n++)
+        unchecked
         {
-          (&NativeCPC->membank_read_0)[n] = ((&NativeCPC->membank_config_0) + (0) * 4)[n];
-          (&NativeCPC->membank_write_0)[n] = ((&NativeCPC->membank_config_0) + (0) * 4)[n];
-        }
-        (&NativeCPC->membank_read_0)[0] = NativeCPC->pbROMlo;
-        NativeCPC->ram_4mb_offset = 0u;
-        NativeCPC->ram_4mb_new_offset = 0u;
-        if ((NativeCPC->StartupCycleCount > ((4000000u / 50u))))
-        {
-          NativeCPC->cycle_count = ((int)(NativeCPC->random % ((4000000u / 50u))));
-        }
-        else
-        {
-          NativeCPC->cycle_count = ((int)(NativeCPC->StartupCycleCount));
-        }
-        NativeCPC->lightgun_beam_detect = 0u;
-        NativeCPC->lightgun_beam_state = 0u;
-        NativeCPC->timer_from_reset = 0UL;
-        NativeCPC->LastBreakpointPC = 4294967295u;
-        return 0u;
-    }
-  }
-
-  // Engine/Native_CPCReset.c:228
-  public static void RAMReset(tNativeCPC* NativeCPC)
-  {
-    unchecked
-    {
-        byte* RAMStartP = NativeCPC->pbRAM;
-        uint RAMSize = 4259840u;
-        Native_CPCReset__MemSet(RAMStartP, RAMSize, ((byte)0));
-    }
-  }
-
-  // Engine/Native_CPCReset.c:302
-  public static void Z80Reset(tNativeCPC* NativeCPC)
-  {
-    unchecked
-    {
-        tZ80* Z80 = NativeCPC->Z80;
-        Native_CPCReset__MemSet(((byte*)&(Z80->Regs)), ((uint)((ulong)sizeof(tZ80Regs))), ((byte)0));
-        Z80->magic = 3026094028u;
-        Z80->Regs.IX.UShort.l = ((ushort)65535);
-        Z80->Regs.IY.UShort.l = ((ushort)65535);
-        Z80->Regs.AF.UChar.l = (((byte)64));
-    }
-  }
-
-  // Engine/Native_CPCReset.c:357
-  public static void CPCReset(tNativeCPC* NativeCPC)
-  {
-    unchecked
-    {
-        Native_CPCReset__MemSet(NativeCPC->keyboard_matrix, ((uint)((ulong)(16 * sizeof(byte)))), ((byte)255));
-        NativeCPC->printer_port = ((byte)255);
-        NativeCPC->magic = 416970427u;
-    }
-  }
-
-  // Engine/Native_CPCReset.c:377
-  public static void VDUReset(tNativeCPC* NativeCPC)
-  {
-    unchecked
-    {
-        tVDU* VDU = NativeCPC->VDU;
-        Native_CPCReset__MemSet(((byte*)VDU), ((uint)((ulong)sizeof(tVDU))), ((byte)0));
-        VDU->scr_base = ((uint*)NativeCPC->BmpOffScreenBits);
-        VDU->scr_line_offs = (((int)(NativeCPC->BmpOffScreenBytesRow)) / 4);
-        VDU->scr_pos = VDU->scr_base;
-        VDU->MAXlate = NativeCPC->MAXlate;
-        VDU->flag_drawing = 1u;
-        VDU->vhold_min = NativeCPC->vhold_adjust;
-        VDU->vhold_max = 380u;
-        VDU->vhold_mid = 290u;
-        VDU->vhold_range_min = 55u;
-        VDU->vhold_range_max = 65u;
-        VDU->magic = 2735918251u;
-    }
-  }
-
-  // Engine/Native_CPCReset.c:420
-  public static void CRTCReset(tNativeCPC* NativeCPC)
-  {
-    unchecked
-    {
-      uint** OldModeMaps = stackalloc uint*[4];
-        tCRTC* CRTC = NativeCPC->CRTC;
-        delegate*<tCRTC*, void> OldCharInstMR = default;
-        delegate*<tCRTC*, void> OldCharInstSL = default;
-        delegate*<tNativeCPC*, void> OldRender = default;
-        new Span<byte>(OldModeMaps, 4 * sizeof(uint*)).Clear();
-        uint* OldModeMap = default;
-        int Wid = default;
-        uint i = default;
-        byte n = default;
-        OldCharInstMR = CRTC->StartCharInstMR;
-        OldCharInstSL = CRTC->StartCharInstSL;
-        OldRender = CRTC->Render;
-        for (n = ((byte)0); (((int)n) < 4); n++)
-        {
-          OldModeMaps[n] = (&CRTC->ModeMaps_0)[n];
-        }
-        OldModeMap = CRTC->StartModeMap;
-        Native_CPCReset__MemSet(((byte*)CRTC), ((uint)((ulong)sizeof(tCRTC))), ((byte)0));
-        for (n = ((byte)0); (((int)n) < 14); n++)
-        {
-          CRTC->registers[n] = ((uint)((CRTC_values + ((((((int)(NativeCPC->jumpers)) & 16)) >> (int)4)) * 14)[n]));
-        }
-        Wid = 16;
-        for (i = 0u; (i < 48u); i++)
-        {
-          CRTC->HorzPix[i] = ((byte)Wid);
-        }
-        CRTC->HorzPix[48] = ((byte)0);
-        CRTC->RendStart = ((uint*)&(CRTC->RendBuff[Wid]));
-        CRTC->RendPos = ((uint*)&(CRTC->RendBuff[0]));
-        CRTC->RendOut = ((byte*)CRTC->RendStart);
-        CRTC->RendWid = &(CRTC->HorzPix[0]);
-        CRTC->HorzPos = 1280;
-        CRTC->HorzChar = ((byte)4);
-        CRTC->HorzMax = ((byte)48);
-        CRTC->HSyncDuration = 2560;
-        CRTC->MinHSync = (((16384 - CRTC->HSyncDuration)) - 257);
-        CRTC->MaxHSync = (((16384 - CRTC->HSyncDuration)) + 257);
-        CRTC->MonHSYNC = (16384 - CRTC->HSyncDuration);
-        CRTC->MonFreeSync = CRTC->MonHSYNC;
-        CRTC->flags1.monVSYNC = ((byte)0);
-        CRTC->flags1.dt.DISPTIMG = ((byte)255);
-        CRTC->flags1.dt.HDSPTIMG = ((byte)3);
-        CRTC->new_dt.NewDISPTIMG = ((byte)255);
-        CRTC->new_dt.NewHDSPTIMG = ((byte)3);
-        CRTC->MinVSync = ((ushort)290);
-        CRTC->MaxVSync = ((ushort)((((int)(CRTC->MinVSync)) + 55) + ((int)(math_ceil(((double)((float)(((((((int)(CRTC->MinVSync)) - 250)) * ((65 - 55))) / ((380 - 250)))))))))));
-        CRTC->StartCharInstMR = OldCharInstMR;
-        CRTC->CharInstMR = OldCharInstMR;
-        CRTC->StartCharInstSL = OldCharInstSL;
-        CRTC->CharInstSL = OldCharInstSL;
-        CRTC->Render = OldRender;
-        for (n = ((byte)0); (((int)n) < 4); n++)
-        {
-          (&CRTC->ModeMaps_0)[n] = OldModeMaps[n];
-        }
-        CRTC->StartModeMap = OldModeMap;
-        CRTC->ModeMap = OldModeMap;
-        CRTC->sync_dec_max = 80u;
-        CRTC->sync_inc_max = 80u;
-        CRTC->magic = 4250446403u;
-        CRTC->cursor_start_ras = 0u;
-        CRTC->cursor_end_ras = 0u;
-        CRTC->cursor_addr = 0u;
-        CRTC->cursor_state = 0u;
-        CRTC->cursor_blink_count = 0u;
-        CRTC->signal_register_update = 0u;
-    }
-  }
-
-  // Engine/Native_CPCReset.c:578
-  public static void GateArrayReset(tNativeCPC* NativeCPC)
-  {
-    unchecked
-    {
-        tGateArray* GateArray = NativeCPC->GateArray;
-        byte* BasicColorsP = default;
-        byte* GateArrayColorsP = default;
-        uint Palette17 = default;
-        uint Palette32 = default;
-        BasicColorsP = GateArray->BasicColorsP;
-        GateArrayColorsP = GateArray->GateArrayColorsP;
-        Palette17 = GateArray->palette[17];
-        Palette32 = GateArray->palette[32];
-        Native_CPCReset__MemSet(((byte*)GateArray), ((uint)((ulong)sizeof(tGateArray))), ((byte)0));
-        GateArray->BasicColorsP = BasicColorsP;
-        GateArray->GateArrayColorsP = GateArrayColorsP;
-        Native_CPCReset__ga_init_banking(NativeCPC);
-        GateArray->scr_mode = 1u;
-        GateArray->requested_scr_mode = 1u;
-        GateArray->palette[17] = Palette17;
-        GateArray->palette[32] = Palette32;
-        GateArray->magic = 3761943005u;
-        GateArray->lower_ROM_bank = 0u;
-        GateArray->cc_it_hsync_delay = ((byte)2);
-    }
-  }
-
-  // Engine/Native_CPCReset.c:626
-  public static void ASICReset(tNativeCPC* NativeCPC)
-  {
-    unchecked
-    {
-        tASIC* ASIC = NativeCPC->ASIC;
-        byte Loop = default;
-        Native_CPCReset__MemSet(((byte*)ASIC), ((uint)((ulong)sizeof(tASIC))), ((byte)0));
-        ASIC->magic = 377155742u;
-        ASIC->RegisterPage = ((NativeCPC->contextP + ((((((((((((((((((((((((((((((((((((((((((((((((((((((((0UL + ((((((((ulong)sizeof(tContextHeader))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tContextResources))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tDiskOperation))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tNativeCPC))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tZ80))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tPSG))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tFDC))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tTape))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tVDU))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tCRTC))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tTMPISpeech))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tPlayCity))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tPSG))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tPSG))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tDigiblaster))) + 3UL)) & 18446744073709551612UL))))) + ((ulong)(((((((((uint)((((ulong)sizeof(byte)) * 256UL))))) + 3u)) & 4294967292u)))))) + ((ulong)(((((((((uint)((((ulong)sizeof(byte)) * 256UL))))) + 3u)) & 4294967292u)))))) + ((ulong)(((((((((uint)((((ulong)sizeof(byte)) * 256UL))))) + 3u)) & 4294967292u)))))) + ((ulong)(((((((((uint)((((ulong)sizeof(byte)) * 256UL))))) + 3u)) & 4294967292u)))))) + ((ulong)(((((((((uint)((((ulong)sizeof(byte)) * 256UL))))) + 3u)) & 4294967292u)))))) + ((ulong)(((((((((uint)((((((ulong)sizeof(byte)) * 2UL) * 256UL) * 256UL))))) + 3u)) & 4294967292u)))))) + ((ulong)(((((((((uint)((((((ulong)sizeof(byte)) * 2UL) * 256UL) * 256UL))))) + 3u)) & 4294967292u)))))) + ((ulong)(((((((((uint)((((ulong)sizeof(byte)) * 256UL))))) + 3u)) & 4294967292u)))))) + ((ulong)(((((((((uint)((((ulong)sizeof(byte)) * 512UL))))) + 3u)) & 4294967292u)))))) + ((ulong)(((((((((uint)((((ulong)sizeof(byte)) * 1024UL))))) + 3u)) & 4294967292u)))))) + ((ulong)(((((((((uint)((((ulong)sizeof(ushort)) * 29696UL))))) + 3u)) & 4294967292u)))))) + ((((((((ulong)sizeof(tGateArray))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tASIC))) + 3UL)) & 18446744073709551612UL)))))));
-        ASIC->sprites = ASIC->RegisterPage;
-        ASIC->locked = (((byte)1));
-        ASIC->extend_border = (((byte)0));
-        ASIC->raster_interrupt = (((byte)0));
-        ASIC->interrupt_acq = ((byte)1);
-        ASIC->registerPageOn = (((byte)0));
-        for (Loop = ((byte)0); (((int)Loop) < 3); Loop++)
-        {
-          tDMAChannel* DMAChannel = &((&ASIC->dma_ch_0)[Loop]);
-          DMAChannel->source_address = ((ushort)0);
-          DMAChannel->loop_address = ((ushort)0);
-          DMAChannel->prescaler = ((byte)0);
-          DMAChannel->enabled = (((byte)0));
-          DMAChannel->irq = (((byte)0));
-          DMAChannel->pause_ticks = ((ushort)0);
-          DMAChannel->tick_cycles = ((byte)0);
-          DMAChannel->loops = ((ushort)0);
-        }
-        for (Loop = ((byte)0); (((int)Loop) < 16); Loop++)
-        {
-          ASIC->sprite_line_last_min[Loop] = ((short)0);
-          ASIC->sprite_line_last_max[Loop] = ((short)312);
-          ASIC->sprite_column_last_min[Loop] = ((short)0);
-          ASIC->sprite_column_last_max[Loop] = ((short)80);
-        }
-        Native_CPCReset__MemSet(ASIC->RegisterPage, 16384u, ((byte)0));
-        ASIC->RegisterPage[10245] |= (byte)1;
-    }
-  }
-
-  // Engine/Native_CPCReset.c:737
-  public static byte Native_CPCReset__ASIC_decode_magnification(byte val)
-  {
-    unchecked
-    {
-        byte mag = ((byte)((((int)val) & 3)));
-        if ((((int)mag) == 3))
-        {
-          mag = ((byte)4);
-        }
-        return mag;
-    }
-  }
-
-  // Engine/Native_CPCReset.c:753
-  public static void Native_CPCReset__ga_init_banking(tNativeCPC* NativeCPC)
-  {
-    unchecked
-    {
-        byte* romb0 = default;
-        byte* romb1 = default;
-        byte* romb2 = default;
-        byte* romb3 = default;
-        byte* romb4 = default;
-        byte* romb5 = default;
-        byte* romb6 = default;
-        byte* romb7 = default;
-        byte* pbRAMbank = default;
-        romb0 = NativeCPC->pbRAM;
-        romb1 = (NativeCPC->pbRAM + ((1u * 16384u)));
-        romb2 = (NativeCPC->pbRAM + ((2u * 16384u)));
-        romb3 = (NativeCPC->pbRAM + ((3u * 16384u)));
-        pbRAMbank = (NativeCPC->pbRAM + ((((NativeCPC->GateArray->RAM_bank + 1u)) * 65536u)));
-        romb4 = pbRAMbank;
-        romb5 = (pbRAMbank + ((1u * 16384u)));
-        romb6 = (pbRAMbank + ((2u * 16384u)));
-        romb7 = (pbRAMbank + ((3u * 16384u)));
-        ((&NativeCPC->membank_config_0) + (0) * 4)[0] = romb0;
-        ((&NativeCPC->membank_config_0) + (0) * 4)[1] = romb1;
-        ((&NativeCPC->membank_config_0) + (0) * 4)[2] = romb2;
-        ((&NativeCPC->membank_config_0) + (0) * 4)[3] = romb3;
-        ((&NativeCPC->membank_config_0) + (1) * 4)[0] = romb0;
-        ((&NativeCPC->membank_config_0) + (1) * 4)[1] = romb1;
-        ((&NativeCPC->membank_config_0) + (1) * 4)[2] = romb2;
-        ((&NativeCPC->membank_config_0) + (1) * 4)[3] = romb7;
-        ((&NativeCPC->membank_config_0) + (2) * 4)[0] = romb4;
-        ((&NativeCPC->membank_config_0) + (2) * 4)[1] = romb5;
-        ((&NativeCPC->membank_config_0) + (2) * 4)[2] = romb6;
-        ((&NativeCPC->membank_config_0) + (2) * 4)[3] = romb7;
-        ((&NativeCPC->membank_config_0) + (3) * 4)[0] = romb0;
-        ((&NativeCPC->membank_config_0) + (3) * 4)[1] = romb3;
-        ((&NativeCPC->membank_config_0) + (3) * 4)[2] = romb2;
-        ((&NativeCPC->membank_config_0) + (3) * 4)[3] = romb7;
-        ((&NativeCPC->membank_config_0) + (4) * 4)[0] = romb0;
-        ((&NativeCPC->membank_config_0) + (4) * 4)[1] = romb4;
-        ((&NativeCPC->membank_config_0) + (4) * 4)[2] = romb2;
-        ((&NativeCPC->membank_config_0) + (4) * 4)[3] = romb3;
-        ((&NativeCPC->membank_config_0) + (5) * 4)[0] = romb0;
-        ((&NativeCPC->membank_config_0) + (5) * 4)[1] = romb5;
-        ((&NativeCPC->membank_config_0) + (5) * 4)[2] = romb2;
-        ((&NativeCPC->membank_config_0) + (5) * 4)[3] = romb3;
-        ((&NativeCPC->membank_config_0) + (6) * 4)[0] = romb0;
-        ((&NativeCPC->membank_config_0) + (6) * 4)[1] = romb6;
-        ((&NativeCPC->membank_config_0) + (6) * 4)[2] = romb2;
-        ((&NativeCPC->membank_config_0) + (6) * 4)[3] = romb3;
-        ((&NativeCPC->membank_config_0) + (7) * 4)[0] = romb0;
-        ((&NativeCPC->membank_config_0) + (7) * 4)[1] = romb7;
-        ((&NativeCPC->membank_config_0) + (7) * 4)[2] = romb2;
-        ((&NativeCPC->membank_config_0) + (7) * 4)[3] = romb3;
-    }
-  }
-
-  // Engine/Native_CPCReset.c:818
-  public static void PPIReset(tNativeCPC* NativeCPC)
-  {
-    unchecked
-    {
-        Native_CPCReset__MemSet(((byte*)NativeCPC->PPI), ((uint)((ulong)sizeof(tPPI))), ((byte)0));
-        NativeCPC->PPI->magic = 1706805578u;
-        if ((((int)(NativeCPC->CPCModel)) >= 8))
-        {
-          NativeCPC->PPI->control |= 18u;
+            byte n = default;
+            Z80Reset(NativeCPC);
+            CPCReset(NativeCPC);
+            VDUReset(NativeCPC);
+            CRTCReset(NativeCPC);
+            GateArrayReset(NativeCPC);
+            ASICReset(NativeCPC);
+            PPIReset(NativeCPC);
+            PSGReset(NativeCPC->PSG);
+            PlayCity_reset(NativeCPC->PlayCity);
+            FDCReset(NativeCPC);
+            TapeReset(NativeCPC->Tape);
+            TMPISpeechReset(NativeCPC->TMPISpeech);
+            PrinterReset(NativeCPC);
+            DigiblasterReset(NativeCPC->Digiblaster);
+            AlbireoReset(NativeCPC->Albireo);
+            NativeCPC->mf2_flags = 0u;
+            NativeCPC->mf2_stop_pressed = 0u;
+            RAMReset(NativeCPC);
+            for (n = ((byte)0); (((int)n) < 4); n++)
+            {
+                (&NativeCPC->membank_read_0)[n] = ((&NativeCPC->membank_config_0) + (0) * 4)[n];
+                (&NativeCPC->membank_write_0)[n] = ((&NativeCPC->membank_config_0) + (0) * 4)[n];
+            }
+            (&NativeCPC->membank_read_0)[0] = NativeCPC->pbROMlo;
+            NativeCPC->ram_4mb_offset = 0u;
+            NativeCPC->ram_4mb_new_offset = 0u;
+            if ((NativeCPC->StartupCycleCount > ((4000000u / 50u))))
+                NativeCPC->cycle_count = ((int)(NativeCPC->random % ((4000000u / 50u))));
+            else
+                NativeCPC->cycle_count = ((int)(NativeCPC->StartupCycleCount));
+            NativeCPC->lightgun_beam_detect = 0u;
+            NativeCPC->lightgun_beam_state = 0u;
+            NativeCPC->timer_from_reset = 0UL;
+            NativeCPC->LastBreakpointPC = 4294967295u;
+            return 0u;
         }
     }
-  }
 
-  // Engine/Native_CPCReset.c:844
-  public static void PSGReset(tPSG* PSG)
-  {
-    unchecked
+    // Engine/Native_CPCReset.c:228
+    public static void RAMReset(tNativeCPC* NativeCPC)
     {
-        uint Loop = default;
-        PSG->control = 0u;
-        PSG->Ton_Counter_A = 0u;
-        PSG->Ton_Counter_B = 0u;
-        PSG->Ton_Counter_C = 0u;
-        PSG->Noise_Counter = 0u;
-        PSG->Envelope_Counter = 0u;
-        PSG->Channel_EnA = 1u;
-        PSG->Channel_EnB = 1u;
-        PSG->Channel_EnC = 1u;
-        PSG->Ton_A = 0u;
-        PSG->Ton_B = 0u;
-        PSG->Ton_C = 0u;
-        PSG->Left_Chan = 0;
-        PSG->Right_Chan = 0;
-        PSG->AmplitudeEnv = 32;
-        PSG->Noise.Seed = 65535u;
-        PSG->cycle_count = 0u;
-        PSG->LoopCount = ((((((1000000u / 8u)) << (int)15u)) / 62500u));
-        PSG->magic = 4091697570u;
-        for (Loop = 0u; (Loop < 16u); Loop++)
+        unchecked
         {
-          PSG->RegisterAY.Index[Loop] = ((byte)0);
+            byte* RAMStartP = NativeCPC->pbRAM;
+            uint RAMSize = 4259840u;
+            Native_CPCReset__MemSet(RAMStartP, RAMSize, ((byte)0));
         }
     }
-  }
 
-  // Engine/Native_CPCReset.c:893
-  public static void PlayCity_reset(tPlayCity* PlayCity)
-  {
-    unchecked
+    // Engine/Native_CPCReset.c:302
+    public static void Z80Reset(tNativeCPC* NativeCPC)
     {
-        byte Loop = default;
-        PlayCity->magic = 4067014877u;
-        PlayCity->Freq = 4000000u;
-        PlayCity->LoopCountInit = (((((((PlayCity->Freq / 2u)) / 8u)) << (int)14u)) / 62500u);
-        PlayCity->LoopCount = PlayCity->LoopCountInit;
-        PlayCity->Left_Chan = 0;
-        PlayCity->Right_Chan = 0;
-        PlayCity->buffer_full = 0u;
-        for (Loop = ((byte)0); (((int)Loop) < 4); Loop++)
+        unchecked
         {
-          PlayCity->CTC_control_word[Loop] = 0u;
-          PlayCity->CTC_time_constant[Loop] = 0u;
-          PlayCity->CTC_counter[Loop] = 0u;
-          PlayCity->CTC_timer[Loop] = 0;
-        }
-        PSGReset(PlayCity->PSG_Left);
-        PSGReset(PlayCity->PSG_Right);
-    }
-  }
-
-  // Engine/Native_CPCReset.c:929
-  public static void FDCReset(tNativeCPC* NativeCPC)
-  {
-    unchecked
-    {
-        tFDC* FDC = NativeCPC->FDC;
-        FDC->phase = 1u;
-        FDC->flags = 384u;
-        FDC->read_status_delay = 0u;
-        FDC->main_status_register = 128u;
-        FDC->motor_state = 0u;
-        FDC->motor = 0u;
-        FDC->led = 0u;
-        FDC->byte_count = 0u;
-        FDC->buffer_count = 0u;
-        FDC->on_index_ptr = null;
-        FDC->on_index_end_operation_ptr = null;
-        FDC->on_sector_ptr = null;
-        FDC->on_sector_chrn_ptr = null;
-        FDC->on_sector_data_ptr = null;
-        FDC->on_end_of_transfer_ptr = null;
-        FDC->on_data_register_ptr = null;
-        FDC->on_abort_ptr = null;
-        FDC->head_on_track_ptr = null;
-        FDC->head_step_ptr = null;
-        FDC->motor_start_stop_timer = 0;
-        FDC->index_timer = 0;
-        FDC->sector_timer = 0;
-        FDC->head_on_track_timer = 0;
-        FDC->head_step_timer = 0;
-        FDC->motor_on_time = 0UL;
-        FDC->magic = 1442648747u;
-    }
-  }
-
-  // Engine/Native_CPCReset.c:974
-  public static void TapeReset(tTape* Tape)
-  {
-    unchecked
-    {
-        Tape->tape_motor = ((byte)0);
-        Tape->relay_activations = 0u;
-        Tape->connected = 1u;
-        Tape->magic = 4265978428u;
-    }
-  }
-
-  // Engine/Native_CPCReset.c:992
-  public static void TMPISpeechReset(tTMPISpeech* TMPISpeech)
-  {
-    unchecked
-    {
-        byte i = default;
-        TMPISpeech->phi = 0u;
-        TMPISpeech->cont = ((byte)0);
-        TMPISpeech->roe = ((byte)0);
-        TMPISpeech->state = MEA8000_STOPPED;
-        TMPISpeech->sample = ((short)0);
-        TMPISpeech->lastsample = ((short)0);
-        TMPISpeech->framelength = ((ushort)0);
-        TMPISpeech->cycle_count = 512000;
-        for (i = ((byte)0); (((int)i) < 4); i++)
-        {
-          (&TMPISpeech->f_0)[i].last_output = 0;
-          (&TMPISpeech->f_0)[i].output = 0;
-        }
-        TMPISpeech->bufferptr = ((short*)TMPISpeech->pbBufferStart);
-        TMPISpeech->FilledBufferSize = 0u;
-        TMPISpeech->magic = 2103829260u;
-    }
-  }
-
-  // Engine/Native_CPCReset.c:1026
-  public static void PrinterReset(tNativeCPC* NativeCPC)
-  {
-    unchecked
-    {
-        tPrinter* Printer = NativeCPC->Printer;
-        Printer->data_counter = 0u;
-        Printer->busy_counter = 0;
-        Printer->busy = 1u;
-        Printer->connected = 1u;
-        Printer->magic = 3754240282u;
-    }
-  }
-
-  // Engine/Native_CPCReset.c:1048
-  public static void DigiblasterReset(tDigiblaster* Digiblaster)
-  {
-    unchecked
-    {
-        Digiblaster->bufferptr = Digiblaster->pbBufferStart;
-        Digiblaster->FilledBufferSize = 0u;
-        Digiblaster->sample = ((byte)128);
-        Digiblaster->magic = 3499473092u;
-    }
-  }
-
-  // Engine/Native_CPCReset.c:1066
-  public static void AlbireoReset(tAlbireo* Albireo)
-  {
-    unchecked
-    {
-    }
-  }
-
-  // Engine/Native_CPCReset.c:1084
-  public static void Native_CPCReset__MemSet(byte* destP, uint numBytes, byte value)
-  {
-    unchecked
-    {
-        while ((numBytes-- != 0))
-        {
-          (*(destP++)) = value;
+            tZ80* Z80 = NativeCPC->Z80;
+            Native_CPCReset__MemSet(((byte*)&(Z80->Regs)), ((uint)((ulong)sizeof(tZ80Regs))), ((byte)0));
+            Z80->magic = 3026094028u;
+            Z80->Regs.IX.UShort.l = ((ushort)65535);
+            Z80->Regs.IY.UShort.l = ((ushort)65535);
+            Z80->Regs.AF.UChar.l = (((byte)64));
         }
     }
-  }
 
-  // Engine/Native_CPCReset.c:1101
-  public static void Native_CPCReset__MemMoveByte(byte* destP, byte* sourceP, uint numBytes)
-  {
-    unchecked
+    // Engine/Native_CPCReset.c:357
+    public static void CPCReset(tNativeCPC* NativeCPC)
     {
-        while ((numBytes-- != 0))
+        unchecked
         {
-          (*(destP++)) = (*(sourceP++));
+            Native_CPCReset__MemSet(NativeCPC->keyboard_matrix, ((uint)((ulong)(16 * sizeof(byte)))), ((byte)255));
+            NativeCPC->printer_port = ((byte)255);
+            NativeCPC->magic = 416970427u;
         }
     }
-  }
 
-  // Engine/Native_CPCReset.c:1116
-  public static void MemMoveByteWithXor(byte* destP, byte* sourceP, uint numBytes, byte Xor)
-  {
-    unchecked
+    // Engine/Native_CPCReset.c:377
+    public static void VDUReset(tNativeCPC* NativeCPC)
     {
-        while ((numBytes-- != 0))
+        unchecked
         {
-          (*(destP++)) = ((byte)(((int)(*(sourceP++))) ^ ((int)Xor)));
+            tVDU* VDU = NativeCPC->VDU;
+            Native_CPCReset__MemSet(((byte*)VDU), ((uint)((ulong)sizeof(tVDU))), ((byte)0));
+            VDU->scr_base = ((uint*)NativeCPC->BmpOffScreenBits);
+            VDU->scr_line_offs = (((int)(NativeCPC->BmpOffScreenBytesRow)) / 4);
+            VDU->scr_pos = VDU->scr_base;
+            VDU->MAXlate = NativeCPC->MAXlate;
+            VDU->flag_drawing = 1u;
+            VDU->vhold_min = NativeCPC->vhold_adjust;
+            VDU->vhold_max = 380u;
+            VDU->vhold_mid = 290u;
+            VDU->vhold_range_min = 55u;
+            VDU->vhold_range_max = 65u;
+            VDU->magic = 2735918251u;
         }
     }
-  }
+
+    // Engine/Native_CPCReset.c:420
+    public static void CRTCReset(tNativeCPC* NativeCPC)
+    {
+        unchecked
+        {
+            uint** OldModeMaps = stackalloc uint*[4];
+            tCRTC* CRTC = NativeCPC->CRTC;
+            delegate*<tCRTC*, void> OldCharInstMR = default;
+            delegate*<tCRTC*, void> OldCharInstSL = default;
+            delegate*<tNativeCPC*, void> OldRender = default;
+            new Span<byte>(OldModeMaps, 4 * sizeof(uint*)).Clear();
+            uint* OldModeMap = default;
+            int Wid = default;
+            uint i = default;
+            byte n = default;
+            OldCharInstMR = CRTC->StartCharInstMR;
+            OldCharInstSL = CRTC->StartCharInstSL;
+            OldRender = CRTC->Render;
+            for (n = ((byte)0); (((int)n) < 4); n++)
+                OldModeMaps[n] = (&CRTC->ModeMaps_0)[n];
+            OldModeMap = CRTC->StartModeMap;
+            Native_CPCReset__MemSet(((byte*)CRTC), ((uint)((ulong)sizeof(tCRTC))), ((byte)0));
+            for (n = ((byte)0); (((int)n) < 14); n++)
+                CRTC->registers[n] = ((uint)((CRTC_values + ((((((int)(NativeCPC->jumpers)) & 16)) >> (int)4)) * 14)[n]));
+            Wid = 16;
+            for (i = 0u; (i < 48u); i++)
+                CRTC->HorzPix[i] = ((byte)Wid);
+            CRTC->HorzPix[48] = ((byte)0);
+            CRTC->RendStart = ((uint*)&(CRTC->RendBuff[Wid]));
+            CRTC->RendPos = ((uint*)&(CRTC->RendBuff[0]));
+            CRTC->RendOut = ((byte*)CRTC->RendStart);
+            CRTC->RendWid = &(CRTC->HorzPix[0]);
+            CRTC->HorzPos = 1280;
+            CRTC->HorzChar = ((byte)4);
+            CRTC->HorzMax = ((byte)48);
+            CRTC->HSyncDuration = 2560;
+            CRTC->MinHSync = (((16384 - CRTC->HSyncDuration)) - 257);
+            CRTC->MaxHSync = (((16384 - CRTC->HSyncDuration)) + 257);
+            CRTC->MonHSYNC = (16384 - CRTC->HSyncDuration);
+            CRTC->MonFreeSync = CRTC->MonHSYNC;
+            CRTC->flags1.monVSYNC = ((byte)0);
+            CRTC->flags1.dt.DISPTIMG = ((byte)255);
+            CRTC->flags1.dt.HDSPTIMG = ((byte)3);
+            CRTC->new_dt.NewDISPTIMG = ((byte)255);
+            CRTC->new_dt.NewHDSPTIMG = ((byte)3);
+            CRTC->MinVSync = ((ushort)290);
+            CRTC->MaxVSync = ((ushort)((((int)(CRTC->MinVSync)) + 55) + ((int)(math_ceil(((double)((float)(((((((int)(CRTC->MinVSync)) - 250)) * ((65 - 55))) / ((380 - 250)))))))))));
+            CRTC->StartCharInstMR = OldCharInstMR;
+            CRTC->CharInstMR = OldCharInstMR;
+            CRTC->StartCharInstSL = OldCharInstSL;
+            CRTC->CharInstSL = OldCharInstSL;
+            CRTC->Render = OldRender;
+            for (n = ((byte)0); (((int)n) < 4); n++)
+                (&CRTC->ModeMaps_0)[n] = OldModeMaps[n];
+            CRTC->StartModeMap = OldModeMap;
+            CRTC->ModeMap = OldModeMap;
+            CRTC->sync_dec_max = 80u;
+            CRTC->sync_inc_max = 80u;
+            CRTC->magic = 4250446403u;
+            CRTC->cursor_start_ras = 0u;
+            CRTC->cursor_end_ras = 0u;
+            CRTC->cursor_addr = 0u;
+            CRTC->cursor_state = 0u;
+            CRTC->cursor_blink_count = 0u;
+            CRTC->signal_register_update = 0u;
+        }
+    }
+
+    // Engine/Native_CPCReset.c:578
+    public static void GateArrayReset(tNativeCPC* NativeCPC)
+    {
+        unchecked
+        {
+            tGateArray* GateArray = NativeCPC->GateArray;
+            byte* BasicColorsP = default;
+            byte* GateArrayColorsP = default;
+            uint Palette17 = default;
+            uint Palette32 = default;
+            BasicColorsP = GateArray->BasicColorsP;
+            GateArrayColorsP = GateArray->GateArrayColorsP;
+            Palette17 = GateArray->palette[17];
+            Palette32 = GateArray->palette[32];
+            Native_CPCReset__MemSet(((byte*)GateArray), ((uint)((ulong)sizeof(tGateArray))), ((byte)0));
+            GateArray->BasicColorsP = BasicColorsP;
+            GateArray->GateArrayColorsP = GateArrayColorsP;
+            Native_CPCReset__ga_init_banking(NativeCPC);
+            GateArray->scr_mode = 1u;
+            GateArray->requested_scr_mode = 1u;
+            GateArray->palette[17] = Palette17;
+            GateArray->palette[32] = Palette32;
+            GateArray->magic = 3761943005u;
+            GateArray->lower_ROM_bank = 0u;
+            GateArray->cc_it_hsync_delay = ((byte)2);
+        }
+    }
+
+    // Engine/Native_CPCReset.c:626
+    public static void ASICReset(tNativeCPC* NativeCPC)
+    {
+        unchecked
+        {
+            tASIC* ASIC = NativeCPC->ASIC;
+            byte Loop = default;
+            Native_CPCReset__MemSet(((byte*)ASIC), ((uint)((ulong)sizeof(tASIC))), ((byte)0));
+            ASIC->magic = 377155742u;
+            ASIC->RegisterPage = ((NativeCPC->contextP + ((((((((((((((((((((((((((((((((((((((((((((((((((((((((0UL + ((((((((ulong)sizeof(tContextHeader))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tContextResources))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tDiskOperation))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tNativeCPC))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tZ80))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tPSG))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tFDC))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tTape))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tVDU))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tCRTC))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tTMPISpeech))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tPlayCity))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tPSG))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tPSG))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tDigiblaster))) + 3UL)) & 18446744073709551612UL))))) + ((ulong)(((((((((uint)((((ulong)sizeof(byte)) * 256UL))))) + 3u)) & 4294967292u)))))) + ((ulong)(((((((((uint)((((ulong)sizeof(byte)) * 256UL))))) + 3u)) & 4294967292u)))))) + ((ulong)(((((((((uint)((((ulong)sizeof(byte)) * 256UL))))) + 3u)) & 4294967292u)))))) + ((ulong)(((((((((uint)((((ulong)sizeof(byte)) * 256UL))))) + 3u)) & 4294967292u)))))) + ((ulong)(((((((((uint)((((ulong)sizeof(byte)) * 256UL))))) + 3u)) & 4294967292u)))))) + ((ulong)(((((((((uint)((((((ulong)sizeof(byte)) * 2UL) * 256UL) * 256UL))))) + 3u)) & 4294967292u)))))) + ((ulong)(((((((((uint)((((((ulong)sizeof(byte)) * 2UL) * 256UL) * 256UL))))) + 3u)) & 4294967292u)))))) + ((ulong)(((((((((uint)((((ulong)sizeof(byte)) * 256UL))))) + 3u)) & 4294967292u)))))) + ((ulong)(((((((((uint)((((ulong)sizeof(byte)) * 512UL))))) + 3u)) & 4294967292u)))))) + ((ulong)(((((((((uint)((((ulong)sizeof(byte)) * 1024UL))))) + 3u)) & 4294967292u)))))) + ((ulong)(((((((((uint)((((ulong)sizeof(ushort)) * 29696UL))))) + 3u)) & 4294967292u)))))) + ((((((((ulong)sizeof(tGateArray))) + 3UL)) & 18446744073709551612UL))))) + ((((((((ulong)sizeof(tASIC))) + 3UL)) & 18446744073709551612UL)))))));
+            ASIC->sprites = ASIC->RegisterPage;
+            ASIC->locked = (((byte)1));
+            ASIC->extend_border = (((byte)0));
+            ASIC->raster_interrupt = (((byte)0));
+            ASIC->interrupt_acq = ((byte)1);
+            ASIC->registerPageOn = (((byte)0));
+            for (Loop = ((byte)0); (((int)Loop) < 3); Loop++)
+            {
+                tDMAChannel* DMAChannel = &((&ASIC->dma_ch_0)[Loop]);
+                DMAChannel->source_address = ((ushort)0);
+                DMAChannel->loop_address = ((ushort)0);
+                DMAChannel->prescaler = ((byte)0);
+                DMAChannel->enabled = (((byte)0));
+                DMAChannel->irq = (((byte)0));
+                DMAChannel->pause_ticks = ((ushort)0);
+                DMAChannel->tick_cycles = ((byte)0);
+                DMAChannel->loops = ((ushort)0);
+            }
+            for (Loop = ((byte)0); (((int)Loop) < 16); Loop++)
+            {
+                ASIC->sprite_line_last_min[Loop] = ((short)0);
+                ASIC->sprite_line_last_max[Loop] = ((short)312);
+                ASIC->sprite_column_last_min[Loop] = ((short)0);
+                ASIC->sprite_column_last_max[Loop] = ((short)80);
+            }
+            Native_CPCReset__MemSet(ASIC->RegisterPage, 16384u, ((byte)0));
+            ASIC->RegisterPage[10245] |= (byte)1;
+        }
+    }
+
+    // Engine/Native_CPCReset.c:737
+    public static byte Native_CPCReset__ASIC_decode_magnification(byte val)
+    {
+        unchecked
+        {
+            byte mag = ((byte)((((int)val) & 3)));
+            if ((((int)mag) == 3))
+                mag = ((byte)4);
+            return mag;
+        }
+    }
+
+    // Engine/Native_CPCReset.c:753
+    public static void Native_CPCReset__ga_init_banking(tNativeCPC* NativeCPC)
+    {
+        unchecked
+        {
+            byte* romb0 = default;
+            byte* romb1 = default;
+            byte* romb2 = default;
+            byte* romb3 = default;
+            byte* romb4 = default;
+            byte* romb5 = default;
+            byte* romb6 = default;
+            byte* romb7 = default;
+            byte* pbRAMbank = default;
+            romb0 = NativeCPC->pbRAM;
+            romb1 = (NativeCPC->pbRAM + ((1u * 16384u)));
+            romb2 = (NativeCPC->pbRAM + ((2u * 16384u)));
+            romb3 = (NativeCPC->pbRAM + ((3u * 16384u)));
+            pbRAMbank = (NativeCPC->pbRAM + ((((NativeCPC->GateArray->RAM_bank + 1u)) * 65536u)));
+            romb4 = pbRAMbank;
+            romb5 = (pbRAMbank + ((1u * 16384u)));
+            romb6 = (pbRAMbank + ((2u * 16384u)));
+            romb7 = (pbRAMbank + ((3u * 16384u)));
+            ((&NativeCPC->membank_config_0) + (0) * 4)[0] = romb0;
+            ((&NativeCPC->membank_config_0) + (0) * 4)[1] = romb1;
+            ((&NativeCPC->membank_config_0) + (0) * 4)[2] = romb2;
+            ((&NativeCPC->membank_config_0) + (0) * 4)[3] = romb3;
+            ((&NativeCPC->membank_config_0) + (1) * 4)[0] = romb0;
+            ((&NativeCPC->membank_config_0) + (1) * 4)[1] = romb1;
+            ((&NativeCPC->membank_config_0) + (1) * 4)[2] = romb2;
+            ((&NativeCPC->membank_config_0) + (1) * 4)[3] = romb7;
+            ((&NativeCPC->membank_config_0) + (2) * 4)[0] = romb4;
+            ((&NativeCPC->membank_config_0) + (2) * 4)[1] = romb5;
+            ((&NativeCPC->membank_config_0) + (2) * 4)[2] = romb6;
+            ((&NativeCPC->membank_config_0) + (2) * 4)[3] = romb7;
+            ((&NativeCPC->membank_config_0) + (3) * 4)[0] = romb0;
+            ((&NativeCPC->membank_config_0) + (3) * 4)[1] = romb3;
+            ((&NativeCPC->membank_config_0) + (3) * 4)[2] = romb2;
+            ((&NativeCPC->membank_config_0) + (3) * 4)[3] = romb7;
+            ((&NativeCPC->membank_config_0) + (4) * 4)[0] = romb0;
+            ((&NativeCPC->membank_config_0) + (4) * 4)[1] = romb4;
+            ((&NativeCPC->membank_config_0) + (4) * 4)[2] = romb2;
+            ((&NativeCPC->membank_config_0) + (4) * 4)[3] = romb3;
+            ((&NativeCPC->membank_config_0) + (5) * 4)[0] = romb0;
+            ((&NativeCPC->membank_config_0) + (5) * 4)[1] = romb5;
+            ((&NativeCPC->membank_config_0) + (5) * 4)[2] = romb2;
+            ((&NativeCPC->membank_config_0) + (5) * 4)[3] = romb3;
+            ((&NativeCPC->membank_config_0) + (6) * 4)[0] = romb0;
+            ((&NativeCPC->membank_config_0) + (6) * 4)[1] = romb6;
+            ((&NativeCPC->membank_config_0) + (6) * 4)[2] = romb2;
+            ((&NativeCPC->membank_config_0) + (6) * 4)[3] = romb3;
+            ((&NativeCPC->membank_config_0) + (7) * 4)[0] = romb0;
+            ((&NativeCPC->membank_config_0) + (7) * 4)[1] = romb7;
+            ((&NativeCPC->membank_config_0) + (7) * 4)[2] = romb2;
+            ((&NativeCPC->membank_config_0) + (7) * 4)[3] = romb3;
+        }
+    }
+
+    // Engine/Native_CPCReset.c:818
+    public static void PPIReset(tNativeCPC* NativeCPC)
+    {
+        unchecked
+        {
+            Native_CPCReset__MemSet(((byte*)NativeCPC->PPI), ((uint)((ulong)sizeof(tPPI))), ((byte)0));
+            NativeCPC->PPI->magic = 1706805578u;
+            if ((((int)(NativeCPC->CPCModel)) >= 8))
+                NativeCPC->PPI->control |= 18u;
+        }
+    }
+
+    // Engine/Native_CPCReset.c:844
+    public static void PSGReset(tPSG* PSG)
+    {
+        unchecked
+        {
+            uint Loop = default;
+            PSG->control = 0u;
+            PSG->Ton_Counter_A = 0u;
+            PSG->Ton_Counter_B = 0u;
+            PSG->Ton_Counter_C = 0u;
+            PSG->Noise_Counter = 0u;
+            PSG->Envelope_Counter = 0u;
+            PSG->Channel_EnA = 1u;
+            PSG->Channel_EnB = 1u;
+            PSG->Channel_EnC = 1u;
+            PSG->Ton_A = 0u;
+            PSG->Ton_B = 0u;
+            PSG->Ton_C = 0u;
+            PSG->Left_Chan = 0;
+            PSG->Right_Chan = 0;
+            PSG->AmplitudeEnv = 32;
+            PSG->Noise.Seed = 65535u;
+            PSG->cycle_count = 0u;
+            PSG->LoopCount = ((((((1000000u / 8u)) << (int)15u)) / 62500u));
+            PSG->magic = 4091697570u;
+            for (Loop = 0u; (Loop < 16u); Loop++)
+                PSG->RegisterAY.Index[Loop] = ((byte)0);
+        }
+    }
+
+    // Engine/Native_CPCReset.c:893
+    public static void PlayCity_reset(tPlayCity* PlayCity)
+    {
+        unchecked
+        {
+            byte Loop = default;
+            PlayCity->magic = 4067014877u;
+            PlayCity->Freq = 4000000u;
+            PlayCity->LoopCountInit = (((((((PlayCity->Freq / 2u)) / 8u)) << (int)14u)) / 62500u);
+            PlayCity->LoopCount = PlayCity->LoopCountInit;
+            PlayCity->Left_Chan = 0;
+            PlayCity->Right_Chan = 0;
+            PlayCity->buffer_full = 0u;
+            for (Loop = ((byte)0); (((int)Loop) < 4); Loop++)
+            {
+                PlayCity->CTC_control_word[Loop] = 0u;
+                PlayCity->CTC_time_constant[Loop] = 0u;
+                PlayCity->CTC_counter[Loop] = 0u;
+                PlayCity->CTC_timer[Loop] = 0;
+            }
+            PSGReset(PlayCity->PSG_Left);
+            PSGReset(PlayCity->PSG_Right);
+        }
+    }
+
+    // Engine/Native_CPCReset.c:929
+    public static void FDCReset(tNativeCPC* NativeCPC)
+    {
+        unchecked
+        {
+            tFDC* FDC = NativeCPC->FDC;
+            FDC->phase = 1u;
+            FDC->flags = 384u;
+            FDC->read_status_delay = 0u;
+            FDC->main_status_register = 128u;
+            FDC->motor_state = 0u;
+            FDC->motor = 0u;
+            FDC->led = 0u;
+            FDC->byte_count = 0u;
+            FDC->buffer_count = 0u;
+            FDC->on_index_ptr = null;
+            FDC->on_index_end_operation_ptr = null;
+            FDC->on_sector_ptr = null;
+            FDC->on_sector_chrn_ptr = null;
+            FDC->on_sector_data_ptr = null;
+            FDC->on_end_of_transfer_ptr = null;
+            FDC->on_data_register_ptr = null;
+            FDC->on_abort_ptr = null;
+            FDC->head_on_track_ptr = null;
+            FDC->head_step_ptr = null;
+            FDC->motor_start_stop_timer = 0;
+            FDC->index_timer = 0;
+            FDC->sector_timer = 0;
+            FDC->head_on_track_timer = 0;
+            FDC->head_step_timer = 0;
+            FDC->motor_on_time = 0UL;
+            FDC->magic = 1442648747u;
+        }
+    }
+
+    // Engine/Native_CPCReset.c:974
+    public static void TapeReset(tTape* Tape)
+    {
+        unchecked
+        {
+            Tape->tape_motor = ((byte)0);
+            Tape->relay_activations = 0u;
+            Tape->connected = 1u;
+            Tape->magic = 4265978428u;
+        }
+    }
+
+    // Engine/Native_CPCReset.c:992
+    public static void TMPISpeechReset(tTMPISpeech* TMPISpeech)
+    {
+        unchecked
+        {
+            byte i = default;
+            TMPISpeech->phi = 0u;
+            TMPISpeech->cont = ((byte)0);
+            TMPISpeech->roe = ((byte)0);
+            TMPISpeech->state = MEA8000_STOPPED;
+            TMPISpeech->sample = ((short)0);
+            TMPISpeech->lastsample = ((short)0);
+            TMPISpeech->framelength = ((ushort)0);
+            TMPISpeech->cycle_count = 512000;
+            for (i = ((byte)0); (((int)i) < 4); i++)
+            {
+                (&TMPISpeech->f_0)[i].last_output = 0;
+                (&TMPISpeech->f_0)[i].output = 0;
+            }
+            TMPISpeech->bufferptr = ((short*)TMPISpeech->pbBufferStart);
+            TMPISpeech->FilledBufferSize = 0u;
+            TMPISpeech->magic = 2103829260u;
+        }
+    }
+
+    // Engine/Native_CPCReset.c:1026
+    public static void PrinterReset(tNativeCPC* NativeCPC)
+    {
+        unchecked
+        {
+            tPrinter* Printer = NativeCPC->Printer;
+            Printer->data_counter = 0u;
+            Printer->busy_counter = 0;
+            Printer->busy = 1u;
+            Printer->connected = 1u;
+            Printer->magic = 3754240282u;
+        }
+    }
+
+    // Engine/Native_CPCReset.c:1048
+    public static void DigiblasterReset(tDigiblaster* Digiblaster)
+    {
+        unchecked
+        {
+            Digiblaster->bufferptr = Digiblaster->pbBufferStart;
+            Digiblaster->FilledBufferSize = 0u;
+            Digiblaster->sample = ((byte)128);
+            Digiblaster->magic = 3499473092u;
+        }
+    }
+
+    // Engine/Native_CPCReset.c:1066
+    public static void AlbireoReset(tAlbireo* Albireo)
+    {
+        unchecked
+        {
+        }
+    }
+
+    // Engine/Native_CPCReset.c:1084
+    public static void Native_CPCReset__MemSet(byte* destP, uint numBytes, byte value)
+    {
+        unchecked
+        {
+            while ((numBytes-- != 0))
+                (*(destP++)) = value;
+        }
+    }
+
+    // Engine/Native_CPCReset.c:1101
+    public static void Native_CPCReset__MemMoveByte(byte* destP, byte* sourceP, uint numBytes)
+    {
+        unchecked
+        {
+            while ((numBytes-- != 0))
+                (*(destP++)) = (*(sourceP++));
+        }
+    }
+
+    // Engine/Native_CPCReset.c:1116
+    public static void MemMoveByteWithXor(byte* destP, byte* sourceP, uint numBytes, byte Xor)
+    {
+        unchecked
+        {
+            while ((numBytes-- != 0))
+                (*(destP++)) = ((byte)(((int)(*(sourceP++))) ^ ((int)Xor)));
+        }
+    }
 
 }

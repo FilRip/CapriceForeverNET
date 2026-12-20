@@ -22,7 +22,10 @@ public sealed unsafe class CpcScreen : Control
     /// <summary>Keeps the proportions of the CPC screen (black bars); false = the image fills the whole area.</summary>
     public static readonly StyledProperty<bool> KeepAspectProperty =
         AvaloniaProperty.Register<CpcScreen, bool>(nameof(KeepAspect), true);
-    public bool KeepAspect { get => GetValue(KeepAspectProperty); set => SetValue(KeepAspectProperty, value); }
+    public bool KeepAspect
+    {
+        get => GetValue(KeepAspectProperty); set => SetValue(KeepAspectProperty, value);
+    }
 
     public static readonly StyledProperty<bool> IntegerScaleProperty =
         AvaloniaProperty.Register<CpcScreen, bool>(nameof(IntegerScale));
@@ -30,11 +33,20 @@ public sealed unsafe class CpcScreen : Control
         AvaloniaProperty.Register<CpcScreen, double>(nameof(Scanlines));
 
     /// <summary>Bilinear filtering when the image is enlarged.</summary>
-    public bool Smooth { get => GetValue(SmoothProperty); set => SetValue(SmoothProperty, value); }
+    public bool Smooth
+    {
+        get => GetValue(SmoothProperty); set => SetValue(SmoothProperty, value);
+    }
     /// <summary>Integer zoom: every CPC pixel has exactly the same size on the screen.</summary>
-    public bool IntegerScale { get => GetValue(IntegerScaleProperty); set => SetValue(IntegerScaleProperty, value); }
+    public bool IntegerScale
+    {
+        get => GetValue(IntegerScaleProperty); set => SetValue(IntegerScaleProperty, value);
+    }
     /// <summary>Darkening of the gap between two CPC lines (0 = no scanlines, 1 = black).</summary>
-    public double Scanlines { get => GetValue(ScanlinesProperty); set => SetValue(ScanlinesProperty, value); }
+    public double Scanlines
+    {
+        get => GetValue(ScanlinesProperty); set => SetValue(ScanlinesProperty, value);
+    }
 
     /// <summary>Display aspect ratio: 768 pixels wide for 2 x 272 lines.</summary>
     public const double AspectRatio = CpcMachineAspect;
@@ -51,13 +63,14 @@ public sealed unsafe class CpcScreen : Control
     /// <summary>Copies the last emulated image (call on the UI thread).</summary>
     public void UpdateFrom(EmulatorRunner runner)
     {
-        using (var fb = _bitmap.Lock())
+        using (ILockedFramebuffer fb = _bitmap.Lock())
         {
             runner.CopyScreen((uint*)fb.Address, fb.RowBytes);
             // the engine leaves the alpha byte to 0: force opaque pixels
             uint* p = (uint*)fb.Address;
             int count = fb.RowBytes / 4 * fb.Size.Height;
-            for (int i = 0; i < count; i++) p[i] |= 0xFF000000u;
+            for (int i = 0; i < count; i++)
+                p[i] |= 0xFF000000u;
         }
         InvalidateVisual();
     }
@@ -70,9 +83,13 @@ public sealed unsafe class CpcScreen : Control
     {
         get
         {
-            var b = Bounds;
+            Rect b = Bounds;
             double w = b.Width, h = w / CpcMachineAspect;
-            if (h > b.Height) { h = b.Height; w = h * CpcMachineAspect; }
+            if (h > b.Height)
+            {
+                h = b.Height;
+                w = h * CpcMachineAspect;
+            }
             if (!KeepAspect)
             {
                 // stretched over the whole window (or screen): the zoom in whole pixels does not apply
@@ -99,14 +116,12 @@ public sealed unsafe class CpcScreen : Control
     public override void Render(DrawingContext context)
     {
         context.FillRectangle(Brushes.Black, new Rect(Bounds.Size));
-        var rect = ImageRect;
+        Rect rect = ImageRect;
         using (context.PushRenderOptions(new RenderOptions
         {
             BitmapInterpolationMode = Smooth ? BitmapInterpolationMode.MediumQuality : BitmapInterpolationMode.None
         }))
-        {
             context.DrawImage(_bitmap, new Rect(0, 0, CpcMachine.VisibleWidth, CpcMachine.VisibleHeight), rect);
-        }
 
         // Scanlines: the lower half of each CPC line is darkened (only when a line is at least
         // 2 physical pixels high, otherwise they would make moiré patterns)
@@ -114,14 +129,15 @@ public sealed unsafe class CpcScreen : Control
         double lineHeight = rect.Height / lines;
         if (Scanlines > 0 && lineHeight * Scaling >= 2)
         {
-            var brush = new SolidColorBrush(Colors.Black, Math.Clamp(Scanlines, 0, 1));
+            SolidColorBrush brush = new(Colors.Black, Math.Clamp(Scanlines, 0, 1));
             double s = Scaling;
             for (int i = 0; i < lines; i++)
             {
                 // aligned on physical pixels
                 double top = Math.Round((rect.Y + (i + 0.5) * lineHeight) * s) / s;
                 double bottom = Math.Round((rect.Y + (i + 1) * lineHeight) * s) / s;
-                if (bottom > top) context.FillRectangle(brush, new Rect(rect.X, top, rect.Width, bottom - top));
+                if (bottom > top)
+                    context.FillRectangle(brush, new Rect(rect.X, top, rect.Width, bottom - top));
             }
         }
     }

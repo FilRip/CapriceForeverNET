@@ -27,12 +27,12 @@ public sealed class DebuggerWindow : Window
 
     readonly EmulatorRunner _runner;
     readonly MainWindow _main;
-    readonly List<DebugBreakpoint> _breakpoints = new();   // kept here: reapplied to each new machine
+    readonly List<DebugBreakpoint> _breakpoints = [];   // kept here: reapplied to each new machine
     readonly DispatcherTimer _timer;
 
     readonly ListBox _dasm = new() { FontFamily = Mono, FontSize = 13, Padding = new Thickness(0, 19, 0, 0) };   // empty line at the top
     readonly Grid _registers = new() { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto"), HorizontalAlignment = HorizontalAlignment.Left };
-    readonly Dictionary<string, TextBlock> _regCells = new();
+    readonly Dictionary<string, TextBlock> _regCells = [];
     readonly TextBlock _regInfo = new() { FontFamily = Mono, FontSize = 13 };
     Z80State _lastRegs;
     readonly TextBlock _stack = new() { FontFamily = Mono, FontSize = 13 };
@@ -59,7 +59,11 @@ public sealed class DebuggerWindow : Window
     readonly Canvas _dasmOverlay = new() { ClipToBounds = true };
     readonly TextBox _asmInput = new()
     {
-        FontFamily = Mono, FontSize = 13, MinHeight = 0, Padding = new Thickness(4, 0), IsVisible = false,
+        FontFamily = Mono,
+        FontSize = 13,
+        MinHeight = 0,
+        Padding = new Thickness(4, 0),
+        IsVisible = false,
         VerticalContentAlignment = VerticalAlignment.Center,
         Watermark = Lang.T("Debugger.EmptyInputEscLeave"),
     };
@@ -67,7 +71,7 @@ public sealed class DebuggerWindow : Window
 
     ushort _dasmStart;
     ushort _memStart;
-    List<CpcMachine.DasmLine> _lines = new();
+    List<CpcMachine.DasmLine> _lines = [];
     bool _refreshing;
 
     public DebuggerWindow(MainWindow main, EmulatorRunner runner)
@@ -100,7 +104,8 @@ public sealed class DebuggerWindow : Window
         Content = BuildLayout();
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(300), DispatcherPriority.Background, async (_, _) =>
         {
-            if (!_runner.Paused) await RefreshAsync();
+            if (!_runner.Paused)
+                await RefreshAsync();
         });
         _timer.Start();
         Opened += async (_, _) => await RefreshAsync(centerOnPc: true);
@@ -112,7 +117,7 @@ public sealed class DebuggerWindow : Window
     {
         Button B(string text, string tip, Func<Task> action)
         {
-            var b = new Button { Content = text, Margin = new Thickness(0, 0, 6, 0) };
+            Button b = new() { Content = text, Margin = new Thickness(0, 0, 6, 0) };
             ToolTip.SetTip(b, tip);
             b.Click += async (_, _) => await action();
             return b;
@@ -122,7 +127,7 @@ public sealed class DebuggerWindow : Window
         _runButton.Click += async (_, _) => await ToggleRun();
         ToolTip.SetTip(_runButton, "F5");
         // wraps when the window is narrow (the status goes under the buttons)
-        var toolbar = new WrapPanel
+        WrapPanel toolbar = new()
         {
             LineSpacing = 4,
             Margin = new Thickness(8),
@@ -142,13 +147,19 @@ public sealed class DebuggerWindow : Window
         // double-click: assembler when the machine is paused, breakpoint while it runs
         _dasm.DoubleTapped += async (_, _) =>
         {
-            if (_runner.Paused) StartAssembler(_dasm.SelectedIndex);
-            else await ToggleBreakpointAtCursor();
+            if (_runner.Paused)
+                StartAssembler(_dasm.SelectedIndex);
+            else
+                await ToggleBreakpointAtCursor();
         };
         _asmInput.KeyDown += async (_, e) => await OnAssemblerKey(e);
         // arrows at the top/bottom of the list and PageUp/PageDown: the disassembly scrolls
         _dasm.AddHandler(KeyDownEvent, async (_, e) => await OnDasmKey(e), Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        _asmInput.LostFocus += (_, _) => { if (!_asmBusy) StopAssembler(); };
+        _asmInput.LostFocus += (_, _) =>
+        {
+            if (!_asmBusy)
+                StopAssembler();
+        };
         _dasmOverlay.Children.Add(_asmInput);
         _dasmOverlay.SizeChanged += (_, _) => PlaceAssembler();
         _dasm.PointerWheelChanged += async (_, e) =>
@@ -157,10 +168,14 @@ public sealed class DebuggerWindow : Window
             _followPc.IsChecked = false;
             await ScrollDasm(e.Delta.Y < 0 ? 3 : -3);
         };
-        var go = new Button { Content = Lang.T("Debugger.Go") };
+        Button go = new() { Content = Lang.T("Debugger.Go") };
         go.Click += async (_, _) => await GoTo();
-        _dasmAddress.KeyDown += async (_, e) => { if (e.Key == Key.Enter) await GoTo(); };
-        var dasmPanel = new DockPanel
+        _dasmAddress.KeyDown += async (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+                await GoTo();
+        };
+        DockPanel dasmPanel = new()
         {
             Children =
             {
@@ -179,9 +194,9 @@ public sealed class DebuggerWindow : Window
         };
 
         // registers + stack
-        var setReg = new Button { Content = Lang.T("Debugger.Modify") };
+        Button setReg = new() { Content = Lang.T("Debugger.Modify") };
         setReg.Click += async (_, _) => await SetRegister();
-        var regPanel = new StackPanel
+        StackPanel regPanel = new()
         {
             Spacing = 4,
             Children =
@@ -193,10 +208,14 @@ public sealed class DebuggerWindow : Window
         };
 
         // memory
-        _memAddress.KeyDown += async (_, e) => { if (e.Key == Key.Enter) await MemGoTo(); };
-        var memGo = new Button { Content = Lang.T("Debugger.Go") };
+        _memAddress.KeyDown += async (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+                await MemGoTo();
+        };
+        Button memGo = new() { Content = Lang.T("Debugger.Go") };
         memGo.Click += async (_, _) => await MemGoTo();
-        var poke = new Button { Content = Lang.T("ActionReplay.Write") };
+        Button poke = new() { Content = Lang.T("ActionReplay.Write") };
         poke.Click += async (_, _) => await Poke();
         _memory.StartChanged += async start =>
         {
@@ -205,8 +224,12 @@ public sealed class DebuggerWindow : Window
             await RefreshAsync();
         };
         // a byte typed in the dump: written in the order of typing (Post keeps the order)
-        _memory.WriteByte += (address, value) => { int block = _block; _runner.Post(m => m.PokeBlock(block, address, value)); };
-        var memPanel = new StackPanel
+        _memory.WriteByte += (address, value) =>
+        {
+            int block = _block;
+            _runner.Post(m => m.PokeBlock(block, address, value));
+        };
+        StackPanel memPanel = new()
         {
             Spacing = 4,
             Children =
@@ -222,14 +245,18 @@ public sealed class DebuggerWindow : Window
         };
 
         // breakpoints
-        var addBp = new Button { Content = Lang.T("Debugger.Add") };
+        Button addBp = new() { Content = Lang.T("Debugger.Add") };
         addBp.Click += async (_, _) => await AddBreakpoint();
-        var delBp = new Button { Content = Lang.T("Debugger.Delete") };
+        Button delBp = new() { Content = Lang.T("Debugger.Delete") };
         delBp.Click += async (_, _) => await RemoveSelectedBreakpoint();
-        var clearBp = new Button { Content = Lang.T("Debugger.DeleteAll") };
-        clearBp.Click += async (_, _) => { _breakpoints.Clear(); await PushBreakpoints(); };
+        Button clearBp = new() { Content = Lang.T("Debugger.DeleteAll") };
+        clearBp.Click += async (_, _) =>
+        {
+            _breakpoints.Clear();
+            await PushBreakpoints();
+        };
         // the list of breakpoints takes the remaining height of the window
-        var bpPanel = new DockPanel
+        DockPanel bpPanel = new()
         {
             Children =
             {
@@ -242,7 +269,7 @@ public sealed class DebuggerWindow : Window
             },
         };
 
-        var right = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*"), Margin = new Thickness(12, 0, 0, 0) };
+        Grid right = new() { RowDefinitions = new RowDefinitions("Auto,Auto,*"), Margin = new Thickness(12, 0, 0, 0) };
         memPanel.Margin = new Thickness(0, 12);
         Grid.SetRow(memPanel, 1);
         Grid.SetRow(bpPanel, 2);
@@ -250,7 +277,7 @@ public sealed class DebuggerWindow : Window
         right.Children.Add(memPanel);
         right.Children.Add(bpPanel);
         // the right side keeps its natural width: the disassembly gets everything else (wider window = wider disassembly)
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(8, 0, 8, 8) };
+        Grid grid = new() { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(8, 0, 8, 8) };
         grid.ColumnDefinitions[0].MinWidth = 420;
         grid.Children.Add(dasmPanel);
         Grid.SetColumn(right, 1);
@@ -260,7 +287,8 @@ public sealed class DebuggerWindow : Window
         _dasm.SizeChanged += async (_, e) =>
         {
             int lines = Math.Max(8, (int)((e.NewSize.Height - DasmLineHeight) / DasmLineHeight) - 1);
-            if (lines == DasmLines) return;
+            if (lines == DasmLines)
+                return;
             DasmLines = lines;
             await RefreshAsync();
         };
@@ -269,21 +297,31 @@ public sealed class DebuggerWindow : Window
                                   + Lang.T("Debugger.OthersRAMItself6128ExpansionsCan"));
         _blockBox.SelectionChanged += async (_, _) =>
         {
-            if (_fillingBlocks) return;
+            if (_fillingBlocks)
+                return;
             int b = Math.Max(0, _blockBox.SelectedIndex);
-            if (b != 0 && !_runner.Paused) { SetBlock(0); _status.Text = Lang.T("Debugger.PauseMachineF5SeeAnotherPartRAM"); return; }
-            if (b == _block) return;
+            if (b != 0 && !_runner.Paused)
+            {
+                SetBlock(0);
+                _status.Text = Lang.T("Debugger.PauseMachineF5SeeAnotherPartRAM");
+                return;
+            }
+            if (b == _block)
+                return;
             SetBlock(b);
             _followPc.IsChecked = b == 0 && _followPc.IsChecked == true;
             _status.Text = b == 0 ? Lang.T("Debugger.MemorySeenZ802") : Lang.F("Debugger.RAMFromKB", b * 64, b * 64 + 64);
             await RefreshAsync(centerOnPc: b == 0);
         };
-        var blockPanel = new StackPanel
+        StackPanel blockPanel = new()
         {
-            Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(4, 8, 8, 8), VerticalAlignment = VerticalAlignment.Top,
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            Margin = new Thickness(4, 8, 8, 8),
+            VerticalAlignment = VerticalAlignment.Top,
             Children = { new TextBlock { Text = Lang.T("Debugger.Memory"), VerticalAlignment = VerticalAlignment.Center }, _blockBox },
         };
-        var top = new DockPanel { Children = { Dock(blockPanel, Avalonia.Controls.Dock.Right), toolbar } };
+        DockPanel top = new() { Children = { Dock(blockPanel, Avalonia.Controls.Dock.Right), toolbar } };
         return new DockPanel { Children = { Dock(top, Avalonia.Controls.Dock.Top), grid } };
     }
 
@@ -293,7 +331,8 @@ public sealed class DebuggerWindow : Window
 
     void StartAssembler(int index)
     {
-        if (index < 0 || index >= _lines.Count) return;
+        if (index < 0 || index >= _lines.Count)
+            return;
         _asmAddress = _lines[index].Address;
         _dasm.SelectedIndex = index;
         _asmInput.Text = "";
@@ -305,22 +344,31 @@ public sealed class DebuggerWindow : Window
 
     void StopAssembler()
     {
-        if (_asmAddress == null) return;
+        if (_asmAddress == null)
+            return;
         _asmAddress = null;
         _asmInput.IsVisible = false;
-        if (_asmInput.IsFocused) _dasm.Focus();
+        if (_asmInput.IsFocused)
+            _dasm.Focus();
     }
 
     /// <summary>Puts the input box on the line being written, to the right of its text.</summary>
     void PlaceAssembler()
     {
-        if (_asmAddress is not int address) return;
+        if (_asmAddress is not int address)
+            return;
         int index = _lines.FindIndex(l => l.Address == address);
-        if (index < 0) return;
+        if (index < 0)
+            return;
         _dasm.UpdateLayout();
-        if (_dasm.ContainerFromIndex(index) is not Control item) { Dispatcher.UIThread.Post(PlaceAssembler, DispatcherPriority.Render); return; }
-        var origin = item.TranslatePoint(new Point(0, 0), _dasmOverlay);
-        if (origin == null) return;
+        if (_dasm.ContainerFromIndex(index) is not Control item)
+        {
+            Dispatcher.UIThread.Post(PlaceAssembler, DispatcherPriority.Render);
+            return;
+        }
+        Point? origin = item.TranslatePoint(new Point(0, 0), _dasmOverlay);
+        if (origin == null)
+            return;
         if (_charWidth <= 0)
             _charWidth = new FormattedText("0000000000", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                                            new Typeface(Mono), 13, Brushes.Black).Width / 10;
@@ -337,7 +385,8 @@ public sealed class DebuggerWindow : Window
 
     async Task OnAssemblerKey(KeyEventArgs e)
     {
-        if (_asmAddress is not int address) return;
+        if (_asmAddress is not int address)
+            return;
         switch (e.Key)
         {
             case Key.Escape:
@@ -346,23 +395,23 @@ public sealed class DebuggerWindow : Window
                 _status.Text = Lang.T("Debugger.Paused");
                 return;
             case Key.Up or Key.Down:
-            {
-                e.Handled = true;
-                int index = _lines.FindIndex(l => l.Address == address) + (e.Key == Key.Up ? -1 : 1);
-                if (index < 1 || index >= _lines.Count - 1)
                 {
-                    await ScrollDasm(e.Key == Key.Up ? -1 : 1);
-                    index = _lines.FindIndex(l => l.Address == address) + (e.Key == Key.Up ? -1 : 1);
+                    e.Handled = true;
+                    int index = _lines.FindIndex(l => l.Address == address) + (e.Key == Key.Up ? -1 : 1);
+                    if (index < 1 || index >= _lines.Count - 1)
+                    {
+                        await ScrollDasm(e.Key == Key.Up ? -1 : 1);
+                        index = _lines.FindIndex(l => l.Address == address) + (e.Key == Key.Up ? -1 : 1);
+                    }
+                    if (index >= 0 && index < _lines.Count)
+                    {
+                        _asmAddress = _lines[index].Address;
+                        _dasm.SelectedIndex = index;
+                        _status.Text = Lang.F("Debugger.Assembler", _asmAddress);
+                        PlaceAssembler();
+                    }
+                    return;
                 }
-                if (index >= 0 && index < _lines.Count)
-                {
-                    _asmAddress = _lines[index].Address;
-                    _dasm.SelectedIndex = index;
-                    _status.Text = Lang.F("Debugger.Assembler", _asmAddress);
-                    PlaceAssembler();
-                }
-                return;
-            }
             case Key.Enter:
                 e.Handled = true;
                 break;
@@ -378,19 +427,25 @@ public sealed class DebuggerWindow : Window
             _status.Text = Lang.T("Debugger.Paused");
             return;
         }
-        if (!_runner.Paused) { StopAssembler(); _status.Text = Lang.T("Debugger.PauseMachineF5Assemble"); return; }
+        if (!_runner.Paused)
+        {
+            StopAssembler();
+            _status.Text = Lang.T("Debugger.PauseMachineF5Assemble");
+            return;
+        }
 
         _asmBusy = true;
         try
         {
             ushort at = (ushort)address;
             int block = _block;
-            var (bytes, error, next) = await _runner.InvokeAsync(m =>
+            (byte[] bytes, string error, ushort next) = await _runner.InvokeAsync(m =>
             {
                 try
                 {
-                    var b = Z80Assembler.Assemble(text, at);
-                    for (int i = 0; i < b.Length; i++) m.PokeBlock(block, (ushort)(at + i), b[i]);
+                    byte[] b = Z80Assembler.Assemble(text, at);
+                    for (int i = 0; i < b.Length; i++)
+                        m.PokeBlock(block, (ushort)(at + i), b[i]);
                     ushort n = (ushort)(at + b.Length);
                     return (b, (string)null, n);
                 }
@@ -421,7 +476,11 @@ public sealed class DebuggerWindow : Window
                 await RefreshAsync();
                 index = _lines.FindIndex(l => l.Address == next);
             }
-            if (index < 0) { StopAssembler(); return; }
+            if (index < 0)
+            {
+                StopAssembler();
+                return;
+            }
             _asmAddress = next;
             _asmInput.IsVisible = true;
             _dasm.SelectedIndex = index;
@@ -446,7 +505,11 @@ public sealed class DebuggerWindow : Window
         return _status.Text;
     }
 
-    static Control Dock(Control c, Avalonia.Controls.Dock d) { DockPanel.SetDock(c, d); return c; }
+    static Control Dock(Control c, Avalonia.Controls.Dock d)
+    {
+        DockPanel.SetDock(c, d);
+        return c;
+    }
     static TextBlock Label(string t) => new() { Text = t, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
 
     // ------------------------------------------------------------------ helpers
@@ -454,11 +517,15 @@ public sealed class DebuggerWindow : Window
     static bool TryParseAddress(string text, out ushort value)
     {
         value = 0;
-        if (string.IsNullOrWhiteSpace(text)) return false;
+        if (string.IsNullOrWhiteSpace(text))
+            return false;
         string t = text.Trim();
-        if (t.StartsWith("&") || t.StartsWith("#") || t.StartsWith("$")) t = t[1..];
-        else if (t.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) t = t[2..];
-        if (!uint.TryParse(t, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint v) || v > 0xFFFF) return false;
+        if (t.StartsWith("&") || t.StartsWith("#") || t.StartsWith("$"))
+            t = t[1..];
+        else if (t.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+            t = t[2..];
+        if (!uint.TryParse(t, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint v) || v > 0xFFFF)
+            return false;
         value = (ushort)v;
         return true;
     }
@@ -466,14 +533,16 @@ public sealed class DebuggerWindow : Window
     void OnMachineStarted(CpcMachine m)
     {
         // new machine (model change, snapshot...): same breakpoints
-        foreach (var bp in _breakpoints) m.AddBreakpoint(bp);
+        foreach (DebugBreakpoint bp in _breakpoints)
+            m.AddBreakpoint(bp);
     }
 
     void OnBreakpointReached() => Dispatcher.UIThread.Post(async () =>
     {
         _main.SyncPause();
         _followPc.IsChecked = true;
-        if (!IsVisible) Show();
+        if (!IsVisible)
+            Show();
         Activate();
         await RefreshAsync(centerOnPc: true, reason: Lang.T("Debugger.StoppedBreakpoint"));
     });
@@ -481,8 +550,9 @@ public sealed class DebuggerWindow : Window
     async void OnKey(object sender, KeyEventArgs e)
     {
         // the debugger keys must not reach the CPC or the main window
-        var action = CommandFor(e.Key);
-        if (action == null) return;
+        Func<Task> action = CommandFor(e.Key);
+        if (action == null)
+            return;
         e.Handled = true;
         await action();
     }
@@ -491,15 +561,15 @@ public sealed class DebuggerWindow : Window
     public Task RunCommand(Key key) => CommandFor(key)?.Invoke() ?? Task.CompletedTask;
 
     Func<Task> CommandFor(Key key) => key switch
-        {
-            Key.F5 => ToggleRun,
-            Key.F7 => StepInto,
-            Key.F8 => StepOver,
-            Key.F4 => RunToCursor,
-            Key.F9 => ToggleBreakpointAtCursor,
-            Key.F6 => RunToVbl,
-            _ => null,
-        };
+    {
+        Key.F5 => ToggleRun,
+        Key.F7 => StepInto,
+        Key.F8 => StepOver,
+        Key.F4 => RunToCursor,
+        Key.F9 => ToggleBreakpointAtCursor,
+        Key.F6 => RunToVbl,
+        _ => null,
+    };
 
     // ------------------------------------------------------------------ commands
     async Task ToggleRun()
@@ -513,7 +583,11 @@ public sealed class DebuggerWindow : Window
         else
         {
             _main.SetPaused(true);
-            await _runner.InvokeAsync(m => { _runner.PublishNow(); return 0; });
+            await _runner.InvokeAsync(m =>
+            {
+                _runner.PublishNow();
+                return 0;
+            });
             await RefreshAsync(centerOnPc: true, reason: Lang.T("Debugger.Pause"));
         }
         UpdateRunButton();
@@ -521,33 +595,62 @@ public sealed class DebuggerWindow : Window
 
     async Task StepInto()
     {
-        if (!_runner.Paused) { await ToggleRun(); return; }
+        if (!_runner.Paused)
+        {
+            await ToggleRun();
+            return;
+        }
         ResetBlock();
-        await _runner.InvokeAsync(m => { m.StepInstruction(); _runner.PublishNow(); return 0; });
+        await _runner.InvokeAsync(m =>
+        {
+            m.StepInstruction();
+            _runner.PublishNow();
+            return 0;
+        });
         await RefreshAsync(centerOnPc: true, reason: Lang.T("Debugger.StepInto"));
     }
 
     async Task StepOver()
     {
-        if (!_runner.Paused) { await ToggleRun(); return; }
+        if (!_runner.Paused)
+        {
+            await ToggleRun();
+            return;
+        }
         ResetBlock();
         bool run = await _runner.InvokeAsync(m =>
         {
-            if (m.PrepareStepOver()) return true;
+            if (m.PrepareStepOver())
+                return true;
             m.StepInstruction();
             _runner.PublishNow();
             return false;
         });
-        if (run) { _main.SetPaused(false); _status.Text = Lang.T("Debugger.RunningNextInstruction"); UpdateRunButton(); }
-        else await RefreshAsync(centerOnPc: true, reason: Lang.T("Debugger.StepOver"));
+        if (run)
+        {
+            _main.SetPaused(false);
+            _status.Text = Lang.T("Debugger.RunningNextInstruction");
+            UpdateRunButton();
+        }
+        else
+            await RefreshAsync(centerOnPc: true, reason: Lang.T("Debugger.StepOver"));
     }
 
     async Task RunToCursor()
     {
-        if (_dasm.SelectedIndex < 0 || _dasm.SelectedIndex >= _lines.Count) return;
-        if (_block != 0) { _status.Text = Lang.T("Debugger.Z80RunsOnlyMemory064"); return; }
+        if (_dasm.SelectedIndex < 0 || _dasm.SelectedIndex >= _lines.Count)
+            return;
+        if (_block != 0)
+        {
+            _status.Text = Lang.T("Debugger.Z80RunsOnlyMemory064");
+            return;
+        }
         ushort target = _lines[_dasm.SelectedIndex].Address;
-        await _runner.InvokeAsync(m => { m.PrepareRunTo(target); return 0; });
+        await _runner.InvokeAsync(m =>
+        {
+            m.PrepareRunTo(target);
+            return 0;
+        });
         _main.SetPaused(false);
         _status.Text = Lang.F("Debugger.Running2", target);
         UpdateRunButton();
@@ -555,10 +658,19 @@ public sealed class DebuggerWindow : Window
 
     async Task RunToVbl()
     {
-        if (!_runner.Paused) { _main.SetPaused(true); UpdateRunButton(); }
+        if (!_runner.Paused)
+        {
+            _main.SetPaused(true);
+            UpdateRunButton();
+        }
         ResetBlock();
         _status.Text = Lang.T("Debugger.RunningNextVBL");
-        var result = await _runner.InvokeAsync(m => { var r = m.RunToVsync(); _runner.PublishNow(); return r; });
+        CpcMachine.VsyncResult result = await _runner.InvokeAsync(m =>
+        {
+            CpcMachine.VsyncResult r = m.RunToVsync();
+            _runner.PublishNow();
+            return r;
+        });
         _followPc.IsChecked = true;
         await RefreshAsync(centerOnPc: true, reason: result switch
         {
@@ -570,7 +682,8 @@ public sealed class DebuggerWindow : Window
 
     async Task OnDasmKey(KeyEventArgs e)
     {
-        if (e.KeyModifiers != KeyModifiers.None || _lines.Count == 0) return;
+        if (e.KeyModifiers != KeyModifiers.None || _lines.Count == 0)
+            return;
         int index = _dasm.SelectedIndex;
         int last = _lines.Count - 1;
         switch (e.Key)
@@ -606,7 +719,8 @@ public sealed class DebuggerWindow : Window
     {
         _dasm.UpdateLayout();
         int i = _dasm.SelectedIndex;
-        if (i >= 0 && _dasm.ContainerFromIndex(i) is Control item && item.Focus(NavigationMethod.Directional)) return;
+        if (i >= 0 && _dasm.ContainerFromIndex(i) is Control item && item.Focus(NavigationMethod.Directional))
+            return;
         _dasm.Focus();
     }
 
@@ -621,9 +735,12 @@ public sealed class DebuggerWindow : Window
     /// <summary>For the tests: a key in the disassembly list.</summary>
     public Task DasmKeyForTest(Key key)
     {
-        var e = new KeyEventArgs { Key = key, RoutedEvent = KeyDownEvent };
-        return OnDasmKey(e).ContinueWith(_ => { if (!e.Handled && key is Key.Up or Key.Down)
-            Dispatcher.UIThread.Post(() => _dasm.SelectedIndex += key == Key.Up ? -1 : 1); }, TaskScheduler.FromCurrentSynchronizationContext());
+        KeyEventArgs e = new() { Key = key, RoutedEvent = KeyDownEvent };
+        return OnDasmKey(e).ContinueWith(_ =>
+        {
+            if (!e.Handled && key is Key.Up or Key.Down)
+                Dispatcher.UIThread.Post(() => _dasm.SelectedIndex += key == Key.Up ? -1 : 1);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     public (int Selected, ushort FirstAddress, ushort SelectedAddress) DasmStateForTest =>
@@ -632,13 +749,20 @@ public sealed class DebuggerWindow : Window
 
     async Task ToggleBreakpointAtCursor()
     {
-        if (_dasm.SelectedIndex < 0 || _dasm.SelectedIndex >= _lines.Count) return;
-        if (_block != 0) { _status.Text = Lang.T("Debugger.BreakpointsAreMemorySeenZ80064"); return; }
+        if (_dasm.SelectedIndex < 0 || _dasm.SelectedIndex >= _lines.Count)
+            return;
+        if (_block != 0)
+        {
+            _status.Text = Lang.T("Debugger.BreakpointsAreMemorySeenZ80064");
+            return;
+        }
         ushort address = _lines[_dasm.SelectedIndex].Address;
         int index = _dasm.SelectedIndex;
-        var existing = _breakpoints.FirstOrDefault(b => b.Kind == BreakpointKind.Execute && b.Address == address);
-        if (existing != null) _breakpoints.Remove(existing);
-        else _breakpoints.Add(await _runner.InvokeAsync(m => m.CreateBreakpoint(BreakpointKind.Execute, address)));
+        DebugBreakpoint existing = _breakpoints.FirstOrDefault(b => b.Kind == BreakpointKind.Execute && b.Address == address);
+        if (existing != null)
+            _breakpoints.Remove(existing);
+        else
+            _breakpoints.Add(await _runner.InvokeAsync(m => m.CreateBreakpoint(BreakpointKind.Execute, address)));
         await PushBreakpoints();
         _dasm.SelectedIndex = index;
     }
@@ -649,12 +773,14 @@ public sealed class DebuggerWindow : Window
     /// </summary>
     public async Task<bool> ToggleWriteBreakpoint(ushort address)
     {
-        var existing = _breakpoints.FirstOrDefault(b => b.Kind == BreakpointKind.Write && b.Address == address);
-        if (existing != null) _breakpoints.Remove(existing);
+        DebugBreakpoint existing = _breakpoints.FirstOrDefault(b => b.Kind == BreakpointKind.Write && b.Address == address);
+        if (existing != null)
+            _breakpoints.Remove(existing);
         else
         {
-            var bp = await _runner.InvokeAsync(m => m.CreateBreakpoint(BreakpointKind.Write, address));
-            if (bp != null) _breakpoints.Add(bp);
+            DebugBreakpoint bp = await _runner.InvokeAsync(m => m.CreateBreakpoint(BreakpointKind.Write, address));
+            if (bp != null)
+                _breakpoints.Add(bp);
         }
         await PushBreakpoints();
         _status.Text = existing != null ? Lang.F("ActionReplay.WriteBreakpointRemoved", address) : Lang.F("Debugger.WriteBreakpointAdded", address);
@@ -663,31 +789,47 @@ public sealed class DebuggerWindow : Window
 
     async Task AddBreakpoint()
     {
-        if (!TryParseAddress(_bpAddress.Text, out ushort address)) { _status.Text = Lang.T("Debugger.InvalidAddress"); return; }
-        var kind = (BreakpointKind)Math.Max(0, _bpKind.SelectedIndex);
-        var bp = await _runner.InvokeAsync(m => m.CreateBreakpoint(kind, address));
-        if (bp != null && !_breakpoints.Contains(bp)) _breakpoints.Add(bp);
+        if (!TryParseAddress(_bpAddress.Text, out ushort address))
+        {
+            _status.Text = Lang.T("Debugger.InvalidAddress");
+            return;
+        }
+        BreakpointKind kind = (BreakpointKind)Math.Max(0, _bpKind.SelectedIndex);
+        DebugBreakpoint bp = await _runner.InvokeAsync(m => m.CreateBreakpoint(kind, address));
+        if (bp != null && !_breakpoints.Contains(bp))
+            _breakpoints.Add(bp);
         await PushBreakpoints();
     }
 
     async Task RemoveSelectedBreakpoint()
     {
         int i = _bpList.SelectedIndex;
-        if (i < 0 || i >= _breakpoints.Count) return;
+        if (i < 0 || i >= _breakpoints.Count)
+            return;
         _breakpoints.RemoveAt(i);
         await PushBreakpoints();
     }
 
     async Task PushBreakpoints()
     {
-        var copy = _breakpoints.ToList();
-        await _runner.InvokeAsync(m => { m.ClearBreakpoints(); foreach (var bp in copy) m.AddBreakpoint(bp); return 0; });
+        List<DebugBreakpoint> copy = _breakpoints.ToList();
+        await _runner.InvokeAsync(m =>
+        {
+            m.ClearBreakpoints();
+            foreach (DebugBreakpoint bp in copy)
+                m.AddBreakpoint(bp);
+            return 0;
+        });
         await RefreshAsync();
     }
 
     async Task GoTo()
     {
-        if (!TryParseAddress(_dasmAddress.Text, out ushort a)) { _status.Text = Lang.T("Debugger.InvalidAddress"); return; }
+        if (!TryParseAddress(_dasmAddress.Text, out ushort a))
+        {
+            _status.Text = Lang.T("Debugger.InvalidAddress");
+            return;
+        }
         _followPc.IsChecked = false;
         _dasmStart = a;
         await RefreshAsync();
@@ -695,7 +837,11 @@ public sealed class DebuggerWindow : Window
 
     async Task MemGoTo()
     {
-        if (!TryParseAddress(_memAddress.Text, out ushort a)) { _status.Text = Lang.T("Debugger.InvalidAddress"); return; }
+        if (!TryParseAddress(_memAddress.Text, out ushort a))
+        {
+            _status.Text = Lang.T("Debugger.InvalidAddress");
+            return;
+        }
         _memStart = (ushort)(a & 0xFFF0);
         _memory.Highlight = a;
         await RefreshAsync();
@@ -704,15 +850,26 @@ public sealed class DebuggerWindow : Window
     async Task Poke()
     {
         if (!TryParseAddress(_pokeAddress.Text, out ushort a) || !TryParseAddress(_pokeValue.Text, out ushort v) || v > 0xFF)
-        { _status.Text = Lang.T("Debugger.InvalidAddressByte"); return; }
+        {
+            _status.Text = Lang.T("Debugger.InvalidAddressByte");
+            return;
+        }
         int pokeBlock = _block;
-        await _runner.InvokeAsync(m => { m.PokeBlock(pokeBlock, a, (byte)v); return 0; });
+        await _runner.InvokeAsync(m =>
+        {
+            m.PokeBlock(pokeBlock, a, (byte)v);
+            return 0;
+        });
         await RefreshAsync();
     }
 
     async Task SetRegister()
     {
-        if (!TryParseAddress(_regValue.Text, out ushort v)) { _status.Text = Lang.T("Debugger.InvalidValue"); return; }
+        if (!TryParseAddress(_regValue.Text, out ushort v))
+        {
+            _status.Text = Lang.T("Debugger.InvalidValue");
+            return;
+        }
         string name = _regName.SelectedItem as string ?? "PC";
         await _runner.InvokeAsync(m => m.SetRegister(name, v));
         await RefreshAsync(centerOnPc: name == "PC");
@@ -727,7 +884,8 @@ public sealed class DebuggerWindow : Window
             if (lines > 0)
             {
                 ushort a = start;
-                for (int i = 0; i < lines; i++) a = (ushort)(a + m.DisassembleLine(a, block).Length);
+                for (int i = 0; i < lines; i++)
+                    a = (ushort)(a + m.DisassembleLine(a, block).Length);
                 return a;
             }
             return m.DisassemblyStartBefore(start, -lines, block);
@@ -750,7 +908,8 @@ public sealed class DebuggerWindow : Window
     /// <summary>The list of the blocks follows the RAM of the machine (464: 1, 6128: 2, extensions: more).</summary>
     void UpdateBlocks(int blocks)
     {
-        if (blocks == _blocks && _blockBox.ItemCount == blocks) return;
+        if (blocks == _blocks && _blockBox.ItemCount == blocks)
+            return;
         _blocks = blocks;
         _fillingBlocks = true;
         _blockBox.ItemsSource = Enumerable.Range(0, blocks).Select(i => $"{i * 64} - {i * 64 + 64}").ToArray();
@@ -761,11 +920,18 @@ public sealed class DebuggerWindow : Window
     /// <summary>The Z80 runs: back to the memory it sees (it cannot run code in the other blocks).</summary>
     void ResetBlock()
     {
-        if (_block != 0) SetBlock(0);
+        if (_block != 0)
+            SetBlock(0);
     }
 
     /// <summary>For the tests.</summary>
-    public async Task SetBlockForTest(int block) { _blockBox.SelectedIndex = block; await RefreshAsync(); while (_refreshing) await Task.Delay(10); }
+    public async Task SetBlockForTest(int block)
+    {
+        _blockBox.SelectedIndex = block;
+        await RefreshAsync();
+        while (_refreshing)
+            await Task.Delay(10);
+    }
     public (int Block, int Blocks, string[] Items, bool Enabled) BlockStateForTest => (_block, _blocks, (string[])_blockBox.ItemsSource, _blockBox.IsEnabled);
     public List<CpcMachine.DasmLine> LinesForTest => _lines;
     public string MemoryLabelForTest => _memLabel.Text;
@@ -804,12 +970,18 @@ public sealed class DebuggerWindow : Window
             {
                 bool c = _pendingCenter;
                 string r = _pendingReason;
-                var done = _pendingDone;
+                TaskCompletionSource done = _pendingDone;
                 _pendingRefresh = _pendingCenter = false;
                 _pendingReason = null;
                 _pendingDone = null;
-                try { await DoRefreshAsync(c, r); }
-                finally { done?.TrySetResult(); }
+                try
+                {
+                    await DoRefreshAsync(c, r);
+                }
+                finally
+                {
+                    done?.TrySetResult();
+                }
             }
         }
         finally
@@ -823,23 +995,25 @@ public sealed class DebuggerWindow : Window
     async Task DoRefreshAsync(bool centerOnPc, string reason)
     {
         {
-            if (!_runner.Paused) ResetBlock();          // the Z80 runs: the memory it sees
+            if (!_runner.Paused)
+                ResetBlock();          // the Z80 runs: the memory it sees
             int block = _block;
             bool follow = _followPc.IsChecked == true && block == 0;
             centerOnPc &= block == 0;
             ushort dasmStart = _dasmStart, memStart = _memStart;
-            var snap = await _runner.InvokeAsync(m =>
+            Snapshot snap = await _runner.InvokeAsync(m =>
             {
-                var r = m.GetZ80State();
+                Z80State r = m.GetZ80State();
                 ushort start = dasmStart;
                 if (centerOnPc || follow)
                 {
                     // keep PC visible, a few lines from the top
-                    var cur = m.Disassemble(start, DasmLines);
+                    List<CpcMachine.DasmLine> cur = m.Disassemble(start, DasmLines);
                     int idx = cur.FindIndex(l => l.Address == r.PC);
-                    if (centerOnPc || idx < 0 || idx > DasmLines - 6) start = m.DisassemblyStartBefore(r.PC, 6);
+                    if (centerOnPc || idx < 0 || idx > DasmLines - 6)
+                        start = m.DisassemblyStartBefore(r.PC, 6);
                 }
-                var sb = new StringBuilder();
+                StringBuilder sb = new();
                 for (int i = 0; i < 8; i++)
                 {
                     ushort a = (ushort)(r.SP + i * 2);
@@ -849,12 +1023,17 @@ public sealed class DebuggerWindow : Window
                 return new Snapshot(r, m.MappingAt(r.PC), m.Disassemble(start, DasmLines, block), start, sb.ToString(),
                                     ReadMemory(m, memStart, block), m.Breakpoints.ToList(), m.RamBlocks);
             });
-            if (snap == null) return;
+            if (snap == null)
+                return;
             UpdateBlocks(snap.Blocks);
-            if (block != _block) { _pendingRefresh = true; return; }    // block changed meanwhile: again
+            if (block != _block)
+            {
+                _pendingRefresh = true;
+                return;
+            }    // block changed meanwhile: again
             _dasmStart = snap.DasmStart;
             _lines = snap.Lines;
-            var bpSet = block != 0 ? new HashSet<ushort>()     // breakpoints and PC: in the memory of the Z80 only
+            HashSet<ushort> bpSet = block != 0 ? []     // breakpoints and PC: in the memory of the Z80 only
                 : snap.Breakpoints.Where(b => b.Kind == BreakpointKind.Execute).Select(b => b.Address).ToHashSet();
             int selected = _dasm.SelectedIndex;
             // new lines = new containers: the focused line disappears, the focus must stay in the list
@@ -863,27 +1042,36 @@ public sealed class DebuggerWindow : Window
                 $"{(bpSet.Contains(l.Address) ? "●" : " ")}{(block == 0 && l.Address == snap.Regs.PC ? "▶" : " ")} {l.Address:X4}  {l.Bytes,-12} {l.Text}").ToList();
             int pcIndex = block != 0 ? -1 : snap.Lines.FindIndex(l => l.Address == snap.Regs.PC);
             _dasm.SelectedIndex = centerOnPc && pcIndex >= 0 ? pcIndex : Math.Min(selected, snap.Lines.Count - 1);
-            if (hadFocus && !_asmInput.IsFocused) FocusDasmLine();
+            if (hadFocus && !_asmInput.IsFocused)
+                FocusDasmLine();
             if (_asmAddress is int editing)
             {
                 int i = snap.Lines.FindIndex(l => l.Address == editing);
-                if (i < 0 || !_runner.Paused) StopAssembler();
-                else { _dasm.SelectedIndex = i; PlaceAssembler(); }
+                if (i < 0 || !_runner.Paused)
+                    StopAssembler();
+                else
+                {
+                    _dasm.SelectedIndex = i;
+                    PlaceAssembler();
+                }
             }
             ShowRegisters(snap.Regs, snap.Mapping);
             _stack.Text = snap.Stack;
             _memory.SetContent(memStart, snap.Memory);
             _bpList.ItemsSource = _breakpoints.Select(b => b.Description).ToList();
-            if (reason != null) _status.Text = $"{reason} : PC = &{snap.Regs.PC:X4} ({snap.Mapping})";
-            else if (_runner.Paused && string.IsNullOrEmpty(_status.Text)) _status.Text = Lang.T("Debugger.Paused");
+            if (reason != null)
+                _status.Text = $"{reason} : PC = &{snap.Regs.PC:X4} ({snap.Mapping})";
+            else if (_runner.Paused && string.IsNullOrEmpty(_status.Text))
+                _status.Text = Lang.T("Debugger.Paused");
             UpdateRunButton();
         }
     }
 
     static byte[] ReadMemory(CpcMachine m, ushort start, int block)
     {
-        var bytes = new byte[MemoryView.Lines * 16];
-        for (int i = 0; i < bytes.Length; i++) bytes[i] = m.PeekBlock(block, (ushort)(start + i));
+        byte[] bytes = new byte[MemoryView.Lines * 16];
+        for (int i = 0; i < bytes.Length; i++)
+            bytes[i] = m.PeekBlock(block, (ushort)(start + i));
         return bytes;
     }
 
@@ -905,17 +1093,22 @@ public sealed class DebuggerWindow : Window
             for (int col = 0; col < 3; col++)
             {
                 string name = RegisterLayout[row, col];
-                var cell = new TextBlock
+                TextBlock cell = new()
                 {
-                    FontFamily = Mono, FontSize = 13, Margin = new Thickness(0, 0, 18, 0),
-                    Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand),
+                    FontFamily = Mono,
+                    FontSize = 13,
+                    Margin = new Thickness(0, 0, 18, 0),
+                    Background = Brushes.Transparent,
+                    Cursor = new Cursor(StandardCursorType.Hand),
                 };
                 cell.DoubleTapped += (_, _) => SelectRegister(name);
                 cell.PointerPressed += async (_, e) =>
                 {
                     // right click: memory at the address held by the register
-                    if (!e.GetCurrentPoint(cell).Properties.IsRightButtonPressed) return;
-                    if (name is "Flags" or "R") return;
+                    if (!e.GetCurrentPoint(cell).Properties.IsRightButtonPressed)
+                        return;
+                    if (name is "Flags" or "R")
+                        return;
                     ushort value = name == "I" ? (ushort)(_lastRegs.I << 8) : RegisterValue(_lastRegs, name);
                     e.Handled = true;
                     ResetBlock();
@@ -937,7 +1130,8 @@ public sealed class DebuggerWindow : Window
             _status.Text = Lang.F("Debugger.PauseMachineF5SeeRAMKB", block * 64, block * 64 + 64);
             block = 0;
         }
-        if (block != _block) SetBlock(block);
+        if (block != _block)
+            SetBlock(block);
         await ShowMemoryAt(address, from);
     }
 
@@ -954,9 +1148,10 @@ public sealed class DebuggerWindow : Window
     /// <summary>Selects a register in the "Modifier" list (double-click on the register).</summary>
     void SelectRegister(string name)
     {
-        var items = (string[])_regName.ItemsSource;
+        string[] items = (string[])_regName.ItemsSource;
         int i = Array.IndexOf(items, name);
-        if (i < 0) return;                     // I, R, flags: not editable here
+        if (i < 0)
+            return;                     // I, R, flags: not editable here
         _regName.SelectedIndex = i;
         ShowSelectedRegister();
         _regValue.Focus();
@@ -965,15 +1160,26 @@ public sealed class DebuggerWindow : Window
 
     static ushort RegisterValue(Z80State r, string name) => name switch
     {
-        "AF" => r.AF, "BC" => r.BC, "DE" => r.DE, "HL" => r.HL, "IX" => r.IX, "IY" => r.IY,
-        "SP" => r.SP, "PC" => r.PC, "AF'" => r.AF2, "BC'" => r.BC2, "DE'" => r.DE2, "HL'" => r.HL2,
+        "AF" => r.AF,
+        "BC" => r.BC,
+        "DE" => r.DE,
+        "HL" => r.HL,
+        "IX" => r.IX,
+        "IY" => r.IY,
+        "SP" => r.SP,
+        "PC" => r.PC,
+        "AF'" => r.AF2,
+        "BC'" => r.BC2,
+        "DE'" => r.DE2,
+        "HL'" => r.HL2,
         _ => 0,
     };
 
     /// <summary>Current value of the selected register in the edit box.</summary>
     void ShowSelectedRegister()
     {
-        if (_regName.SelectedItem is string name) _regValue.Text = $"&{RegisterValue(_lastRegs, name):X4}";
+        if (_regName.SelectedItem is string name)
+            _regValue.Text = $"&{RegisterValue(_lastRegs, name):X4}";
     }
 
     void ShowRegisters(Z80State r, string mapping)
@@ -983,9 +1189,10 @@ public sealed class DebuggerWindow : Window
         _lastRegs = r;
         byte f = (byte)r.AF;
         const string names = "SZ5H3PNC";
-        var fl = new StringBuilder(8);
-        for (int i = 0; i < 8; i++) fl.Append((f & (0x80 >> i)) != 0 ? names[i] : '-');
-        foreach (var (name, cell) in _regCells)
+        StringBuilder fl = new(8);
+        for (int i = 0; i < 8; i++)
+            fl.Append((f & (0x80 >> i)) != 0 ? names[i] : '-');
+        foreach ((string name, TextBlock cell) in _regCells)
         {
             cell.Text = name switch
             {
@@ -997,6 +1204,7 @@ public sealed class DebuggerWindow : Window
         }
         _regInfo.Text = Lang.F("Debugger.IMIFF1IFF2NPC", r.IM, (r.IFF1 ? 1 : 0), (r.IFF2 ? 1 : 0), (r.Halt ? "  HALT" : ""), mapping);
         // the edit box follows the register as long as the user has not typed another value
-        if (changedSelectedValue || string.IsNullOrEmpty(_regValue.Text)) ShowSelectedRegister();
+        if (changedSelectedValue || string.IsNullOrEmpty(_regValue.Text))
+            ShowSelectedRegister();
     }
 }

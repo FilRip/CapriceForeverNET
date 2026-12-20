@@ -8,10 +8,14 @@ static class VirtualKeys
 {
     public static (Key Key, PhysicalKey Physical) From(int vk)
     {
-        if (vk >= 0x41 && vk <= 0x5A) return (Key.A + (vk - 0x41), PhysicalKey.A + (vk - 0x41));               // A..Z
-        if (vk >= 0x30 && vk <= 0x39) return (Key.D0 + (vk - 0x30), PhysicalKey.Digit0 + (vk - 0x30));       // 0..9
-        if (vk >= 0x60 && vk <= 0x69) return (Key.NumPad0 + (vk - 0x60), PhysicalKey.NumPad0 + (vk - 0x60)); // pavé 0..9
-        if (vk >= 0x70 && vk <= 0x7B) return (Key.F1 + (vk - 0x70), PhysicalKey.F1 + (vk - 0x70));           // F1..F12
+        if (vk >= 0x41 && vk <= 0x5A)
+            return (Key.A + (vk - 0x41), PhysicalKey.A + (vk - 0x41));               // A..Z
+        if (vk >= 0x30 && vk <= 0x39)
+            return (Key.D0 + (vk - 0x30), PhysicalKey.Digit0 + (vk - 0x30));       // 0..9
+        if (vk >= 0x60 && vk <= 0x69)
+            return (Key.NumPad0 + (vk - 0x60), PhysicalKey.NumPad0 + (vk - 0x60)); // pavé 0..9
+        if (vk >= 0x70 && vk <= 0x7B)
+            return (Key.F1 + (vk - 0x70), PhysicalKey.F1 + (vk - 0x70));           // F1..F12
         return vk switch
         {
             0x08 => (Key.Back, PhysicalKey.Backspace),

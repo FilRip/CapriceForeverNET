@@ -18,9 +18,8 @@ using CapriceForever.Desktop.Emulation;
 
 namespace CapriceForever.Desktop.Views;
 
-public sealed class TileEditorWindow : Window
+public sealed partial class TileEditorWindow : Window
 {
-    public enum Tool { Pipette, Pencil, Fill }
 
     static readonly FontFamily Mono = new("Cascadia Mono, Consolas, DejaVu Sans Mono, Liberation Mono, monospace");
     static readonly IBrush Dim = new SolidColorBrush(Color.FromRgb(0xA0, 0xA0, 0xA0));
@@ -79,25 +78,35 @@ public sealed class TileEditorWindow : Window
         _undoButton.Click += (_, _) => Undo();
         ToolTip.SetTip(_undoButton, Lang.T("TileEditor.UndoesLastChangeCtrlZ"));
 
-        _pixels.PixelPressed += (x, y, right) => { BeginChange(); Use(x, y, right); };
-        _pixels.PixelDragged += (x, y, right) => { if (_tool == Tool.Pencil) Use(x, y, right); };
+        _pixels.PixelPressed += (x, y, right) =>
+        {
+            BeginChange();
+            Use(x, y, right);
+        };
+        _pixels.PixelDragged += (x, y, right) =>
+        {
+            if (_tool == Tool.Pencil)
+                Use(x, y, right);
+        };
         _pixels.PixelHover += ShowPixel;
         _pixels.PointerReleased += (_, _) => _changedSinceUndo = false;
 
-        var copy = new Button { Content = Lang.T("GraphicsExplorer.CopyImage") };
+        Button copy = new() { Content = Lang.T("GraphicsExplorer.CopyImage") };
         copy.Click += async (_, _) =>
         {
-            var (p, w, h) = TileGridView.RenderImage(new GraphicsLayout(false, _tileX, _tileY, 1, 1), _mode, Shorts(), _pens);
+            (uint[] p, int w, int h) = TileGridView.RenderImage(new GraphicsLayout(false, _tileX, _tileY, 1, 1), _mode, Shorts(), _pens);
             _message.Text = await GraphicsExplorerWindow.CopyToClipboard(this, p, w, h);
         };
-        var cancel = new Button { Content = Lang.T("Main.Cancel"), MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
-        var apply = new Button { Content = Lang.T("CdtViewer.Apply"), MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
+        Button cancel = new() { Content = Lang.T("Main.Cancel"), MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
+        Button apply = new() { Content = Lang.T("CdtViewer.Apply"), MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
         cancel.Click += (_, _) => Close(null);
         apply.Click += (_, _) => Close(_data);
 
-        var tools = new StackPanel
+        StackPanel tools = new()
         {
-            Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 0, 8),
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            Margin = new Thickness(0, 0, 0, 8),
             Children =
             {
                 _pipette, _pencil, _fill, _undoButton,
@@ -106,9 +115,11 @@ public sealed class TileEditorWindow : Window
             },
         };
 
-        var side = new StackPanel
+        StackPanel side = new()
         {
-            Width = 210, Spacing = 8, Margin = new Thickness(0, 0, 12, 0),
+            Width = 210,
+            Spacing = 8,
+            Margin = new Thickness(0, 0, 12, 0),
             Children =
             {
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children =
@@ -124,13 +135,13 @@ public sealed class TileEditorWindow : Window
             },
         };
 
-        var bottom = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { copy, cancel, apply } };
+        DockPanel bottom = new() { Margin = new Thickness(0, 8, 0, 0) };
+        StackPanel buttons = new() { Orientation = Orientation.Horizontal, Spacing = 8, Children = { copy, cancel, apply } };
         DockPanel.SetDock(buttons, Dock.Right);
         bottom.Children.Add(buttons);
         bottom.Children.Add(new StackPanel { Children = { _status, _message }, VerticalAlignment = VerticalAlignment.Center });
 
-        var root = new DockPanel { Margin = new Thickness(10) };
+        DockPanel root = new() { Margin = new Thickness(10) };
         DockPanel.SetDock(tools, Dock.Top);
         DockPanel.SetDock(bottom, Dock.Bottom);
         DockPanel.SetDock(side, Dock.Left);
@@ -147,9 +158,21 @@ public sealed class TileEditorWindow : Window
 
         KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape) { Close(null); e.Handled = true; }
-            else if (e.Key == Key.Enter && FocusManager?.GetFocusedElement() is not NumericUpDown and not TextBox) { Close(_data); e.Handled = true; }
-            else if (e.Key == Key.Z && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { Undo(); e.Handled = true; }
+            if (e.Key == Key.Escape)
+            {
+                Close(null);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Enter && FocusManager?.GetFocusedElement() is not NumericUpDown and not TextBox)
+            {
+                Close(_data);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Z && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+            {
+                Undo();
+                e.Handled = true;
+            }
         };
 
         // zoom: the tile fills the space of the pixels (about 620 × 470 points)
@@ -164,7 +187,11 @@ public sealed class TileEditorWindow : Window
 
     static Border Swatch(double w, double h) => new()
     {
-        Width = w, Height = h, BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(2),
+        Width = w,
+        Height = h,
+        BorderBrush = Brushes.Gray,
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(2),
     };
 
     static IBrush Brush(int rgb) => new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
@@ -173,8 +200,9 @@ public sealed class TileEditorWindow : Window
 
     short[] Shorts()
     {
-        var s = new short[_data.Length];
-        for (int i = 0; i < s.Length; i++) s[i] = _data[i];
+        short[] s = new short[_data.Length];
+        for (int i = 0; i < s.Length; i++)
+            s[i] = _data[i];
         return s;
     }
 
@@ -182,7 +210,12 @@ public sealed class TileEditorWindow : Window
     public byte[] DataForTest => _data;
     public void SetToolForTest(Tool tool) => SetTool(tool);
     public void ChoosePenForTest(int pen, bool right) => ChoosePen(pen, right);
-    public void PressForTest(int x, int y, bool right) { BeginChange(); Use(x, y, right); _changedSinceUndo = false; }
+    public void PressForTest(int x, int y, bool right)
+    {
+        BeginChange();
+        Use(x, y, right);
+        _changedSinceUndo = false;
+    }
     public void DragForTest(int x, int y, bool right) => Use(x, y, right);
     public void UndoForTest() => Undo();
     public (int Left, int Right) PensForTest => (_leftPen, _rightPen);
@@ -194,7 +227,7 @@ public sealed class TileEditorWindow : Window
     {
         int zoom = _zoom.Value is decimal z ? (int)z : 8;
         _pixels.SetContent(_data, _mode, _tileX, _tileY, _pens, zoom, _lines.IsChecked == true);
-        var layout = new GraphicsLayout(false, _tileX, _tileY, 1, 1);
+        GraphicsLayout layout = new(false, _tileX, _tileY, 1, 1);
         _preview.ShowLines = false;
         _preview.SetContent(layout, Math.Clamp(190 / (8 * _tileX), 1, 4), _mode, Shorts(), _pens, -1);
         _leftColour.Background = Brush(_pens[_leftPen]);
@@ -202,7 +235,7 @@ public sealed class TileEditorWindow : Window
         ToolTip.SetTip(_leftColour, Lang.F("TileEditor.PenLeftButton", _leftPen));
         ToolTip.SetTip(_rightColour, Lang.F("TileEditor.PenRightButton", _rightPen));
         int i = 0;
-        foreach (var child in _palette.Children)
+        foreach (Control child in _palette.Children)
             if (child is Border b)
             {
                 b.Background = Brush(_pens[i]);
@@ -220,23 +253,31 @@ public sealed class TileEditorWindow : Window
         for (int pen = 0; pen < PenCount; pen++)
         {
             int p = pen;
-            var c = _pens[p];
+            int c = _pens[p];
             bool light = (((c >> 16) & 255) * 299 + ((c >> 8) & 255) * 587 + (c & 255) * 114) / 1000 > 128;
-            var b = new Border
+            Border b = new()
             {
-                Width = 44, Height = 30, Margin = new Thickness(0, 0, 4, 4), CornerRadius = new CornerRadius(2),
+                Width = 44,
+                Height = 30,
+                Margin = new Thickness(0, 0, 4, 4),
+                CornerRadius = new CornerRadius(2),
                 Cursor = new Cursor(StandardCursorType.Hand),
                 Child = new TextBlock
                 {
-                    Text = p.ToString(), FontSize = 11, Foreground = light ? Brushes.Black : Brushes.White,
-                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                    Text = p.ToString(),
+                    FontSize = 11,
+                    Foreground = light ? Brushes.Black : Brushes.White,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
                 },
             };
             b.PointerPressed += (_, e) =>
             {
-                var props = e.GetCurrentPoint(b).Properties;
-                if (_editPalette.IsChecked == true) ShowInkPicker(b, p);
-                else ChoosePen(p, props.IsRightButtonPressed);
+                PointerPointProperties props = e.GetCurrentPoint(b).Properties;
+                if (_editPalette.IsChecked == true)
+                    ShowInkPicker(b, p);
+                else
+                    ChoosePen(p, props.IsRightButtonPressed);
                 e.Handled = true;
             };
             ToolTip.SetTip(b, Lang.F("TileEditor.PenLeftRightClickChoose", p));
@@ -246,7 +287,10 @@ public sealed class TileEditorWindow : Window
 
     void ChoosePen(int pen, bool right)
     {
-        if (right) _rightPen = pen; else _leftPen = pen;
+        if (right)
+            _rightPen = pen;
+        else
+            _leftPen = pen;
         Draw();
     }
 
@@ -256,14 +300,20 @@ public sealed class TileEditorWindow : Window
         _pipette.IsChecked = tool == Tool.Pipette;
         _pencil.IsChecked = tool == Tool.Pencil;
         _fill.IsChecked = tool == Tool.Fill;
-        string name = tool switch { Tool.Pipette => Lang.T("TileEditor.Picker"), Tool.Fill => Lang.T("TileEditor.Fill"), _ => Lang.T("TileEditor.Pen") };
+        string name = tool switch
+        {
+            Tool.Pipette => Lang.T("TileEditor.Picker"),
+            Tool.Fill => Lang.T("TileEditor.Fill"),
+            _ => Lang.T("TileEditor.Pen")
+        };
         Title = Lang.F("TileEditor.TileEditor", _where, name);
     }
 
     /// <summary>Keeps the tile for "Défaire" at the start of a change (a click, or a stroke of the pencil).</summary>
     void BeginChange()
     {
-        if (_tool == Tool.Pipette || _changedSinceUndo) return;
+        if (_tool == Tool.Pipette || _changedSinceUndo)
+            return;
         _undo.Push((byte[])_data.Clone());
         _changedSinceUndo = true;
         _undoButton.IsEnabled = true;
@@ -271,7 +321,8 @@ public sealed class TileEditorWindow : Window
 
     void Undo()
     {
-        if (_undo.Count == 0) return;
+        if (_undo.Count == 0)
+            return;
         _undo.Pop().CopyTo(_data, 0);
         _undoButton.IsEnabled = _undo.Count > 0;
         Draw();
@@ -307,21 +358,30 @@ public sealed class TileEditorWindow : Window
     void Fill(int x, int y, int pen)
     {
         int old = _pixels.PenAt(x, y);
-        if (old == pen) return;
-        var todo = new Stack<(int, int)>();
+        if (old == pen)
+            return;
+        Stack<(int, int)> todo = new();
         todo.Push((x, y));
         while (todo.Count > 0)
         {
-            var (px, py) = todo.Pop();
-            if (px < 0 || py < 0 || px >= _pixels.Columns || py >= _pixels.Rows || _pixels.PenAt(px, py) != old) continue;
+            (int px, int py) = todo.Pop();
+            if (px < 0 || py < 0 || px >= _pixels.Columns || py >= _pixels.Rows || _pixels.PenAt(px, py) != old)
+                continue;
             SetPixel(px, py, pen);
-            todo.Push((px - 1, py)); todo.Push((px + 1, py)); todo.Push((px, py - 1)); todo.Push((px, py + 1));
+            todo.Push((px - 1, py));
+            todo.Push((px + 1, py));
+            todo.Push((px, py - 1));
+            todo.Push((px, py + 1));
         }
     }
 
     void ShowPixel(int x, int y)
     {
-        if (x < 0) { _status.Text = ""; return; }
+        if (x < 0)
+        {
+            _status.Text = "";
+            return;
+        }
         int ppb = CpcMachine.PixelsPerByte(_mode);
         int i = y * _tileX + x / ppb;
         _status.Text = Lang.F("TileEditor.PixelPenByteNo", x, y, _pixels.PenAt(x, y), i, _data[i]);
@@ -330,27 +390,38 @@ public sealed class TileEditorWindow : Window
     // ------------------------------------------------------------------ palette of the CPC
     void ShowInkPicker(Control target, int pen)
     {
-        var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
-        var grid = new UniformGrid { Columns = 9, Margin = new Thickness(4) };
+        Flyout flyout = new() { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        UniformGrid grid = new() { Columns = 9, Margin = new Thickness(4) };
         for (int fw = 0; fw < 27; fw++)
         {
             int hw = CpcMachine.FirmwareToHardware[fw];
             int c = CpcMachine.HardwareColors[hw];
             bool light = (((c >> 16) & 255) * 299 + ((c >> 8) & 255) * 587 + (c & 255) * 114) / 1000 > 128;
             bool selected = CpcMachine.HardwareToFirmware[_hwPens[pen] & 31] == fw;
-            var b = new Button
+            Button b = new()
             {
-                Width = 40, Height = 34, Margin = new Thickness(2), Padding = new Thickness(0),
+                Width = 40,
+                Height = 34,
+                Margin = new Thickness(2),
+                Padding = new Thickness(0),
                 Background = Brush(c),
-                BorderBrush = selected ? Selected : Brushes.Gray, BorderThickness = new Thickness(selected ? 3 : 1),
+                BorderBrush = selected ? Selected : Brushes.Gray,
+                BorderThickness = new Thickness(selected ? 3 : 1),
                 Content = new TextBlock
                 {
-                    Text = fw.ToString(), FontSize = 11, Foreground = light ? Brushes.Black : Brushes.White,
-                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                    Text = fw.ToString(),
+                    FontSize = 11,
+                    Foreground = light ? Brushes.Black : Brushes.White,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
                 },
             };
             ToolTip.SetTip(b, Lang.F("Hardware.INKHardwareColour", fw, hw));
-            b.Click += async (_, _) => { flyout.Hide(); await SetInk(pen, hw); };
+            b.Click += async (_, _) =>
+            {
+                flyout.Hide();
+                await SetInk(pen, hw);
+            };
             grid.Children.Add(b);
         }
         flyout.Content = new StackPanel
@@ -367,8 +438,13 @@ public sealed class TileEditorWindow : Window
     /// <summary>Gives a colour to a pen in the CPC (as INK), then reads the colours again.</summary>
     async Task SetInk(int pen, int hardware)
     {
-        var r = await _runner.InvokeAsync(m => { m.SetInk(pen, hardware); return (m.GetPenColours(), m.GetPenHardwareColours()); });
-        if (r.Item1 == null) return;
+        (int[], int[]) r = await _runner.InvokeAsync(m =>
+        {
+            m.SetInk(pen, hardware);
+            return (m.GetPenColours(), m.GetPenHardwareColours());
+        });
+        if (r.Item1 == null)
+            return;
         _pens = r.Item1;
         _hwPens = r.Item2;
         _message.Text = Lang.F("TileEditor.PenINK", pen, CpcMachine.HardwareToFirmware[hardware & 31]);

@@ -29,8 +29,8 @@ public partial class MainWindow : IMobileWindowHost
     ScrollViewer _tabStripScroll;
     StackPanel _tabStrip;
     Panel _tabPages;
-    readonly List<MobileWindow> _mobileWindows = new();
-    readonly Dictionary<MobileWindow, Border> _mobilePages = new();
+    readonly List<MobileWindow> _mobileWindows = [];
+    readonly Dictionary<MobileWindow, Border> _mobilePages = [];
     MobileWindow _activeWindow;          // null: the keyboard
     bool _chromeVisible;
     long _lastBack = -100_000;
@@ -114,7 +114,8 @@ public partial class MainWindow : IMobileWindowHost
     {
         long now = Environment.TickCount64;
         // the same press can come twice (key, then the Back callback of Android): no one lasts less than 120 ms
-        if (now - _lastBackCall < 120) return;
+        if (now - _lastBackCall < 120)
+            return;
         _lastBackCall = now;
         if (now - _lastBack < 1000)
         {
@@ -142,7 +143,8 @@ public partial class MainWindow : IMobileWindowHost
         MenuBar.IsVisible = visible;
         StatusBar.IsVisible = _settings.ShowStatusBar;
         ShowMenuItem.IsChecked = visible;
-        if (!visible) VirtualKeyboard.ReleaseAll();
+        if (!visible)
+            VirtualKeyboard.ReleaseAll();
         UpdateMobileDock();
         UpdateChromeShortcut();
         PlaceStatusBar();
@@ -153,7 +155,11 @@ public partial class MainWindow : IMobileWindowHost
     public void OnAppPaused()
     {
         RaiseAppActivation(false);
-        if (!_runner.Paused) { _runner.Paused = true; _pausedInBackground = true; }
+        if (!_runner.Paused)
+        {
+            _runner.Paused = true;
+            _pausedInBackground = true;
+        }
         _settings.DiskA = _diskPaths[0];
         _settings.DiskB = _diskPaths[1];
         _settings.Tape = _tapePath;
@@ -164,14 +170,22 @@ public partial class MainWindow : IMobileWindowHost
     public void OnAppResumed()
     {
         RaiseAppActivation(true);
-        if (_pausedInBackground) { _runner.Paused = false; _pausedInBackground = false; }
+        if (_pausedInBackground)
+        {
+            _runner.Paused = false;
+            _pausedInBackground = false;
+        }
     }
 
     // ------------------------------------------------------------------ windows in tabs
     void IMobileWindowHost.ShowWindow(MobileWindow window)
     {
-        if (_mobilePages.ContainsKey(window)) { ActivateTab(window); return; }
-        var page = new Border { Child = window };
+        if (_mobilePages.ContainsKey(window))
+        {
+            ActivateTab(window);
+            return;
+        }
+        Border page = new() { Child = window };
         _mobileWindows.Add(window);
         _mobilePages[window] = page;
         _tabPages.Children.Add(page);
@@ -182,7 +196,8 @@ public partial class MainWindow : IMobileWindowHost
 
     void IMobileWindowHost.RemoveWindow(MobileWindow window)
     {
-        if (!_mobilePages.Remove(window, out var page)) return;
+        if (!_mobilePages.Remove(window, out Border page))
+            return;
         _mobileWindows.Remove(window);
         page.Child = null;
         _tabPages.Children.Remove(page);
@@ -198,7 +213,10 @@ public partial class MainWindow : IMobileWindowHost
     {
         _activeWindow = window;
         // a window opened (a message too) is seen: the menu and the tabs are shown
-        if (_chromeVisible || _quietTabs) UpdateMobileDock(); else SetChrome(true);
+        if (_chromeVisible || _quietTabs)
+            UpdateMobileDock();
+        else
+            SetChrome(true);
     }
 
     bool KeyboardTab => _settings.VirtualKeyboard == true;
@@ -206,21 +224,26 @@ public partial class MainWindow : IMobileWindowHost
     /// <summary>Tabs, page shown, place and size of the tabs.</summary>
     void UpdateMobileDock()
     {
-        if (_mobileDock == null) return;
-        if (_activeWindow != null && !_mobilePages.ContainsKey(_activeWindow)) _activeWindow = null;
-        if (_activeWindow == null && !KeyboardTab) _activeWindow = _mobileWindows.LastOrDefault();
+        if (_mobileDock == null)
+            return;
+        if (_activeWindow != null && !_mobilePages.ContainsKey(_activeWindow))
+            _activeWindow = null;
+        if (_activeWindow == null && !KeyboardTab)
+            _activeWindow = _mobileWindows.LastOrDefault();
 
         // the tabs: shown only when there is a window
         _tabStrip.Children.Clear();
         if (_mobileWindows.Count > 0)
         {
-            if (KeyboardTab) _tabStrip.Children.Add(MakeTab(Lang.T("Main.Keyboard"), null));
-            foreach (var w in _mobileWindows) _tabStrip.Children.Add(MakeTab(string.IsNullOrEmpty(w.Title) ? Lang.T("Main.Window") : w.Title, w));
+            if (KeyboardTab)
+                _tabStrip.Children.Add(MakeTab(Lang.T("Main.Keyboard"), null));
+            foreach (Window w in _mobileWindows)
+                _tabStrip.Children.Add(MakeTab(string.IsNullOrEmpty(w.Title) ? Lang.T("Main.Window") : w.Title, w));
         }
         _tabStripScroll.IsVisible = _mobileWindows.Count > 0;
 
         VirtualKeyboardHost.IsVisible = KeyboardTab && _activeWindow == null;
-        foreach (var (w, page) in _mobilePages)
+        foreach ((Window w, Border page) in _mobilePages)
         {
             page.IsVisible = w == _activeWindow;
             w.SetActive(w == _activeWindow);
@@ -232,25 +255,41 @@ public partial class MainWindow : IMobileWindowHost
     Control MakeTab(string title, MobileWindow window)
     {
         bool active = window == _activeWindow;
-        var label = new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center, FontSize = 13, Foreground = Brushes.White };
-        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        TextBlock label = new() { Text = title, VerticalAlignment = VerticalAlignment.Center, FontSize = 13, Foreground = Brushes.White };
+        StackPanel content = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
         content.Children.Add(label);
         if (window != null)
         {
-            var close = new Button
+            Button close = new()
             {
-                Content = "✕", Padding = new Thickness(6, 0), MinHeight = 0, FontSize = 12,
-                Background = Brushes.Transparent, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center,
+                Content = "✕",
+                Padding = new Thickness(6, 0),
+                MinHeight = 0,
+                FontSize = 12,
+                Background = Brushes.Transparent,
+                Foreground = Brushes.White,
+                VerticalAlignment = VerticalAlignment.Center,
             };
-            close.Click += (_, e) => { e.Handled = true; window.Close(); };
+            close.Click += (_, e) =>
+            {
+                e.Handled = true;
+                window.Close();
+            };
             content.Children.Add(close);
         }
-        var tab = new Button
+        Button tab = new()
         {
-            Content = content, Padding = new Thickness(10, 4, 4, 4), MinHeight = 0, CornerRadius = new CornerRadius(4, 4, 0, 0),
+            Content = content,
+            Padding = new Thickness(10, 4, 4, 4),
+            MinHeight = 0,
+            CornerRadius = new CornerRadius(4, 4, 0, 0),
             Background = active ? TabActiveBackground : TabBackground,
         };
-        tab.Click += (_, _) => { _activeWindow = window; UpdateMobileDock(); };
+        tab.Click += (_, _) =>
+        {
+            _activeWindow = window;
+            UpdateMobileDock();
+        };
         return tab;
     }
 
@@ -264,7 +303,8 @@ public partial class MainWindow : IMobileWindowHost
     /// </summary>
     void PlaceStatusBar()
     {
-        if (StatusBar.Parent is not Panel panel) return;
+        if (StatusBar.Parent is not Panel panel)
+            return;
         double w = panel.Bounds.Width, h = panel.Bounds.Height;
         if (!StatusBar.IsVisible || w <= 0 || h <= 0)
         {
@@ -276,7 +316,8 @@ public partial class MainWindow : IMobileWindowHost
         }
         double bar = StatusBarHeight();
         double image = h - bar;
-        if (_settings.KeepAspect) image = Math.Min(image, w / CpcScreen.AspectRatio);
+        if (_settings.KeepAspect)
+            image = Math.Min(image, w / CpcScreen.AspectRatio);
         image = Math.Max(0, image);
         double top = Math.Max(0, (h - image - bar) / 2);
         Screen.VerticalAlignment = VerticalAlignment.Top;
@@ -291,16 +332,22 @@ public partial class MainWindow : IMobileWindowHost
     /// <summary>Portrait: the tabs below the screen; landscape: at its right.</summary>
     void PlaceMobileDock()
     {
-        if (!_mobileDock.IsVisible) return;
+        if (!_mobileDock.IsVisible)
+            return;
         double w = ScreenArea.Bounds.Width, h = ScreenArea.Bounds.Height;
-        if (w <= 0 || h <= 0) { Dispatcher.UIThread.Post(PlaceMobileDock, DispatcherPriority.Loaded); return; }
+        if (w <= 0 || h <= 0)
+        {
+            Dispatcher.UIThread.Post(PlaceMobileDock, DispatcherPriority.Loaded);
+            return;
+        }
         bool portrait = h > w;
         VirtualKeyboard.Stacked = !portrait;
         DockPanel.SetDock(_mobileDock, portrait ? Dock.Bottom : Dock.Right);
         double tabs = _tabStripScroll.IsVisible ? 34 : 0, pad = 8;
         // the status bar is below the screen of the CPC: the screen has that much less
         double status = StatusBar.IsVisible ? StatusBarHeight() : 0;
-        if (StatusBar.IsVisible && status <= 0) Dispatcher.UIThread.Post(PlaceMobileDock, DispatcherPriority.Loaded);
+        if (StatusBar.IsVisible && status <= 0)
+            Dispatcher.UIThread.Post(PlaceMobileDock, DispatcherPriority.Loaded);
         if (portrait)
         {
             _mobileDock.Width = double.NaN;

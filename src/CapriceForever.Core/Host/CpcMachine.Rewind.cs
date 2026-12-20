@@ -9,6 +9,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Reflection;
 using System.Runtime.InteropServices;
 
 namespace CapriceForever.Core.Host;
@@ -32,7 +33,15 @@ public sealed unsafe partial class CpcMachine
     public int RewindSeconds
     {
         get => _rewindSeconds;
-        set { value = Math.Clamp(value, 0, 3600); if (value != _rewindSeconds) { _rewindSeconds = value; RewindClear(); } }
+        set
+        {
+            value = Math.Clamp(value, 0, 3600);
+            if (value != _rewindSeconds)
+            {
+                _rewindSeconds = value;
+                RewindClear();
+            }
+        }
     }
     int _rewindSeconds;
 
@@ -61,10 +70,13 @@ public sealed unsafe partial class CpcMachine
     /// <summary>After a frame: its state is kept (not while gone back: RewindResume first).</summary>
     public void RewindCapture()
     {
-        if (_rewindSeconds <= 0 || NativeCPC == null) return;
-        if (_rwRegions == null) BuildRewindRegions();
+        if (_rewindSeconds <= 0 || NativeCPC == null)
+            return;
+        if (_rwRegions == null)
+            BuildRewindRegions();
         // the machine went on from a frame gone back: what was after it is forgotten
-        if (_rwCur != null && _rwPos != _rwCount) DropForward();
+        if (_rwCur != null && _rwPos != _rwCount)
+            DropForward();
         if (_rwCur == null || _rwCur.Length != _rwSize)
         {
             RewindClear();
@@ -80,10 +92,12 @@ public sealed unsafe partial class CpcMachine
         int cap = RewindCapacity;
         if (_rwDeltas.Length != cap)
         {
-            var list = new byte[cap][];
+            byte[][] list = new byte[cap][];
             int keep = Math.Min(_rwCount, cap);
-            for (int i = 0; i < keep; i++) list[i] = _rwDeltas[(_rwFirst + _rwCount - keep + i) % _rwDeltas.Length];
-            for (int i = 0; i < _rwCount - keep; i++) _rwBytes -= _rwDeltas[(_rwFirst + i) % _rwDeltas.Length].Length;
+            for (int i = 0; i < keep; i++)
+                list[i] = _rwDeltas[(_rwFirst + _rwCount - keep + i) % _rwDeltas.Length];
+            for (int i = 0; i < _rwCount - keep; i++)
+                _rwBytes -= _rwDeltas[(_rwFirst + i) % _rwDeltas.Length].Length;
             _rwDeltas = list;
             _rwFirst = 0;
             _rwCount = _rwPos = keep;
@@ -107,11 +121,25 @@ public sealed unsafe partial class CpcMachine
     /// </summary>
     public int RewindMove(int frames)
     {
-        if (_rwCur == null || frames == 0) return 0;
+        if (_rwCur == null || frames == 0)
+            return 0;
         int moved = 0;
-        while (frames < 0 && _rwPos > 0) { ApplyDelta(_rwCur, Delta(_rwPos - 1)); _rwPos--; frames++; moved--; }
-        while (frames > 0 && _rwPos < _rwCount) { ApplyDelta(_rwCur, Delta(_rwPos)); _rwPos++; frames--; moved++; }
-        if (moved != 0) RenderRewindPosition();
+        while (frames < 0 && _rwPos > 0)
+        {
+            ApplyDelta(_rwCur, Delta(_rwPos - 1));
+            _rwPos--;
+            frames++;
+            moved--;
+        }
+        while (frames > 0 && _rwPos < _rwCount)
+        {
+            ApplyDelta(_rwCur, Delta(_rwPos));
+            _rwPos++;
+            frames--;
+            moved++;
+        }
+        if (moved != 0)
+            RenderRewindPosition();
         return moved;
     }
 
@@ -121,7 +149,8 @@ public sealed unsafe partial class CpcMachine
     /// </summary>
     public void RewindResume()
     {
-        if (_rwCur == null) return;
+        if (_rwCur == null)
+            return;
         WriteState(_rwCur);
         DropForward();
     }
@@ -141,7 +170,8 @@ public sealed unsafe partial class CpcMachine
     /// <summary>The image of the position drawn again (clean, after the bands of interference).</summary>
     public void RewindRedraw()
     {
-        if (_rwCur != null) RenderRewindPosition();
+        if (_rwCur != null)
+            RenderRewindPosition();
     }
 
     byte[] Delta(int index) => _rwDeltas[(_rwFirst + index) % _rwDeltas.Length];
@@ -157,10 +187,13 @@ public sealed unsafe partial class CpcMachine
             byte[] d = Delta(_rwPos - 1);
             ApplyDelta(_rwCur, d);
             WriteState(_rwCur);
-            var audio = AudioOutput;
+            AudioHandler audio = AudioOutput;
             AudioOutput = null;
             _rwRendering = true;
-            try { RunFrame(); }
+            try
+            {
+                RunFrame();
+            }
             finally
             {
                 _rwRendering = false;
@@ -176,8 +209,8 @@ public sealed unsafe partial class CpcMachine
     void BuildRewindRegions()
     {
         tNativeCPC* n = NativeCPC;
-        var list = new List<RewindRegion>
-        {
+        List<RewindRegion> list =
+        [
             new((nint)n->pbRAM, (int)n->ram_size * 1024, Array.Empty<(int, int)>()),
             new((nint)n, sizeof(tNativeCPC), Fields(typeof(tNativeCPC),
                 "paused", "turbo_mode", "wait_for_next_frame", "step_by_step", "SoundVolume", "ScreenType", "ScreenIntensity",
@@ -197,17 +230,21 @@ public sealed unsafe partial class CpcMachine
                 "Level_PP", "Level_AR", "Level_AL", "Level_BR", "Level_BL", "Level_CR", "Level_CL", "Level_PLAYCITY",
                 "pbSndBuffer", "pbSndBufferEnd", "snd_bufferptr", "FilledBufferSize", "SndBufferSize", "buffer_full",
                 "snd_volume", "snd_enabled", "signal_Left_Chan_Ready", "signal_Right_Chan_Ready")),
-        };
-        if (n->VDU != null) list.Add(new((nint)n->VDU, sizeof(tVDU), Array.Empty<(int, int)>()));
+        ];
+        if (n->VDU != null)
+            list.Add(new((nint)n->VDU, sizeof(tVDU), Array.Empty<(int, int)>()));
         if (n->FDC != null)
         {
             list.Add(new((nint)n->FDC, sizeof(tFDC), Array.Empty<(int, int)>()));
             // the drives: their head (track, side, motor...), not their tracks
             int head = (int)Marshal.OffsetOf<tDrive>(nameof(tDrive.track_0));
-            if (n->FDC->DriveA != null) list.Add(new((nint)n->FDC->DriveA, head, Array.Empty<(int, int)>()));
-            if (n->FDC->DriveB != null) list.Add(new((nint)n->FDC->DriveB, head, Array.Empty<(int, int)>()));
+            if (n->FDC->DriveA != null)
+                list.Add(new((nint)n->FDC->DriveA, head, Array.Empty<(int, int)>()));
+            if (n->FDC->DriveB != null)
+                list.Add(new((nint)n->FDC->DriveB, head, Array.Empty<(int, int)>()));
         }
-        if (n->Tape != null) list.Add(new((nint)n->Tape, sizeof(tTape), Array.Empty<(int, int)>()));
+        if (n->Tape != null)
+            list.Add(new((nint)n->Tape, sizeof(tTape), Array.Empty<(int, int)>()));
         if (IsPlus && n->ASIC != null)
         {
             list.Add(new((nint)n->ASIC, sizeof(tASIC), Array.Empty<(int, int)>()));
@@ -216,18 +253,20 @@ public sealed unsafe partial class CpcMachine
         }
         _rwRegions = list.ToArray();
         _rwSize = 0;
-        foreach (var r in _rwRegions) _rwSize += r.Size;
+        foreach (RewindRegion r in _rwRegions)
+            _rwSize += r.Size;
     }
 
     static (int, int)[] Fields(Type t, params string[] names)
     {
-        var list = new List<(int, int)>();
+        List<(int, int)> list = [];
         foreach (string name in names)
         {
-            var f = t.GetField(name);
-            if (f == null) continue;
+            FieldInfo f = t.GetField(name);
+            if (f == null)
+                continue;
             int offset = (int)Marshal.OffsetOf(t, name);
-            var type = f.FieldType;
+            Type type = f.FieldType;
             int size = type.IsPointer || type.IsFunctionPointer ? IntPtr.Size
                 : f.GetCustomAttributes(typeof(System.Runtime.CompilerServices.FixedBufferAttribute), false) is { Length: > 0 } fb
                     ? ((System.Runtime.CompilerServices.FixedBufferAttribute)fb[0]).Length * Marshal.SizeOf(((System.Runtime.CompilerServices.FixedBufferAttribute)fb[0]).ElementType)
@@ -241,7 +280,7 @@ public sealed unsafe partial class CpcMachine
     void ReadState(byte[] dst)
     {
         int at = 0;
-        foreach (var r in _rwRegions)
+        foreach (RewindRegion r in _rwRegions)
         {
             new ReadOnlySpan<byte>((void*)r.Ptr, r.Size).CopyTo(dst.AsSpan(at, r.Size));
             at += r.Size;
@@ -251,16 +290,18 @@ public sealed unsafe partial class CpcMachine
     void WriteState(byte[] src)
     {
         int at = 0;
-        foreach (var r in _rwRegions)
+        foreach (RewindRegion r in _rwRegions)
         {
-            var target = new Span<byte>((void*)r.Ptr, r.Size);
+            Span<byte> target = new((void*)r.Ptr, r.Size);
             int from = 0;
-            foreach (var (offset, length) in r.Keep)
+            foreach ((int offset, int length) in r.Keep)
             {
-                if (offset > from) src.AsSpan(at + from, offset - from).CopyTo(target[from..]);
+                if (offset > from)
+                    src.AsSpan(at + from, offset - from).CopyTo(target[from..]);
                 from = Math.Max(from, offset + length);
             }
-            if (from < r.Size) src.AsSpan(at + from, r.Size - from).CopyTo(target[from..]);
+            if (from < r.Size)
+                src.AsSpan(at + from, r.Size - from).CopyTo(target[from..]);
             at += r.Size;
         }
     }
@@ -276,15 +317,19 @@ public sealed unsafe partial class CpcMachine
         while (i < n)
         {
             // equal bytes (by vectors when possible)
-            while (i + vec <= n && new Vector<byte>(a, i) == new Vector<byte>(b, i)) i += vec;
-            while (i < n && a[i] == b[i]) i++;
-            if (i >= n) break;
+            while (i + vec <= n && new Vector<byte>(a, i) == new Vector<byte>(b, i))
+                i += vec;
+            while (i < n && a[i] == b[i])
+                i++;
+            if (i >= n)
+                break;
             int start = i;
             // different bytes; up to 8 equal bytes inside are taken too (shorter than a new run)
             int lastDiff = i;
             while (i < n && i - lastDiff <= 8)
             {
-                if (a[i] != b[i]) lastDiff = i;
+                if (a[i] != b[i])
+                    lastDiff = i;
                 i++;
             }
             int end = lastDiff + 1;
@@ -292,7 +337,8 @@ public sealed unsafe partial class CpcMachine
             Ensure(o + 10 + len);
             o = WriteVarint(_rwOut, o, start - last);
             o = WriteVarint(_rwOut, o, len);
-            for (int k = 0; k < len; k++) _rwOut[o + k] = (byte)(a[start + k] ^ b[start + k]);
+            for (int k = 0; k < len; k++)
+                _rwOut[o + k] = (byte)(a[start + k] ^ b[start + k]);
             o += len;
             last = end;
             i = end;
@@ -302,12 +348,17 @@ public sealed unsafe partial class CpcMachine
 
     void Ensure(int size)
     {
-        if (size > _rwOut.Length) Array.Resize(ref _rwOut, Math.Max(size, _rwOut.Length * 2));
+        if (size > _rwOut.Length)
+            Array.Resize(ref _rwOut, Math.Max(size, _rwOut.Length * 2));
     }
 
     static int WriteVarint(byte[] buf, int o, int v)
     {
-        while (v >= 0x80) { buf[o++] = (byte)(v | 0x80); v >>= 7; }
+        while (v >= 0x80)
+        {
+            buf[o++] = (byte)(v | 0x80);
+            v >>= 7;
+        }
         buf[o++] = (byte)v;
         return o;
     }
@@ -316,7 +367,12 @@ public sealed unsafe partial class CpcMachine
     {
         int v = 0, shift = 0;
         byte b;
-        do { b = buf[o++]; v |= (b & 0x7F) << shift; shift += 7; } while ((b & 0x80) != 0);
+        do
+        {
+            b = buf[o++];
+            v |= (b & 0x7F) << shift;
+            shift += 7;
+        } while ((b & 0x80) != 0);
         return v;
     }
 
@@ -327,12 +383,14 @@ public sealed unsafe partial class CpcMachine
         {
             at += ReadVarint(delta, ref o);
             int len = ReadVarint(delta, ref o);
-            var s = state.AsSpan(at, len);
-            var d = delta.AsSpan(o, len);
+            Span<byte> s = state.AsSpan(at, len);
+            Span<byte> d = delta.AsSpan(o, len);
             int k = 0;
             int vec = Vector<byte>.Count;
-            for (; k + vec <= len; k += vec) (new Vector<byte>(s[k..]) ^ new Vector<byte>(d[k..])).CopyTo(s[k..]);
-            for (; k < len; k++) s[k] ^= d[k];
+            for (; k + vec <= len; k += vec)
+                (new Vector<byte>(s[k..]) ^ new Vector<byte>(d[k..])).CopyTo(s[k..]);
+            for (; k < len; k++)
+                s[k] ^= d[k];
             o += len;
             at += len;
         }

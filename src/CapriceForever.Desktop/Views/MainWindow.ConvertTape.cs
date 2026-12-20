@@ -12,7 +12,11 @@ public partial class MainWindow
     /// <summary>Opens Cassette > Convertir (the tape inserted as the source).</summary>
     public ConvertTapeWindow OpenConvertTape()
     {
-        if (_convertTape != null) { _convertTape.Activate(); return _convertTape; }
+        if (_convertTape != null)
+        {
+            _convertTape.Activate();
+            return _convertTape;
+        }
         _convertTape = new ConvertTapeWindow(this, _runner, _tapePath);
         WindowPlacement.Attach(_convertTape, "ConvertirCassette", _settings);
         _convertTape.Closed += (_, _) => _convertTape = null;

@@ -9,7 +9,6 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Threading;
 
 namespace CapriceForever.Desktop.Views;
 
@@ -30,7 +29,8 @@ public partial class MainWindow
     void UpdateCloseCancelled()
     {
 #if !MOBILE
-        if (!Updater.RestartPending) return;
+        if (!Updater.RestartPending)
+            return;
         Updater.RestartPending = false;
         ShowMessage(Lang.T("Update.Title"), Lang.T("Update.InstalledNotRestarted"));
 #endif
@@ -46,15 +46,19 @@ public partial class MainWindow
 #if !MOBILE
         string title = Lang.T("Update.Title");
         // the search, in a small window that can be cancelled
-        using var cts = new CancellationTokenSource();
-        var wait = ProgressDialog(title, Lang.T("Update.Searching"), cts, out _, out _);
+        using CancellationTokenSource cts = new();
+        Window wait = ProgressDialog(title, Lang.T("Update.Searching"), cts, out _, out _);
         _ = wait.ShowDialog(this);
         Updater.Release release;
         try
         {
             release = await Updater.FindLatestAsync(cts.Token);
         }
-        catch (OperationCanceledException) { wait.Close(); return; }
+        catch (OperationCanceledException)
+        {
+            wait.Close();
+            return;
+        }
         catch (Exception ex)
         {
             wait.Close();
@@ -63,7 +67,7 @@ public partial class MainWindow
         }
         wait.Close();
 
-        var current = Updater.CurrentVersion;
+        Version current = Updater.CurrentVersion;
         string Short(Version v) => v.Revision > 0 ? v.ToString(4) : v.Build > 0 ? v.ToString(3) : v.ToString(2);
         if (release.Version <= current)
         {
@@ -79,11 +83,17 @@ public partial class MainWindow
             Lang.T("Update.Install"), Lang.T("Update.SeePage"), Lang.T("Main.Cancel"));
         if (answer == 1)
         {
-            try { await Launcher.LaunchUriAsync(new Uri(release.PageUrl)); }
-            catch (Exception) { }
+            try
+            {
+                await Launcher.LaunchUriAsync(new Uri(release.PageUrl));
+            }
+            catch (Exception)
+            {
+            }
             return;
         }
-        if (answer != 0) return;
+        if (answer != 0)
+            return;
         await InstallUpdate(release);
 #else
         await Task.CompletedTask;
@@ -94,15 +104,19 @@ public partial class MainWindow
     async Task InstallUpdate(Updater.Release release)
     {
         string title = Lang.T("Update.Title");
-        using var cts = new CancellationTokenSource();
-        var dlg = ProgressDialog(title, Lang.F("Update.Downloading", release.AssetName), cts, out var bar, out var text);
+        using CancellationTokenSource cts = new();
+        Window dlg = ProgressDialog(title, Lang.F("Update.Downloading", release.AssetName), cts, out ProgressBar bar, out TextBlock text);
         _ = dlg.ShowDialog(this);
         string archive = null;
         try
         {
-            var progress = new Progress<(long Done, long Total)>(p =>
+            Progress<(long Done, long Total)> progress = new(p =>
             {
-                if (p.Total > 0) { bar.IsIndeterminate = false; bar.Value = 100.0 * p.Done / p.Total; }
+                if (p.Total > 0)
+                {
+                    bar.IsIndeterminate = false;
+                    bar.Value = 100.0 * p.Done / p.Total;
+                }
                 text.Text = Lang.F("Update.Downloaded", p.Done / (1024 * 1024.0), p.Total / (1024 * 1024.0));
             });
             archive = await Updater.DownloadAsync(release, progress, cts.Token);
@@ -151,10 +165,10 @@ public partial class MainWindow
     /// <summary>A small window with a text, a progress bar and Cancel (closed by the caller).</summary>
     Window ProgressDialog(string title, string message, CancellationTokenSource cts, out ProgressBar bar, out TextBlock detail)
     {
-        var pb = new ProgressBar { IsIndeterminate = true, Minimum = 0, Maximum = 100, Height = 6, Width = 380 };
-        var det = new TextBlock { FontSize = 12, Opacity = 0.8 };
-        var cancel = new Button { Content = Lang.T("Main.Cancel"), HorizontalAlignment = HorizontalAlignment.Right, MinWidth = 90 };
-        var dlg = new Window
+        ProgressBar pb = new() { IsIndeterminate = true, Minimum = 0, Maximum = 100, Height = 6, Width = 380 };
+        TextBlock det = new() { FontSize = 12, Opacity = 0.8 };
+        Button cancel = new() { Content = Lang.T("Main.Cancel"), HorizontalAlignment = HorizontalAlignment.Right, MinWidth = 90 };
+        Window dlg = new()
         {
             Icon = Icon,
             Title = title,
@@ -168,7 +182,11 @@ public partial class MainWindow
                 Children = { new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 380 }, pb, det, cancel },
             },
         };
-        cancel.Click += (_, _) => { cts.Cancel(); dlg.Close(); };
+        cancel.Click += (_, _) =>
+        {
+            cts.Cancel();
+            dlg.Close();
+        };
         dlg.Closing += (_, _) => cts.Cancel();
         bar = pb;
         detail = det;

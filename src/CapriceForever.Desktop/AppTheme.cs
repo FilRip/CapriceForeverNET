@@ -17,6 +17,7 @@ using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 
@@ -35,7 +36,7 @@ public sealed class AppTheme
     public Color? Accent { get; set; }
 
     /// <summary>The names of the 4 colours (Background, Controls, Text, Accent).</summary>
-    public static readonly string[] Colours = { "Background", "Controls", "Text", "Accent" };
+    public static readonly string[] Colours = ["Background", "Controls", "Text", "Accent"];
 
     /// <summary>A colour of the theme by its name (null: the accent colour of the user).</summary>
     public Color? this[string which]
@@ -45,10 +46,18 @@ public sealed class AppTheme
         {
             switch (which)
             {
-                case "Background": Background = value; break;
-                case "Controls": Controls = value; break;
-                case "Text": Text = value; break;
-                default: Accent = value; break;
+                case "Background":
+                    Background = value;
+                    break;
+                case "Controls":
+                    Controls = value;
+                    break;
+                case "Text":
+                    Text = value;
+                    break;
+                default:
+                    Accent = value;
+                    break;
             }
         }
     }
@@ -61,10 +70,13 @@ public sealed class AppTheme
     {
         try
         {
-            var values = Application.Current?.PlatformSettings?.GetColorValues();
-            if (values != null && values.AccentColor1.A != 0) return values.AccentColor1;
+            PlatformColorValues values = Application.Current?.PlatformSettings?.GetColorValues();
+            if (values != null && values.AccentColor1.A != 0)
+                return values.AccentColor1;
         }
-        catch (Exception) { }
+        catch (Exception)
+        {
+        }
         return Color.FromRgb(0x00, 0x78, 0xD7);
     }
 
@@ -92,44 +104,58 @@ public sealed class AppTheme
         try
         {
             Directory.CreateDirectory(Folder);
-            if (!File.Exists(FileOf(DefaultName))) Default.Save();
+            if (!File.Exists(FileOf(DefaultName)))
+                Default.Save();
             return Directory.GetFiles(Folder, "*.ini").Select(Path.GetFileNameWithoutExtension)
                 .OrderBy(n => n.Equals(DefaultName, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
                 .ThenBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
         }
         catch (Exception)
         {
-            return new List<string> { DefaultName };
+            return [DefaultName];
         }
     }
 
     /// <summary>The theme of this name, read from its file (missing or unreadable: the default colours).</summary>
     public static AppTheme Load(string name)
     {
-        var t = Default;
-        if (string.IsNullOrWhiteSpace(name)) return t;
+        AppTheme t = Default;
+        if (string.IsNullOrWhiteSpace(name))
+            return t;
         t.Name = name;
         try
         {
-            if (!File.Exists(FileOf(name))) return name == DefaultName ? t : Load(DefaultName);
+            if (!File.Exists(FileOf(name)))
+                return name == DefaultName ? t : Load(DefaultName);
             foreach (string raw in File.ReadAllLines(FileOf(name)))
             {
                 string line = raw.Trim();
                 int eq = line.IndexOf('=');
-                if (eq <= 0 || line.StartsWith(";") || line.StartsWith("[")) continue;
+                if (eq <= 0 || line.StartsWith(";") || line.StartsWith("["))
+                    continue;
                 string key = line[..eq].Trim(), value = line[(eq + 1)..].Trim();
                 // empty (or not a colour): that of the system
                 Color? c = Parse(value);
                 switch (key.ToLowerInvariant())
                 {
-                    case "background": t.Background = c; break;
-                    case "controls": t.Controls = c; break;
-                    case "text": t.Text = c; break;
-                    case "accent": t.Accent = c; break;
+                    case "background":
+                        t.Background = c;
+                        break;
+                    case "controls":
+                        t.Controls = c;
+                        break;
+                    case "text":
+                        t.Text = c;
+                        break;
+                    case "accent":
+                        t.Accent = c;
+                        break;
                 }
             }
         }
-        catch (Exception) { }
+        catch (Exception)
+        {
+        }
         return t;
     }
 
@@ -139,12 +165,13 @@ public sealed class AppTheme
         try
         {
             Directory.CreateDirectory(Folder);
-            var sb = new StringBuilder();
+            StringBuilder sb = new();
             sb.AppendLine("; Caprice Forever .NET: theme of the interface (Fichier > Préférences).");
             sb.AppendLine("; Colours #RRGGBB. Background: the windows; Controls: menus, buttons, status bar; Text: the texts;");
             sb.AppendLine("; Accent: ticked boxes, radio buttons, selections. Empty: the accent colour of the user (of the system).");
             sb.AppendLine("[Theme]");
-            foreach (string which in Colours) sb.AppendLine(which + "=" + HexOrEmpty(this[which]));
+            foreach (string which in Colours)
+                sb.AppendLine(which + "=" + HexOrEmpty(this[which]));
             File.WriteAllText(FileOf(Name), sb.ToString());
             return null;
         }
@@ -157,8 +184,9 @@ public sealed class AppTheme
     /// <summary>A name that can be a file name (the characters that cannot are removed).</summary>
     public static string CleanName(string name)
     {
-        if (name == null) return "";
-        var bad = Path.GetInvalidFileNameChars().Concat(new[] { '/', '\\', ':', '*', '?', '"', '<', '>', '|' }).ToHashSet();
+        if (name == null)
+            return "";
+        HashSet<char> bad = Path.GetInvalidFileNameChars().Concat(new[] { '/', '\\', ':', '*', '?', '"', '<', '>', '|' }).ToHashSet();
         return new string(name.Where(c => !bad.Contains(c)).ToArray()).Trim().TrimEnd('.');
     }
 
@@ -171,9 +199,12 @@ public sealed class AppTheme
     public static Color? Parse(string s)
     {
         s = s?.Trim().TrimStart('#');
-        if (string.IsNullOrEmpty(s)) return null;
-        if (s.Length == 3) s = string.Concat(s.Select(ch => $"{ch}{ch}"));
-        if (s.Length != 6 || !int.TryParse(s, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int v)) return null;
+        if (string.IsNullOrEmpty(s))
+            return null;
+        if (s.Length == 3)
+            s = string.Concat(s.Select(ch => $"{ch}{ch}"));
+        if (s.Length != 6 || !int.TryParse(s, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int v))
+            return null;
         return Color.FromRgb((byte)(v >> 16), (byte)(v >> 8), (byte)v);
     }
 
@@ -181,7 +212,7 @@ public sealed class AppTheme
     /// <summary>The theme of the user (settings: its name and its colours, even not saved as a theme).</summary>
     public static AppTheme FromSettings(AppSettings s)
     {
-        var t = Load(string.IsNullOrWhiteSpace(s.Theme) ? DefaultName : s.Theme);
+        AppTheme t = Load(string.IsNullOrWhiteSpace(s.Theme) ? DefaultName : s.Theme);
         // null: the accent colour of the user
         if (s.ThemeColors is { } c)
         {
@@ -200,7 +231,10 @@ public sealed class AppTheme
         s.Theme = Name;
         s.ThemeColors = new ThemeColours
         {
-            Background = NullOrHex(Background), Controls = NullOrHex(Controls), Text = NullOrHex(Text), Accent = NullOrHex(Accent),
+            Background = NullOrHex(Background),
+            Controls = NullOrHex(Controls),
+            Text = NullOrHex(Text),
+            Accent = NullOrHex(Accent),
         };
     }
 
@@ -212,28 +246,30 @@ public sealed class AppTheme
     public void Apply()
     {
         Current = Clone();
-        var app = Application.Current;
-        if (app == null) return;
+        Application app = Application.Current;
+        if (app == null)
+            return;
         Color B = Effective("Background"), C = Effective("Controls"), T = Effective("Text");
         FollowSystem(app);
 
-        var fluent = app.Styles.OfType<FluentTheme>().FirstOrDefault();
+        FluentTheme fluent = app.Styles.OfType<FluentTheme>().FirstOrDefault();
         if (fluent != null)
         {
             // the accent: the Fluent palette (its brushes follow it); nothing: the accent colour of the system
-            if (!fluent.Palettes.TryGetValue(ThemeVariant.Dark, out var p))
+            if (!fluent.Palettes.TryGetValue(ThemeVariant.Dark, out ColorPaletteResources p))
                 fluent.Palettes[ThemeVariant.Dark] = p = new ColorPaletteResources();
             p.Accent = Accent ?? SystemAccent();
 
             // the other brushes of the theme are made once with the colours of the dark palette: each one gets the
             // colour of the theme that takes the place of its colour of origin (the black of the background...)
             FindBrushes(fluent);
-            foreach (var (brush, origin) in _brushes)
-                if (Recolour(origin, B, C, T) is Color c) brush.Color = c;
+            foreach ((SolidColorBrush brush, Color origin) in _brushes)
+                if (Recolour(origin, B, C, T) is Color c)
+                    brush.Color = c;
         }
 
         // the buttons (Fluent: the text at 20 %, grey on black): the colour of the controls, a little lighter
-        var button = new SolidColorBrush(Mix(C, T, 0.04));
+        SolidColorBrush button = new(Mix(C, T, 0.04));
         foreach (string key in new[] { "ButtonBackground", "ToggleButtonBackground", "RepeatButtonBackground", "SplitButtonBackground" })
             app.Resources[key] = button;
         // the main window and its status bar (MainWindow.axaml)
@@ -248,11 +284,12 @@ public sealed class AppTheme
     /// <summary>The accent colour of the system changes: the theme in use takes it again where it has it.</summary>
     static void FollowSystem(Application app)
     {
-        if (_following || app.PlatformSettings == null) return;
+        if (_following || app.PlatformSettings == null)
+            return;
         _following = true;
         app.PlatformSettings.ColorValuesChanged += (_, _) =>
         {
-            var t = Current;
+            AppTheme t = Current;
             if (t.Background == null || t.Controls == null || t.Text == null || t.Accent == null)
                 Avalonia.Threading.Dispatcher.UIThread.Post(() => t.Apply());
         };
@@ -263,19 +300,23 @@ public sealed class AppTheme
 
     static void FindBrushes(FluentTheme fluent)
     {
-        if (_brushes != null) return;
-        var seen = new HashSet<SolidColorBrush>();
+        if (_brushes != null)
+            return;
+        HashSet<SolidColorBrush> seen = [];
         _brushes = new List<(SolidColorBrush, Color)>();
-        var dictionaries = new HashSet<IResourceDictionary>();
+        HashSet<IResourceDictionary> dictionaries = [];
         void Walk(IResourceDictionary d)
         {
-            if (d == null || !dictionaries.Add(d)) return;
+            if (d == null || !dictionaries.Add(d))
+                return;
             foreach (object key in d.Keys.ToList())
                 if (d.TryGetResource(key, ThemeVariant.Dark, out object v) && v is SolidColorBrush brush && seen.Add(brush))
                     _brushes.Add((brush, brush.Color));
-            foreach (var m in d.MergedDictionaries) Walk(m as IResourceDictionary);
-            foreach (var (variant, provider) in d.ThemeDictionaries)
-                if (variant == ThemeVariant.Dark || variant == ThemeVariant.Default) Walk(provider as IResourceDictionary);
+            foreach (IResourceProvider m in d.MergedDictionaries)
+                Walk(m as IResourceDictionary);
+            foreach ((ThemeVariant variant, IThemeVariantProvider provider) in d.ThemeDictionaries)
+                if (variant == ThemeVariant.Dark || variant == ThemeVariant.Default)
+                    Walk(provider as IResourceDictionary);
         }
         Walk(fluent.Resources);
     }
@@ -284,9 +325,12 @@ public sealed class AppTheme
     static Color? Recolour(Color o, Color B, Color C, Color T)
     {
         uint rgb = (uint)(o.R << 16 | o.G << 8 | o.B);
-        if (rgb == 0x000000) return Alpha(B, o.A);                 // background (and its transparent shades)
-        if (rgb == 0xFFFFFF) return Alpha(T, o.A);                 // text (and its transparent shades)
-        if (o.A != 0xFF) return null;
+        if (rgb == 0x000000)
+            return Alpha(B, o.A);                 // background (and its transparent shades)
+        if (rgb == 0xFFFFFF)
+            return Alpha(T, o.A);                 // text (and its transparent shades)
+        if (o.A != 0xFF)
+            return null;
         return rgb switch
         {
             0x2B2B2B => C,                                         // menus, lists that open, tooltips
@@ -305,13 +349,4 @@ public sealed class AppTheme
     /// <summary>a, moved by <paramref name="k"/> (0..1) towards b.</summary>
     static Color Mix(Color a, Color b, double k) => Color.FromRgb(
         (byte)Math.Round(a.R + (b.R - a.R) * k), (byte)Math.Round(a.G + (b.G - a.G) * k), (byte)Math.Round(a.B + (b.B - a.B) * k));
-}
-
-/// <summary>The colours of the theme of the user, in the settings (#RRGGBB; null: the accent colour of the user).</summary>
-public sealed class ThemeColours
-{
-    public string Background { get; set; }
-    public string Controls { get; set; }
-    public string Text { get; set; }
-    public string Accent { get; set; }
 }

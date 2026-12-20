@@ -12,7 +12,11 @@ public partial class MainWindow
     /// <summary>Opens the Disquette window.</summary>
     public DiskWindow OpenDiskViewer()
     {
-        if (_diskWindow != null) { _diskWindow.Activate(); return _diskWindow; }
+        if (_diskWindow != null)
+        {
+            _diskWindow.Activate();
+            return _diskWindow;
+        }
         _diskWindow = new DiskWindow(this, _runner);
         WindowPlacement.Attach(_diskWindow, "Disquette", _settings);
         _diskWindow.Closed += (_, _) => _diskWindow = null;

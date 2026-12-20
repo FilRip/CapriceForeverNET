@@ -10,7 +10,7 @@ public sealed class DskImage : ISectorDisk
 {
     readonly byte[] _image;
     // (track, id) -> offset and size of the data of the sector in the image
-    readonly Dictionary<(int, byte), (int Offset, int Size)> _sectors = new();
+    readonly Dictionary<(int, byte), (int Offset, int Size)> _sectors = [];
 
     public int Tracks { get; }
     public bool WriteProtected => false;
@@ -31,8 +31,10 @@ public sealed class DskImage : ISectorDisk
             for (int s = 0; s < sides; s++)
             {
                 int size = extended ? image[0x34 + t * sides + s] << 8 : trackSize;
-                if (size == 0) continue;
-                if (p + 0x100 > image.Length) break;
+                if (size == 0)
+                    continue;
+                if (p + 0x100 > image.Length)
+                    break;
                 if (s == 0 && Encoding.ASCII.GetString(image, p, 10) == "Track-Info")
                 {
                     int count = image[p + 0x15], data = p + 0x100;
@@ -40,7 +42,8 @@ public sealed class DskImage : ISectorDisk
                     {
                         int info = p + 0x18 + i * 8;
                         int len = extended ? image[info + 6] | image[info + 7] << 8 : 128 << Math.Min(6, (int)image[info + 3]);
-                        if (data + len <= image.Length) _sectors.TryAdd((t, image[info + 2]), (data, len));
+                        if (data + len <= image.Length)
+                            _sectors.TryAdd((t, image[info + 2]), (data, len));
                         data += len;
                     }
                 }
@@ -50,11 +53,12 @@ public sealed class DskImage : ISectorDisk
     }
 
     public byte[] Read(int track, byte id) =>
-        _sectors.TryGetValue((track, id), out var s) ? _image.AsSpan(s.Offset, s.Size).ToArray() : null;
+        _sectors.TryGetValue((track, id), out (int Offset, int Size) s) ? _image.AsSpan(s.Offset, s.Size).ToArray() : null;
 
     public bool Write(int track, byte id, byte[] data)
     {
-        if (!_sectors.TryGetValue((track, id), out var s)) return false;
+        if (!_sectors.TryGetValue((track, id), out (int Offset, int Size) s))
+            return false;
         data.AsSpan(0, Math.Min(data.Length, s.Size)).CopyTo(_image.AsSpan(s.Offset));
         return true;
     }

@@ -74,8 +74,10 @@ public sealed unsafe class EmulatorRunner : IDisposable
             float volume = _audio?.Volume ?? 1f;
             _audio?.Dispose();
             _audio = OpenALAudioOutput.TryCreate(CpcMachine.AudioFrequency, name);
-            if (_audio != null) _audio.Volume = volume;
-            if (m != null) m.AudioEnabled = _audio != null || _recorder != null || _video != null;
+            if (_audio != null)
+                _audio.Volume = volume;
+            if (m != null)
+                m.AudioEnabled = _audio != null || _recorder != null || _video != null;
         });
     }
 
@@ -86,12 +88,22 @@ public sealed unsafe class EmulatorRunner : IDisposable
     /// (default value when no machine is running).</summary>
     public System.Threading.Tasks.Task<T> InvokeAsync<T>(Func<CpcMachine, T> func)
     {
-        var tcs = new System.Threading.Tasks.TaskCompletionSource<T>(System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
-        if (_thread == null || !_thread.IsAlive) { tcs.SetResult(default); return tcs.Task; }
+        System.Threading.Tasks.TaskCompletionSource<T> tcs = new(System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
+        if (_thread == null || !_thread.IsAlive)
+        {
+            tcs.SetResult(default);
+            return tcs.Task;
+        }
         _commands.Enqueue(m =>
         {
-            try { tcs.SetResult(func(m)); }
-            catch (Exception ex) { tcs.SetException(ex); }
+            try
+            {
+                tcs.SetResult(func(m));
+            }
+            catch (Exception ex)
+            {
+                tcs.SetException(ex);
+            }
         });
         // no machine: the command is dropped, answer default after a while
         System.Threading.Tasks.Task.Delay(3000).ContinueWith(_ => tcs.TrySetResult(default));
@@ -128,20 +140,34 @@ public sealed unsafe class EmulatorRunner : IDisposable
     {
         if (_machine != null)
         {
-            try { MachineClosing?.Invoke(_machine); }
-            catch (Exception ex) { Error?.Invoke(ex); }
+            try
+            {
+                MachineClosing?.Invoke(_machine);
+            }
+            catch (Exception ex)
+            {
+                Error?.Invoke(ex);
+            }
         }
         _machine?.Dispose();
         _machine = null;
         _audio?.Stop();
-        var m = new CpcMachine(settings);
+        CpcMachine m = new(settings);
         uint err = m.Start();
-        if (err != 0) throw new InvalidOperationException(Lang.F("EmulatorRunner.EngineDidNotStartCode0x", err));
+        if (err != 0)
+            throw new InvalidOperationException(Lang.F("EmulatorRunner.EngineDidNotStartCode0x", err));
         m.AudioOutput = OnAudio;
         m.AudioEnabled = _audio != null || _recorder != null || _video != null;
         _machine = m;
-        try { MachineCreated?.Invoke(m); MachineStarted?.Invoke(m); }
-        catch (Exception ex) { Error?.Invoke(ex); }
+        try
+        {
+            MachineCreated?.Invoke(m);
+            MachineStarted?.Invoke(m);
+        }
+        catch (Exception ex)
+        {
+            Error?.Invoke(ex);
+        }
     }
 
     /// <summary>Called on the emulation thread after each machine creation (display settings...).</summary>
@@ -161,7 +187,11 @@ public sealed unsafe class EmulatorRunner : IDisposable
     }
 
     /// <summary>Shows the current (partly drawn) image: to call on the emulation thread (InvokeAsync).</summary>
-    public void PublishNow() { if (_machine != null) PublishFrame(); }
+    public void PublishNow()
+    {
+        if (_machine != null)
+            PublishFrame();
+    }
 
     short[] _out = Array.Empty<short>();
     double _dcInL, _dcInR, _dcOutL, _dcOutR;
@@ -170,7 +200,11 @@ public sealed unsafe class EmulatorRunner : IDisposable
     public float OutputVolume
     {
         get => _audio?.Volume ?? 1f;
-        set { if (_audio != null) _audio.Volume = Math.Clamp(value, 0f, 3f); }
+        set
+        {
+            if (_audio != null)
+                _audio.Volume = Math.Clamp(value, 0f, 3f);
+        }
     }
 
     /// <summary>Amplification of the CPC sound (1 = level of the original Caprice Forever).</summary>
@@ -192,7 +226,7 @@ public sealed unsafe class EmulatorRunner : IDisposable
 
     WavRecorder.Resampler _speedResampler;
     double _speedResamplerFactor = 1.0;
-    readonly System.Collections.Generic.List<short> _speedAudio = new();
+    readonly System.Collections.Generic.List<short> _speedAudio = [];
 
     /// <summary>Sound for the sound card at the chosen speed: resampled (pitch), sent by blocks of about 20 ms.</summary>
     void SubmitAtSpeed(ReadOnlySpan<short> samples)
@@ -200,7 +234,11 @@ public sealed unsafe class EmulatorRunner : IDisposable
         double f = _speedFactor;
         if (Math.Abs(f - 1.0) < 1e-6)
         {
-            if (_speedAudio.Count > 0) { _audio.Submit(_speedAudio.ToArray()); _speedAudio.Clear(); }
+            if (_speedAudio.Count > 0)
+            {
+                _audio.Submit(_speedAudio.ToArray());
+                _speedAudio.Clear();
+            }
             _audio.Submit(samples);
             return;
         }
@@ -209,10 +247,15 @@ public sealed unsafe class EmulatorRunner : IDisposable
             _speedResampler = new WavRecorder.Resampler(CpcMachine.AudioFrequency, Math.Max(1000, (int)Math.Round(CpcMachine.AudioFrequency / f)));
             _speedResamplerFactor = f;
         }
-        foreach (var v in _speedResampler.Process(samples)) _speedAudio.Add(v);
+        foreach (short v in _speedResampler.Process(samples))
+            _speedAudio.Add(v);
         // the card queue is counted in blocks: blocks of one frame of real time (20 ms) whatever the speed
         int block = CpcMachine.AudioFrequency / FrameRate * 2;
-        if (_speedAudio.Count >= block) { _audio.Submit(_speedAudio.ToArray()); _speedAudio.Clear(); }
+        if (_speedAudio.Count >= block)
+        {
+            _audio.Submit(_speedAudio.ToArray());
+            _speedAudio.Clear();
+        }
     }
 
     /// <summary>Maximum speed (no waiting for the clock or the sound card, sound off).</summary>
@@ -255,10 +298,11 @@ public sealed unsafe class EmulatorRunner : IDisposable
     {
         return InvokeAsync(m =>
         {
-            var r = _recorder;
+            WavRecorder r = _recorder;
             _recorder = null;
-            if (r == null) return TimeSpan.Zero;
-            var d = r.Duration;
+            if (r == null)
+                return TimeSpan.Zero;
+            TimeSpan d = r.Duration;
             r.Dispose();
             m.AudioEnabled = _audio != null || _video != null;
             return d;
@@ -293,9 +337,10 @@ public sealed unsafe class EmulatorRunner : IDisposable
     {
         return InvokeAsync(m =>
         {
-            var r = _video;
+            VideoRecorder r = _video;
             _video = null;
-            if (r != null) m.AudioEnabled = _audio != null || _recorder != null;
+            if (r != null)
+                m.AudioEnabled = _audio != null || _recorder != null;
             return r;
         }).ContinueWith(t =>
         {
@@ -312,11 +357,18 @@ public sealed unsafe class EmulatorRunner : IDisposable
     {
         if (!_machine.BreakpointHit && FrameCompleted != null)
         {
-            try { FrameCompleted(_machine); }
-            catch (Exception ex) { Error?.Invoke(ex); }
+            try
+            {
+                FrameCompleted(_machine);
+            }
+            catch (Exception ex)
+            {
+                Error?.Invoke(ex);
+            }
         }
-        var v = _video;
-        if (v == null || _machine.BreakpointHit) return;
+        VideoRecorder v = _video;
+        if (v == null || _machine.BreakpointHit)
+            return;
         v.AddFrame(_machine.ScreenBits + CpcMachine.VisibleY * CpcMachine.ScreenWidth, CpcMachine.ScreenWidth);
         if (v.Error != null)
         {
@@ -331,8 +383,10 @@ public sealed unsafe class EmulatorRunner : IDisposable
     {
         bool fast = FastMode;
         // the video keeps the sound at maximum speed too (it plays at the real speed of the CPC)
-        if ((_audio == null && _recorder == null && _video == null) || (fast && _video == null)) return;
-        if (_out.Length != samples.Length) _out = new short[samples.Length];
+        if ((_audio == null && _recorder == null && _video == null) || (fast && _video == null))
+            return;
+        if (_out.Length != samples.Length)
+            _out = new short[samples.Length];
         // The PSG levels are always positive: remove the DC offset (first order high-pass
         // filter at ~10 Hz, like the capacitor of the CPC audio output), then amplify.
         const double R = 0.999;
@@ -340,18 +394,31 @@ public sealed unsafe class EmulatorRunner : IDisposable
         for (int i = 0; i + 1 < samples.Length; i += 2)
         {
             double l = samples[i], r = samples[i + 1];
-            _dcOutL = l - _dcInL + R * _dcOutL; _dcInL = l;
-            _dcOutR = r - _dcInR + R * _dcOutR; _dcInR = r;
+            _dcOutL = l - _dcInL + R * _dcOutL;
+            _dcInL = l;
+            _dcOutR = r - _dcInR + R * _dcOutR;
+            _dcInR = r;
             _out[i] = Clip(_dcOutL * gain);
             _out[i + 1] = Clip(_dcOutR * gain);
         }
         // the recordings keep the sound even when the loudspeakers are muted
         _video?.AddAudio(_out);
-        if (fast) return;
-        try { _recorder?.Write(_out); }
-        catch (Exception ex) { _recorder?.Dispose(); _recorder = null; Error?.Invoke(ex); }
-        if (_audio == null) return;
-        if (Muted) Array.Clear(_out);
+        if (fast)
+            return;
+        try
+        {
+            _recorder?.Write(_out);
+        }
+        catch (Exception ex)
+        {
+            _recorder?.Dispose();
+            _recorder = null;
+            Error?.Invoke(ex);
+        }
+        if (_audio == null)
+            return;
+        if (Muted)
+            Array.Clear(_out);
         SubmitAtSpeed(_out);
     }
 
@@ -359,38 +426,57 @@ public sealed unsafe class EmulatorRunner : IDisposable
 
     void Run()
     {
-        var clock = Stopwatch.StartNew();
+        Stopwatch clock = Stopwatch.StartNew();
         double nextFrame = 0;
-        var speedClock = Stopwatch.StartNew();
+        Stopwatch speedClock = Stopwatch.StartNew();
         int speedFrames = 0;
         while (!_stop)
         {
             try
             {
-                var s = Interlocked.Exchange(ref _pendingSettings, null);
+                CpcSettings s = Interlocked.Exchange(ref _pendingSettings, null);
                 if (s != null)
                 {
                     CreateMachine(s);
                     nextFrame = clock.Elapsed.TotalMilliseconds;
-                    var then = Interlocked.Exchange(ref _pendingThen, null);
-                    try { then?.Invoke(_machine); }
-                    catch (Exception ex) { Error?.Invoke(ex); }
+                    Action<CpcMachine> then = Interlocked.Exchange(ref _pendingThen, null);
+                    try
+                    {
+                        then?.Invoke(_machine);
+                    }
+                    catch (Exception ex)
+                    {
+                        Error?.Invoke(ex);
+                    }
                 }
-                while (_commands.TryDequeue(out var cmd))
+                while (_commands.TryDequeue(out Action<CpcMachine> cmd))
                 {
-                    if (_machine == null) continue;
-                    try { cmd(_machine); }
-                    catch (Exception ex) { Error?.Invoke(ex); }
+                    if (_machine == null)
+                        continue;
+                    try
+                    {
+                        cmd(_machine);
+                    }
+                    catch (Exception ex)
+                    {
+                        Error?.Invoke(ex);
+                    }
                 }
 
                 if (_machine == null || Paused)
                 {
-                    if (_machine != null && RewindDirection != 0) RewindTick(clock);
+                    if (_machine != null && RewindDirection != 0)
+                        RewindTick(clock);
                     else
                     {
                         StopRewindSound();
                         // stopped there: the image without the interference
-                        if (_rewindNoisy && _machine != null) { _rewindNoisy = false; _machine.RewindRedraw(); PublishFrame(); }
+                        if (_rewindNoisy && _machine != null)
+                        {
+                            _rewindNoisy = false;
+                            _machine.RewindRedraw();
+                            PublishFrame();
+                        }
                         Thread.Sleep(10);
                     }
                     nextFrame = clock.Elapsed.TotalMilliseconds;
@@ -406,10 +492,12 @@ public sealed unsafe class EmulatorRunner : IDisposable
                 // Tape: some games leave the motor on after loading. A key or joystick pressed by the player
                 // while the tape turns stops the automatic turbo until the motor is started again.
                 bool tapeMotor = _machine.IsTapeMotorOn;
-                if (tapeMotor && !_tapeMotorWasOn) _tapeTurboSuspended = false;
+                if (tapeMotor && !_tapeMotorWasOn)
+                    _tapeTurboSuspended = false;
                 _tapeMotorWasOn = tapeMotor;
                 bool keys = !_machine.IsAutoTyping && _machine.AnyKeyPressed;
-                if (keys && !_keysWerePressed && tapeMotor) _tapeTurboSuspended = true;
+                if (keys && !_keysWerePressed && tapeMotor)
+                    _tapeTurboSuspended = true;
                 _keysWerePressed = keys;
                 AutoTurboActive = !NoFastMode && ((AutoTurboDisk && disk) || (AutoTurboTape && !_tapeTurboSuspended && _machine.IsTapeLoading));
 
@@ -429,10 +517,18 @@ public sealed unsafe class EmulatorRunner : IDisposable
                     nextFrame = now;
                     _machine.RunFrame();
                     CaptureVideoFrame();
-                    if (_machine.BreakpointHit) { OnBreakpointHit(); continue; }
+                    if (_machine.BreakpointHit)
+                    {
+                        OnBreakpointHit();
+                        continue;
+                    }
                     CaptureRewind();
                     // screen refreshed 25 times per second at most: the interface stays responsive
-                    if (now - _lastFastPublish >= 40) { _lastFastPublish = now; PublishFrame(); }
+                    if (now - _lastFastPublish >= 40)
+                    {
+                        _lastFastPublish = now;
+                        PublishFrame();
+                    }
                     CountSpeed(speedClock, ref speedFrames);
                     continue;
                 }
@@ -440,24 +536,33 @@ public sealed unsafe class EmulatorRunner : IDisposable
                 if (now < nextFrame && !audioStarving)
                 {
                     Thread.Sleep(Math.Max(0, (int)(nextFrame - now) - 1));
-                    while (clock.Elapsed.TotalMilliseconds < nextFrame) Thread.SpinWait(50);
+                    while (clock.Elapsed.TotalMilliseconds < nextFrame)
+                        Thread.SpinWait(50);
                 }
                 nextFrame = Math.Max(nextFrame + 1000.0 / (FrameRate * _speedFactor), clock.Elapsed.TotalMilliseconds - 100);
                 // ... and the sound card: keep 2 to 4 frames of sound in advance
                 if (_audio != null)
                 {
-                    var wait = Stopwatch.StartNew();
+                    Stopwatch wait = Stopwatch.StartNew();
                     while (!_stop && _audio.Queued >= 4)
                     {
                         // safety: a source that does not play any more is restarted instead of waited for
-                        if (!_audio.IsPlaying || wait.ElapsedMilliseconds > 200) { _audio.Stop(); break; }
+                        if (!_audio.IsPlaying || wait.ElapsedMilliseconds > 200)
+                        {
+                            _audio.Stop();
+                            break;
+                        }
                         Thread.Sleep(2);
                     }
                 }
 
                 _machine.RunFrame();
                 CaptureVideoFrame();
-                if (_machine.BreakpointHit) { OnBreakpointHit(); continue; }
+                if (_machine.BreakpointHit)
+                {
+                    OnBreakpointHit();
+                    continue;
+                }
                 CaptureRewind();
                 PublishFrame();
                 CountSpeed(speedClock, ref speedFrames);
@@ -495,8 +600,13 @@ public sealed unsafe class EmulatorRunner : IDisposable
     void CaptureRewind()
     {
         TapeRecording = _machine.IsTapeRecording;
-        if (RewindBlocked || TapeRecording) { if (_machine.RewindFramesBack > 0 || _machine.RewindFramesForward > 0) _machine.RewindClear(); }
-        else _machine.RewindCapture();
+        if (RewindBlocked || TapeRecording)
+        {
+            if (_machine.RewindFramesBack > 0 || _machine.RewindFramesForward > 0)
+                _machine.RewindClear();
+        }
+        else
+            _machine.RewindCapture();
         RewindFramesForward = 0;
     }
 
@@ -511,8 +621,18 @@ public sealed unsafe class EmulatorRunner : IDisposable
     {
         double now = clock.Elapsed.TotalMilliseconds;
         int dir = RewindDirection;
-        if (dir != _rewindLastDirection) { _rewindHeld = 0; _rewindAccum = 1; _rewindNext = now; _rewindLastDirection = dir; }
-        if (now < _rewindNext) { Thread.Sleep(Math.Max(1, (int)(_rewindNext - now))); return; }
+        if (dir != _rewindLastDirection)
+        {
+            _rewindHeld = 0;
+            _rewindAccum = 1;
+            _rewindNext = now;
+            _rewindLastDirection = dir;
+        }
+        if (now < _rewindNext)
+        {
+            Thread.Sleep(Math.Max(1, (int)(_rewindNext - now)));
+            return;
+        }
         _rewindNext = Math.Max(_rewindNext + 1000.0 / FrameRate, now - 40);
         _rewindHeld += 1.0 / FrameRate;
         // 0.5 frame by frame at first, twice faster each second held, at most 6
@@ -533,19 +653,27 @@ public sealed unsafe class EmulatorRunner : IDisposable
         if (moving && _audio != null)
         {
             int n = CpcMachine.AudioFrequency / FrameRate * 2;
-            if (_rewindSamples == null || _rewindSamples.Length != n) _rewindSamples = new short[n];
+            if (_rewindSamples == null || _rewindSamples.Length != n)
+                _rewindSamples = new short[n];
             _machine.RewindSound(_rewindSamples, speed);
             // never more than a few frames of sound in advance
-            if (_audio.Queued < 4) _audio.Submit(_rewindSamples);
+            if (_audio.Queued < 4)
+                _audio.Submit(_rewindSamples);
             _rewindSounding = true;
         }
-        else StopRewindSound();
+        else
+            StopRewindSound();
     }
 
     void StopRewindSound()
     {
-        if (RewindDirection == 0) { RewindSpeed = 0; _rewindLastDirection = 0; }
-        if (!_rewindSounding) return;
+        if (RewindDirection == 0)
+        {
+            RewindSpeed = 0;
+            _rewindLastDirection = 0;
+        }
+        if (!_rewindSounding)
+            return;
         _rewindSounding = false;
         _audio?.Stop();
     }

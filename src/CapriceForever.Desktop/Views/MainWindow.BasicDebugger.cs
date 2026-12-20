@@ -18,7 +18,8 @@ public partial class MainWindow
             _basicDebugger.Closed += (_, _) => _basicDebugger = null;
             _basicDebugger.Show();
         }
-        else _basicDebugger.Activate();
+        else
+            _basicDebugger.Activate();
         return _basicDebugger;
     }
 }

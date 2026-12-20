@@ -17,7 +17,8 @@ internal static class Program
         LinuxX11.PrepareClipboard();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         // an update installed: the new program starts, once this one is closed (settings saved...)
-        if (Updater.RestartPending) Updater.StartAgain();
+        if (Updater.RestartPending)
+            Updater.StartAgain();
     }
 
     public static AppBuilder BuildAvaloniaApp() =>

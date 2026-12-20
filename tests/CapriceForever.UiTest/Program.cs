@@ -11,6 +11,16 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using CapriceForever.Desktop;
 using CapriceForever.Desktop.Views;
+using Avalonia.Controls;
+using System.Threading.Tasks;
+using CapriceForever.Desktop.Emulation;
+using System.Reflection;
+using Avalonia.Controls.Presenters;
+using CapriceForever.Core.Host;
+using System.Collections.Generic;
+using System.IO.Compression;
+using CapriceForever.Core.Disk;
+using Avalonia.Media.Imaging;
 
 string output = args.Length > 0 ? args[0] : "window.png";
 string text = args.Length > 1 ? args[1] : null;
@@ -24,17 +34,26 @@ AppBuilder.Configure<App>()
 if (Environment.GetEnvironmentVariable("MEMVIEW") is string mvShot)
 {
     // memory editor alone: double-click on a byte, hexadecimal input, then text input
-    var mv = new MemoryView(new Avalonia.Media.FontFamily("DejaVu Sans Mono"), 13);
-    var writes = new System.Collections.Generic.List<string>();
+    MemoryView mv = new(new Avalonia.Media.FontFamily("DejaVu Sans Mono"), 13);
+    List<string> writes = [];
     mv.WriteByte += (a, v) => writes.Add($"{a:X4}={v:X2}");
-    var bytes = new byte[256]; for (int i = 0; i < 256; i++) bytes[i] = (byte)i;
+    byte[] bytes = new byte[256];
+    for (int i = 0; i < 256; i++)
+        bytes[i] = (byte)i;
     mv.SetContent(0x4000, bytes);
     mv.Highlight = 0x4012;
-    var w = new Avalonia.Controls.Window { Width = 700, Height = 330, Content = mv };
+    Window w = new() { Width = 700, Height = 330, Content = mv };
     w.Show();
     Dispatcher.UIThread.RunJobs();
     double cw = mv.DesiredSize.Width / (6 + 48 + 2 + 17), lh = mv.DesiredSize.Height / 16.0;
-    void DoubleClick(Avalonia.Point p) { w.MouseDown(p, MouseButton.Left); w.MouseUp(p, MouseButton.Left); w.MouseDown(p, MouseButton.Left); w.MouseUp(p, MouseButton.Left); Dispatcher.UIThread.RunJobs(); }
+    void DoubleClick(Avalonia.Point p)
+    {
+        w.MouseDown(p, MouseButton.Left);
+        w.MouseUp(p, MouseButton.Left);
+        w.MouseDown(p, MouseButton.Left);
+        w.MouseUp(p, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
     DoubleClick(new Avalonia.Point((6 + 3 * 3 + 0.5) * cw, 1.5 * lh));        // byte 3 of line 1 -> &4013
     w.KeyTextInput("A5C");
     Dispatcher.UIThread.RunJobs();
@@ -53,12 +72,12 @@ if ((Environment.GetEnvironmentVariable("CMDLINE_ARG") is string cmdArg ? new[] 
      : Environment.GetEnvironmentVariable("CMDLINE_ARGS")?.Split('|')) is string[] cmdArgs)
     typeof(MainWindow).Assembly.GetType("CapriceForever.Desktop.Program").GetProperty("Args")
         .GetSetMethod(true).Invoke(null, new object[] { cmdArgs });
-var window = new MainWindow();
+MainWindow window = new();
 window.Show();
 
 void Pump(int ms)
 {
-    var sw = Stopwatch.StartNew();
+    Stopwatch sw = Stopwatch.StartNew();
     while (sw.ElapsedMilliseconds < ms)
     {
         Dispatcher.UIThread.RunJobs();
@@ -78,12 +97,12 @@ if (Environment.GetEnvironmentVariable("SWITCH_MODEL") is string sm)
 
 if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
 {
-    var dlg = new SettingsWindow(CapriceForever.Core.Host.MachineProfile.BuiltIn[int.Parse(Environment.GetEnvironmentVariable("SETTINGS_INDEX") ?? "4")], null);
+    SettingsWindow dlg = new(CapriceForever.Core.Host.MachineProfile.BuiltIn[int.Parse(Environment.GetEnvironmentVariable("SETTINGS_INDEX") ?? "4")], null);
     dlg.Show();
     Pump(500);
     dlg.CaptureRenderedFrame()?.Save(shot);
     // the peripherals (Multiface 2, Le Hacker...)
-    var hackerBox = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.CheckBox>()
+    CheckBox hackerBox = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.CheckBox>()
         .FirstOrDefault(b => (b.Content as string)?.StartsWith("Le Hacker") == true);
     if (hackerBox != null)
     {
@@ -92,7 +111,7 @@ if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
         dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_peripheriques.png"));
     }
     // the row of the cartridge (CPC+), its list of built-in cartridges open
-    var builtIn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.Button>().FirstOrDefault(b => (b.Content as string)?.StartsWith("Intégrée") == true);
+    Button builtIn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.Button>().FirstOrDefault(b => (b.Content as string)?.StartsWith("Intégrée") == true);
     if (builtIn != null)
     {
         Avalonia.Controls.ControlExtensions.BringIntoView(builtIn);
@@ -103,27 +122,33 @@ if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
         builtIn.Flyout?.Hide();
     }
     // the speech synthesizers: only one checked at a time
-    var cbs = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.CheckBox>().ToList();
-    var dk = cbs.FirstOrDefault(b => (b.Content as string)?.StartsWith("Speech dk") == true);
-    var ssa = cbs.FirstOrDefault(b => (b.Content as string)?.StartsWith("Speech Amstrad") == true);
+    List<CheckBox> cbs = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.CheckBox>().ToList();
+    CheckBox dk = cbs.FirstOrDefault(b => (b.Content as string)?.StartsWith("Speech dk") == true);
+    CheckBox ssa = cbs.FirstOrDefault(b => (b.Content as string)?.StartsWith("Speech Amstrad") == true);
     if (dk != null && ssa != null)
     {
-        dk.IsChecked = true; Pump(50);
+        dk.IsChecked = true;
+        Pump(50);
         Console.WriteLine($"Speech : dk coché -> dk {dk.IsChecked} ssa {ssa.IsChecked}");
-        ssa.IsChecked = true; Pump(50);
+        ssa.IsChecked = true;
+        Pump(50);
         Console.WriteLine($"Speech : ssa coché -> dk {dk.IsChecked} ssa {ssa.IsChecked}");
         string RomList() => string.Join(", ", Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.TextBox>()
             .Select(t => t.Text).Where(t => t != null && (t.StartsWith("Default") || t == "Empty")).Take(18));
-        dk.IsChecked = true; Pump(50);
+        dk.IsChecked = true;
+        Pump(50);
         Console.WriteLine($"Speech : dk recoché -> ROMs {RomList()}");
-        dk.IsChecked = false; Pump(50);
+        dk.IsChecked = false;
+        Pump(50);
         Console.WriteLine($"Speech : dk décoché -> ROMs {RomList()}");
-        dk.IsChecked = true; Pump(50);
-        var dkBox = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.TextBox>().First(t => t.Text == CapriceForever.Core.Host.MachineProfile.DefaultDkSpeech);
+        dk.IsChecked = true;
+        Pump(50);
+        TextBox dkBox = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.TextBox>().First(t => t.Text == CapriceForever.Core.Host.MachineProfile.DefaultDkSpeech);
         Avalonia.Controls.ControlExtensions.BringIntoView(dkBox);
         Pump(300);
-        var romBtn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.Button>().Where(b => (b.Content as string)?.StartsWith("Intégrée") == true).Skip(1).First();
-        romBtn.Flyout?.ShowAt(romBtn); Pump(400);
+        Button romBtn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.Button>().Where(b => (b.Content as string)?.StartsWith("Intégrée") == true).Skip(1).First();
+        romBtn.Flyout?.ShowAt(romBtn);
+        Pump(400);
         dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_roms.png"));
         romBtn.Flyout?.Hide();
         Avalonia.Controls.ControlExtensions.BringIntoView(ssa);
@@ -131,12 +156,12 @@ if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
         dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_speech.png"));
     }
     // the storage cards (X-Mem, X-Mass, Albireo)
-    var xmem = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.CheckBox>().FirstOrDefault(b => (b.Content as string)?.StartsWith("X-Mem") == true);
+    CheckBox xmem = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.CheckBox>().FirstOrDefault(b => (b.Content as string)?.StartsWith("X-Mem") == true);
     if (xmem != null)
     {
         xmem.IsChecked = true;
         Pump(200);
-        var albi = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.CheckBox>().First(b => (b.Content as string)?.StartsWith("Albireo") == true);
+        CheckBox albi = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.CheckBox>().First(b => (b.Content as string)?.StartsWith("Albireo") == true);
         Avalonia.Controls.ControlExtensions.BringIntoView(albi);
         Pump(300);
         Avalonia.Controls.ControlExtensions.BringIntoView(xmem);
@@ -144,7 +169,7 @@ if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
         dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_stockage.png"));
     }
     // bottom of the list: the upper ROMs up to 31
-    var sv = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.ScrollViewer>().First();
+    ScrollViewer sv = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.ScrollViewer>().First();
     sv.ScrollToEnd();
     Pump(400);
     Console.WriteLine("Lignes ROM haute : " + Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.TextBlock>().Count(t => t.Text?.StartsWith("ROM haute") == true));
@@ -154,58 +179,79 @@ if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
 
 if (Environment.GetEnvironmentVariable("OPEN_FILE") is string of)
 {
-    var task = window.OpenAndRun(of);
+    Task task = window.OpenAndRun(of);
     Pump(800);
     // archive with several files: capture of the choice dialog, then 2nd file + Enter
     if (!task.IsCompleted && window.OwnedWindows.Count > 0)
     {
-        var dlg = window.OwnedWindows[0];
+        Window dlg = window.OwnedWindows[0];
         dlg.CaptureRenderedFrame()?.Save(Environment.GetEnvironmentVariable("CHOOSE_SHOT") ?? "choose.png");
         if (Environment.GetEnvironmentVariable("CHOOSE_INDEX") is string ci)
         {
-            var lb = System.Linq.Enumerable.First(Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.ListBox>());
+            ListBox lb = System.Linq.Enumerable.First(Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.ListBox>());
             lb.SelectedIndex = int.Parse(ci);
         }
-        var ok = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.Button>().First(b => b.IsDefault);
+        Button ok = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.Button>().First(b => b.IsDefault);
         ok.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
         Pump(300);
     }
-    while (!task.IsCompleted) Pump(50);
+    while (!task.IsCompleted)
+        Pump(50);
     Pump(int.Parse(Environment.GetEnvironmentVariable("WAIT_MS") ?? "5000"));
 }
 
 if (Environment.GetEnvironmentVariable("DEBUGGER") is string dbgShot)
 {
-    var dbg = window.OpenDebugger();
-    if (Environment.GetEnvironmentVariable("DBG_HEIGHT") is string dh) dbg.Height = double.Parse(dh);
+    DebuggerWindow dbg = window.OpenDebugger();
+    if (Environment.GetEnvironmentVariable("DBG_HEIGHT") is string dh)
+        dbg.Height = double.Parse(dh);
     Pump(800);
     dbg.Activate();
     Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dbg).OfType<Avalonia.Controls.ListBox>().First().Focus();
     Pump(100);
-    void K(Key k) { var t = dbg.RunCommand(k); while (!t.IsCompleted) Pump(20); Pump(300); }
+    void K(Key k)
+    {
+        Task t = dbg.RunCommand(k);
+        while (!t.IsCompleted)
+            Pump(20);
+        Pump(300);
+    }
     K(Key.F5);          // pause
-    K(Key.F7); K(Key.F7); K(Key.F7);
+    K(Key.F7);
+    K(Key.F7);
+    K(Key.F7);
     dbg.CaptureRenderedFrame()?.Save(dbgShot + "_pas.png");
     K(Key.F9);          // breakpoint on the current line
     K(Key.F5);          // continue: stops again on it
     Pump(3000);
     Console.WriteLine("Pause = " + window.Runner.Paused);
     dbg.CaptureRenderedFrame()?.Save(dbgShot + "_arret.png");
-    K(Key.F9); K(Key.F5); Pump(500);
+    K(Key.F9);
+    K(Key.F5);
+    Pump(500);
 }
 
 if (Environment.GetEnvironmentVariable("CRTCADJ") is string adjShot)
 {
-    var w = window.OpenHardware(CapriceForever.Core.Host.HardwareComponent.Crtc);
+    HardwareWindow w = window.OpenHardware(CapriceForever.Core.Host.HardwareComponent.Crtc);
     Pump(800);
-    void A(int r, int d) { var t = w.AdjustAsync(r, d); while (!t.IsCompleted) Pump(20); }
-    for (int i = 0; i < 8; i++) A(1, -1);       // 32 characters wide
+    void A(int r, int d)
+    {
+        Task t = w.AdjustAsync(r, d);
+        while (!t.IsCompleted)
+            Pump(20);
+    }
+    for (int i = 0; i < 8; i++)
+        A(1, -1);       // 32 characters wide
     A(2, -2);                                     // picture moved
-    A(12, -1); A(12, +1);
-    for (int i = 0; i < 300; i++) A(4, +1);       // wraps on 7 bits
-    var regs = window.Runner.InvokeAsync(m => Enumerable.Range(0, 16).Select(i => m.NativeCPCRegister(i)).ToArray());
+    A(12, -1);
+    A(12, +1);
+    for (int i = 0; i < 300; i++)
+        A(4, +1);       // wraps on 7 bits
+    Task<uint[]> regs = window.Runner.InvokeAsync(m => Enumerable.Range(0, 16).Select(i => m.NativeCPCRegister(i)).ToArray());
     Pump(1500);
-    while (!regs.IsCompleted) Pump(20);
+    while (!regs.IsCompleted)
+        Pump(20);
     Console.WriteLine("CRTC : " + string.Join(" ", regs.Result.Select(v => v.ToString("X2"))));
     w.CaptureRenderedFrame()?.Save(adjShot);
     window.CaptureRenderedFrame()?.Save(adjShot.Replace(".png", "_ecran.png"));
@@ -214,28 +260,69 @@ if (Environment.GetEnvironmentVariable("CRTCADJ") is string adjShot)
 if (Environment.GetEnvironmentVariable("SNRTEST") is string snrPath)
 {
     // recording: a BASIC program typed then run, then the session is played again
-    var t = window.StartSnrRecording(snrPath); while (!t.IsCompleted) Pump(10);
+    Task t = window.StartSnrRecording(snrPath);
+    while (!t.IsCompleted)
+        Pump(10);
     window.Runner.Post(m => m.AutoType("10 MODE 1:FOR i=1 TO 200:PRINT i;:NEXT\rrun\r"));
     Pump(9000);
     window.CaptureRenderedFrame()?.Save(snrPath.Replace(".snr", "_rec.png"));
-    window.SetPaused(true); Pump(200);
-    var h1 = window.Runner.InvokeAsync(m => { var b = new byte[65536]; for (int i = 0; i < 65536; i++) b[i] = m.PeekZ80((ushort)i); return Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(b))[..12] + $" ({m.SnrFrames} images)"; });
-    while (!h1.IsCompleted) Pump(5);
-    var s1 = window.StopSnr(); while (!s1.IsCompleted) Pump(10);
+    window.SetPaused(true);
+    Pump(200);
+    Task<string> h1 = window.Runner.InvokeAsync(m =>
+    {
+        byte[] b = new byte[65536];
+        for (int i = 0; i < 65536; i++)
+            b[i] = m.PeekZ80((ushort)i);
+        return Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(b))[..12] + $" ({m.SnrFrames} images)";
+    });
+    while (!h1.IsCompleted)
+        Pump(5);
+    Task s1 = window.StopSnr();
+    while (!s1.IsCompleted)
+        Pump(10);
     Console.WriteLine("Enregistrement : " + h1.Result + ", fichier " + new System.IO.FileInfo(snrPath).Length + " octets");
     window.SetPaused(false);
-    var p = window.PlaySnr(snrPath); while (!p.IsCompleted) Pump(10);
+    Task<bool> p = window.PlaySnr(snrPath);
+    while (!p.IsCompleted)
+        Pump(10);
     Console.WriteLine("Lecture lancée : " + p.Result);
     string endHash = null;
-    var sub = window.Runner.InvokeAsync(m => { m.SnrPlaybackEnded += () => { var b = new byte[65536]; for (int i = 0; i < 65536; i++) b[i] = m.PeekZ80((ushort)i); endHash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(b))[..12] + $" ({m.SnrFrames} images)"; }; return 0; });
-    while (!sub.IsCompleted) Pump(5);
+    Task<int> sub = window.Runner.InvokeAsync(m =>
+    {
+        m.SnrPlaybackEnded += () =>
+        {
+            byte[] b = new byte[65536];
+            for (int i = 0; i < 65536; i++)
+                b[i] = m.PeekZ80((ushort)i);
+            endHash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(b))[..12] + $" ({m.SnrFrames} images)";
+        };
+        return 0;
+    });
+    while (!sub.IsCompleted)
+        Pump(5);
     Pump(400);
     window.CaptureRenderedFrame()?.Save(snrPath.Replace(".snr", "_play.png"));
     // until the end of the session
-    for (int i = 0; i < 300; i++) { Pump(50); var q = window.Runner.InvokeAsync(m => m.IsPlayingSnr); while (!q.IsCompleted) Pump(5); if (!q.Result) break; }
-    window.SetPaused(true); Pump(100);
-    var h2 = window.Runner.InvokeAsync(m => { var b = new byte[65536]; for (int i = 0; i < 65536; i++) b[i] = m.PeekZ80((ushort)i); return Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(b))[..12] + $" ({m.SnrFrames} images)"; });
-    while (!h2.IsCompleted) Pump(5);
+    for (int i = 0; i < 300; i++)
+    {
+        Pump(50);
+        Task<bool> q = window.Runner.InvokeAsync(m => m.IsPlayingSnr);
+        while (!q.IsCompleted)
+            Pump(5);
+        if (!q.Result)
+            break;
+    }
+    window.SetPaused(true);
+    Pump(100);
+    Task<string> h2 = window.Runner.InvokeAsync(m =>
+    {
+        byte[] b = new byte[65536];
+        for (int i = 0; i < 65536; i++)
+            b[i] = m.PeekZ80((ushort)i);
+        return Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(b))[..12] + $" ({m.SnrFrames} images)";
+    });
+    while (!h2.IsCompleted)
+        Pump(5);
     Console.WriteLine("Fin de la lecture : " + endHash);
     window.CaptureRenderedFrame()?.Save(snrPath.Replace(".snr", "_fin.png"));
 }
@@ -243,28 +330,69 @@ if (Environment.GetEnvironmentVariable("SNRTEST") is string snrPath)
 if (Environment.GetEnvironmentVariable("SNR2TEST") is string snr2Path)
 {
     // recording: a BASIC program typed then run, then the session is played again
-    var t = window.StartSnr2Recording(snr2Path); while (!t.IsCompleted) Pump(10);
+    Task t = window.StartSnr2Recording(snr2Path);
+    while (!t.IsCompleted)
+        Pump(10);
     window.Runner.Post(m => m.AutoType("10 MODE 1:FOR i=1 TO 200:PRINT i;:NEXT\rrun\r"));
     Pump(9000);
     window.CaptureRenderedFrame()?.Save(snr2Path.Replace(".snr2", "_rec.png"));
-    window.SetPaused(true); Pump(200);
-    var h1 = window.Runner.InvokeAsync(m => { var b = new byte[65536]; for (int i = 0; i < 65536; i++) b[i] = m.PeekZ80((ushort)i); return Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(b))[..12] + $" ({m.SnrFrames} images)"; });
-    while (!h1.IsCompleted) Pump(5);
-    var s1 = window.StopSnr(); while (!s1.IsCompleted) Pump(10);
+    window.SetPaused(true);
+    Pump(200);
+    Task<string> h1 = window.Runner.InvokeAsync(m =>
+    {
+        byte[] b = new byte[65536];
+        for (int i = 0; i < 65536; i++)
+            b[i] = m.PeekZ80((ushort)i);
+        return Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(b))[..12] + $" ({m.SnrFrames} images)";
+    });
+    while (!h1.IsCompleted)
+        Pump(5);
+    Task s1 = window.StopSnr();
+    while (!s1.IsCompleted)
+        Pump(10);
     Console.WriteLine("Enregistrement : " + h1.Result + ", fichier " + new System.IO.FileInfo(snr2Path).Length + " octets");
     window.SetPaused(false);
-    var p = window.PlaySnr2(snr2Path); while (!p.IsCompleted) Pump(10);
+    Task<bool> p = window.PlaySnr2(snr2Path);
+    while (!p.IsCompleted)
+        Pump(10);
     Console.WriteLine("Lecture lancée : " + p.Result);
     string endHash = null;
-    var sub = window.Runner.InvokeAsync(m => { m.SnrPlaybackEnded += () => { var b = new byte[65536]; for (int i = 0; i < 65536; i++) b[i] = m.PeekZ80((ushort)i); endHash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(b))[..12] + $" ({m.SnrFrames} images)"; }; return 0; });
-    while (!sub.IsCompleted) Pump(5);
+    Task<int> sub = window.Runner.InvokeAsync(m =>
+    {
+        m.SnrPlaybackEnded += () =>
+        {
+            byte[] b = new byte[65536];
+            for (int i = 0; i < 65536; i++)
+                b[i] = m.PeekZ80((ushort)i);
+            endHash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(b))[..12] + $" ({m.SnrFrames} images)";
+        };
+        return 0;
+    });
+    while (!sub.IsCompleted)
+        Pump(5);
     Pump(400);
     window.CaptureRenderedFrame()?.Save(snr2Path.Replace(".snr2", "_play.png"));
     // until the end of the session
-    for (int i = 0; i < 300; i++) { Pump(50); var q = window.Runner.InvokeAsync(m => m.IsPlayingSnr2); while (!q.IsCompleted) Pump(5); if (!q.Result) break; }
-    window.SetPaused(true); Pump(100);
-    var h2 = window.Runner.InvokeAsync(m => { var b = new byte[65536]; for (int i = 0; i < 65536; i++) b[i] = m.PeekZ80((ushort)i); return Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(b))[..12] + $" ({m.SnrFrames} images)"; });
-    while (!h2.IsCompleted) Pump(5);
+    for (int i = 0; i < 300; i++)
+    {
+        Pump(50);
+        Task<bool> q = window.Runner.InvokeAsync(m => m.IsPlayingSnr2);
+        while (!q.IsCompleted)
+            Pump(5);
+        if (!q.Result)
+            break;
+    }
+    window.SetPaused(true);
+    Pump(100);
+    Task<string> h2 = window.Runner.InvokeAsync(m =>
+    {
+        byte[] b = new byte[65536];
+        for (int i = 0; i < 65536; i++)
+            b[i] = m.PeekZ80((ushort)i);
+        return Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(b))[..12] + $" ({m.SnrFrames} images)";
+    });
+    while (!h2.IsCompleted)
+        Pump(5);
     Console.WriteLine("Fin de la lecture : " + endHash);
     window.CaptureRenderedFrame()?.Save(snr2Path.Replace(".snr2", "_fin.png"));
 }
@@ -273,31 +401,43 @@ if (Environment.GetEnvironmentVariable("RECORD") is string recordPath)
 {
     if (Environment.GetEnvironmentVariable("MIX_SPEAKER") is string mix)
     {
-        var mw = window.OpenMixer(); Pump(500);
-        mw.SetForTest(0, int.Parse(mix)); Pump(200);
+        MixerWindow mw = window.OpenMixer();
+        Pump(500);
+        mw.SetForTest(0, int.Parse(mix));
+        Pump(200);
         mw.CaptureRenderedFrame()?.Save(recordPath.Replace(".wav", "_mixage.png"));
     }
     window.Runner.Muted = true;          // the recording keeps the sound even when muted
-    var t = window.StartRecording(recordPath, int.Parse(Environment.GetEnvironmentVariable("RECORD_RATE") ?? "0")); while (!t.IsCompleted) Pump(10);
+    Task t = window.StartRecording(recordPath, int.Parse(Environment.GetEnvironmentVariable("RECORD_RATE") ?? "0"));
+    while (!t.IsCompleted)
+        Pump(10);
     window.Runner.Post(m => m.AutoType("sound 1,200,300,15\r"));
     Pump(6000);
     window.CaptureRenderedFrame()?.Save(recordPath.Replace(".wav", ".png"));
-    t = window.StopRecording(); while (!t.IsCompleted) Pump(10);
+    t = window.StopRecording();
+    while (!t.IsCompleted)
+        Pump(10);
     Console.WriteLine("Enregistrement : " + new System.IO.FileInfo(recordPath).Length + " octets");
 }
 
 if (Environment.GetEnvironmentVariable("VIDEO") is string videoPath)
 {
     // video: 4 s at normal speed with a sound, 3 s in turbo (images and sound in CPC time), 3 s normal
-    var t = window.StartVideo(videoPath); while (!t.IsCompleted) Pump(10);
+    Task t = window.StartVideo(videoPath);
+    while (!t.IsCompleted)
+        Pump(10);
     window.Runner.Post(m => m.AutoType("sound 1,200,300,15:for i=1 to 400:print i;:next\r"));
     Pump(4000);
-    window.Runner.Turbo = true; Pump(3000); window.Runner.Turbo = false;
+    window.Runner.Turbo = true;
+    Pump(3000);
+    window.Runner.Turbo = false;
     Pump(3000);
     window.CaptureRenderedFrame()?.Save(videoPath + ".png");
-    var v = window.Runner.Video;
+    VideoRecorder v = window.Runner.Video;
     Console.WriteLine($"Vidéo : {v?.Duration} enregistrées");
-    t = window.StopVideo(); while (!t.IsCompleted) Pump(10);
+    t = window.StopVideo();
+    while (!t.IsCompleted)
+        Pump(10);
     Console.WriteLine("Fichier : " + new System.IO.FileInfo(videoPath).Length + " octets, erreur : " + (v?.Error?.Message ?? "aucune"));
 }
 
@@ -307,17 +447,28 @@ if (Environment.GetEnvironmentVariable("PLACEMENT") is string placement)
     Pump(300);
     if (placement == "1")
     {
-        window.Position = new PixelPoint(120, 60); window.Width = 900; window.Height = 700;
-        var d = window.OpenDiskViewer(); Pump(300);
-        d.Position = new PixelPoint(400, 220); d.Width = 650; d.Height = 600; Pump(300);
-        var p = window.OpenPoke(); Pump(300);
-        p.Position = new PixelPoint(30, 500); Pump(300);
-        p.Close(); Pump(200);
+        window.Position = new PixelPoint(120, 60);
+        window.Width = 900;
+        window.Height = 700;
+        DiskWindow d = window.OpenDiskViewer();
+        Pump(300);
+        d.Position = new PixelPoint(400, 220);
+        d.Width = 650;
+        d.Height = 600;
+        Pump(300);
+        PokeWindow p = window.OpenPoke();
+        Pump(300);
+        p.Position = new PixelPoint(30, 500);
+        Pump(300);
+        p.Close();
+        Pump(200);
     }
     else
     {
-        var d = window.OpenDiskViewer(); Pump(300);
-        var p = window.OpenPoke(); Pump(300);
+        DiskWindow d = window.OpenDiskViewer();
+        Pump(300);
+        PokeWindow p = window.OpenPoke();
+        Pump(300);
         Console.WriteLine($"Principale {window.Position} {window.Width}x{window.Height} ; Disquette {d.Position} {d.Width}x{d.Height} ; Poke {p.Position}");
     }
 }
@@ -337,16 +488,21 @@ if (Environment.GetEnvironmentVariable("MEDIA") is string mediaStep)
     // 1: a disk in A and a tape inserted, then the emulator is closed; 2: they are back at the start
     if (mediaStep == "1")
     {
-        var t = window.OpenAndRun(Environment.GetEnvironmentVariable("MEDIA_DSK")); while (!t.IsCompleted) Pump(10);
-        t = window.OpenAndRun(Environment.GetEnvironmentVariable("MEDIA_CDT")); while (!t.IsCompleted) Pump(10);
+        Task t = window.OpenAndRun(Environment.GetEnvironmentVariable("MEDIA_DSK"));
+        while (!t.IsCompleted)
+            Pump(10);
+        t = window.OpenAndRun(Environment.GetEnvironmentVariable("MEDIA_CDT"));
+        while (!t.IsCompleted)
+            Pump(10);
         Pump(500);
         window.Close();
         Pump(1500);
         return;
     }
     Pump(1500);
-    var q = window.Runner.InvokeAsync(m => $"A: {m.GetDiskName(CapriceForever.Core.Host.DiskDrive.A)}, B: {m.GetDiskName(CapriceForever.Core.Host.DiskDrive.B)}, cassette : {m.IsTapeInserted}");
-    while (!q.IsCompleted) Pump(5);
+    Task<string> q = window.Runner.InvokeAsync(m => $"A: {m.GetDiskName(CapriceForever.Core.Host.DiskDrive.A)}, B: {m.GetDiskName(CapriceForever.Core.Host.DiskDrive.B)}, cassette : {m.IsTapeInserted}");
+    while (!q.IsCompleted)
+        Pump(5);
     Console.WriteLine("Au démarrage : " + q.Result);
 }
 
@@ -356,7 +512,9 @@ if (Environment.GetEnvironmentVariable("DRIVESOUND") == "1")
     {
         window.ToggleDriveSoundForTest();
         Pump(300);
-        var q = window.Runner.InvokeAsync(m => m.GetVolume(CapriceForever.Core.Host.SoundSource.Drive)); while (!q.IsCompleted) Pump(5);
+        Task<float> q = window.Runner.InvokeAsync(m => m.GetVolume(CapriceForever.Core.Host.SoundSource.Drive));
+        while (!q.IsCompleted)
+            Pump(5);
         Console.WriteLine($"Son du lecteur : volume {q.Result}");
     }
 }
@@ -364,64 +522,113 @@ if (Environment.GetEnvironmentVariable("DRIVESOUND") == "1")
 if (Environment.GetEnvironmentVariable("DISKLED") is string ledShot)
 {
     // Gunfright: the status bar while the disk is read
-    var t = window.OpenAndRun(Environment.GetEnvironmentVariable("DISKLED_DSK")); while (!t.IsCompleted) Pump(10);
+    Task t = window.OpenAndRun(Environment.GetEnvironmentVariable("DISKLED_DSK"));
+    while (!t.IsCompleted)
+        Pump(10);
     for (int i = 0; i < 400; i++)
     {
         Pump(25);
-        if (window.Runner.DiskLed != 0) { Pump(100); window.CaptureRenderedFrame()?.Save(ledShot); Console.WriteLine("Voyant : " + window.Runner.DiskLed); break; }
+        if (window.Runner.DiskLed != 0)
+        {
+            Pump(100);
+            window.CaptureRenderedFrame()?.Save(ledShot);
+            Console.WriteLine("Voyant : " + window.Runner.DiskLed);
+            break;
+        }
     }
 }
 
 if (Environment.GetEnvironmentVariable("NEWDISK") is string newDisk)
 {
     // a new SYSTEM disk, put into the first empty drive
-    var e1 = window.Runner.InvokeAsync(m => { m.EjectDisk(CapriceForever.Core.Host.DiskDrive.A); m.EjectDisk(CapriceForever.Core.Host.DiskDrive.B); return 0; }); while (!e1.IsCompleted) Pump(5);
-    var t = window.NewDisk(newDisk, CapriceForever.Core.Disk.BlankDiskFormat.System, CapriceForever.Core.Host.DiskDrive.A); while (!t.IsCompleted) Pump(10);
-    var q = window.Runner.InvokeAsync(m => $"{m.GetDiskName(CapriceForever.Core.Host.DiskDrive.A)} : {m.GetDiskInfo(CapriceForever.Core.Host.DiskDrive.A)?.Format}"); while (!q.IsCompleted) Pump(5);
+    Task<int> e1 = window.Runner.InvokeAsync(m =>
+    {
+        m.EjectDisk(CapriceForever.Core.Host.DiskDrive.A);
+        m.EjectDisk(CapriceForever.Core.Host.DiskDrive.B);
+        return 0;
+    });
+    while (!e1.IsCompleted)
+        Pump(5);
+    Task<string> t = window.NewDisk(newDisk, CapriceForever.Core.Disk.BlankDiskFormat.System, CapriceForever.Core.Host.DiskDrive.A);
+    while (!t.IsCompleted)
+        Pump(10);
+    Task<string> q = window.Runner.InvokeAsync(m => $"{m.GetDiskName(CapriceForever.Core.Host.DiskDrive.A)} : {m.GetDiskInfo(CapriceForever.Core.Host.DiskDrive.A)?.Format}");
+    while (!q.IsCompleted)
+        Pump(5);
     Console.WriteLine($"Nouvelle disquette ({new System.IO.FileInfo(newDisk).Length} octets) dans A: {q.Result}");
     // the popup of the format, for a look
-    var ask = typeof(CapriceForever.Desktop.Views.MainWindow).GetMethod("AskNewDiskFormat", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+    MethodInfo ask = typeof(CapriceForever.Desktop.Views.MainWindow).GetMethod("AskNewDiskFormat", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
     ask.Invoke(window, new object[] { CapriceForever.Core.Host.DiskDrive.B });
     Pump(500);
-    var popup = window.OwnedWindows.Last();
+    Window popup = window.OwnedWindows.Last();
     popup.CaptureRenderedFrame()?.Save(newDisk + ".png");
-    popup.Close(); Pump(100);
+    popup.Close();
+    Pump(100);
 }
 
 if (Environment.GetEnvironmentVariable("SWAP") is string swapDsk)
 {
     // Gunfright in A, B empty, a byte changed (disk modified); swap, then swap again
-    var t = window.OpenAndRun(swapDsk); while (!t.IsCompleted) Pump(10);
-    var e = window.Runner.InvokeAsync(m => { m.EjectDisk(CapriceForever.Core.Host.DiskDrive.B); m.WriteDiskSectorByte(CapriceForever.Core.Host.DiskDrive.A, 0, 0, 0, 1, (byte)'Z'); return 0; }); while (!e.IsCompleted) Pump(5);
-    string State() { var q = window.Runner.InvokeAsync(m => $"A=[{m.GetDiskName(CapriceForever.Core.Host.DiskDrive.A)} modifiée {m.IsDiskModified(CapriceForever.Core.Host.DiskDrive.A)}] B=[{m.GetDiskName(CapriceForever.Core.Host.DiskDrive.B)} modifiée {m.IsDiskModified(CapriceForever.Core.Host.DiskDrive.B)} octet {(m.IsDiskInserted(CapriceForever.Core.Host.DiskDrive.B) ? (char)m.ReadDiskSector(CapriceForever.Core.Host.DiskDrive.B, 0, 0, 0)[1] : '-')}]"); while (!q.IsCompleted) Pump(5); return q.Result; }
+    Task t = window.OpenAndRun(swapDsk);
+    while (!t.IsCompleted)
+        Pump(10);
+    Task<int> e = window.Runner.InvokeAsync(m =>
+    {
+        m.EjectDisk(CapriceForever.Core.Host.DiskDrive.B);
+        m.WriteDiskSectorByte(CapriceForever.Core.Host.DiskDrive.A, 0, 0, 0, 1, (byte)'Z');
+        return 0;
+    });
+    while (!e.IsCompleted)
+        Pump(5);
+    string State()
+    {
+        Task<string> q = window.Runner.InvokeAsync(m => $"A=[{m.GetDiskName(CapriceForever.Core.Host.DiskDrive.A)} modifiée {m.IsDiskModified(CapriceForever.Core.Host.DiskDrive.A)}] B=[{m.GetDiskName(CapriceForever.Core.Host.DiskDrive.B)} modifiée {m.IsDiskModified(CapriceForever.Core.Host.DiskDrive.B)} octet {(m.IsDiskInserted(CapriceForever.Core.Host.DiskDrive.B) ? (char)m.ReadDiskSector(CapriceForever.Core.Host.DiskDrive.B, 0, 0, 0)[1] : '-')}]");
+        while (!q.IsCompleted)
+            Pump(5);
+        return q.Result;
+    }
     Console.WriteLine("Avant : " + State());
-    var s1 = window.SwapDisks(); while (!s1.IsCompleted) Pump(10);
+    Task s1 = window.SwapDisks();
+    while (!s1.IsCompleted)
+        Pump(10);
     Console.WriteLine("Inversées : " + State());
-    s1 = window.SwapDisks(); while (!s1.IsCompleted) Pump(10);
+    s1 = window.SwapDisks();
+    while (!s1.IsCompleted)
+        Pump(10);
     Console.WriteLine("Encore : " + State());
 }
 
 if (Environment.GetEnvironmentVariable("MACHMENU") is string machShot)
 {
     // Machine menu, French: is the last header (no shortcut) cut?
-    CapriceForever.Core.Localization.Lang.Load("fr"); Pump(300);
-    var menu = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.MenuItem>().First(x => x.Header is string h && h.Contains("Machine"));
+    CapriceForever.Core.Localization.Lang.Load("fr");
+    Pump(300);
+    MenuItem menu = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.MenuItem>().First(x => x.Header is string h && h.Contains("Machine"));
     menu.Open();
     Pump(600);
-    foreach (var it in menu.Items.OfType<Avalonia.Controls.MenuItem>())
+    foreach (MenuItem it in menu.Items.OfType<Avalonia.Controls.MenuItem>())
     {
-        var tbs = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(it).OfType<Avalonia.Controls.TextBlock>().ToList();
-        foreach (var tb in tbs) Console.WriteLine($"{it.Header} | '{tb.Text}' desired {tb.DesiredSize.Width:0.0} bounds {tb.Bounds.Width:0.0} item {it.Bounds.Width:0.0}");
-        foreach (var cp in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(it).OfType<Avalonia.Controls.Presenters.ContentPresenter>()) Console.WriteLine($"   presenter {cp.Name} margin {cp.Margin} bounds {cp.Bounds.Width:0.0}");
+        List<TextBlock> tbs = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(it).OfType<Avalonia.Controls.TextBlock>().ToList();
+        foreach (TextBlock tb in tbs)
+            Console.WriteLine($"{it.Header} | '{tb.Text}' desired {tb.DesiredSize.Width:0.0} bounds {tb.Bounds.Width:0.0} item {it.Bounds.Width:0.0}");
+        foreach (ContentPresenter cp in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(it).OfType<Avalonia.Controls.Presenters.ContentPresenter>())
+            Console.WriteLine($"   presenter {cp.Name} margin {cp.Margin} bounds {cp.Bounds.Width:0.0}");
     }
     {
-        var last = menu.Items.OfType<Avalonia.Controls.MenuItem>().Last();
-        var probe = new Avalonia.Controls.TextBlock { Text = (string)last.Header }; 
-        var tb0 = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(last).OfType<Avalonia.Controls.TextBlock>().First();
-        probe.FontSize = tb0.FontSize; probe.FontFamily = tb0.FontFamily; probe.Measure(Avalonia.Size.Infinity);
+        MenuItem last = menu.Items.OfType<Avalonia.Controls.MenuItem>().Last();
+        TextBlock probe = new() { Text = (string)last.Header };
+        TextBlock tb0 = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(last).OfType<Avalonia.Controls.TextBlock>().First();
+        probe.FontSize = tb0.FontSize;
+        probe.FontFamily = tb0.FontFamily;
+        probe.Measure(Avalonia.Size.Infinity);
         Console.WriteLine($"natural width {probe.DesiredSize.Width:0.0}");
         Avalonia.Visual v = last;
-        while (v != null) { if (v is Avalonia.Layout.Layoutable l && !double.IsInfinity(l.MaxWidth)) Console.WriteLine($"  MaxWidth {l.MaxWidth} on {l.GetType().Name} {l.Name}"); v = Avalonia.VisualTree.VisualExtensions.GetVisualParent(v); }
+        while (v != null)
+        {
+            if (v is Avalonia.Layout.Layoutable l && !double.IsInfinity(l.MaxWidth))
+                Console.WriteLine($"  MaxWidth {l.MaxWidth} on {l.GetType().Name} {l.Name}");
+            v = Avalonia.VisualTree.VisualExtensions.GetVisualParent(v);
+        }
     }
     window.CaptureRenderedFrame()?.Save(machShot);
     menu.Close();
@@ -430,33 +637,62 @@ if (Environment.GetEnvironmentVariable("MACHMENU") is string machShot)
 if (Environment.GetEnvironmentVariable("HACKER") is string hackerShot)
 {
     // Le Hacker: a program in memory, the red button (End), the Hacker shows; the memory is kept; F5: BASIC
-    var ph = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
+    MachineProfile ph = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
     ph.Hacker = true;
     ph.HackerROM = Environment.GetEnvironmentVariable("HACKER_ROM");
-    var aph = window.ApplyProfile(ph); while (!aph.IsCompleted) Pump(10);
+    Task<bool> aph = window.ApplyProfile(ph);
+    while (!aph.IsCompleted)
+        Pump(10);
     Pump(2500);
     window.Runner.Post(m => m.AutoType("10 PRINT \"HACKER TEST\"\rPOKE &4000,&AB:POKE &4001,&CD\r"));
-    for (int i = 0; i < 100; i++) { Pump(200); var q = window.Runner.InvokeAsync(m => m.IsAutoTyping); while (!q.IsCompleted) Pump(5); if (!q.Result) break; }
+    for (int i = 0; i < 100; i++)
+    {
+        Pump(200);
+        Task<bool> q = window.Runner.InvokeAsync(m => m.IsAutoTyping);
+        while (!q.IsCompleted)
+            Pump(5);
+        if (!q.Result)
+            break;
+    }
     Pump(1000);
     window.KeyPress(Key.End, RawInputModifiers.None, PhysicalKey.End, null);
     window.KeyRelease(Key.End, RawInputModifiers.None, PhysicalKey.End, null);
     Pump(3000);
-    var r = window.Runner.InvokeAsync(m => (m.HackerOn, m.PeekRam(0x4000), m.PeekRam(0x4001), m.PeekRam(0x170)));
-    while (!r.IsCompleted) Pump(5);
+    Task<(bool HackerOn, byte, byte, byte)> r = window.Runner.InvokeAsync(m => (m.HackerOn, m.PeekRam(0x4000), m.PeekRam(0x4001), m.PeekRam(0x170)));
+    while (!r.IsCompleted)
+        Pump(5);
     Console.WriteLine($"Hacker : actif {r.Result.Item1}, &4000 = &{r.Result.Item2:X2} &{r.Result.Item3:X2}, programme BASIC &170 = &{r.Result.Item4:X2}");
     window.CaptureRenderedFrame()?.Save(hackerShot);
     // its BASIC command: the BASIC of the CPC (ROM 1, empty), with the program still there
     window.Runner.Post(m => m.AutoType("BASIC\r"));
-    for (int i = 0; i < 50; i++) { Pump(200); var q = window.Runner.InvokeAsync(m => m.IsAutoTyping); while (!q.IsCompleted) Pump(5); if (!q.Result) break; }
+    for (int i = 0; i < 50; i++)
+    {
+        Pump(200);
+        Task<bool> q = window.Runner.InvokeAsync(m => m.IsAutoTyping);
+        while (!q.IsCompleted)
+            Pump(5);
+        if (!q.Result)
+            break;
+    }
     Pump(2500);
     window.Runner.Post(m => m.AutoType("LIST\r"));
-    for (int i = 0; i < 50; i++) { Pump(200); var q = window.Runner.InvokeAsync(m => m.IsAutoTyping); while (!q.IsCompleted) Pump(5); if (!q.Result) break; }
+    for (int i = 0; i < 50; i++)
+    {
+        Pump(200);
+        Task<bool> q = window.Runner.InvokeAsync(m => m.IsAutoTyping);
+        while (!q.IsCompleted)
+            Pump(5);
+        if (!q.Result)
+            break;
+    }
     Pump(1000);
     window.CaptureRenderedFrame()?.Save(hackerShot.Replace(".png", "_basic.png"));
     window.KeyPress(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null);
     window.KeyRelease(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null);
     Pump(3000);
-    var r2 = window.Runner.InvokeAsync(m => m.HackerOn); while (!r2.IsCompleted) Pump(5);
+    Task<bool> r2 = window.Runner.InvokeAsync(m => m.HackerOn);
+    while (!r2.IsCompleted)
+        Pump(5);
     Console.WriteLine($"Après F5 : actif {r2.Result}");
     window.CaptureRenderedFrame()?.Save(hackerShot.Replace(".png", "_f5.png"));
 }
@@ -468,77 +704,125 @@ if (Environment.GetEnvironmentVariable("NETPLAY") is string netRole)
     int port = int.Parse(Environment.GetEnvironmentVariable("NETPLAY_PORT") ?? "16129");
     string netShot = Environment.GetEnvironmentVariable("NETPLAY_SHOT") ?? "/tmp/net.png";
     bool host = netRole == "host";
-    void Key1(Key k, PhysicalKey pk, int ms = 120) { window.KeyPress(k, RawInputModifiers.None, pk, null); Pump(ms); window.KeyRelease(k, RawInputModifiers.None, pk, null); }
+    void Key1(Key k, PhysicalKey pk, int ms = 120)
+    {
+        window.KeyPress(k, RawInputModifiers.None, pk, null);
+        Pump(ms);
+        window.KeyRelease(k, RawInputModifiers.None, pk, null);
+    }
     long Frame() => window.NetLinkForTest?.Frame ?? -1;
-    void At(long frame) { while (Frame() < frame && window.InNetGame) Pump(20); }
+    void At(long frame)
+    {
+        while (Frame() < frame && window.InNetGame)
+            Pump(20);
+    }
     if (host)
     {
-        var pn = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name == "CPC 6128 FR").Clone();
-        var apn = window.ApplyProfile(pn); while (!apn.IsCompleted) Pump(10);
+        MachineProfile pn = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name == "CPC 6128 FR").Clone();
+        Task<bool> apn = window.ApplyProfile(pn);
+        while (!apn.IsCompleted)
+            Pump(10);
         Pump(2500);
-        var ins = window.Runner.InvokeAsync(m => { m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, System.IO.File.ReadAllBytes(Environment.GetEnvironmentVariable("NETPLAY_DSK")), "doubdrae.dsk"); return 0; });
-        while (!ins.IsCompleted) Pump(5);
+        Task<int> ins = window.Runner.InvokeAsync(m =>
+        {
+            m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, System.IO.File.ReadAllBytes(Environment.GetEnvironmentVariable("NETPLAY_DSK")), "doubdrae.dsk");
+            return 0;
+        });
+        while (!ins.IsCompleted)
+            Pump(5);
         Pump(500);
         Console.WriteLine("Hôte : en attente...");
-        var h = window.HostNetGameForTest(port); while (!h.IsCompleted) Pump(10);
+        Task h = window.HostNetGameForTest(port);
+        while (!h.IsCompleted)
+            Pump(10);
     }
     else
     {
         Pump(3000);
-        var j = window.JoinNetGameForTest("127.0.0.1", port); while (!j.IsCompleted) Pump(10);
+        Task j = window.JoinNetGameForTest("127.0.0.1", port);
+        while (!j.IsCompleted)
+            Pump(10);
     }
     Console.WriteLine($"{netRole} : en jeu avec {window.NetLinkForTest?.PeerAddress}");
-    var rnd = new Random(host ? 1 : 2);
+    Random rnd = new(host ? 1 : 2);
     if (host)
     {
         At(10);
         window.Runner.Post(m => m.AutoType("run\"double\"\r"));
-        foreach (var (f, k) in new[] { (1150, ' '), (1250, ' '), (1350, 'n'), (1450, 'n'), (1550, '1'), (2650, ' ') })
+        foreach ((int f, char k) in new[] { (1150, ' '), (1250, ' '), (1350, 'n'), (1450, 'n'), (1550, '1'), (2650, ' ') })
         {
             At(f);
-            if (k == ' ') Key1(Key.Space, PhysicalKey.Space);
-            else if (k == 'n') Key1(Key.N, PhysicalKey.N);
-            else Key1(Key.D1, PhysicalKey.Digit1);
+            if (k == ' ')
+                Key1(Key.Space, PhysicalKey.Space);
+            else if (k == 'n')
+                Key1(Key.N, PhysicalKey.N);
+            else
+                Key1(Key.D1, PhysicalKey.Digit1);
         }
         At(3400);
-        window.KeyPress(Key.F8, RawInputModifiers.None, PhysicalKey.F8, null); window.KeyRelease(Key.F8, RawInputModifiers.None, PhysicalKey.F8, null);
-        var dirs = new[] { (Key.Up, PhysicalKey.ArrowUp), (Key.Down, PhysicalKey.ArrowDown), (Key.Left, PhysicalKey.ArrowLeft), (Key.Right, PhysicalKey.ArrowRight), (Key.LeftCtrl, PhysicalKey.ControlLeft) };
+        window.KeyPress(Key.F8, RawInputModifiers.None, PhysicalKey.F8, null);
+        window.KeyRelease(Key.F8, RawInputModifiers.None, PhysicalKey.F8, null);
+        (Key, PhysicalKey)[] dirs = [(Key.Up, PhysicalKey.ArrowUp), (Key.Down, PhysicalKey.ArrowDown), (Key.Left, PhysicalKey.ArrowLeft), (Key.Right, PhysicalKey.ArrowRight), (Key.LeftCtrl, PhysicalKey.ControlLeft)];
         bool fast = false;
         while (Frame() < 5000 && window.InNetGame)
         {
-            var (k, pk) = dirs[rnd.Next(dirs.Length)]; Key1(k, pk, 160);
+            (Key k, PhysicalKey pk) = dirs[rnd.Next(dirs.Length)];
+            Key1(k, pk, 160);
             // the speed of the host goes to the guest
-            if (!fast && Frame() >= 4500) { window.SetSpeed(150); fast = true; }
+            if (!fast && Frame() >= 4500)
+            {
+                window.SetSpeed(150);
+                fast = true;
+            }
         }
-        window.KeyPress(Key.F8, RawInputModifiers.None, PhysicalKey.F8, null); window.KeyRelease(Key.F8, RawInputModifiers.None, PhysicalKey.F8, null);
+        window.KeyPress(Key.F8, RawInputModifiers.None, PhysicalKey.F8, null);
+        window.KeyRelease(Key.F8, RawInputModifiers.None, PhysicalKey.F8, null);
         // F9 (maximum speed) refused; a restart of the machine (as a cartridge or a snapshot): sent again to the guest
-        window.KeyPress(Key.F9, RawInputModifiers.None, PhysicalKey.F9, null); window.KeyRelease(Key.F9, RawInputModifiers.None, PhysicalKey.F9, null);
+        window.KeyPress(Key.F9, RawInputModifiers.None, PhysicalKey.F9, null);
+        window.KeyRelease(Key.F9, RawInputModifiers.None, PhysicalKey.F9, null);
         Pump(300);
         Console.WriteLine($"host : F9 -> turbo {window.Runner.Turbo}, fenêtres {window.OwnedWindows.Count}");
-        foreach (var w in window.OwnedWindows.ToList()) w.Close();
+        foreach (Window w in window.OwnedWindows.ToList())
+            w.Close();
         Pump(200);
-        var ap = window.ApplyProfile(window.ProfileForTest.Clone()); while (!ap.IsCompleted) Pump(10);
+        Task<bool> ap = window.ApplyProfile(window.ProfileForTest.Clone());
+        while (!ap.IsCompleted)
+            Pump(10);
         Console.WriteLine($"host : machine relancée, renvoyée ({ap.Result})");
     }
     else
     {
-        At(3400); Key1(Key.D2, PhysicalKey.Digit2);
+        At(3400);
+        Key1(Key.D2, PhysicalKey.Digit2);
         // the keys A Q O P of a French keyboard: the places Q A O P of a PC keyboard (QWERTY names)
-        var keys = new[] { (Key.Q, PhysicalKey.Q), (Key.A, PhysicalKey.A), (Key.O, PhysicalKey.O), (Key.P, PhysicalKey.P), (Key.Space, PhysicalKey.Space) };
-        while (Frame() < 4990 && window.InNetGame) { var (k, pk) = keys[rnd.Next(keys.Length)]; Key1(k, pk, 140); }
+        (Key, PhysicalKey)[] keys = [(Key.Q, PhysicalKey.Q), (Key.A, PhysicalKey.A), (Key.O, PhysicalKey.O), (Key.P, PhysicalKey.P), (Key.Space, PhysicalKey.Space)];
+        while (Frame() < 4990 && window.InNetGame)
+        {
+            (Key k, PhysicalKey pk) = keys[rnd.Next(keys.Length)];
+            Key1(k, pk, 140);
+        }
         Console.WriteLine($"guest : vitesse {window.Runner.SpeedFactor * 100:F0} %");
     }
     // the machine of the host again: the frames count from 0
-    while (Frame() > 1000 && window.InNetGame) Pump(20);
+    while (Frame() > 1000 && window.InNetGame)
+        Pump(20);
     Console.WriteLine($"{netRole} : nouvelle partie à l'image {Frame()}");
     At(800);
-    var hh = window.Runner.InvokeAsync(m => m.StateHash()); while (!hh.IsCompleted) Pump(5);
+    Task<ulong> hh = window.Runner.InvokeAsync(m => m.StateHash());
+    while (!hh.IsCompleted)
+        Pump(5);
     Console.WriteLine($"{netRole} : image {Frame()}, désynchronisé à {window.NetLinkForTest?.DesyncFrame}, empreinte {hh.Result:X16}");
     window.CaptureRenderedFrame()?.Save(netShot);
-    if (host) { Pump(3000); window.LeaveNetGame(); Pump(500); }
+    if (host)
+    {
+        Pump(3000);
+        window.LeaveNetGame();
+        Pump(500);
+    }
     else
     {
-        for (int i = 0; i < 300 && window.InNetGame; i++) Pump(50);
+        for (int i = 0; i < 300 && window.InNetGame; i++)
+            Pump(50);
         Console.WriteLine($"guest : partie finie {!window.InNetGame}, vitesse {window.Runner.SpeedFactor * 100:F0} %");
     }
 }
@@ -546,14 +830,17 @@ if (Environment.GetEnvironmentVariable("NETPLAY") is string netRole)
 if (Environment.GetEnvironmentVariable("NETREMAP") is string netRemapShot)
 {
     // Réseau > Remapper les touches envoyées: the joystick of the second player of Double Dragon (French CPC)
-    var pn = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name == "CPC 6128 FR").Clone();
-    var apn = window.ApplyProfile(pn); while (!apn.IsCompleted) Pump(10);
+    MachineProfile pn = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name == "CPC 6128 FR").Clone();
+    Task<bool> apn = window.ApplyProfile(pn);
+    while (!apn.IsCompleted)
+        Pump(10);
     Pump(1500);
-    var before = window.SettingsForTest.NetRemap;
+    List<NetKeyRemap> before = window.SettingsForTest.NetRemap;
     window.SettingsForTest.NetRemap = null;
     CapriceForever.Desktop.Views.NetRemapWindow remapDlg = null;
-    var open = window.OpenNetRemap(d => remapDlg = d);
-    while (remapDlg == null) Pump(20);
+    Task open = window.OpenNetRemap(d => remapDlg = d);
+    while (remapDlg == null)
+        Pump(20);
     Pump(500);
     remapDlg.CaptureRenderedFrame()?.Save(netRemapShot.Replace(".png", "_vide.png"));
     byte M(int line, int bit) => (byte)(line << 4 | bit);
@@ -566,7 +853,7 @@ if (Environment.GetEnvironmentVariable("NETREMAP") is string netRemapShot)
     remapDlg.PressForTest(6, true, M(2, 2));    // RETURN -> 2
     remapDlg.PressForTest(6, false, M(8, 1));
     // a real click on the box of fire 2, then SPACE: it goes to the box (and does not click a button)
-    var toFire2 = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(remapDlg).OfType<Avalonia.Controls.Button>()
+    Button toFire2 = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(remapDlg).OfType<Avalonia.Controls.Button>()
         .Where(b => Avalonia.Controls.Grid.GetColumn(b) == 2 && Avalonia.Controls.Grid.GetRow(b) == 5).First();
     toFire2.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
     Pump(200);
@@ -577,7 +864,7 @@ if (Environment.GetEnvironmentVariable("NETREMAP") is string netRemapShot)
     Console.WriteLine($"Case tir 2 : {toFire2.Content}, fenêtre ouverte {remapDlg.IsVisible}");
     // a gamepad seen by the machine while a box waits (here a key pressed on the CPC: line 6 = joystick 1)
     remapDlg.AddRowForTest();
-    var from8 = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(remapDlg).OfType<Avalonia.Controls.Button>()
+    Button from8 = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(remapDlg).OfType<Avalonia.Controls.Button>()
         .First(b => Avalonia.Controls.Grid.GetColumn(b) == 0 && Avalonia.Controls.Grid.GetRow(b) == 7);
     from8.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
     Pump(300);
@@ -587,11 +874,18 @@ if (Environment.GetEnvironmentVariable("NETREMAP") is string netRemapShot)
     Console.WriteLine($"Manette vue : {from8.Content}");
     remapDlg.CaptureRenderedFrame()?.Save(netRemapShot);
     remapDlg.OkForTest();
-    while (!open.IsCompleted) Pump(20);
-    var saved = window.SettingsForTest.NetRemap;
+    while (!open.IsCompleted)
+        Pump(20);
+    List<NetKeyRemap> saved = window.SettingsForTest.NetRemap;
     Console.WriteLine("Remappage : " + string.Join(", ", saved.Select(l => $"{l.From:X2}>{(l.To < 0 ? "-" : l.To.ToString("X2"))}")));
     // in the machine: the up of the joystick is sent as A
-    var t = window.Runner.InvokeAsync(m => { m.SetNetRemap(CapriceForever.Desktop.Views.NetRemapWindow.Active(saved)); return 0; }); while (!t.IsCompleted) Pump(5);
+    Task<int> t = window.Runner.InvokeAsync(m =>
+    {
+        m.SetNetRemap(CapriceForever.Desktop.Views.NetRemapWindow.Active(saved));
+        return 0;
+    });
+    while (!t.IsCompleted)
+        Pump(5);
     window.SettingsForTest.NetRemap = before;
 }
 
@@ -599,12 +893,12 @@ if (Environment.GetEnvironmentVariable("THEME") is string themeDir)
 {
     // Fichier > Préférences > Thème: the colours change at once, a theme saved in Themes, chosen again, kept
     Directory.CreateDirectory(themeDir);
-    var beforeTheme = window.SettingsForTest.Theme;
-    var beforeColours = window.SettingsForTest.ThemeColors;
+    string beforeTheme = window.SettingsForTest.Theme;
+    ThemeColours beforeColours = window.SettingsForTest.ThemeColors;
     typeof(MainWindow).GetMethod("OnPreferences", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
         .Invoke(window, new object[] { null, null });
     Pump(800);
-    var prefs = window.OwnedWindows.OfType<CapriceForever.Desktop.Views.PreferencesWindow>().Last();
+    PreferencesWindow prefs = window.OwnedWindows.OfType<CapriceForever.Desktop.Views.PreferencesWindow>().Last();
     prefs.CaptureRenderedFrame()?.Save(Path.Combine(themeDir, "1_defaut.png"));
     // a theme "Bleu CPC": the colours of the CPC at power-on
     prefs.SetColourForTest("Background", Avalonia.Media.Color.Parse("#000080"));
@@ -619,7 +913,7 @@ if (Environment.GetEnvironmentVariable("THEME") is string themeDir)
     prefs.SaveThemeForTest("defaut");
     Console.WriteLine($"Enregistrer sous Defaut : {prefs.ThemeStatusForTest}");
     // the colour picker
-    var pick = new CapriceForever.Desktop.Views.ColorPickWindow("Fond", Avalonia.Media.Color.Parse("#000080"));
+    ColorPickWindow pick = new("Fond", Avalonia.Media.Color.Parse("#000080"));
     _ = pick.ShowDialog(prefs);
     Pump(500);
     pick.CaptureRenderedFrame()?.Save(Path.Combine(themeDir, "3_couleur.png"));
@@ -643,17 +937,18 @@ if (Environment.GetEnvironmentVariable("THEME") is string themeDir)
     Console.WriteLine("Fichier Bleu CPC.ini : " + string.Join(" | ", File.ReadAllLines(Path.Combine(AppTheme.Folder, "Bleu CPC.ini")).Where(l => l.Contains('=') && !l.StartsWith(";"))));
     prefs.OkForTest();
     Pump(500);
-    var st = window.SettingsForTest;
+    AppSettings st = window.SettingsForTest;
     Console.WriteLine($"Préférences : thème {st.Theme}, fond {st.ThemeColors?.Background}, menus {st.ThemeColors?.Controls}, texte {st.ThemeColors?.Text}, accent {st.ThemeColors?.Accent}");
     Console.WriteLine("Thèmes : " + string.Join(", ", AppTheme.List()));
     // a menu open with the theme
-    var fileMenu = (Avalonia.Controls.MenuItem)Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.Menu>(window, "MainMenu").Items[0];
+    MenuItem fileMenu = (Avalonia.Controls.MenuItem)Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.Menu>(window, "MainMenu").Items[0];
     fileMenu.IsSubMenuOpen = true;
     Pump(300);
     window.CaptureRenderedFrame()?.Save(Path.Combine(themeDir, "5_menu.png"));
     fileMenu.IsSubMenuOpen = false;
     // back as before
-    st.Theme = beforeTheme; st.ThemeColors = beforeColours;
+    st.Theme = beforeTheme;
+    st.ThemeColors = beforeColours;
     AppTheme.FromSettings(st).Apply();
     File.Delete(Path.Combine(AppTheme.Folder, "Bleu CPC.ini"));
 }
@@ -661,15 +956,17 @@ if (Environment.GetEnvironmentVariable("THEME") is string themeDir)
 if (Environment.GetEnvironmentVariable("UPDATE") is string updateDir)
 {
     // Aide > Vérifier les mises à jour (Updater.cs)
-    string[] assets = { "CapriceForever-1.6-win-x64.zip", "CapriceForever-1.6-win-arm64.zip", "CapriceForever-1.6-linux-x64.tar.gz",
-        "CapriceForever-1.6-linux-arm64.tar.gz", "CapriceForever-1.6-android.apk", "CapriceForever-1.6-macos-arm64.zip", "CapriceForever-1.6-ios.ipa" };
-    foreach (var (sys, arch) in new[] { ("win", "x64"), ("win", "arm"), ("linux", "x64"), ("linux", "arm") })
+    string[] assets = ["CapriceForever-1.6-win-x64.zip", "CapriceForever-1.6-win-arm64.zip", "CapriceForever-1.6-linux-x64.tar.gz",
+        "CapriceForever-1.6-linux-arm64.tar.gz", "CapriceForever-1.6-android.apk", "CapriceForever-1.6-macos-arm64.zip", "CapriceForever-1.6-ios.ipa"];
+    foreach ((string sys, string arch) in new[] { ("win", "x64"), ("win", "arm"), ("linux", "x64"), ("linux", "arm") })
         Console.WriteLine($"Paquet {sys}-{arch} : {Updater.ChooseAsset(assets, sys, arch)}");
     Console.WriteLine($"Versions : v1.5 = 1.5.0 {Updater.ParseVersion("v1.5") == Updater.ParseVersion("1.5.0")}, v1.10 > v1.9 {Updater.ParseVersion("v1.10") > Updater.ParseVersion("v1.9")}, en cours {Updater.CurrentVersion}");
     // an installation into a copy of the program: a package with a folder, a new file, a changed file
-    if (Directory.Exists(updateDir)) Directory.Delete(updateDir, true);
+    if (Directory.Exists(updateDir))
+        Directory.Delete(updateDir, true);
     string app = Path.Combine(updateDir, "app"), pkg = Path.Combine(updateDir, "pkg", "CapriceForever-9.9-linux-x64");
-    Directory.CreateDirectory(app); Directory.CreateDirectory(Path.Combine(app, "Snap"));
+    Directory.CreateDirectory(app);
+    Directory.CreateDirectory(Path.Combine(app, "Snap"));
     File.WriteAllText(Path.Combine(app, "CapriceForever"), "old program");
     if (!OperatingSystem.IsWindows())
         File.SetUnixFileMode(Path.Combine(app, "CapriceForever"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
@@ -680,8 +977,8 @@ if (Environment.GetEnvironmentVariable("UPDATE") is string updateDir)
     File.WriteAllText(Path.Combine(pkg, "lib.so"), "new lib");
     File.WriteAllText(Path.Combine(pkg, "languages", "fr.ini"), "new language");
     string tgz = Path.Combine(updateDir, "CapriceForever-9.9-linux-x64.tar.gz");
-    using (var fs = File.Create(tgz))
-    using (var gz = new System.IO.Compression.GZipStream(fs, System.IO.Compression.CompressionLevel.Fastest))
+    using (FileStream fs = File.Create(tgz))
+    using (GZipStream gz = new(fs, System.IO.Compression.CompressionLevel.Fastest))
         System.Formats.Tar.TarFile.CreateFromDirectory(Path.Combine(updateDir, "pkg"), gz, false);
     string root = Updater.Extract(tgz, "CapriceForever");
     int n = Updater.Install(root, app);
@@ -692,27 +989,44 @@ if (Environment.GetEnvironmentVariable("UPDATE") is string updateDir)
     Console.WriteLine("Après nettoyage : " + string.Join(", ", Directory.GetFiles(app, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(app, f))));
     // an error in the middle (a folder where a file must go): all back as before
     File.WriteAllText(Path.Combine(root, "lib.so"), "newer lib");
-    Directory.CreateDirectory(Path.Combine(root, "zz")); File.WriteAllText(Path.Combine(root, "zz", "f"), "x");
+    Directory.CreateDirectory(Path.Combine(root, "zz"));
+    File.WriteAllText(Path.Combine(root, "zz", "f"), "x");
     Directory.CreateDirectory(Path.Combine(app, "zz", "f"));
-    try { Updater.Install(root, app); Console.WriteLine("Erreur attendue : non"); }
-    catch (Exception ex) { Console.WriteLine($"Erreur : {ex.GetType().Name} ; lib \"{Read("lib.so")}\", anciens {Directory.GetFiles(app, "*.old-update*", SearchOption.AllDirectories).Length}"); }
+    try
+    {
+        Updater.Install(root, app);
+        Console.WriteLine("Erreur attendue : non");
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"Erreur : {ex.GetType().Name} ; lib \"{Read("lib.so")}\", anciens {Directory.GetFiles(app, "*.old-update*", SearchOption.AllDirectories).Length}");
+    }
     // the real search on GitHub
     try
     {
-        var t = Updater.FindLatestAsync(CancellationToken.None); while (!t.IsCompleted) Pump(50);
-        var r = t.Result;
+        Task<Updater.Release> t = Updater.FindLatestAsync(CancellationToken.None);
+        while (!t.IsCompleted)
+            Pump(50);
+        Updater.Release r = t.Result;
         Console.WriteLine($"GitHub : {r.Tag} ({r.Version}), page {r.PageUrl}, paquet {r.AssetName} {r.AssetUrl}");
     }
-    catch (Exception ex) { Console.WriteLine($"GitHub : {ex.GetBaseException().GetType().Name} {ex.GetBaseException().Message}"); }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"GitHub : {ex.GetBaseException().GetType().Name} {ex.GetBaseException().Message}");
+    }
     // CAPRICEFOREVER_UPDATE_TEST (a local server in place of GitHub) and UPDATE_APP (a copy of the program):
     // search, download, installation
     if (Environment.GetEnvironmentVariable("UPDATE_APP") is string updateApp)
     {
-        var t = Updater.FindLatestAsync(CancellationToken.None); while (!t.IsCompleted) Pump(20);
-        var r = t.Result;
+        Task<Updater.Release> t = Updater.FindLatestAsync(CancellationToken.None);
+        while (!t.IsCompleted)
+            Pump(20);
+        Updater.Release r = t.Result;
         Console.WriteLine($"Serveur : {r.Tag} ({r.Version} > {Updater.CurrentVersion} : {r.Version > Updater.CurrentVersion}), paquet {r.AssetName}");
         long seen = 0;
-        var d = Updater.DownloadAsync(r, new Progress<(long Done, long Total)>(p => seen = p.Done), CancellationToken.None); while (!d.IsCompleted) Pump(20);
+        Task<string> d = Updater.DownloadAsync(r, new Progress<(long Done, long Total)>(p => seen = p.Done), CancellationToken.None);
+        while (!d.IsCompleted)
+            Pump(20);
         Pump(100);
         Console.WriteLine($"Téléchargé : {new FileInfo(d.Result).Length / 1024} Ko (progression {seen / 1024} Ko)");
         string newRoot = Updater.Extract(d.Result, "CapriceForever");
@@ -723,12 +1037,16 @@ if (Environment.GetEnvironmentVariable("UPDATE") is string updateDir)
 
     // the item of the menu, and the search from the menu (its answer)
     window.CheckUpdatesForTest();
-    var tu = window.CheckUpdates(); 
-    for (int i = 0; i < 400 && window.OwnedWindows.Count == 0; i++) Pump(25);
-    for (int i = 0; i < 600 && window.OwnedWindows.Count > 0 && window.OwnedWindows.Last().Title == CapriceForever.Core.Localization.Lang.T("Update.Title") && window.OwnedWindows.Last().Content is Avalonia.Controls.StackPanel sp && sp.Children.OfType<Avalonia.Controls.ProgressBar>().Any(); i++) Pump(50);
+    Task tu = window.CheckUpdates();
+    for (int i = 0; i < 400 && window.OwnedWindows.Count == 0; i++)
+        Pump(25);
+    for (int i = 0; i < 600 && window.OwnedWindows.Count > 0 && window.OwnedWindows.Last().Title == CapriceForever.Core.Localization.Lang.T("Update.Title") && window.OwnedWindows.Last().Content is Avalonia.Controls.StackPanel sp && sp.Children.OfType<Avalonia.Controls.ProgressBar>().Any(); i++)
+        Pump(50);
     Pump(500);
-    if (window.OwnedWindows.Count > 0) window.OwnedWindows.Last().CaptureRenderedFrame()?.Save(Path.Combine(updateDir, "reponse.png"));
-    foreach (var w in window.OwnedWindows.ToList()) w.Close();
+    if (window.OwnedWindows.Count > 0)
+        window.OwnedWindows.Last().CaptureRenderedFrame()?.Save(Path.Combine(updateDir, "reponse.png"));
+    foreach (Window w in window.OwnedWindows.ToList())
+        w.Close();
     Pump(300);
 }
 
@@ -736,8 +1054,8 @@ if (Environment.GetEnvironmentVariable("STATUSBAR") is string sbDir)
 {
     // Affichage > Voir la barre d'état: hidden, then shown again (kept in the settings)
     Directory.CreateDirectory(sbDir);
-    var onStatus = typeof(MainWindow).GetMethod("OnShowStatusBar", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-    var bar = Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.Border>(window, "StatusBar");
+    MethodInfo onStatus = typeof(MainWindow).GetMethod("OnShowStatusBar", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+    Border bar = Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.Border>(window, "StatusBar");
     Pump(1500);
     onStatus.Invoke(window, new object[] { null, null });
     Pump(500);
@@ -751,7 +1069,7 @@ if (Environment.GetEnvironmentVariable("STATUSBAR") is string sbDir)
 if (Environment.GetEnvironmentVariable("SOUNDCLICK") != null)
 {
     // a click on "Actif" / "Coupé" in the status bar (OpenAL Soft with ALSOFT_DRIVERS=null: a sound output exists)
-    var audio = Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.TextBlock>(window, "StatusAudio");
+    TextBlock audio = Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.TextBlock>(window, "StatusAudio");
     Pump(1500);
     Avalonia.Point Centre() => audio.TranslatePoint(new Avalonia.Point(audio.Bounds.Width / 2, audio.Bounds.Height / 2), window) ?? default;
     for (int i = 0; i < 3; i++)
@@ -766,31 +1084,36 @@ if (Environment.GetEnvironmentVariable("SOUNDCLICK") != null)
     window.MouseDown(Centre(), Avalonia.Input.MouseButton.Right, RawInputModifiers.None);
     window.MouseUp(Centre(), Avalonia.Input.MouseButton.Right, RawInputModifiers.None);
     Pump(800);
-    var mixer = window.OwnedWindows.LastOrDefault();
+    Window mixer = window.OwnedWindows.LastOrDefault();
     Console.WriteLine($"Clic droit : fenêtre « {mixer?.Title} », coupé {window.SettingsForTest.Muted}");
     mixer?.Close();
     // a click on the speed: the menu of Machine > Vitesse, 150 % chosen in it
-    var speed = Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.TextBlock>(window, "StatusSpeed");
-    var sc = speed.TranslatePoint(new Avalonia.Point(speed.Bounds.Width / 2, speed.Bounds.Height / 2), window) ?? default;
+    TextBlock speed = Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.TextBlock>(window, "StatusSpeed");
+    Point sc = speed.TranslatePoint(new Avalonia.Point(speed.Bounds.Width / 2, speed.Bounds.Height / 2), window) ?? default;
     window.MouseDown(sc, Avalonia.Input.MouseButton.Left, RawInputModifiers.None);
     window.MouseUp(sc, Avalonia.Input.MouseButton.Left, RawInputModifiers.None);
     Pump(600);
-    var spMenu = window.StatusSpeedMenuForTest;
+    ContextMenu spMenu = window.StatusSpeedMenuForTest;
     Console.WriteLine($"Menu vitesse : ouvert {spMenu?.IsOpen}, " + string.Join(" | ", spMenu.Items.Select(x => x is Avalonia.Controls.MenuItem mi ? $"{mi.Header}{(mi.IsChecked ? " *" : "")}" : "---")));
     window.CaptureRenderedFrame()?.Save("/tmp/menu_vitesse.png");
-    var item150 = spMenu.Items.OfType<Avalonia.Controls.MenuItem>().First(mi => (mi.Header as string) == "150 %");
+    MenuItem item150 = spMenu.Items.OfType<Avalonia.Controls.MenuItem>().First(mi => (mi.Header as string) == "150 %");
     item150.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.MenuItem.ClickEvent));
     spMenu.Close();
     Pump(500);
     Console.WriteLine($"Après 150 % : réglage {window.SettingsForTest.SpeedPercent}, barre « {speed.Text} »");
     window.SetSpeed(100);
     // Power: a reset (F5). Something typed first, gone after the reset
-    var typed = window.Runner.InvokeAsync(m => { m.AutoType("print \"avant le reset\"\n"); return 0; });
-    while (!typed.IsCompleted) Pump(5);
+    Task<int> typed = window.Runner.InvokeAsync(m =>
+    {
+        m.AutoType("print \"avant le reset\"\n");
+        return 0;
+    });
+    while (!typed.IsCompleted)
+        Pump(5);
     Pump(4000);
     window.CaptureRenderedFrame()?.Save("/tmp/power_1_avant.png");
-    var power = Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.Button>(window, "PowerButton");
-    var pc = power.TranslatePoint(new Avalonia.Point(power.Bounds.Width / 2, power.Bounds.Height / 2), window) ?? default;
+    Button power = Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.Button>(window, "PowerButton");
+    Point pc = power.TranslatePoint(new Avalonia.Point(power.Bounds.Width / 2, power.Bounds.Height / 2), window) ?? default;
     window.MouseDown(pc, Avalonia.Input.MouseButton.Left, RawInputModifiers.None);
     window.MouseUp(pc, Avalonia.Input.MouseButton.Left, RawInputModifiers.None);
     Pump(2500);
@@ -804,41 +1127,51 @@ if (Environment.GetEnvironmentVariable("CATALOG") is string catDir)
     Directory.CreateDirectory(catDir);
     Pump(3000);                                         // the BASIC prompt
     int catDrive = Environment.GetEnvironmentVariable("CATALOG_DRIVE") == "A" ? 0 : 1;
-    var t = window.InsertCatalogRunForTest(catDrive, Environment.GetEnvironmentVariable("CATALOG_DSK"));
-    for (int i = 0; i < 400 && window.CatalogDialogForTest == null && !t.IsCompleted; i++) Pump(10);
-    var dlg = window.CatalogDialogForTest;
+    Task t = window.InsertCatalogRunForTest(catDrive, Environment.GetEnvironmentVariable("CATALOG_DSK"));
+    for (int i = 0; i < 400 && window.CatalogDialogForTest == null && !t.IsCompleted; i++)
+        Pump(10);
+    Window dlg = window.CatalogDialogForTest;
     if (dlg == null)
     {
         // a disk started by |CPM: no list, |CPM typed (drive A) or a message (drive B)
         Console.WriteLine("Pas de liste (disquette |CPM)");
         Pump(1500);
         window.CaptureRenderedFrame()?.Save(Path.Combine(catDir, $"cpm_{(catDrive == 0 ? "A" : "B")}_1.png"));
-        foreach (var w in window.OwnedWindows)
-        { Console.WriteLine("Fenêtre : " + w.Title); w.CaptureRenderedFrame()?.Save(Path.Combine(catDir, $"cpm_{(catDrive == 0 ? "A" : "B")}_message.png")); }
+        foreach (Window w in window.OwnedWindows)
+        {
+            Console.WriteLine("Fenêtre : " + w.Title);
+            w.CaptureRenderedFrame()?.Save(Path.Combine(catDir, $"cpm_{(catDrive == 0 ? "A" : "B")}_message.png"));
+        }
         Pump(12000);
         window.CaptureRenderedFrame()?.Save(Path.Combine(catDir, $"cpm_{(catDrive == 0 ? "A" : "B")}_2.png"));
         return;
     }
     Pump(500);
-    var lb = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.ListBox>().First();
+    ListBox lb = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.ListBox>().First();
     Console.WriteLine($"Fenêtre « {dlg.Title} », sélection {lb.SelectedIndex} :");
-    foreach (var it in lb.Items) Console.WriteLine("  " + it);
+    foreach (object it in lb.Items)
+        Console.WriteLine("  " + it);
     dlg.CaptureRenderedFrame()?.Save(Path.Combine(catDir, "1_liste.png"));
     // format and track of the catalogue: SYSTEM (track 2), then track 5, then back to DATA (track 0)
-    var fmt = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.ComboBox>().First();
-    var trk = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.NumericUpDown>().First();
-    fmt.SelectedIndex = 1; Pump(500);
+    ComboBox fmt = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.ComboBox>().First();
+    NumericUpDown trk = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.NumericUpDown>().First();
+    fmt.SelectedIndex = 1;
+    Pump(500);
     Console.WriteLine($"SYSTEM : piste {trk.Value}, {lb.ItemCount} fichiers, Lancer {(okOf(dlg).IsEnabled ? "actif" : "inactif")}");
     dlg.CaptureRenderedFrame()?.Save(Path.Combine(catDir, "1b_system.png"));
-    fmt.SelectedIndex = 0; Pump(500);
-    trk.Value = 5; Pump(500);
+    fmt.SelectedIndex = 0;
+    Pump(500);
+    trk.Value = 5;
+    Pump(500);
     Console.WriteLine($"DATA piste 5 : {lb.ItemCount} fichiers");
-    trk.Value = 0; Pump(500);
+    trk.Value = 0;
+    Pump(500);
     Console.WriteLine($"DATA piste 0 : {lb.ItemCount} fichiers, sélection {lb.SelectedIndex}");
     static Avalonia.Controls.Button okOf(Avalonia.Controls.Window w) => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(w).OfType<Avalonia.Controls.Button>().First(b => b.IsDefault);
-    var okButton = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.Button>().First(b => b.IsDefault);
+    Button okButton = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.Button>().First(b => b.IsDefault);
     okButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
-    while (!t.IsCompleted) Pump(5);
+    while (!t.IsCompleted)
+        Pump(5);
     Pump(4000);
     window.CaptureRenderedFrame()?.Save(Path.Combine(catDir, "2_tape.png"));
     Pump(15000);
@@ -849,14 +1182,22 @@ if (Environment.GetEnvironmentVariable("RECENT") is string recentDir)
 {
     // fichiers récents: 12 disks in A (10 kept, the last one first), one of an archive, a disk in B, a missing file
     Directory.CreateDirectory(recentDir);
-    var blank = CapriceForever.Core.Disk.BlankDisk.Create(CapriceForever.Core.Disk.BlankDiskFormat.Data);
-    for (int i = 1; i <= 12; i++) File.WriteAllBytes(Path.Combine(recentDir, $"jeu_{i:00}.dsk"), blank);
+    byte[] blank = CapriceForever.Core.Disk.BlankDisk.Create(CapriceForever.Core.Disk.BlankDiskFormat.Data);
+    for (int i = 1; i <= 12; i++)
+        File.WriteAllBytes(Path.Combine(recentDir, $"jeu_{i:00}.dsk"), blank);
     string zip = Path.Combine(recentDir, "archive.zip");
     File.Delete(zip);
-    using (var z = System.IO.Compression.ZipFile.Open(zip, System.IO.Compression.ZipArchiveMode.Create))
-        using (var w = z.CreateEntry("dans_zip.dsk").Open()) w.Write(blank);
-    void Run(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); Pump(100); }
-    for (int i = 1; i <= 12; i++) Run(window.OpenAndRun(Path.Combine(recentDir, $"jeu_{i:00}.dsk")));
+    using (ZipArchive z = System.IO.Compression.ZipFile.Open(zip, System.IO.Compression.ZipArchiveMode.Create))
+    using (Stream w = z.CreateEntry("dans_zip.dsk").Open())
+        w.Write(blank);
+    void Run(System.Threading.Tasks.Task t)
+    {
+        while (!t.IsCompleted)
+            Pump(5);
+        Pump(100);
+    }
+    for (int i = 1; i <= 12; i++)
+        Run(window.OpenAndRun(Path.Combine(recentDir, $"jeu_{i:00}.dsk")));
     Run(window.OpenAndRun(zip));
     Console.WriteLine("Lecteur A : " + string.Join(", ", window.RecentForTest(0).Select(Path.GetFileName)));
     window.OpenRecentForTest(0, 5);
@@ -870,7 +1211,7 @@ if (Environment.GetEnvironmentVariable("RECENT") is string recentDir)
     Console.WriteLine("Menu A :\n  " + string.Join("\n  ", window.RecentMenuForTest(0)));
     Console.WriteLine("Menu B : " + string.Join(" | ", window.RecentMenuForTest(1)));
     Console.WriteLine("Menu cassette : " + string.Join(" | ", window.RecentMenuForTest(2)));
-    var saved = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(CapriceForever.Desktop.AppSettings.Folder, "settings.json")));
+    System.Text.Json.JsonDocument saved = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(CapriceForever.Desktop.AppSettings.Folder, "settings.json")));
     Console.WriteLine("settings.json RecentDiskA : " + saved.RootElement.GetProperty("RecentDiskA").GetArrayLength() + " fichiers");
 }
 
@@ -878,18 +1219,27 @@ if (Environment.GetEnvironmentVariable("REWIND") is string rewindDir)
 {
     // retour arrière: PageUp held (pause, back slowly then faster), PageDown (forward again), Pause (resume)
     Directory.CreateDirectory(rewindDir);
-    var ins = window.Runner.InvokeAsync(m => { m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, File.ReadAllBytes(Environment.GetEnvironmentVariable("REWIND_DSK")), "dd.dsk"); m.AutoType("run\"double\"\r"); return 0; });
-    while (!ins.IsCompleted) Pump(5);
+    Task<int> ins = window.Runner.InvokeAsync(m =>
+    {
+        m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, File.ReadAllBytes(Environment.GetEnvironmentVariable("REWIND_DSK")), "dd.dsk");
+        m.AutoType("run\"double\"\r");
+        return 0;
+    });
+    while (!ins.IsCompleted)
+        Pump(5);
     Pump(30000);                     // the game: loading, title, text that scrolls
     window.CaptureRenderedFrame()?.Save(Path.Combine(rewindDir, "1_avant.png"));
-    var back0 = window.Runner.InvokeAsync(m => m.RewindFramesBack); while (!back0.IsCompleted) Pump(5);
+    Task<int> back0 = window.Runner.InvokeAsync(m => m.RewindFramesBack);
+    while (!back0.IsCompleted)
+        Pump(5);
     Console.WriteLine($"Gardé : {back0.Result} images ({back0.Result / 50.0:F1} s), {window.StatusSpeedForTest}");
     window.KeyPress(Key.PageUp, RawInputModifiers.None, PhysicalKey.PageUp, null);
     for (int i = 1; i <= 8; i++)
     {
         Pump(500);
         Console.WriteLine($"  {i * 0.5:F1} s : pause {window.Runner.Paused}, {window.StatusSpeedForTest}");
-        if (i == 4) window.CaptureRenderedFrame()?.Save(Path.Combine(rewindDir, "2_recul.png"));
+        if (i == 4)
+            window.CaptureRenderedFrame()?.Save(Path.Combine(rewindDir, "2_recul.png"));
     }
     window.KeyRelease(Key.PageUp, RawInputModifiers.None, PhysicalKey.PageUp, null);
     Pump(400);
@@ -900,19 +1250,23 @@ if (Environment.GetEnvironmentVariable("REWIND") is string rewindDir)
     window.KeyRelease(Key.PageDown, RawInputModifiers.None, PhysicalKey.PageDown, null);
     Pump(300);
     Console.WriteLine($"Réavancé : {window.StatusSpeedForTest}");
-    var fw = window.Runner.InvokeAsync(m => (m.RewindFramesBack, m.RewindFramesForward)); while (!fw.IsCompleted) Pump(5);
+    Task<(int RewindFramesBack, int RewindFramesForward)> fw = window.Runner.InvokeAsync(m => (m.RewindFramesBack, m.RewindFramesForward));
+    while (!fw.IsCompleted)
+        Pump(5);
     window.KeyPress(Key.Pause, RawInputModifiers.None, PhysicalKey.Pause, null);
     window.KeyRelease(Key.Pause, RawInputModifiers.None, PhysicalKey.Pause, null);
     Pump(2000);
-    var after = window.Runner.InvokeAsync(m => (m.RewindFramesBack, m.RewindFramesForward)); while (!after.IsCompleted) Pump(5);
+    Task<(int RewindFramesBack, int RewindFramesForward)> after = window.Runner.InvokeAsync(m => (m.RewindFramesBack, m.RewindFramesForward));
+    while (!after.IsCompleted)
+        Pump(5);
     Console.WriteLine($"Avant reprise : {fw.Result.Item1} en arrière / {fw.Result.Item2} en avant ; repris : pause {window.Runner.Paused}, {after.Result.Item1} en arrière / {after.Result.Item2} en avant, {window.StatusSpeedForTest}");
     window.CaptureRenderedFrame()?.Save(Path.Combine(rewindDir, "4_repris.png"));
     // the buttons of the status bar, and the machine settings
-    var settingsWin = new SettingsWindow(window.ProfileForTest.Clone(), null);
+    SettingsWindow settingsWin = new(window.ProfileForTest.Clone(), null);
     settingsWin.Show();
     Pump(600);
-    var sv = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(settingsWin).OfType<Avalonia.Controls.ScrollViewer>().First();
-    var rewindTitle = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(settingsWin).OfType<Avalonia.Controls.TextBlock>().First(t => t.Text == CapriceForever.Core.Localization.Lang.T("Settings.Rewind"));
+    ScrollViewer sv = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(settingsWin).OfType<Avalonia.Controls.ScrollViewer>().First();
+    TextBlock rewindTitle = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(settingsWin).OfType<Avalonia.Controls.TextBlock>().First(t => t.Text == CapriceForever.Core.Localization.Lang.T("Settings.Rewind"));
     sv.Offset = new Avalonia.Vector(0, Math.Max(0, rewindTitle.TranslatePoint(new Avalonia.Point(0, 0), (Avalonia.Visual)sv.Content)?.Y ?? 0) - 20);
     Pump(400);
     settingsWin.CaptureRenderedFrame()?.Save(Path.Combine(rewindDir, "5_parametres.png"));
@@ -922,11 +1276,11 @@ if (Environment.GetEnvironmentVariable("REWIND") is string rewindDir)
 if (Environment.GetEnvironmentVariable("NETDIALOG") is string netDialogShot)
 {
     // the two boxes of the Réseau menu
-    foreach (var (name, file) in new[] { ("OnNetHost", "_creer"), ("OnNetJoin", "_rejoindre") })
+    foreach ((string name, string file) in new[] { ("OnNetHost", "_creer"), ("OnNetJoin", "_rejoindre") })
     {
         typeof(MainWindow).GetMethod(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(window, new object[] { null, null });
         Pump(600);
-        var dlg = window.OwnedWindows.Last();
+        Window dlg = window.OwnedWindows.Last();
         dlg.CaptureRenderedFrame()?.Save(netDialogShot.Replace(".png", file + ".png"));
         dlg.Close();
         Pump(300);
@@ -935,8 +1289,14 @@ if (Environment.GetEnvironmentVariable("NETDIALOG") is string netDialogShot)
 
 if (Environment.GetEnvironmentVariable("DISKMENU") is string diskMenuShot)
 {
-    var e = window.Runner.InvokeAsync(m => { m.SetDiskWriteProtected(CapriceForever.Core.Host.DiskDrive.A, true); return 0; }); while (!e.IsCompleted) Pump(5);
-    var menu = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.MenuItem>().First(x => x.Name == "DisksMenu");
+    Task<int> e = window.Runner.InvokeAsync(m =>
+    {
+        m.SetDiskWriteProtected(CapriceForever.Core.Host.DiskDrive.A, true);
+        return 0;
+    });
+    while (!e.IsCompleted)
+        Pump(5);
+    MenuItem menu = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.MenuItem>().First(x => x.Name == "DisksMenu");
     menu.Open();
     Pump(600);
     window.CaptureRenderedFrame()?.Save(diskMenuShot);
@@ -946,41 +1306,62 @@ if (Environment.GetEnvironmentVariable("DISKMENU") is string diskMenuShot)
 if (Environment.GetEnvironmentVariable("WPCLICK") is string wpDsk)
 {
     // a real click on Disquettes > Lecteur A > Protégée en écriture (RaiseClick of the menu item, with its own toggling)
-    var t = window.OpenAndRun(wpDsk); while (!t.IsCompleted) Pump(10);
-    var disks = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.MenuItem>().First(x => x.Name == "DisksMenu");
-    disks.Open(); Pump(300);
-    var driveA = disks.Items.OfType<Avalonia.Controls.MenuItem>().First(x => (x.Header as string) == CapriceForever.Core.Localization.Lang.T("Menu.Drive"));
-    driveA.Open(); Pump(300);
-    var item = driveA.Items.OfType<Avalonia.Controls.MenuItem>().First(x => x.Name == "WriteProtectAItem");
+    Task t = window.OpenAndRun(wpDsk);
+    while (!t.IsCompleted)
+        Pump(10);
+    MenuItem disks = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.MenuItem>().First(x => x.Name == "DisksMenu");
+    disks.Open();
+    Pump(300);
+    MenuItem driveA = disks.Items.OfType<Avalonia.Controls.MenuItem>().First(x => (x.Header as string) == CapriceForever.Core.Localization.Lang.T("Menu.Drive"));
+    driveA.Open();
+    Pump(300);
+    MenuItem item = driveA.Items.OfType<Avalonia.Controls.MenuItem>().First(x => x.Name == "WriteProtectAItem");
     for (int i = 0; i < 2; i++)
     {
-        if (i > 0) { disks.Open(); Pump(200); driveA.Open(); Pump(300); }
+        if (i > 0)
+        {
+            disks.Open();
+            Pump(200);
+            driveA.Open();
+            Pump(300);
+        }
         typeof(Avalonia.Controls.MenuItem).GetInterfaceMap(typeof(Avalonia.Controls.MenuItem).GetInterfaces().First(x => x.Name == "IMenuItem"))
             .TargetMethods.First(x => x.Name.EndsWith("RaiseClick")).Invoke(item, null);
         Pump(300);
-        var q = window.Runner.InvokeAsync(m => m.IsDiskWriteProtected(CapriceForever.Core.Host.DiskDrive.A)); while (!q.IsCompleted) Pump(5);
+        Task<bool> q = window.Runner.InvokeAsync(m => m.IsDiskWriteProtected(CapriceForever.Core.Host.DiskDrive.A));
+        while (!q.IsCompleted)
+            Pump(5);
         Console.WriteLine($"Clic {i + 1} : protégée {q.Result}, case {item.IsChecked}");
     }
-    disks.Open(); Pump(200); driveA.Open(); Pump(300);
+    disks.Open();
+    Pump(200);
+    driveA.Open();
+    Pump(300);
     window.CaptureRenderedFrame()?.Save("/tmp/wp.png");
 }
 
 if (Environment.GetEnvironmentVariable("FILES") is string filesShot)
 {
-    var ins = window.Runner.InvokeAsync(m => { m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, System.IO.File.ReadAllBytes(Environment.GetEnvironmentVariable("FILES_DSK")), "gunfright.dsk"); return 0; });
-    while (!ins.IsCompleted) Pump(5);
-    var fw = window.OpenFiles();
+    Task<int> ins = window.Runner.InvokeAsync(m =>
+    {
+        m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, System.IO.File.ReadAllBytes(Environment.GetEnvironmentVariable("FILES_DSK")), "gunfright.dsk");
+        return 0;
+    });
+    while (!ins.IsCompleted)
+        Pump(5);
+    FilesWindow fw = window.OpenFiles();
     Pump(800);
     fw.SelectFile(1);
     Pump(400);
     Console.WriteLine("Fichiers : " + string.Join(" | ", fw.FileLines));
     fw.CaptureRenderedFrame()?.Save(filesShot);
-    var askName = typeof(CapriceForever.Desktop.Views.FilesWindow).GetMethod("AskName", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+    MethodInfo askName = typeof(CapriceForever.Desktop.Views.FilesWindow).GetMethod("AskName", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
     askName.Invoke(fw, new object[] { "Importer jeu.bin", "JEU", "BIN", 0, null, null, true });
     Pump(500);
-    var nameDlg = fw.OwnedWindows.Last();
+    Window nameDlg = fw.OwnedWindows.Last();
     nameDlg.CaptureRenderedFrame()?.Save(filesShot.Replace(".png", "_nom.png"));
-    nameDlg.Close(); Pump(100);
+    nameDlg.Close();
+    Pump(100);
     fw.SetDirectoryTrack(5);
     Pump(800);
     fw.CaptureRenderedFrame()?.Save(filesShot.Replace(".png", "_piste5.png"));
@@ -988,13 +1369,23 @@ if (Environment.GetEnvironmentVariable("FILES") is string filesShot)
 
 if (Environment.GetEnvironmentVariable("GFX") is string gfxShot)
 {
-    var prof = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
-    var apg = window.ApplyProfile(prof); while (!apg.IsCompleted) Pump(10);
+    MachineProfile prof = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
+    Task<bool> apg = window.ApplyProfile(prof);
+    while (!apg.IsCompleted)
+        Pump(10);
     Pump(2500);
     window.Runner.Post(m => m.AutoType("mode 1:ink 0,0:ink 1,24:ink 2,6:ink 3,18:pen 2:?\"CAPRICE FOREVER\"\rfor i=1 to 30:pen 1+(i mod 3):?\"Explorateur \";:next\r"));
-    for (int i = 0; i < 100; i++) { Pump(200); var q = window.Runner.InvokeAsync(m => m.IsAutoTyping); while (!q.IsCompleted) Pump(5); if (!q.Result) break; }
+    for (int i = 0; i < 100; i++)
+    {
+        Pump(200);
+        Task<bool> q = window.Runner.InvokeAsync(m => m.IsAutoTyping);
+        while (!q.IsCompleted)
+            Pump(5);
+        if (!q.Result)
+            break;
+    }
     Pump(1500);
-    var gx = window.OpenGraphicsExplorer();
+    GraphicsExplorerWindow gx = window.OpenGraphicsExplorer();
     Pump(1000);
     gx.SetOptionsForTest(0, 1, 0);            // screen addressing: 40 x 25 from &C000
     gx.SetSizesForTest(1, 2, 8, 40, 25);
@@ -1003,11 +1394,12 @@ if (Environment.GetEnvironmentVariable("GFX") is string gfxShot)
     gx.ShowCursorForTest(1, 0, 1, 3);
     Pump(400);
     Console.WriteLine($"Ecran : haut-gauche &{gx.TopLeftForTest:X4}, tuile &{gx.SelectedTileForTest:X4}, {gx.LayoutForTest} | {gx.InfoForTest}");
-    var peek = window.Runner.InvokeAsync(m => (m.PeekRam(0xC002), m.PeekRam(0xC003 + 3 * 0x800)));
-    while (!peek.IsCompleted) Pump(5);
-    var d = gx.DataForTest;
+    Task<(byte, byte)> peek = window.Runner.InvokeAsync(m => (m.PeekRam(0xC002), m.PeekRam(0xC003 + 3 * 0x800)));
+    while (!peek.IsCompleted)
+        Pump(5);
+    short[] d = gx.DataForTest;
     Console.WriteLine($"Octets tuile 1 : ligne0 &{d[16]:X2} (RAM &{peek.Result.Item1:X2}), ligne3 x1 &{d[16 + 3 * 2 + 1]:X2} (RAM &{peek.Result.Item2:X2})");
-    var img = gx.ImageForTest();
+    (uint[] Pixels, int Width, int Height) img = gx.ImageForTest();
     Console.WriteLine($"Image : {img.Width} x {img.Height}");
     gx.CaptureRenderedFrame()?.Save(gfxShot);
     // linear, mode 2, 1 x 8 tiles from &C000, zoom 3
@@ -1036,13 +1428,14 @@ if (Environment.GetEnvironmentVariable("GFX") is string gfxShot)
     gx.SetLinesForTest(true);
     Pump(300);
     gx.ClickTileForTest(0, 0);
-    var ed = gx.OpenEditorForTest(out var applyTile);
+    TileEditorWindow ed = gx.OpenEditorForTest(out Func<byte[], Task> applyTile);
     ed.Show(gx);
     Pump(600);
     ed.SetToolForTest(CapriceForever.Desktop.Views.TileEditorWindow.Tool.Pencil);
     ed.ChoosePenForTest(3, false);
     ed.PressForTest(0, 7, false);
-    for (int x = 1; x < 8; x++) ed.DragForTest(x, 7, false);
+    for (int x = 1; x < 8; x++)
+        ed.DragForTest(x, 7, false);
     ed.SetToolForTest(CapriceForever.Desktop.Views.TileEditorWindow.Tool.Fill);
     ed.ChoosePenForTest(1, true);
     ed.PressForTest(7, 0, true);
@@ -1052,17 +1445,21 @@ if (Environment.GetEnvironmentVariable("GFX") is string gfxShot)
     ed.SetToolForTest(CapriceForever.Desktop.Views.TileEditorWindow.Tool.Pipette);
     ed.PressForTest(1, 0, true);
     Console.WriteLine($"Pipette : stylos {ed.PensForTest}");
-    var inkTask = ed.SetInkForTest(0, 4);          // pen 0 in blue (hardware 4)
-    while (!inkTask.IsCompleted) Pump(5);
+    Task inkTask = ed.SetInkForTest(0, 4);          // pen 0 in blue (hardware 4)
+    while (!inkTask.IsCompleted)
+        Pump(5);
     Console.WriteLine($"Stylo 0 : {ed.PenColoursForTest[0]:X6}");
     Pump(400);
     ed.CaptureRenderedFrame()?.Save(gfxShot.Replace(".png", "_editeur.png"));
-    var bytes = (byte[])ed.DataForTest.Clone();
+    byte[] bytes = (byte[])ed.DataForTest.Clone();
     ed.Close();
-    var ap2 = applyTile(bytes); while (!ap2.IsCompleted) Pump(5);
+    Task ap2 = applyTile(bytes);
+    while (!ap2.IsCompleted)
+        Pump(5);
     Pump(500);
-    var line7 = window.Runner.InvokeAsync(m => (m.PeekRam(0xC000 + 7 * 0x800), m.PeekRam(0xC001 + 7 * 0x800)));
-    while (!line7.IsCompleted) Pump(5);
+    Task<(byte, byte)> line7 = window.Runner.InvokeAsync(m => (m.PeekRam(0xC000 + 7 * 0x800), m.PeekRam(0xC001 + 7 * 0x800)));
+    while (!line7.IsCompleted)
+        Pump(5);
     Console.WriteLine($"RAM ligne 7 de la tuile : &{line7.Result.Item1:X2} &{line7.Result.Item2:X2} | {gx.InfoForTest}");
     gx.CaptureRenderedFrame()?.Save(gfxShot.Replace(".png", "_apres.png"));
 }
@@ -1072,44 +1469,52 @@ if (Environment.GetEnvironmentVariable("MAPPER") is string mapShot)
     // decoders on data in memory
     string Dec(byte[] mem, CapriceForever.Core.Host.MapIndexing ix, bool rx = false, bool ry = false, int w = 8, int h = 1)
         => string.Join(",", CapriceForever.Core.Host.MapDecoder.Decode(a => mem[a], mem.Length - 1, 0, w, h, rx, ry, 16, ix).Tiles);
-    Console.WriteLine("Octets : " + Dec(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }, CapriceForever.Core.Host.MapIndexing.LinearBytes));
-    Console.WriteLine("Octets inverse X : " + Dec(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }, CapriceForever.Core.Host.MapIndexing.LinearBytes, true));
-    Console.WriteLine("Octets inverse Y (4x2) : " + Dec(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }, CapriceForever.Core.Host.MapIndexing.LinearBytes, false, true, 4, 2));
-    Console.WriteLine("RL0 : " + Dec(new byte[] { 1, 0, 5, 2, 3, 4, 5, 6 }, CapriceForever.Core.Host.MapIndexing.CompressedRL0));
-    Console.WriteLine("Mots : " + Dec(new byte[] { 0, 1, 0, 2, 1, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8 }, CapriceForever.Core.Host.MapIndexing.WordsBigEndian));
-    Console.WriteLine("Compr+lin : " + Dec(new byte[] { 0x83, 1, 2, 3, 0x05, 9, 0, 0 }, CapriceForever.Core.Host.MapIndexing.CompressedLinear));
+    Console.WriteLine("Octets : " + Dec([1, 2, 3, 4, 5, 6, 7, 8], CapriceForever.Core.Host.MapIndexing.LinearBytes));
+    Console.WriteLine("Octets inverse X : " + Dec([1, 2, 3, 4, 5, 6, 7, 8], CapriceForever.Core.Host.MapIndexing.LinearBytes, true));
+    Console.WriteLine("Octets inverse Y (4x2) : " + Dec([1, 2, 3, 4, 5, 6, 7, 8], CapriceForever.Core.Host.MapIndexing.LinearBytes, false, true, 4, 2));
+    Console.WriteLine("RL0 : " + Dec([1, 0, 5, 2, 3, 4, 5, 6], CapriceForever.Core.Host.MapIndexing.CompressedRL0));
+    Console.WriteLine("Mots : " + Dec([0, 1, 0, 2, 1, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8], CapriceForever.Core.Host.MapIndexing.WordsBigEndian));
+    Console.WriteLine("Compr+lin : " + Dec([0x83, 1, 2, 3, 0x05, 9, 0, 0], CapriceForever.Core.Host.MapIndexing.CompressedLinear));
 
-    var profm = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
-    var apm = window.ApplyProfile(profm); while (!apm.IsCompleted) Pump(10);
+    MachineProfile profm = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
+    Task<bool> apm = window.ApplyProfile(profm);
+    while (!apm.IsCompleted)
+        Pump(10);
     Pump(2000);
     // 4 tiles of 2 x 8 bytes at &4000 (mode 1): empty, a brick, a diamond, a full block; a map of 24 x 12 at &5000
-    var setup = window.Runner.InvokeAsync(m =>
+    Task<int> setup = window.Runner.InvokeAsync(m =>
     {
-        var mem = CapriceForever.Core.Host.GraphicsMemory.Ram;
-        string[] brick = { "33333333", "21111111", "21111111", "22222222", "33333333", "11112111", "11112111", "22222222" };
-        string[] diamond = { "00033000", "00322300", "03211230", "32111123", "32111123", "03211230", "00322300", "00033000" };
-        string[] full = { "11111111", "13333331", "13222231", "13211231", "13211231", "13222231", "13333331", "11111111" };
-        string[][] tiles = { null, brick, diamond, full };
+        GraphicsMemory mem = CapriceForever.Core.Host.GraphicsMemory.Ram;
+        string[] brick = ["33333333", "21111111", "21111111", "22222222", "33333333", "11112111", "11112111", "22222222"];
+        string[] diamond = ["00033000", "00322300", "03211230", "32111123", "32111123", "03211230", "00322300", "00033000"];
+        string[] full = ["11111111", "13333331", "13222231", "13211231", "13211231", "13222231", "13333331", "11111111"];
+        string[][] tiles = [null, brick, diamond, full];
         for (int t = 1; t < 4; t++)
             for (int y = 0; y < 8; y++)
                 for (int bx = 0; bx < 2; bx++)
                 {
                     byte d = 0;
-                    for (int p = 0; p < 4; p++) d = CapriceForever.Core.Host.CpcMachine.EncodePixel(d, 1, p, tiles[t][y][bx * 4 + p] - '0');
+                    for (int p = 0; p < 4; p++)
+                        d = CapriceForever.Core.Host.CpcMachine.EncodePixel(d, 1, p, tiles[t][y][bx * 4 + p] - '0');
                     m.WriteGraphics(mem, 0x4000 + t * 16 + y * 2 + bx, d);
                 }
-        for (int i = 0; i < 16; i++) m.WriteGraphics(mem, 0x4000 + i, 0);
+        for (int i = 0; i < 16; i++)
+            m.WriteGraphics(mem, 0x4000 + i, 0);
         for (int y = 0; y < 12; y++)
             for (int x = 0; x < 24; x++)
             {
                 int t = y == 0 || y == 11 || x == 0 || x == 23 ? 1 : (x + y) % 5 == 0 ? 2 : (x * y) % 7 == 3 ? 3 : 0;
                 m.WriteGraphics(mem, 0x5000 + y * 24 + x, (byte)t);
             }
-        m.SetInk(0, 0x14); m.SetInk(1, 0x0E); m.SetInk(2, 0x1C); m.SetInk(3, 0x0A);
+        m.SetInk(0, 0x14);
+        m.SetInk(1, 0x0E);
+        m.SetInk(2, 0x1C);
+        m.SetInk(3, 0x0A);
         return 0;
     });
-    while (!setup.IsCompleted) Pump(5);
-    var gm = window.OpenGraphicsExplorer();
+    while (!setup.IsCompleted)
+        Pump(5);
+    GraphicsExplorerWindow gm = window.OpenGraphicsExplorer();
     Pump(800);
     gm.SetOptionsForTest(2, 0, 2);                 // mode 1, linear, whole RAM
     gm.SetSizesForTest(2, 2, 8, 16, 6);
@@ -1124,7 +1529,7 @@ if (Environment.GetEnvironmentVariable("MAPPER") is string mapShot)
     gm.SelectCellForTest(5, 0);
     Pump(200);
     Console.WriteLine($"Apercu : {string.Join("", gm.MapTilesForTest.Take(24))} | {gm.InfoForTest}");
-    var img = gm.ImageForTest();
+    (uint[] Pixels, int Width, int Height) img = gm.ImageForTest();
     Console.WriteLine($"Image de la carte : {img.Width} x {img.Height}");
     gm.CaptureRenderedFrame()?.Save(mapShot);
     gm.SetPreviewForTest(false);
@@ -1134,18 +1539,22 @@ if (Environment.GetEnvironmentVariable("MAPPER") is string mapShot)
 
 if (Environment.GetEnvironmentVariable("BLOCKS") is string blockShot)
 {
-    var p6128 = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
-    var apb = window.ApplyProfile(p6128); while (!apb.IsCompleted) Pump(10);
+    MachineProfile p6128 = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
+    Task<bool> apb = window.ApplyProfile(p6128);
+    while (!apb.IsCompleted)
+        Pump(10);
     Pump(2000);
     // a pattern at &4000 of the second block of 64 KB (bank 5 of the 6128), not seen by the Z80
-    var wr = window.Runner.InvokeAsync(m =>
+    Task<(int RamBlocks, byte, byte)> wr = window.Runner.InvokeAsync(m =>
     {
-        for (int i = 0; i < 0x800; i++) m.WriteGraphics(CapriceForever.Core.Host.GraphicsMemory.Ram, 0x4000 + i, (byte)(i % 3 == 0 ? 0xFF : i % 3 == 1 ? 0xF0 : 0x0F), 1);
+        for (int i = 0; i < 0x800; i++)
+            m.WriteGraphics(CapriceForever.Core.Host.GraphicsMemory.Ram, 0x4000 + i, (byte)(i % 3 == 0 ? 0xFF : i % 3 == 1 ? 0xF0 : 0x0F), 1);
         return (m.RamBlocks, m.PeekZ80(0x4000), m.ReadGraphics(CapriceForever.Core.Host.GraphicsMemory.Ram, 0x4000, 1));
     });
-    while (!wr.IsCompleted) Pump(5);
+    while (!wr.IsCompleted)
+        Pump(5);
     Console.WriteLine($"6128 : blocs {wr.Result.Item1}, Z80 &4000 = &{wr.Result.Item2:X2}, bloc 1 &4000 = &{wr.Result.Item3:X2}");
-    var gb = window.OpenGraphicsExplorer();
+    GraphicsExplorerWindow gb = window.OpenGraphicsExplorer();
     Pump(800);
     gb.SetOptionsForTest(2, 0, 0);
     gb.SetSizesForTest(2, 2, 8, 16, 6);
@@ -1154,30 +1563,37 @@ if (Environment.GetEnvironmentVariable("BLOCKS") is string blockShot)
     Console.WriteLine($"Explorateur avant : {string.Join(",", gb.BlockStateForTest.Items)} bloc {gb.BlockStateForTest.Block}, octet0 &{gb.DataForTest[0]:X2}");
     gb.SetBlockForTest(1);
     Pump(700);
-    var st = gb.BlockStateForTest;
+    (int Block, string[] Items, bool AccessEnabled, int Access) st = gb.BlockStateForTest;
     Console.WriteLine($"Explorateur bloc 1 : acces {st.Access} actif {st.AccessEnabled}, octets &{gb.DataForTest[0]:X2} &{gb.DataForTest[1]:X2} &{gb.DataForTest[2]:X2}");
     gb.CaptureRenderedFrame()?.Save(blockShot);
 
     // debugger: paused, block 1, assemble at &4000 of block 1
     window.SetPaused(true);
     Pump(300);
-    var dbg = window.OpenDebugger();
+    DebuggerWindow dbg = window.OpenDebugger();
     Pump(800);
-    var setb = dbg.SetBlockForTest(1); while (!setb.IsCompleted) Pump(5);
+    Task setb = dbg.SetBlockForTest(1);
+    while (!setb.IsCompleted)
+        Pump(5);
     Pump(300);
     Console.WriteLine($"Debogueur en pause : {dbg.BlockStateForTest.Block}/{dbg.BlockStateForTest.Blocks} [{string.Join(",", dbg.BlockStateForTest.Items)}] actif {dbg.BlockStateForTest.Enabled} | {dbg.MemoryLabelForTest}");
-    var asm = dbg.AssembleForTest(0x4000, "ld a,#2a"); while (!asm.IsCompleted) Pump(5);
+    Task<string> asm = dbg.AssembleForTest(0x4000, "ld a,#2a");
+    while (!asm.IsCompleted)
+        Pump(5);
     Pump(300);
-    var chk = window.Runner.InvokeAsync(m => (m.ReadGraphics(CapriceForever.Core.Host.GraphicsMemory.Ram, 0x4000, 1), m.ReadGraphics(CapriceForever.Core.Host.GraphicsMemory.Ram, 0x4001, 1), m.PeekZ80(0x4000)));
-    while (!chk.IsCompleted) Pump(5);
+    Task<(byte, byte, byte)> chk = window.Runner.InvokeAsync(m => (m.ReadGraphics(CapriceForever.Core.Host.GraphicsMemory.Ram, 0x4000, 1), m.ReadGraphics(CapriceForever.Core.Host.GraphicsMemory.Ram, 0x4001, 1), m.PeekZ80(0x4000)));
+    while (!chk.IsCompleted)
+        Pump(5);
     Console.WriteLine($"Assemble dans le bloc 1 : {asm.Result} | RAM bloc 1 &{chk.Result.Item1:X2} &{chk.Result.Item2:X2}, Z80 &{chk.Result.Item3:X2} | 1re ligne {dbg.LinesForTest[0].Address:X4} {dbg.LinesForTest[0].Text}");
     dbg.CaptureRenderedFrame()?.Save(blockShot.Replace(".png", "_debogueur.png"));
     window.SetPaused(false);
     Pump(900);
     Console.WriteLine($"Debogueur en marche : bloc {dbg.BlockStateForTest.Block} actif {dbg.BlockStateForTest.Enabled} | {dbg.MemoryLabelForTest}");
     // 464: a single block
-    var p464b = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 464 UK")).Clone();
-    var ap4 = window.ApplyProfile(p464b); while (!ap4.IsCompleted) Pump(10);
+    MachineProfile p464b = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 464 UK")).Clone();
+    Task<bool> ap4 = window.ApplyProfile(p464b);
+    while (!ap4.IsCompleted)
+        Pump(10);
     Pump(1500);
     gb.SetTopLeftForTest(0x4010);
     Pump(800);
@@ -1186,19 +1602,33 @@ if (Environment.GetEnvironmentVariable("BLOCKS") is string blockShot)
 
 if (Environment.GetEnvironmentVariable("ACTIONREPLAY") is string arShot)
 {
-    var par = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
-    var apar = window.ApplyProfile(par); while (!apar.IsCompleted) Pump(10);
+    MachineProfile par = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
+    Task<bool> apar = window.ApplyProfile(par);
+    while (!apar.IsCompleted)
+        Pump(10);
     Pump(2000);
     void Type(string t)
     {
         window.Runner.Post(m => m.AutoType(t));
-        for (int i = 0; i < 100; i++) { Pump(150); var q = window.Runner.InvokeAsync(m => m.IsAutoTyping); while (!q.IsCompleted) Pump(5); if (!q.Result) break; }
+        for (int i = 0; i < 100; i++)
+        {
+            Pump(150);
+            Task<bool> q = window.Runner.InvokeAsync(m => m.IsAutoTyping);
+            while (!q.IsCompleted)
+                Pump(5);
+            if (!q.Result)
+                break;
+        }
         Pump(400);
     }
     Type("poke &9000,5\r");
-    var ar = window.OpenActionReplay();
+    ActionReplayWindow ar = window.OpenActionReplay();
     Pump(800);
-    void Wait(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }
+    void Wait(System.Threading.Tasks.Task t)
+    {
+        while (!t.IsCompleted)
+            Pump(5);
+    }
     Wait(ar.ResetForTest());
     Console.WriteLine($"Depart : {ar.CountForTest}");
     Type("poke &9000,4\r");
@@ -1214,11 +1644,13 @@ if (Environment.GetEnvironmentVariable("ACTIONREPLAY") is string arShot)
     Console.WriteLine($"Egal a 3 : {ar.CountForTest} -> {string.Join(" | ", ar.ShownForTest)}");
     int idx = Array.FindIndex(ar.ShownForTest, x => x.StartsWith("&9000"));
     ar.SelectForTest(Math.Max(0, idx));
-    var bpt = ar.BreakpointForTest(); Wait(bpt);
+    Task<bool> bpt = ar.BreakpointForTest();
+    Wait(bpt);
     Console.WriteLine($"Point d'arret : {bpt.Result} | {ar.StatusForTest}");
     ar.Activate();
     Wait(ar.PokeForTest(9));
-    var pk = window.Runner.InvokeAsync(m => m.PeekZ80(0x9000)); Wait(pk);
+    Task<byte> pk = window.Runner.InvokeAsync(m => m.PeekZ80(0x9000));
+    Wait(pk);
     Console.WriteLine($"Poke : {ar.StatusForTest} | &9000 = {pk.Result}");
     Pump(300);
     ar.CaptureRenderedFrame()?.Save(arShot);
@@ -1226,13 +1658,23 @@ if (Environment.GetEnvironmentVariable("ACTIONREPLAY") is string arShot)
 
 if (Environment.GetEnvironmentVariable("PRINTER") is string printFile)
 {
-    var ppr = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
-    var appr = window.ApplyProfile(ppr); while (!appr.IsCompleted) Pump(10);
+    MachineProfile ppr = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
+    Task<bool> appr = window.ApplyProfile(ppr);
+    while (!appr.IsCompleted)
+        Pump(10);
     Pump(2000);
     void TypeP(string t)
     {
         window.Runner.Post(m => m.AutoType(t));
-        for (int i = 0; i < 200; i++) { Pump(150); var q = window.Runner.InvokeAsync(m => m.IsAutoTyping); while (!q.IsCompleted) Pump(5); if (!q.Result) break; }
+        for (int i = 0; i < 200; i++)
+        {
+            Pump(150);
+            Task<bool> q = window.Runner.InvokeAsync(m => m.IsAutoTyping);
+            while (!q.IsCompleted)
+                Pump(5);
+            if (!q.Result)
+                break;
+        }
     }
     // not redirected: printing does not block
     TypeP("print #8,\"perdu\":print \"ok1\"\r");
@@ -1241,7 +1683,7 @@ if (Environment.GetEnvironmentVariable("PRINTER") is string printFile)
     Pump(300);
     TypeP("print #8,\"Hello world!\"\rfor i=1 to 3:print #8,\"Ligne\";i:next\r");
     Pump(4000);
-    var menu = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(window).OfType<Avalonia.Controls.MenuItem>().First(x => x.Name == "PrinterRedirectItem");
+    MenuItem menu = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(window).OfType<Avalonia.Controls.MenuItem>().First(x => x.Name == "PrinterRedirectItem");
     Console.WriteLine($"Coche : {menu.IsChecked}, octets {window.PrinterBytesForTest}");
     window.StopPrinter();
     Pump(500);
@@ -1250,17 +1692,17 @@ if (Environment.GetEnvironmentVariable("PRINTER") is string printFile)
     Console.WriteLine($"Coche apres : {menu.IsChecked}");
     Console.WriteLine("Fichier : [" + System.IO.File.ReadAllText(printFile).Replace("\r", "\\r").Replace("\n", "\\n") + "]");
     // Voir la sortie: the window shows the text since the start, and what arrives (printer online while it is open)
-    var pw = window.OpenPrinterWindow();
+    PrinterWindow pw = window.OpenPrinterWindow();
     Pump(600);
     TypeP("print #8,\"Vu dans la fenetre\"\rfor i=1 to 14:print #8,string$(90,48+i mod 10):next\r");
     Pump(16000);
-    var lines = pw.TextForTest.Split('\n');
+    string[] lines = pw.TextForTest.Split('\n');
     Console.WriteLine($"Fenetre : {lines.Length - 1} lignes, debut [{lines[0]}], 5e [{lines[4]}], derniere longueur {lines[^2].Length}");
     Console.WriteLine("Fichier apres la fenetre : " + System.IO.File.ReadAllText(printFile).Length + " octets");
     pw.CaptureRenderedFrame()?.Save(printFile + "_fenetre.png");
     pw.TextBoxForTest.Focus();
-    var tb = pw.TextBoxForTest;
-    var pt = tb.TranslatePoint(new Avalonia.Point(100, 40), pw).Value;
+    TextBox tb = pw.TextBoxForTest;
+    Point pt = tb.TranslatePoint(new Avalonia.Point(100, 40), pw).Value;
     pw.MouseMove(pt, Avalonia.Input.RawInputModifiers.None);
     Pump(400);
     Console.WriteLine($"Focus : {tb.IsFocused}, survol : {tb.IsPointerOver}");
@@ -1270,13 +1712,19 @@ if (Environment.GetEnvironmentVariable("PRINTER") is string printFile)
 
 if (Environment.GetEnvironmentVariable("IOEDIT") is string ioShot)
 {
-    var pio = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
-    var apio = window.ApplyProfile(pio); while (!apio.IsCompleted) Pump(10);
+    MachineProfile pio = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
+    Task<bool> apio = window.ApplyProfile(pio);
+    while (!apio.IsCompleted)
+        Pump(10);
     Pump(2000);
-    var io = window.OpenIoEditor();
+    IoEditorWindow io = window.OpenIoEditor();
     Pump(800);
-    void W(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }
-    foreach (var (port, val, outp) in new (ushort, byte, bool)[] { (0x7F00, 0x8D, true), (0x7F00, 0x54, true), (0xBC00, 12, true), (0xBD00, 0x30, true),
+    void W(System.Threading.Tasks.Task t)
+    {
+        while (!t.IsCompleted)
+            Pump(5);
+    }
+    foreach ((ushort port, byte val, bool outp) in new (ushort, byte, bool)[] { (0x7F00, 0x8D, true), (0x7F00, 0x54, true), (0xBC00, 12, true), (0xBD00, 0x30, true),
                                                                      (0xDF00, 7, true), (0xF782, 0x82, true), (0xF500, 0, false), (0xFB7E, 0, false), (0xEF00, 0x41, true) })
     {
         W(io.SetForTest(port, val, outp));
@@ -1285,10 +1733,11 @@ if (Environment.GetEnvironmentVariable("IOEDIT") is string ioShot)
     // the instruction at PC: ld bc,#7F10 / out (c),c at &9000, one step
     window.SetPaused(true);
     Pump(300);
-    var prep = window.Runner.InvokeAsync(m =>
+    Task<int> prep = window.Runner.InvokeAsync(m =>
     {
-        byte[] code = { 0x01, 0x10, 0x7F, 0xED, 0x49, 0x18, 0xFE };
-        for (int i = 0; i < code.Length; i++) m.PokeZ80((ushort)(0x9000 + i), code[i]);
+        byte[] code = [0x01, 0x10, 0x7F, 0xED, 0x49, 0x18, 0xFE];
+        for (int i = 0; i < code.Length; i++)
+            m.PokeZ80((ushort)(0x9000 + i), code[i]);
         m.SetRegister("PC", 0x9000);
         m.StepInstruction();
         return 0;
@@ -1303,18 +1752,27 @@ if (Environment.GetEnvironmentVariable("IOEDIT") is string ioShot)
 
 if (Environment.GetEnvironmentVariable("CDTVIEW") is string cdtShot)
 {
-    void W2(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }
-    var cdt = System.IO.File.ReadAllBytes(Environment.GetEnvironmentVariable("CDTVIEW_FILE"));
-    W2(window.Runner.InvokeAsync(m => { m.InsertTape(cdt, "1942.cdt"); return 0; }));
-    var cv = window.OpenCdtViewer();
+    void W2(System.Threading.Tasks.Task t)
+    {
+        while (!t.IsCompleted)
+            Pump(5);
+    }
+    byte[] cdt = System.IO.File.ReadAllBytes(Environment.GetEnvironmentVariable("CDTVIEW_FILE"));
+    W2(window.Runner.InvokeAsync(m =>
+    {
+        m.InsertTape(cdt, "1942.cdt");
+        return 0;
+    }));
+    CdtViewerWindow cv = window.OpenCdtViewer();
     Pump(1200);
-    var tape = cv.TapeForTest;
+    CdtTapeInfo tape = cv.TapeForTest;
     Console.WriteLine($"Cassette : {tape.Name}, CDT {tape.IsCdt}, {tape.Blocks.Count} blocs, {tape.TotalMs} ms, bloc lu {tape.CurrentBlock}");
-    foreach (var b in tape.Blocks.Take(8)) Console.WriteLine($"  {b.Index + 1}: &{b.Id:X2} {b.Label} ({b.Length} octets, {b.OffsetMs} ms)");
+    foreach (CdtBlockInfo b in tape.Blocks.Take(8))
+        Console.WriteLine($"  {b.Index + 1}: &{b.Id:X2} {b.Label} ({b.Length} octets, {b.OffsetMs} ms)");
     int withHeader = tape.Blocks.FindIndex(b => b.Label.Contains("Fichier"));
     cv.SelectForTest(withHeader);
     Pump(600);
-    var det = cv.DetailForTest;
+    CdtBlockDetail det = cv.DetailForTest;
     Console.WriteLine($"Bloc {withHeader + 1} : {det.FullLabel}, donnees {det.Data?.Length}, en-tete {det.Header != null}, parametres {det.Params?.Length}");
     Console.WriteLine("Infos : " + cv.InfoTextForTest.Replace(Environment.NewLine, " | "));
     Console.WriteLine("En-tete : " + cv.HeaderTextForTest.Replace(Environment.NewLine, " | "));
@@ -1328,37 +1786,44 @@ if (Environment.GetEnvironmentVariable("CDTVIEW") is string cdtShot)
     cv.CaptureRenderedFrame()?.Save(cdtShot.Replace(".png", "_donnees.png"));
     // the selected block becomes the next one played
     W2(cv.PlayFromSelectedForTest());
-    var cur = window.Runner.InvokeAsync(m => m.CurrentTapeBlock); W2(cur);
+    Task<int> cur = window.Runner.InvokeAsync(m => m.CurrentTapeBlock);
+    W2(cur);
     Console.WriteLine($"Lire a partir du bloc {withHeader + 1} : bloc lu = {cur.Result + 1} | {cv.StatusForTest}");
     // timings of the turbo block
-    var ap = cv.ApplyParamsForTest(new[] { 1000, 400, 400, 500, 1000, 4096 }); W2(ap);
+    Task<bool> ap = cv.ApplyParamsForTest([1000, 400, 400, 500, 1000, 4096]);
+    W2(ap);
     Console.WriteLine($"Parametres : {ap.Result} -> {cv.InfoTextForTest.Split(Environment.NewLine)[4]}");
 }
 
 if (Environment.GetEnvironmentVariable("CONVERT") is string convDir)
 {
-    void W3(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }
+    void W3(System.Threading.Tasks.Task t)
+    {
+        while (!t.IsCompleted)
+            Pump(5);
+    }
     System.IO.Directory.CreateDirectory(convDir);
     string src = Environment.GetEnvironmentVariable("CONVERT_FILE");
     // the &11 data of a CDT, read by the engine
     System.Collections.Generic.List<byte[]> Blocks11(string file)
     {
-        var bytes = System.IO.File.ReadAllBytes(file);
-        var t = window.Runner.InvokeAsync(m =>
+        byte[] bytes = System.IO.File.ReadAllBytes(file);
+        Task<List<byte[]>> t = window.Runner.InvokeAsync(m =>
         {
             m.InsertTape(bytes, System.IO.Path.GetFileName(file));
-            var info = m.GetCdtInfo();
+            CdtTapeInfo info = m.GetCdtInfo();
             return info.Blocks.Where(b => b.Id == 0x11).Select(b => m.GetCdtBlock(b.Index).Data).ToList();
         });
         W3(t);
         return t.Result;
     }
-    var ct = window.OpenConvertTape();
+    ConvertTapeWindow ct = window.OpenConvertTape();
     Pump(500);
     void Conv(string from, int format, int method, string to)
     {
         ct.SetForTest(from, format, method, 1, to);
-        var t = ct.ConvertForTest(); W3(t);
+        Task t = ct.ConvertForTest();
+        W3(t);
         Console.WriteLine($"{System.IO.Path.GetFileName(from)} -> {System.IO.Path.GetFileName(to)} : {ct.StatusForTest}");
     }
     string wav = System.IO.Path.Combine(convDir, "1942.wav"), fromWav = System.IO.Path.Combine(convDir, "1942_wav.cdt");
@@ -1370,37 +1835,56 @@ if (Environment.GetEnvironmentVariable("CONVERT") is string convDir)
     Conv(src, 2, 0, csw);
     Conv(csw, 1, 0, fromCsw);
     Conv(src, 1, 0, fromCdt);
-    var orig = Blocks11(src);
-    foreach (var (name, file) in new[] { ("WAV -> CDT", fromWav), ("CSW -> CDT", fromCsw), ("CDT -> CDT", fromCdt) })
+    List<byte[]> orig = Blocks11(src);
+    foreach ((string name, string file) in new[] { ("WAV -> CDT", fromWav), ("CSW -> CDT", fromCsw), ("CDT -> CDT", fromCdt) })
     {
-        var got = Blocks11(file);
+        List<byte[]> got = Blocks11(file);
         int same = 0;
-        for (int i = 0; i < Math.Min(orig.Count, got.Count); i++) if (orig[i].AsSpan().SequenceEqual(got[i])) same++;
+        for (int i = 0; i < Math.Min(orig.Count, got.Count); i++)
+            if (orig[i].AsSpan().SequenceEqual(got[i]))
+                same++;
         Console.WriteLine($"{name} : {got.Count} blocs &11 (original {orig.Count}), identiques {same}");
     }
     // the direct recording: the engine reads it (duration)
-    var dinfo = window.Runner.InvokeAsync(m => { m.InsertTape(System.IO.File.ReadAllBytes(direct), "d.cdt"); var i = m.GetCdtInfo(); return (i.Blocks.Count, i.TotalMs); });
+    Task<(int Count, uint TotalMs)> dinfo = window.Runner.InvokeAsync(m =>
+    {
+        m.InsertTape(System.IO.File.ReadAllBytes(direct), "d.cdt");
+        CdtTapeInfo i = m.GetCdtInfo();
+        return (i.Blocks.Count, i.TotalMs);
+    });
     W3(dinfo);
     Console.WriteLine($"Direct : {dinfo.Result.Count} blocs, {dinfo.Result.TotalMs} ms");
     ct.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(convDir, "fenetre.png"));
     // RUN"" from the CDT made from the WAV, on a 464 (turbo): the game loads up to its menu
-    var p464c = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 464 UK")).Clone();
-    var ap4c = window.ApplyProfile(p464c); while (!ap4c.IsCompleted) Pump(10);
+    MachineProfile p464c = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 464 UK")).Clone();
+    Task<bool> ap4c = window.ApplyProfile(p464c);
+    while (!ap4c.IsCompleted)
+        Pump(10);
     Pump(1500);
-    var cdtBytes = System.IO.File.ReadAllBytes(fromWav);
-    W3(window.Runner.InvokeAsync(m => { m.InsertTape(cdtBytes, "1942_wav.cdt"); return 0; }));
+    byte[] cdtBytes = System.IO.File.ReadAllBytes(fromWav);
+    W3(window.Runner.InvokeAsync(m =>
+    {
+        m.InsertTape(cdtBytes, "1942_wav.cdt");
+        return 0;
+    }));
     window.Runner.Post(m => m.AutoType("run\"\"\r"));
     Pump(1500);
     window.Runner.Post(m => m.AutoType(" "));            // "Press PLAY then any key"
-    W3(window.Runner.InvokeAsync(m => { m.PlayTape(); return 0; }));
+    W3(window.Runner.InvokeAsync(m =>
+    {
+        m.PlayTape();
+        return 0;
+    }));
     window.Runner.Turbo = true;
     for (int i = 0; i < 60; i++)
     {
         Pump(1000);
-        if (i == 20) window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(convDir, "load20.png"));
+        if (i == 20)
+            window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(convDir, "load20.png"));
     }
     window.Runner.Turbo = false;
-    var tb = window.Runner.InvokeAsync(m => m.CurrentTapeBlock); W3(tb);
+    Task<int> tb = window.Runner.InvokeAsync(m => m.CurrentTapeBlock);
+    W3(tb);
     Console.WriteLine($"RUN depuis le CDT converti du WAV : bloc lu {tb.Result + 1}");
     window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(convDir, "load.png"));
 }
@@ -1413,11 +1897,11 @@ if (Environment.GetEnvironmentVariable("LANG_TEST") is string langShot)
     Pump(800);
     Console.WriteLine("Langues : " + window.LanguageMenuForTest);
     Console.WriteLine("Menus : " + Menus());
-    foreach (var code in new[] { "en", "de", "es", "fr" })
+    foreach (string code in new[] { "en", "de", "es", "fr" })
     {
         window.SetLanguage(code);
         Pump(1200);
-        var dbg = CapriceForever.Desktop.Views.WindowPlacement.Find("Debogueur");
+        Window dbg = CapriceForever.Desktop.Views.WindowPlacement.Find("Debogueur");
         Console.WriteLine($"{code} : {Menus()}");
         Console.WriteLine($"     état : {window.StatusForTest} ; débogueur : {(dbg as Avalonia.Controls.Window)?.Title}");
         window.CaptureRenderedFrame()?.Save(langShot.Replace(".png", $"_{code}.png"));
@@ -1428,72 +1912,112 @@ if (Environment.GetEnvironmentVariable("LANG_TEST") is string langShot)
 
 if (Environment.GetEnvironmentVariable("TOUCH") is string touchShot)
 {
-    void W9(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }
+    void W9(System.Threading.Tasks.Task t)
+    {
+        while (!t.IsCompleted)
+            Pump(5);
+    }
     Pump(1500);
     window.ShowVirtualKeyboard(true);
     window.ShowTouchJoystick(true);
     Pump(500);
     Console.WriteLine("820x660 : " + window.KeyboardPlacementForTest);
-    var kb = window.VirtualKeyboardForTest;
-    foreach (var label in new[] { "b", "o", "r", "d", "e", "r", "" })
+    CpcVirtualKeyboard kb = window.VirtualKeyboardForTest;
+    foreach (string label in new[] { "b", "o", "r", "d", "e", "r", "" })
     {
-        if (!kb.TapForTest(label)) Console.WriteLine("touche introuvable : '" + label + "'");
-        Pump(120); kb.ReleaseForTest(); Pump(120);
+        if (!kb.TapForTest(label))
+            Console.WriteLine("touche introuvable : '" + label + "'");
+        Pump(120);
+        kb.ReleaseForTest();
+        Pump(120);
     }
     if (!kb.TapForTest("6"))
     {
         // AZERTY: the digits are shifted
-        kb.TapForTest("SHIFT"); Pump(50);
-        if (!kb.TapForTest("6")) Console.WriteLine("touche 6 introuvable");
+        kb.TapForTest("SHIFT");
+        Pump(50);
+        if (!kb.TapForTest("6"))
+            Console.WriteLine("touche 6 introuvable");
     }
-    Pump(120); kb.ReleaseForTest(); Pump(120);
-    kb.TapForTest("RET"); Pump(120); kb.ReleaseForTest(); Pump(800);
+    Pump(120);
+    kb.ReleaseForTest();
+    Pump(120);
+    kb.TapForTest("RET");
+    Pump(120);
+    kb.ReleaseForTest();
+    Pump(800);
     window.CaptureRenderedFrame()?.Save(touchShot.Replace(".png", "_paysage.png"));
     // joystick: up-left on the stick + fire 1
-    var tj = window.TouchJoystickForTest;
-    var c = tj.StickCentreForTest; double r = tj.StickRadiusForTest;
+    TouchJoystick tj = window.TouchJoystickForTest;
+    Point c = tj.StickCentreForTest;
+    double r = tj.StickRadiusForTest;
     tj.TouchForTest(1, new Avalonia.Point(c.X - r * 0.5, c.Y - r * 0.5), true);
     tj.TouchForTest(2, tj.Fire1CentreForTest, true);
     Pump(300);
-    var line9 = window.Runner.InvokeAsync(m => { unsafe { return m.NativeCPC->keyboard_matrix[9]; } }); W9(line9);
+    Task<byte> line9 = window.Runner.InvokeAsync(m =>
+    {
+        unsafe
+        {
+            return m.NativeCPC->keyboard_matrix[9];
+        }
+    });
+    W9(line9);
     Console.WriteLine($"Joystick tactile : masque {tj.Mask}, ligne 9 de la matrice &{line9.Result:X2} (attendu &EA : haut, gauche, feu 1)");
     window.CaptureRenderedFrame()?.Save(touchShot.Replace(".png", "_joystick.png"));
-    tj.TouchForTest(1, default, false); tj.TouchForTest(2, default, false);
+    tj.TouchForTest(1, default, false);
+    tj.TouchForTest(2, default, false);
     Pump(300);
-    var line9b = window.Runner.InvokeAsync(m => { unsafe { return m.NativeCPC->keyboard_matrix[9]; } }); W9(line9b);
+    Task<byte> line9b = window.Runner.InvokeAsync(m =>
+    {
+        unsafe
+        {
+            return m.NativeCPC->keyboard_matrix[9];
+        }
+    });
+    W9(line9b);
     Console.WriteLine($"Relâché : ligne 9 &{line9b.Result:X2}");
-    window.Width = 480; window.Height = 860;
+    window.Width = 480;
+    window.Height = 860;
     Pump(800);
     Console.WriteLine("480x860 : " + window.KeyboardPlacementForTest);
     window.CaptureRenderedFrame()?.Save(touchShot.Replace(".png", "_portrait.png"));
     // ◀ of the keyboard: the keyboard and the menu hidden, ▶ over the screen; ▶: shown again
     void Click(Avalonia.Controls.Control c)
     {
-        var pt = c.TranslatePoint(new Avalonia.Point(c.Bounds.Width / 2, c.Bounds.Height / 2), window).Value;
-        window.MouseDown(pt, MouseButton.Left); window.MouseUp(pt, MouseButton.Left); Pump(500);
+        Point pt = c.TranslatePoint(new Avalonia.Point(c.Bounds.Width / 2, c.Bounds.Height / 2), window).Value;
+        window.MouseDown(pt, MouseButton.Left);
+        window.MouseUp(pt, MouseButton.Left);
+        Pump(500);
     }
     Click(window.VirtualKeyboardForTest.HideKeyForTest);
-    var showBtn = window.ShowChromeButtonForTest;
+    Control showBtn = window.ShowChromeButtonForTest;
     Console.WriteLine($"Après ◀ : clavier {window.KeyboardPlacementForTest}, ▶ {(showBtn.IsVisible ? $"{showBtn.Bounds.Width:0}x{showBtn.Bounds.Height:0}" : "caché")}");
     window.CaptureRenderedFrame()?.Save(touchShot.Replace(".png", "_cache.png"));
     Click(showBtn);
     Console.WriteLine($"Après ▶ : clavier {window.KeyboardPlacementForTest}, ▶ {(showBtn.IsVisible ? "visible" : "caché")}");
     window.SetTouchTransparency(75);
-    window.ShowVirtualKeyboard(false); window.ShowTouchJoystick(false);
+    window.ShowVirtualKeyboard(false);
+    window.ShowTouchJoystick(false);
 }
 
 if (Environment.GetEnvironmentVariable("BASFOLLOW") is string followShot)
 {
-    void W8(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }
+    void W8(System.Threading.Tasks.Task t)
+    {
+        while (!t.IsCompleted)
+            Pump(5);
+    }
     Pump(1500);
-    var prog = new System.Text.StringBuilder("1 a=65:c%=66:d%=300:e=7.5\r");
-    for (int n = 2; n <= 45; n++) prog.Append(n).Append("'\r");
+    System.Text.StringBuilder prog = new("1 a=65:c%=66:d%=300:e=7.5\r");
+    for (int n = 2; n <= 45; n++)
+        prog.Append(n).Append("'\r");
     prog.Append("99 GOTO 99\rrun\r");
     window.Runner.Post(m => m.AutoType(prog.ToString()));
     Pump(300);
-    while (window.Runner.IsAutoTyping) Pump(200);
+    while (window.Runner.IsAutoTyping)
+        Pump(200);
     Pump(1000);
-    var fw = window.OpenBasicDebugger();
+    BasicDebuggerWindow fw = window.OpenBasicDebugger();
     Pump(800);
     W8(fw.RefreshForTest());
     Console.WriteLine(fw.VariablesForTest);
@@ -1507,13 +2031,18 @@ if (Environment.GetEnvironmentVariable("BASFOLLOW") is string followShot)
 
 if (Environment.GetEnvironmentVariable("BASDEBUG") is string basShot)
 {
-    void W7(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }
+    void W7(System.Threading.Tasks.Task t)
+    {
+        while (!t.IsCompleted)
+            Pump(5);
+    }
     Pump(1500);
     window.Runner.Post(m => m.AutoType("10 a=1.5:b%=-2:nom$=\"caf{\":DIM t(3),u%(2,1),v$(2):u%(1,1)=7:v$(1)=\"zz\"\r20 DEF FNd(x)=x*2\r30 FOR i=1 TO 1000:t(1)=i/3:NEXT:GOTO 30\rrun\r"));
     Pump(300);
-    while (window.Runner.IsAutoTyping) Pump(100);
+    while (window.Runner.IsAutoTyping)
+        Pump(100);
     Pump(1000);
-    var bw = window.OpenBasicDebugger();
+    BasicDebuggerWindow bw = window.OpenBasicDebugger();
     Pump(800);
     W7(bw.RefreshForTest());
     Pump(200);
@@ -1523,8 +2052,12 @@ if (Environment.GetEnvironmentVariable("BASDEBUG") is string basShot)
     Console.WriteLine(bw.ArraysForTest);
     Console.WriteLine(bw.CodeForTest);
     bw.CaptureRenderedFrame()?.Save(basShot.Replace(".png", "_0.png"));
-    bw.SelectedTab = 1; Pump(300); bw.CaptureRenderedFrame()?.Save(basShot.Replace(".png", "_1.png"));
-    bw.SelectedTab = 2; Pump(500); bw.CaptureRenderedFrame()?.Save(basShot.Replace(".png", "_2.png"));
+    bw.SelectedTab = 1;
+    Pump(300);
+    bw.CaptureRenderedFrame()?.Save(basShot.Replace(".png", "_1.png"));
+    bw.SelectedTab = 2;
+    Pump(500);
+    bw.CaptureRenderedFrame()?.Save(basShot.Replace(".png", "_2.png"));
     bw.SelectedTab = 0;
     bw.AutoRefresh = true;
     string first = bw.VariablesForTest;
@@ -1535,11 +2068,16 @@ if (Environment.GetEnvironmentVariable("BASDEBUG") is string basShot)
     {
         W7(window.Runner.InvokeAsync(m => m.Reset()));
         Pump(2500);
-        var dskBytes = System.IO.File.ReadAllBytes(bdsk);
-        W7(window.Runner.InvokeAsync(m => { m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, dskBytes, "b.dsk"); return 0; }));
-        var lf = window.Runner.InvokeAsync(m => string.Join(",", m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.A)?.Files.Select(f => f.FullName) ?? new string[0]));
-        W7(lf); Console.WriteLine("Fichiers : " + lf.Result);
-        var r = window.Runner.InvokeAsync(m => m.LoadBasicFromDisk(CapriceForever.Core.Host.DiskDrive.A, Environment.GetEnvironmentVariable("BASDEBUG_FILE")));
+        byte[] dskBytes = System.IO.File.ReadAllBytes(bdsk);
+        W7(window.Runner.InvokeAsync(m =>
+        {
+            m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, dskBytes, "b.dsk");
+            return 0;
+        }));
+        Task<string> lf = window.Runner.InvokeAsync(m => string.Join(",", m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.A)?.Files.Select(f => f.FullName) ?? new string[0]));
+        W7(lf);
+        Console.WriteLine("Fichiers : " + lf.Result);
+        Task<string> r = window.Runner.InvokeAsync(m => m.LoadBasicFromDisk(CapriceForever.Core.Host.DiskDrive.A, Environment.GetEnvironmentVariable("BASDEBUG_FILE")));
         W7(r);
         Console.WriteLine("Chargement : " + (r.Result ?? "ok"));
         W7(bw.RefreshForTest());
@@ -1549,51 +2087,78 @@ if (Environment.GetEnvironmentVariable("BASDEBUG") is string basShot)
 
 if (Environment.GetEnvironmentVariable("SPEECHTEST") is string speechShot)
 {
-    void W6(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }
-    var sp = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith(Environment.GetEnvironmentVariable("SPEECH_MODEL") ?? "CPC 6128 UK")).Clone();
+    void W6(System.Threading.Tasks.Task t)
+    {
+        while (!t.IsCompleted)
+            Pump(5);
+    }
+    MachineProfile sp = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith(Environment.GetEnvironmentVariable("SPEECH_MODEL") ?? "CPC 6128 UK")).Clone();
     sp.Speech = Environment.GetEnvironmentVariable("SPEECH_KIND") == "ssa" ? CapriceForever.Core.Host.SpeechSynthesizer.Ssa1 : CapriceForever.Core.Host.SpeechSynthesizer.DkTronics;
-    if (Environment.GetEnvironmentVariable("SPEECH_ROM") is string romSlot) sp.UpperROMs[int.Parse(romSlot.Split(':')[0])] = romSlot.Split(':')[1];
+    if (Environment.GetEnvironmentVariable("SPEECH_ROM") is string romSlot)
+        sp.UpperROMs[int.Parse(romSlot.Split(':')[0])] = romSlot.Split(':')[1];
     W6(window.ApplyProfile(sp));
     Pump(1500);
-    var diskBytes = System.IO.File.ReadAllBytes(Environment.GetEnvironmentVariable("SPEECH_DSK"));
-    W6(window.Runner.InvokeAsync(m => { m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, diskBytes, "speech.dsk"); return 0; }));
-    var steps = (Environment.GetEnvironmentVariable("SPEECH_TYPE") ?? "").Split('|');
-    int shotIndex = 0;
-    foreach (var step in steps)
+    byte[] diskBytes = System.IO.File.ReadAllBytes(Environment.GetEnvironmentVariable("SPEECH_DSK"));
+    W6(window.Runner.InvokeAsync(m =>
     {
-        if (step.StartsWith("wait")) { Pump(int.Parse(step[4..])); continue; }
-        if (step == "shot") { window.CaptureRenderedFrame()?.Save(speechShot.Replace(".png", $"_{shotIndex++}.png")); continue; }
+        m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, diskBytes, "speech.dsk");
+        return 0;
+    }));
+    string[] steps = (Environment.GetEnvironmentVariable("SPEECH_TYPE") ?? "").Split('|');
+    int shotIndex = 0;
+    foreach (string step in steps)
+    {
+        if (step.StartsWith("wait"))
+        {
+            Pump(int.Parse(step[4..]));
+            continue;
+        }
+        if (step == "shot")
+        {
+            window.CaptureRenderedFrame()?.Save(speechShot.Replace(".png", $"_{shotIndex++}.png"));
+            continue;
+        }
         window.Runner.Post(m => m.AutoType(step.Replace("~", "\"").Replace("/", "\r").Replace("^", "|")));
         Pump(300);
-        while (window.Runner.IsAutoTyping) Pump(100);
-        var c = window.Runner.InvokeAsync(m => m.SpokenAllophones); W6(c);
+        while (window.Runner.IsAutoTyping)
+            Pump(100);
+        Task<int> c = window.Runner.InvokeAsync(m => m.SpokenAllophones);
+        W6(c);
         Console.WriteLine($"apres '{step}' : {c.Result} allophones");
     }
-    var cnt = window.Runner.InvokeAsync(m => m.SpokenAllophones); W6(cnt);
+    Task<int> cnt = window.Runner.InvokeAsync(m => m.SpokenAllophones);
+    W6(cnt);
     Console.WriteLine($"Allophones : {cnt.Result}");
     window.CaptureRenderedFrame()?.Save(speechShot);
 }
 
 if (Environment.GetEnvironmentVariable("T2D") is string t2dDir)
 {
-    void W5(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }
+    void W5(System.Threading.Tasks.Task t)
+    {
+        while (!t.IsCompleted)
+            Pump(5);
+    }
     System.IO.Directory.CreateDirectory(t2dDir);
     string src = Environment.GetEnvironmentVariable("T2D_FILE");
     Pump(1500);
     // a WAV and a CDT in direct recording made from the tape
-    var srcBytes = System.IO.File.ReadAllBytes(src);
-    var pulses = window.Runner.InvokeAsync(m => m.CdtToPulses(srcBytes)); W5(pulses);
+    byte[] srcBytes = System.IO.File.ReadAllBytes(src);
+    Task<TapePulses> pulses = window.Runner.InvokeAsync(m => m.CdtToPulses(srcBytes));
+    W5(pulses);
     string wav = System.IO.Path.Combine(t2dDir, "1942.wav"), direct = System.IO.Path.Combine(t2dDir, "1942_direct.cdt");
     System.IO.File.WriteAllBytes(wav, CapriceForever.Core.Host.TapeConverter.ToWav(pulses.Result, 44100));
     System.IO.File.WriteAllBytes(direct, CapriceForever.Core.Host.TapeConverter.ToCdt(pulses.Result, CapriceForever.Core.Host.CdtMethod.DirectRecording).File);
-    var w = window.OpenTapeToDisk();
+    TapeToDiskWindow w = window.OpenTapeToDisk();
     Pump(500);
     void One(string from, string to, bool system, bool insert, bool run)
     {
         w.SetForTest(from, to, system, insert, run);
         W5(w.ReadForTest());
         if (Environment.GetEnvironmentVariable("T2D_UNCHECK") is string unchecks)
-            foreach (var u in unchecks.Split(',')) if (int.Parse(u) < w.FileCountForTest) w.CheckForTest(int.Parse(u), false);
+            foreach (string u in unchecks.Split(','))
+                if (int.Parse(u) < w.FileCountForTest)
+                    w.CheckForTest(int.Parse(u), false);
         Pump(200);
         W5(w.ConvertForTest());
         Console.WriteLine($"{System.IO.Path.GetFileName(from)} -> {System.IO.Path.GetFileName(to)} : {w.StatusForTest}");
@@ -1605,11 +2170,30 @@ if (Environment.GetEnvironmentVariable("T2D") is string t2dDir)
     One(src, System.IO.Path.Combine(t2dDir, "1942.dsk"), false, true, !typeIt);
     Pump(300);
     if (Environment.GetEnvironmentVariable("T2D_DISK") is string otherDisk)
-    { var ins = window.Runner.InvokeAsync(m => { m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, System.IO.File.ReadAllBytes(otherDisk), "x.dsk"); return 0; }); W5(ins); }
-    if (typeIt) { Pump(2000); window.Runner.Post(m => m.AutoType(Environment.GetEnvironmentVariable("T2D_TYPE").Replace("~", "\"").Replace("/", "\r").Replace("#", "\uE002"))); }
+    {
+        Task<int> ins = window.Runner.InvokeAsync(m =>
+        {
+            m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, System.IO.File.ReadAllBytes(otherDisk), "x.dsk");
+            return 0;
+        });
+        W5(ins);
+    }
+    if (typeIt)
+    {
+        Pump(2000);
+        window.Runner.Post(m => m.AutoType(Environment.GetEnvironmentVariable("T2D_TYPE").Replace("~", "\"").Replace("/", "\r").Replace("#", "\uE002")));
+    }
     w.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(t2dDir, "fenetre.png"));
     if (Environment.GetEnvironmentVariable("T2D_PLAY") != null)
-    { Pump(3000); window.Runner.Post(m => m.AutoType(" ")); W5(window.Runner.InvokeAsync(m => { m.PlayTape(); return 0; })); }
+    {
+        Pump(3000);
+        window.Runner.Post(m => m.AutoType(" "));
+        W5(window.Runner.InvokeAsync(m =>
+        {
+            m.PlayTape();
+            return 0;
+        }));
+    }
     window.Runner.Turbo = !typeIt || Environment.GetEnvironmentVariable("T2D_TURBO") != null;
     Pump(int.Parse(Environment.GetEnvironmentVariable("T2D_WAIT") ?? "15000"));
     window.Runner.Turbo = false;
@@ -1617,28 +2201,44 @@ if (Environment.GetEnvironmentVariable("T2D") is string t2dDir)
     window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(t2dDir, "run.png"));
     Console.WriteLine("media : " + window.StatusMediaForTest);
     if (Environment.GetEnvironmentVariable("T2D_SAVEDISK") is string saveDisk)
-    { var g = window.Runner.InvokeAsync(m => m.GetDiskImage(CapriceForever.Core.Host.DiskDrive.A)); W5(g); System.IO.File.WriteAllBytes(saveDisk, g.Result); }
+    {
+        Task<byte[]> g = window.Runner.InvokeAsync(m => m.GetDiskImage(CapriceForever.Core.Host.DiskDrive.A));
+        W5(g);
+        System.IO.File.WriteAllBytes(saveDisk, g.Result);
+    }
 }
 
 if (Environment.GetEnvironmentVariable("CMDLINE") is string cmdDir)
 {
-    void W4(System.Threading.Tasks.Task t) { while (!t.IsCompleted) Pump(5); }
+    void W4(System.Threading.Tasks.Task t)
+    {
+        while (!t.IsCompleted)
+            Pump(5);
+    }
     System.IO.Directory.CreateDirectory(cmdDir);
-    var p6128c = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
-    var apc = window.ApplyProfile(p6128c); while (!apc.IsCompleted) Pump(10);
+    MachineProfile p6128c = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();
+    Task<bool> apc = window.ApplyProfile(p6128c);
+    while (!apc.IsCompleted)
+        Pump(10);
     Pump(1500);
     // a binary with its AMSDOS header: writes &42 at &9000 then prints "BIN OK"
     // (it loops at the end: a program started by RUN" resets the CPC when it returns)
-    byte[] code = { 0x3E, 0x42, 0x32, 0x00, 0x90, 0x21, 0x14, 0x40, 0x7E, 0xB7, 0x28, 0x06, 0xCD, 0x5A, 0xBB, 0x23, 0x18, 0xF6, 0x18, 0xFE };
-    var prog = code.Concat(System.Text.Encoding.ASCII.GetBytes("BIN OK")).Concat(new byte[] { 0 }).ToArray();
-    var bin = CapriceForever.Core.Disk.AmsdosHeader.CreateBinary("X", "BIN", prog.Length, 0x4000, 0x4000).Concat(prog).ToArray();
+    byte[] code = [0x3E, 0x42, 0x32, 0x00, 0x90, 0x21, 0x14, 0x40, 0x7E, 0xB7, 0x28, 0x06, 0xCD, 0x5A, 0xBB, 0x23, 0x18, 0xF6, 0x18, 0xFE];
+    byte[] prog = code.Concat(System.Text.Encoding.ASCII.GetBytes("BIN OK")).Concat(new byte[] { 0 }).ToArray();
+    byte[] bin = CapriceForever.Core.Disk.AmsdosHeader.CreateBinary("X", "BIN", prog.Length, 0x4000, 0x4000).Concat(prog).ToArray();
     string binPath = System.IO.Path.Combine(cmdDir, "mon prog_1.bin");
     System.IO.File.WriteAllBytes(binPath, bin);
     W4(window.OpenStartupFile(binPath));
     Pump(12000);
-    var r1 = window.Runner.InvokeAsync(m => m.PeekRam(0x9000)); W4(r1);
+    Task<byte> r1 = window.Runner.InvokeAsync(m => m.PeekRam(0x9000));
+    W4(r1);
     Console.WriteLine($"BIN avec en-tete : &9000 = &{r1.Result:X2} | {window.StatusMediaForTest}");
-    var cat = window.Runner.InvokeAsync(m => { var fs = m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.A); return fs == null ? "pas de FS" : string.Join(",", fs.Files.Select(f => f.FullName + " " + f.Records)) + " fmt " + fs.Format; }); W4(cat);
+    Task<string> cat = window.Runner.InvokeAsync(m =>
+    {
+        AmsdosFileSystem fs = m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.A);
+        return fs == null ? "pas de FS" : string.Join(",", fs.Files.Select(f => f.FullName + " " + f.Records)) + " fmt " + fs.Format;
+    });
+    W4(cat);
     Console.WriteLine("Catalogue : " + cat.Result);
     window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(cmdDir, "bin.png"));
     // without a header: an ASCII BASIC program
@@ -1646,7 +2246,8 @@ if (Environment.GetEnvironmentVariable("CMDLINE") is string cmdDir)
     System.IO.File.WriteAllText(ascii, "10 PRINT \"ASCII OK\":POKE &9001,7\r\n");
     W4(window.OpenStartupFile(ascii));
     Pump(12000);
-    var r2 = window.Runner.InvokeAsync(m => m.PeekRam(0x9001)); W4(r2);
+    Task<byte> r2 = window.Runner.InvokeAsync(m => m.PeekRam(0x9001));
+    W4(r2);
     Console.WriteLine($"BIN sans en-tete : &9001 = {r2.Result}");
     window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(cmdDir, "ascii.png"));
     // no extension, and .bas: as a .bin
@@ -1654,17 +2255,20 @@ if (Environment.GetEnvironmentVariable("CMDLINE") is string cmdDir)
     System.IO.File.WriteAllText(noExt, "10 POKE &9002,9\r\n");
     W4(window.OpenStartupFile(noExt));
     Pump(12000);
-    var r3 = window.Runner.InvokeAsync(m => m.PeekRam(0x9002)); W4(r3);
+    Task<byte> r3 = window.Runner.InvokeAsync(m => m.PeekRam(0x9002));
+    W4(r3);
     Console.WriteLine($"Sans extension : &9002 = {r3.Result} | {window.StatusMediaForTest}");
     string bas = System.IO.Path.Combine(cmdDir, "prog.bas");
     System.IO.File.WriteAllText(bas, "10 POKE &9003,11\r\n");
     W4(window.OpenStartupFile(bas));
     Pump(12000);
-    var r4 = window.Runner.InvokeAsync(m => m.PeekRam(0x9003)); W4(r4);
+    Task<byte> r4 = window.Runner.InvokeAsync(m => m.PeekRam(0x9003));
+    W4(r4);
     Console.WriteLine($".bas : &9003 = {r4.Result} | {window.StatusMediaForTest}");
     // a folder: its files on a disk, started (the auto-start finds DISC.BAS)
     string folder = System.IO.Path.Combine(cmdDir, "Mon dossier");
-    if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+    if (System.IO.Directory.Exists(folder))
+        System.IO.Directory.Delete(folder, true);
     System.IO.Directory.CreateDirectory(folder);
     System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "disc.bas"), "10 RUN\"SUITE\"\r\n");
     System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "suite.bas"), "10 POKE &9005,17\r\n");
@@ -1672,18 +2276,21 @@ if (Environment.GetEnvironmentVariable("CMDLINE") is string cmdDir)
     System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder, "data.b_n"), new byte[100]);
     W4(window.OpenStartupFile(folder));
     Pump(16000);
-    var r5 = window.Runner.InvokeAsync(m => (0, m.PeekRam(0x9005),
-        string.Join(",", m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.A).Files.Select(f => $"{f.FullName}:{f.SizeKB}")))); W4(r5);
+    Task<(int, byte, string)> r5 = window.Runner.InvokeAsync(m => (0, m.PeekRam(0x9005),
+        string.Join(",", m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.A).Files.Select(f => $"{f.FullName}:{f.SizeKB}"))));
+    W4(r5);
     Console.WriteLine($"Dossier (DISC.BAS lance SUITE.BAS) : &9005 = {r5.Result.Item2}, fichiers {r5.Result.Item3} | {window.StatusMediaForTest}");
     window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(cmdDir, "dossier.png"));
     // too big: nothing done
     string big = System.IO.Path.Combine(cmdDir, "Gros");
     System.IO.Directory.CreateDirectory(big);
-    for (int i = 0; i < 4; i++) System.IO.File.WriteAllBytes(System.IO.Path.Combine(big, $"f{i}.bin"), new byte[50 * 1024]);
+    for (int i = 0; i < 4; i++)
+        System.IO.File.WriteAllBytes(System.IO.Path.Combine(big, $"f{i}.bin"), new byte[50 * 1024]);
     W4(window.OpenStartupFile(big));
     Pump(300);
     Console.WriteLine($"Dossier trop gros : message {window.OwnedWindows.Count > 0}, lecteur A {window.StatusMediaForTest}");
-    foreach (var w in window.OwnedWindows.ToList()) w.Close();
+    foreach (Window w in window.OwnedWindows.ToList())
+        w.Close();
     Pump(200);
     // a disk: inserted in A
     W4(window.OpenStartupFile(Environment.GetEnvironmentVariable("FILES_DSK")));
@@ -1693,7 +2300,8 @@ if (Environment.GetEnvironmentVariable("CMDLINE") is string cmdDir)
     W4(window.OpenStartupFile(System.IO.Path.Combine(cmdDir, "absent.dsk")));
     Pump(300);
     Console.WriteLine("Fichier absent : message affiche = " + (window.OwnedWindows.Count > 0));
-    foreach (var w in window.OwnedWindows.ToList()) w.Close();
+    foreach (Window w in window.OwnedWindows.ToList())
+        w.Close();
 }
 
 if (Environment.GetEnvironmentVariable("CMDLINE_ARG") is string startArg)
@@ -1715,12 +2323,13 @@ if (Environment.GetEnvironmentVariable("ABOUT") is string aboutShot)
 if (Environment.GetEnvironmentVariable("CMDLINE_ARGS") is string allArgs)
 {
     // Outils > Opérations Albireo open during the run, captured at the end
-    var albireoWin = Environment.GetEnvironmentVariable("ALBIREO_SHOT") != null ? window.OpenAlbireoWindow() : null;
+    AlbireoWindow albireoWin = Environment.GetEnvironmentVariable("ALBIREO_SHOT") != null ? window.OpenAlbireoWindow() : null;
     Pump(int.Parse(Environment.GetEnvironmentVariable("CMDLINE_WAIT") ?? "12000"));
-    var st = window.Runner.InvokeAsync(m => (m.PeekRam(0x9000), m.IsTapePlaying, m.IsDiskInserted(CapriceForever.Core.Host.DiskDrive.A)
+    Task<(byte, bool IsTapePlaying, string)> st = window.Runner.InvokeAsync(m => (m.PeekRam(0x9000), m.IsTapePlaying, m.IsDiskInserted(CapriceForever.Core.Host.DiskDrive.A)
         ? string.Join(",", m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.A)?.Files.Select(f => f.FullName) ?? Array.Empty<string>()) : "-"));
-    while (!st.IsCompleted) Pump(5);
-    var kj = typeof(MainWindow).GetField("_settings", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(window);
+    while (!st.IsCompleted)
+        Pump(5);
+    object kj = typeof(MainWindow).GetField("_settings", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(window);
     Console.WriteLine($"Arguments [{allArgs}] : {window.StatusMediaForTest} | &9000=&{st.Result.Item1:X2} cassette lue {st.Result.Item2} | A [{st.Result.Item3}]"
         + $" | turbo {window.Runner.Turbo} clavier-joystick {kj.GetType().GetProperty("KeyboardJoystick").GetValue(kj)}"
         + $" | lecture seule {typeof(MainWindow).Assembly.GetType("CapriceForever.Desktop.AppSettings").GetProperty("ReadOnly").GetValue(null)}"
@@ -1738,13 +2347,16 @@ if (Environment.GetEnvironmentVariable("PASTE_SHOT") is string pasteShot)
     // Entrées > Saisir le contenu du presse-papiers
     Pump(3000);
     string pasteText = "10 PRINT \u201CBonjour, c\u2019est coll\u00E9 !\u201D\r\n20 FOR I=1 TO 3:PRINT I;:NEXT\r\n30 PRINT \"\u00E0 \u00E9 \u00E8 \u00E7 \u00F9 \u20AC\"\r\nLIST\r\nRUN\r\n";
-    var setText = window.Clipboard.SetTextAsync(pasteText);
-    while (!setText.IsCompleted) Pump(5);
-    var paste = window.PasteClipboard();
-    while (!paste.IsCompleted) Pump(5);
+    Task setText = window.Clipboard.SetTextAsync(pasteText);
+    while (!setText.IsCompleted)
+        Pump(5);
+    Task<bool> paste = window.PasteClipboard();
+    while (!paste.IsCompleted)
+        Pump(5);
     Pump(1500);
     Console.WriteLine($"Saisie : {window.StatusSpeedForTest}  turbo {window.Runner.Turbo}");
-    for (int i = 0; i < 600 && window.Runner.IsAutoTyping; i++) Pump(100);
+    for (int i = 0; i < 600 && window.Runner.IsAutoTyping; i++)
+        Pump(100);
     Pump(2000);
     Console.WriteLine($"Fin : turbo {window.Runner.Turbo}  [{window.StatusSpeedForTest}]");
     window.CaptureRenderedFrame()?.Save(pasteShot);
@@ -1755,7 +2367,7 @@ if (Environment.GetEnvironmentVariable("MIXER_OUTPUT_SHOT") is string mixShot)
     // Son > Mixage > Sortie audio
     Pump(2000);
     Console.WriteLine($"Sortie au démarrage : [{window.Runner.AudioDeviceName}] son {(window.Runner.AudioAvailable ? "actif" : "absent")}");
-    var mixer = window.OpenMixer();
+    MixerWindow mixer = window.OpenMixer();
     Pump(500);
     Console.WriteLine("Choix : " + string.Join(" | ", mixer.OutputsForTest) + $"   (sélection {mixer.OutputIndexForTest})");
     mixer.CaptureRenderedFrame()?.Save(mixShot);
@@ -1781,7 +2393,7 @@ if (Environment.GetEnvironmentVariable("ASPECT_SHOT") is string aspectShot)
         window.Runner.Post(m => m.AutoType(aspectType.Replace("\\n", "\n")));
         Pump(4000);
     }
-    var screen = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<CapriceForever.Desktop.Views.CpcScreen>().First();
+    CpcScreen screen = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<CapriceForever.Desktop.Views.CpcScreen>().First();
     Console.WriteLine($"Garder : {screen.KeepAspect}  image {screen.ImageRect}");
     window.CaptureRenderedFrame()?.Save(aspectShot.Replace(".png", "_garde.png"));
     screen.KeepAspect = false;
@@ -1796,7 +2408,7 @@ if (Environment.GetEnvironmentVariable("SHOWMENU_SHOT") is string showMenuShot)
 {
     // Affichage > Voir le menu (F1), in full screen
     Pump(2000);
-    var menuBar = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.DockPanel>().First(d => d.Name == "MenuBar");
+    DockPanel menuBar = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.DockPanel>().First(d => d.Name == "MenuBar");
     window.KeyPressQwerty(Avalonia.Input.PhysicalKey.F11, Avalonia.Input.RawInputModifiers.None);
     Pump(500);
     Console.WriteLine($"Plein écran : {window.WindowState}  menu {menuBar.IsVisible}");
@@ -1829,7 +2441,7 @@ if (Environment.GetEnvironmentVariable("TOOLWIN") is string toolwin)
         Console.WriteLine($"Ouvertes : [{Open()}]");
         window.Close();
         Pump(1500);
-        var json = System.IO.File.ReadAllText(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "CapriceForever.NET", "settings.json"));
+        string json = System.IO.File.ReadAllText(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "CapriceForever.NET", "settings.json"));
         int at = json.IndexOf("\"OpenWindows\"");
         Console.WriteLine("settings.json : " + (at < 0 ? "(absent)" : System.Text.RegularExpressions.Regex.Replace(json.Substring(at, Math.Min(160, json.Length - at)), "\\s+", " ")));
     }
@@ -1837,15 +2449,15 @@ if (Environment.GetEnvironmentVariable("TOOLWIN") is string toolwin)
 
 if (Environment.GetEnvironmentVariable("CMDSPLIT") != null)
 {
-    var parts = CapriceForever.Desktop.CommandLine.Split("C:\\Jeux\\Caprice.exe /DriveA=\"C:\\Mes jeux\\jeu.dsk\" /Command=\"RUN\"\"DISC.BIN\" /Turbo");
+    List<string> parts = CapriceForever.Desktop.CommandLine.Split("C:\\Jeux\\Caprice.exe /DriveA=\"C:\\Mes jeux\\jeu.dsk\" /Command=\"RUN\"\"DISC.BIN\" /Turbo");
     Console.WriteLine("Decoupage : " + string.Join(" | ", parts.Select(x => $"[{x}]")));
-    var cl = CapriceForever.Desktop.CommandLine.Parse(parts.Skip(1));
+    CommandLine cl = CapriceForever.Desktop.CommandLine.Parse(parts.Skip(1));
     Console.WriteLine($"DriveA [{cl.DriveA}] Command [{cl.Command}] Turbo {cl.Turbo}");
 }
 
 if (Environment.GetEnvironmentVariable("PAUSEBTN") is string pauseShot)
 {
-    var btn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.Button>().First(x => x.Name == "PauseButton");
+    Button btn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.Button>().First(x => x.Name == "PauseButton");
     Pump(300);
     window.CaptureRenderedFrame()?.Save(pauseShot + "_run.png");
     for (int i = 0; i < 2; i++)
@@ -1853,79 +2465,143 @@ if (Environment.GetEnvironmentVariable("PAUSEBTN") is string pauseShot)
         btn.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
         Pump(600);
         Console.WriteLine($"Clic {i + 1} : pause {window.Runner.Paused}");
-        if (i == 0) window.CaptureRenderedFrame()?.Save(pauseShot + "_pause.png");
+        if (i == 0)
+            window.CaptureRenderedFrame()?.Save(pauseShot + "_pause.png");
     }
 }
 
 if (Environment.GetEnvironmentVariable("MEDIATIP") is string tipShot)
 {
     Pump(800);
-    var media = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.TextBlock>().First(x => x.Name == "StatusMedia");
+    TextBlock media = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.TextBlock>().First(x => x.Name == "StatusMedia");
     Console.WriteLine("Barre : " + media.Text);
     foreach (string what in new[] { "A: ", "Cassette" })
     {
         int i = media.Text.IndexOf(what);
-        if (i < 0) continue;
-        var r = media.TextLayout.HitTestTextPosition(i + 4);
-        var p = media.TranslatePoint(new Point(r.X + 2, r.Y + r.Height / 2), window).Value;
+        if (i < 0)
+            continue;
+        Rect r = media.TextLayout.HitTestTextPosition(i + 4);
+        Point p = media.TranslatePoint(new Point(r.X + 2, r.Y + r.Height / 2), window).Value;
         window.MouseMove(p, RawInputModifiers.None);
         Pump(1200);
         Console.WriteLine($"Survol de « {what.Trim()} » : {Avalonia.Controls.ToolTip.GetTip(media)}");
-        if (what == "A: ") window.CaptureRenderedFrame()?.Save(tipShot);
-        Avalonia.Controls.ToolTip.SetIsOpen(media, false); Pump(200);
+        if (what == "A: ")
+            window.CaptureRenderedFrame()?.Save(tipShot);
+        Avalonia.Controls.ToolTip.SetIsOpen(media, false);
+        Pump(200);
     }
 }
 
 if (Environment.GetEnvironmentVariable("NEWTAPE") is string newTape)
 {
     // a 464: new tape, SAVE, Stop (the tape becomes ordinary), then LOAD and RUN
-    var p464 = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 464 UK")).Clone();
-    var ap = window.ApplyProfile(p464); while (!ap.IsCompleted) Pump(10);
+    MachineProfile p464 = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 464 UK")).Clone();
+    Task<bool> ap = window.ApplyProfile(p464);
+    while (!ap.IsCompleted)
+        Pump(10);
     Pump(2500);
-    var t = window.CreateTape(newTape); while (!t.IsCompleted) Pump(10);
-    void WaitTyping() { for (int i = 0; i < 100; i++) { Pump(200); var q = window.Runner.InvokeAsync(m => m.IsAutoTyping); while (!q.IsCompleted) Pump(5); if (!q.Result) break; } Pump(500); }
+    Task<string> t = window.CreateTape(newTape);
+    while (!t.IsCompleted)
+        Pump(10);
+    void WaitTyping()
+    {
+        for (int i = 0; i < 100; i++)
+        {
+            Pump(200);
+            Task<bool> q = window.Runner.InvokeAsync(m => m.IsAutoTyping);
+            while (!q.IsCompleted)
+                Pump(5);
+            if (!q.Result)
+                break;
+        }
+        Pump(500);
+    }
     window.Runner.Post(m => m.AutoType("10 poke &9000,77\rsave\"test\"\r"));
     WaitTyping();
     window.Runner.Post(m => m.AutoType(" "));
-    for (int i = 0; i < 80; i++) { Pump(500); var q = window.Runner.InvokeAsync(m => m.IsTapeMotorOn); while (!q.IsCompleted) Pump(5); if (i > 4 && !q.Result) break; }
+    for (int i = 0; i < 80; i++)
+    {
+        Pump(500);
+        Task<bool> q = window.Runner.InvokeAsync(m => m.IsTapeMotorOn);
+        while (!q.IsCompleted)
+            Pump(5);
+        if (i > 4 && !q.Result)
+            break;
+    }
     Pump(1500);
     window.CaptureRenderedFrame()?.Save(newTape + ".png");
     Console.WriteLine($"Fichier pendant l'enregistrement : {new System.IO.FileInfo(newTape).Length} octets");
-    var stop = typeof(CapriceForever.Desktop.Views.MainWindow).GetMethod("OnTapeStop", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-    stop.Invoke(window, new object[] { null, null }); Pump(1000);
+    MethodInfo stop = typeof(CapriceForever.Desktop.Views.MainWindow).GetMethod("OnTapeStop", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+    stop.Invoke(window, new object[] { null, null });
+    Pump(1000);
     // a second program after the first one (Enregistrer à la suite)
-    var ra = window.RecordOnTape(append: true); while (!ra.IsCompleted) Pump(10);
+    Task<bool> ra = window.RecordOnTape(append: true);
+    while (!ra.IsCompleted)
+        Pump(10);
     window.Runner.Post(m => m.AutoType("new\r10 poke &9001,88\rsave\"two\"\r"));
     WaitTyping();
     window.Runner.Post(m => m.AutoType(" "));
-    for (int i = 0; i < 80; i++) { Pump(500); var q = window.Runner.InvokeAsync(m => m.IsTapeMotorOn); while (!q.IsCompleted) Pump(5); if (i > 4 && !q.Result) break; }
+    for (int i = 0; i < 80; i++)
+    {
+        Pump(500);
+        Task<bool> q = window.Runner.InvokeAsync(m => m.IsTapeMotorOn);
+        while (!q.IsCompleted)
+            Pump(5);
+        if (i > 4 && !q.Result)
+            break;
+    }
     Pump(1000);
-    stop.Invoke(window, new object[] { null, null }); Pump(1000);
+    stop.Invoke(window, new object[] { null, null });
+    Pump(1000);
     Console.WriteLine($"Après « à la suite » : {new System.IO.FileInfo(newTape).Length} octets");
-    window.Runner.Post(m => { m.Reset(); });
+    window.Runner.Post(m =>
+    {
+        m.Reset();
+    });
     Pump(2500);
     window.Runner.Post(m => m.AutoType("load\"\"\r"));
     WaitTyping();
-    var play = typeof(CapriceForever.Desktop.Views.MainWindow).GetMethod("OnTapePlay", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-    play.Invoke(window, new object[] { null, null }); Pump(300);
+    MethodInfo play = typeof(CapriceForever.Desktop.Views.MainWindow).GetMethod("OnTapePlay", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+    play.Invoke(window, new object[] { null, null });
+    Pump(300);
     window.Runner.Post(m => m.AutoType(" "));
-    for (int i = 0; i < 80; i++) { Pump(500); var q = window.Runner.InvokeAsync(m => m.IsTapeMotorOn); while (!q.IsCompleted) Pump(5); if (i > 4 && !q.Result) break; }
+    for (int i = 0; i < 80; i++)
+    {
+        Pump(500);
+        Task<bool> q = window.Runner.InvokeAsync(m => m.IsTapeMotorOn);
+        while (!q.IsCompleted)
+            Pump(5);
+        if (i > 4 && !q.Result)
+            break;
+    }
     window.Runner.Post(m => m.AutoType("run\r"));
     Pump(1500);
-    var r = window.Runner.InvokeAsync(m => m.PeekZ80(0x9000)); while (!r.IsCompleted) Pump(5);
+    Task<byte> r = window.Runner.InvokeAsync(m => m.PeekZ80(0x9000));
+    while (!r.IsCompleted)
+        Pump(5);
     Console.WriteLine($"Après LOAD et RUN : &9000 = {r.Result} (attendu 77)");
     // then the second one, after the first on the tape
     window.Runner.Post(m => m.AutoType("run\"two\"\r"));
     WaitTyping();
     window.Runner.Post(m => m.AutoType(" "));
-    for (int i = 0; i < 120; i++) { Pump(500); var q = window.Runner.InvokeAsync(m => m.PeekZ80(0x9001)); while (!q.IsCompleted) Pump(5); if (q.Result != 0) break; }
-    var r2 = window.Runner.InvokeAsync(m => m.PeekZ80(0x9001)); while (!r2.IsCompleted) Pump(5);
+    for (int i = 0; i < 120; i++)
+    {
+        Pump(500);
+        Task<byte> q = window.Runner.InvokeAsync(m => m.PeekZ80(0x9001));
+        while (!q.IsCompleted)
+            Pump(5);
+        if (q.Result != 0)
+            break;
+    }
+    Task<byte> r2 = window.Runner.InvokeAsync(m => m.PeekZ80(0x9001));
+    while (!r2.IsCompleted)
+        Pump(5);
     Console.WriteLine($"RUN\"TWO\" : &9001 = {r2.Result} (attendu 88)");
 }
 
 if (Environment.GetEnvironmentVariable("SCRIPTS") is string scriptShot)
 {
-    var sw = window.OpenScripts();
+    ScriptsWindow sw = window.OpenScripts();
     Pump(500);
     sw.ScriptText = string.Join("\n", new[]
     {
@@ -1953,20 +2629,24 @@ if (Environment.GetEnvironmentVariable("SCRIPTS") is string scriptShot)
     sw.RunOrStop();
     Pump(800);
     sw.CaptureRenderedFrame()?.Save(scriptShot + "_run.png");
-    for (int i = 0; i < 100 && window.RunningScript != null; i++) Pump(200);
+    for (int i = 0; i < 100 && window.RunningScript != null; i++)
+        Pump(200);
     Pump(300);
-    var q = window.Runner.InvokeAsync(m => $"&9000={m.PeekZ80(0x9000)} &9001={m.PeekZ80(0x9001)} &9002={m.PeekZ80(0x9002)}"); while (!q.IsCompleted) Pump(5);
+    Task<string> q = window.Runner.InvokeAsync(m => $"&9000={m.PeekZ80(0x9000)} &9001={m.PeekZ80(0x9001)} &9002={m.PeekZ80(0x9002)}");
+    while (!q.IsCompleted)
+        Pump(5);
     Console.WriteLine("Mémoire : " + q.Result + " (attendu 42, 2, 3)");
     Console.WriteLine("État : " + sw.StatusText.Replace("\n", " | "));
     Console.WriteLine("Capture : " + (System.IO.File.Exists("/tmp/scr_test.png") ? new System.IO.FileInfo("/tmp/scr_test.png").Length + " octets" : "absente"));
     sw.CaptureRenderedFrame()?.Save(scriptShot + "_fin.png");
-    sw.OpenInstructions(); Pump(500);
+    sw.OpenInstructions();
+    Pump(500);
     sw.InstructionsWindow?.CaptureRenderedFrame()?.Save(scriptShot + "_aide.png");
 }
 
 if (Environment.GetEnvironmentVariable("SCRIPTS2") == "1")
 {
-    var sw = window.OpenScripts();
+    ScriptsWindow sw = window.OpenScripts();
     Pump(500);
     sw.ScriptText = string.Join("\n", new[]
     {
@@ -1981,18 +2661,20 @@ if (Environment.GetEnvironmentVariable("SCRIPTS2") == "1")
         "drivea_wp=1",
     });
     sw.RunOrStop();
-    for (int i = 0; i < 100 && window.RunningScript != null; i++) Pump(200);
+    for (int i = 0; i < 100 && window.RunningScript != null; i++)
+        Pump(200);
     Pump(500);
-    var q = window.Runner.InvokeAsync(m => $"B: {string.Join(",", m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.B).Files.Select(f => f.FullName))} ; cassette à {m.TapePositionMs / 1000} s ; A retournée {m.IsDiskFlipped(CapriceForever.Core.Host.DiskDrive.A)}, protégée {m.IsDiskWriteProtected(CapriceForever.Core.Host.DiskDrive.A)}");
-    while (!q.IsCompleted) Pump(5);
+    Task<string> q = window.Runner.InvokeAsync(m => $"B: {string.Join(",", m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.B).Files.Select(f => f.FullName))} ; cassette à {m.TapePositionMs / 1000} s ; A retournée {m.IsDiskFlipped(CapriceForever.Core.Host.DiskDrive.A)}, protégée {m.IsDiskWriteProtected(CapriceForever.Core.Host.DiskDrive.A)}");
+    while (!q.IsCompleted)
+        Pump(5);
     Console.WriteLine("Script 2 : " + q.Result + $" ; WAV {(System.IO.File.Exists("/tmp/script_tape.wav") ? new System.IO.FileInfo("/tmp/script_tape.wav").Length : 0)} octets ; état : {sw.StatusText}");
 }
 
 if (Environment.GetEnvironmentVariable("SCRIPTS3") == "1")
 {
-    var sw = window.OpenScripts();
+    ScriptsWindow sw = window.OpenScripts();
     Pump(500);
-    foreach (var scriptText in new[]
+    foreach (string scriptText in new[]
     {
         "poke=&9000,0\ngoto saut\npoke=&9000,1\n:saut\npoke=&9001,5\nGOTO=fin ; commentaire\npoke=&9001,6\n:fin",
         "goto nulle_part",
@@ -2000,18 +2682,26 @@ if (Environment.GetEnvironmentVariable("SCRIPTS3") == "1")
     {
         sw.ScriptText = scriptText;
         sw.RunOrStop();
-        for (int i = 0; i < 50 && window.RunningScript != null; i++) Pump(100);
+        for (int i = 0; i < 50 && window.RunningScript != null; i++)
+            Pump(100);
         Pump(300);
-        var q = window.Runner.InvokeAsync(m => $"&9000={m.PeekZ80(0x9000)} &9001={m.PeekZ80(0x9001)}"); while (!q.IsCompleted) Pump(5);
+        Task<string> q = window.Runner.InvokeAsync(m => $"&9000={m.PeekZ80(0x9000)} &9001={m.PeekZ80(0x9001)}");
+        while (!q.IsCompleted)
+            Pump(5);
         Console.WriteLine($"goto : {q.Result} ; état : {sw.StatusText}");
     }
 }
 
 if (Environment.GetEnvironmentVariable("SCRIPTS4") == "1")
 {
-    var ins = window.Runner.InvokeAsync(m => { m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, System.IO.File.ReadAllBytes("/mnt/user-data/uploads/db55e147-gunfright.dsk"), "g.dsk"); return 0; });
-    while (!ins.IsCompleted) Pump(5);
-    var sw = window.OpenScripts();
+    Task<int> ins = window.Runner.InvokeAsync(m =>
+    {
+        m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, System.IO.File.ReadAllBytes("/mnt/user-data/uploads/db55e147-gunfright.dsk"), "g.dsk");
+        return 0;
+    });
+    while (!ins.IsCompleted)
+        Pump(5);
+    ScriptsWindow sw = window.OpenScripts();
     Pump(500);
     sw.ScriptText = string.Join("\n", new[]
     {
@@ -2036,27 +2726,30 @@ if (Environment.GetEnvironmentVariable("SCRIPTS4") == "1")
     });
     sw.RunOrStop();
     Pump(1500);
-    var before = window.Runner.InvokeAsync(m => m.PeekZ80(0x9000)); while (!before.IsCompleted) Pump(5);
+    Task<byte> before = window.Runner.InvokeAsync(m => m.PeekZ80(0x9000));
+    while (!before.IsCompleted)
+        Pump(5);
     Console.WriteLine($"Avant le reset : &9000={before.Result} (1 = touches correctes, 99 = mauvais)");
-    var reset = typeof(CapriceForever.Desktop.Views.MainWindow).GetMethod("OnReset", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+    MethodInfo reset = typeof(CapriceForever.Desktop.Views.MainWindow).GetMethod("OnReset", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
     reset.Invoke(window, new object[] { null, null });
     Pump(500);
     bool alive = window.RunningScript != null;
-    var q = window.Runner.InvokeAsync(m => $"&9000={m.PeekZ80(0x9000)} ; secteur C1 ST1={m.GetDiskInfo(CapriceForever.Core.Host.DiskDrive.A).TrackList[0].Sectors[0].St1:X2} ; souris {m.MouseDevice}");
-    while (!q.IsCompleted) Pump(5);
+    Task<string> q = window.Runner.InvokeAsync(m => $"&9000={m.PeekZ80(0x9000)} ; secteur C1 ST1={m.GetDiskInfo(CapriceForever.Core.Host.DiskDrive.A).TrackList[0].Sectors[0].St1:X2} ; souris {m.MouseDevice}");
+    while (!q.IsCompleted)
+        Pump(5);
     Console.WriteLine($"Script 4 : {q.Result} ; toujours en cours après le reset : {alive} ; état : {sw.StatusText}");
     window.StopScript();
     // loadprofile
     sw.ScriptText = "loadprofile=" + CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 464")).Name;
     sw.RunOrStop();
     Pump(2500);
-    var model = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.TextBlock>().First(x => x.Name == "StatusModel");
+    TextBlock model = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.TextBlock>().First(x => x.Name == "StatusModel");
     Console.WriteLine("Après loadprofile : " + model.Text);
 }
 
 if (Environment.GetEnvironmentVariable("SCRIPTS5") == "1")
 {
-    var sw = window.OpenScripts();
+    ScriptsWindow sw = window.OpenScripts();
     Pump(500);
     sw.ScriptText = string.Join("\n", new[]
     {
@@ -2070,49 +2763,60 @@ if (Environment.GetEnvironmentVariable("SCRIPTS5") == "1")
         "drivea=/tmp/g_copy.dsk",
     });
     sw.RunOrStop();
-    for (int i = 0; i < 100 && window.RunningScript != null; i++) Pump(200);
+    for (int i = 0; i < 100 && window.RunningScript != null; i++)
+        Pump(200);
     Pump(500);
-    var q = window.Runner.InvokeAsync(m =>
+    Task<string> q = window.Runner.InvokeAsync(m =>
     {
         string a = string.Join(",", m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.A).Files.Select(f => f.FullName));
         m.InsertDisk(CapriceForever.Core.Host.DiskDrive.B, System.IO.File.ReadAllBytes("/tmp/g_autre.dsk"), "g_autre.dsk");
         return a + " ; g_autre.dsk = " + string.Join(",", m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.B).Files.Select(f => f.FullName));
     });
-    while (!q.IsCompleted) Pump(5);
+    while (!q.IsCompleted)
+        Pump(5);
     Console.WriteLine($"Script 5 : A relue = {q.Result} ; g_autre.dsk {(System.IO.File.Exists("/tmp/g_autre.dsk") ? "écrite" : "absente")} ; état : {sw.StatusText}");
 }
 
 if (Environment.GetEnvironmentVariable("KEYMAP") is string keymapShot)
 {
-    if (Environment.GetEnvironmentVariable("KEYMAP_LAYOUT") is string kl) CapriceForever.Desktop.Input.KeyboardMapper.Layout = int.Parse(kl);
-    var w = window.OpenKeyboardMapping();
+    if (Environment.GetEnvironmentVariable("KEYMAP_LAYOUT") is string kl)
+        CapriceForever.Desktop.Input.KeyboardMapper.Layout = int.Parse(kl);
+    KeyboardMappingWindow w = window.OpenKeyboardMapping();
     Pump(600);
-    if (Environment.GetEnvironmentVariable("KEYMAP_LAYOUT") != null) { w.CaptureRenderedFrame()?.Save(keymapShot.Replace(".png", "_layout.png")); w.Close(); Pump(200); }
-    else {
-    w.SelectForTest("ESC");
-    w.PressForTest(PhysicalKey.F1, null);
-    w.AssignForTest();
-    Console.WriteLine(w.StatusForTest);
-    w.SelectForTest("F1");               // joystick fire 1
-    w.PressForTest(PhysicalKey.Space, " ");
-    Console.WriteLine("avant : " + w.StatusForTest);
-    w.AssignForTest();
-    Console.WriteLine("après : " + w.StatusForTest);
-    w.PressForTest(PhysicalKey.F5, null);
-    Console.WriteLine("F5 : " + w.StatusForTest);
-    Pump(300);
-    w.CaptureRenderedFrame()?.Save(keymapShot);
-    w.SaveForTest();
-    Console.WriteLine("F1 -> " + (CapriceForever.Desktop.Input.KeyboardMapper.TryGetCpcKey(PhysicalKey.F1, out byte c1) ? $"&{c1:X2}" : "rien")
-        + ", Espace -> " + (CapriceForever.Desktop.Input.KeyboardMapper.TryGetCpcKey(PhysicalKey.Space, out byte c2) ? $"&{c2:X2}" : "rien"));
-    Console.WriteLine("Fichier : " + CapriceForever.Desktop.Input.KeyboardMapper.FileLocation + "\n" + System.IO.File.ReadAllText(CapriceForever.Desktop.Input.KeyboardMapper.FileLocation).Length + " octets");
-    // the CPC gets ESC when F1 is pressed
-    window.KeyPress(Key.F1, RawInputModifiers.None, PhysicalKey.F1, null);
-    Pump(200);
-    var q = window.Runner.InvokeAsync(m => m.AnyKeyPressed); while (!q.IsCompleted) Pump(5);
-    Console.WriteLine("F1 enfoncée : une touche du CPC appuyée = " + q.Result);
-    window.KeyRelease(Key.F1, RawInputModifiers.None, PhysicalKey.F1, null);
-    w.Close();
+    if (Environment.GetEnvironmentVariable("KEYMAP_LAYOUT") != null)
+    {
+        w.CaptureRenderedFrame()?.Save(keymapShot.Replace(".png", "_layout.png"));
+        w.Close();
+        Pump(200);
+    }
+    else
+    {
+        w.SelectForTest("ESC");
+        w.PressForTest(PhysicalKey.F1, null);
+        w.AssignForTest();
+        Console.WriteLine(w.StatusForTest);
+        w.SelectForTest("F1");               // joystick fire 1
+        w.PressForTest(PhysicalKey.Space, " ");
+        Console.WriteLine("avant : " + w.StatusForTest);
+        w.AssignForTest();
+        Console.WriteLine("après : " + w.StatusForTest);
+        w.PressForTest(PhysicalKey.F5, null);
+        Console.WriteLine("F5 : " + w.StatusForTest);
+        Pump(300);
+        w.CaptureRenderedFrame()?.Save(keymapShot);
+        w.SaveForTest();
+        Console.WriteLine("F1 -> " + (CapriceForever.Desktop.Input.KeyboardMapper.TryGetCpcKey(PhysicalKey.F1, out byte c1) ? $"&{c1:X2}" : "rien")
+            + ", Espace -> " + (CapriceForever.Desktop.Input.KeyboardMapper.TryGetCpcKey(PhysicalKey.Space, out byte c2) ? $"&{c2:X2}" : "rien"));
+        Console.WriteLine("Fichier : " + CapriceForever.Desktop.Input.KeyboardMapper.FileLocation + "\n" + System.IO.File.ReadAllText(CapriceForever.Desktop.Input.KeyboardMapper.FileLocation).Length + " octets");
+        // the CPC gets ESC when F1 is pressed
+        window.KeyPress(Key.F1, RawInputModifiers.None, PhysicalKey.F1, null);
+        Pump(200);
+        Task<bool> q = window.Runner.InvokeAsync(m => m.AnyKeyPressed);
+        while (!q.IsCompleted)
+            Pump(5);
+        Console.WriteLine("F1 enfoncée : une touche du CPC appuyée = " + q.Result);
+        window.KeyRelease(Key.F1, RawInputModifiers.None, PhysicalKey.F1, null);
+        w.Close();
     }
 }
 
@@ -2123,34 +2827,55 @@ if (Environment.GetEnvironmentVariable("MENUSCROLL") is string menuShot)
     Pump(600);
     Console.WriteLine("430 px : " + window.VisibleMenusForTest);
     window.CaptureRenderedFrame()?.Save(menuShot.Replace(".png", "_1.png"));
-    for (int i = 0; i < 3; i++) { window.ScrollMenu(+1); Pump(200); Console.WriteLine("  > : " + window.VisibleMenusForTest); }
+    for (int i = 0; i < 3; i++)
+    {
+        window.ScrollMenu(+1);
+        Pump(200);
+        Console.WriteLine("  > : " + window.VisibleMenusForTest);
+    }
     window.CaptureRenderedFrame()?.Save(menuShot.Replace(".png", "_2.png"));
-    for (int i = 0; i < 10; i++) { window.ScrollMenu(+1); Pump(100); }
+    for (int i = 0; i < 10; i++)
+    {
+        window.ScrollMenu(+1);
+        Pump(100);
+    }
     Console.WriteLine("  fin : " + window.VisibleMenusForTest);
-    window.ScrollMenu(-1); Pump(200); Console.WriteLine("  < : " + window.VisibleMenusForTest);
-    window.Width = 1100; Pump(600);
+    window.ScrollMenu(-1);
+    Pump(200);
+    Console.WriteLine("  < : " + window.VisibleMenusForTest);
+    window.Width = 1100;
+    Pump(600);
     Console.WriteLine("1100 px : " + window.VisibleMenusForTest);
     window.CaptureRenderedFrame()?.Save(menuShot.Replace(".png", "_1100.png"));
-    window.Width = 640; Pump(600);
+    window.Width = 640;
+    Pump(600);
     Console.WriteLine("640 px : " + window.VisibleMenusForTest);
     window.CaptureRenderedFrame()?.Save(menuShot.Replace(".png", "_640.png"));
-    window.MinWidth = 200; window.Width = 260; Pump(600);
+    window.MinWidth = 200;
+    window.Width = 260;
+    Pump(600);
     Console.WriteLine("260 px : " + window.VisibleMenusForTest);
     window.CaptureRenderedFrame()?.Save(menuShot.Replace(".png", "_260.png"));
-    window.ScrollMenu(+1); Pump(200); Console.WriteLine("  > : " + window.VisibleMenusForTest);
+    window.ScrollMenu(+1);
+    Pump(200);
+    Console.WriteLine("  > : " + window.VisibleMenusForTest);
 }
 
 if (Environment.GetEnvironmentVariable("POKE") is string pokeShot)
 {
-    var w = window.OpenPoke();
+    PokeWindow w = window.OpenPoke();
     Pump(500);
-    foreach (var (a, v) in new[] { ("&A000", "9"), ("40961", "&FF"), ("A002h", "300"), ("zz", "1") })
+    foreach ((string a, string v) in new[] { ("&A000", "9"), ("40961", "&FF"), ("A002h", "300"), ("zz", "1") })
     {
         w.SetFields(a, v);
-        var t = w.Write(); while (!t.IsCompleted) Pump(10);
+        Task<string> t = w.Write();
+        while (!t.IsCompleted)
+            Pump(10);
         Console.WriteLine($"{a} <- {v} : {t.Result}");
     }
-    var r = window.Runner.InvokeAsync(m => $"&A000={m.PeekZ80(0xA000):X2} &A001={m.PeekZ80(0xA001):X2}"); while (!r.IsCompleted) Pump(5);
+    Task<string> r = window.Runner.InvokeAsync(m => $"&A000={m.PeekZ80(0xA000):X2} &A001={m.PeekZ80(0xA001):X2}");
+    while (!r.IsCompleted)
+        Pump(5);
     Console.WriteLine("Mémoire : " + r.Result);
     w.SetFields("&A000", "9");
     Pump(300);
@@ -2160,23 +2885,32 @@ if (Environment.GetEnvironmentVariable("POKE") is string pokeShot)
 if (Environment.GetEnvironmentVariable("DISKVIEW") is string diskShot)
 {
     // Outils > Disquette: Gunfright in A:, track 0 sector &C1 (catalogue), text input on the first name
-    var ins = window.Runner.InvokeAsync(m => { m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, System.IO.File.ReadAllBytes(Environment.GetEnvironmentVariable("DISKVIEW_DSK")), "gunfright.dsk"); return 0; });
-    while (!ins.IsCompleted) Pump(5);
-    var dw = window.OpenDiskViewer();
+    Task<int> ins = window.Runner.InvokeAsync(m =>
+    {
+        m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, System.IO.File.ReadAllBytes(Environment.GetEnvironmentVariable("DISKVIEW_DSK")), "gunfright.dsk");
+        return 0;
+    });
+    while (!ins.IsCompleted)
+        Pump(5);
+    DiskWindow dw = window.OpenDiskViewer();
     Pump(600);
     dw.SelectSector(0, 0, 0);
     Pump(600);
-    var sv = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dw).OfType<CapriceForever.Desktop.Views.SectorView>().First();
+    SectorView sv = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dw).OfType<CapriceForever.Desktop.Views.SectorView>().First();
     double cw = sv.DesiredSize.Width / (6 + 48 + 2 + 17), lh = (sv.DesiredSize.Height - 2) / 32.0;
-    var p = sv.TranslatePoint(new Point((6 + 48 + 2 + 1 + 0.5) * cw, 0.5 * lh), dw).Value;
-    dw.MouseDown(p, MouseButton.Left); dw.MouseUp(p, MouseButton.Left); dw.MouseDown(p, MouseButton.Left); dw.MouseUp(p, MouseButton.Left);
+    Point p = sv.TranslatePoint(new Point((6 + 48 + 2 + 1 + 0.5) * cw, 0.5 * lh), dw).Value;
+    dw.MouseDown(p, MouseButton.Left);
+    dw.MouseUp(p, MouseButton.Left);
+    dw.MouseDown(p, MouseButton.Left);
+    dw.MouseUp(p, MouseButton.Left);
     Pump(100);
     dw.KeyTextInput("ZORRO");
     Pump(600);
     dw.CaptureRenderedFrame()?.Save(diskShot + "_edit.png");
     dw.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
-    var rd = window.Runner.InvokeAsync(m => (System.Text.Encoding.ASCII.GetString(m.ReadDiskSector(CapriceForever.Core.Host.DiskDrive.A, 0, 0, 0), 1, 11), m.IsDiskModified(CapriceForever.Core.Host.DiskDrive.A)));
-    while (!rd.IsCompleted) Pump(5);
+    Task<(string, bool)> rd = window.Runner.InvokeAsync(m => (System.Text.Encoding.ASCII.GetString(m.ReadDiskSector(CapriceForever.Core.Host.DiskDrive.A, 0, 0, 0), 1, 11), m.IsDiskModified(CapriceForever.Core.Host.DiskDrive.A)));
+    while (!rd.IsCompleted)
+        Pump(5);
     Console.WriteLine($"Secteur &C1 après saisie : {rd.Result.Item1}, modifiée : {rd.Result.Item2}");
     dw.SelectDrive(CapriceForever.Core.Host.DiskDrive.B);
     Pump(600);
@@ -2185,32 +2919,40 @@ if (Environment.GetEnvironmentVariable("DISKVIEW") is string diskShot)
     dw.SelectSector(5, 0, 3);
     Pump(600);
     dw.CaptureRenderedFrame()?.Save(diskShot + "_t5.png");
-    foreach (var (q, hex, back) in new[] { ("gunfrig", false, false), ("gunfrig", false, false), ("gunfrig", false, true), ("CD ?? BB", true, false), ("ZZZQQ", false, false), ("C3 0G", true, false) })
+    foreach ((string q, bool hex, bool back) in new[] { ("gunfrig", false, false), ("gunfrig", false, false), ("gunfrig", false, true), ("CD ?? BB", true, false), ("ZZZQQ", false, false), ("C3 0G", true, false) })
     {
         dw.SetSearch(q, hex);
-        var st = dw.Search(back); while (!st.IsCompleted) Pump(5);
+        Task st = dw.Search(back);
+        while (!st.IsCompleted)
+            Pump(5);
         Pump(700);
         Console.WriteLine($"Recherche {(hex ? "hexa" : "texte")} « {q} »{(back ? " (précédent)" : "")} : {dw.SearchStatus}");
-        if (q == "CD ?? BB") dw.CaptureRenderedFrame()?.Save(diskShot + "_search.png");
+        if (q == "CD ?? BB")
+            dw.CaptureRenderedFrame()?.Save(diskShot + "_search.png");
     }
 }
 
 if (Environment.GetEnvironmentVariable("MOUSEDEV") is string mouseShot)
 {
     // Shift+F9: lightpen, then the pointer in the middle of the CPC screen
-    window.KeyPress(Key.F9, RawInputModifiers.Shift, PhysicalKey.F9, null); window.KeyRelease(Key.F9, RawInputModifiers.Shift, PhysicalKey.F9, null);
+    window.KeyPress(Key.F9, RawInputModifiers.Shift, PhysicalKey.F9, null);
+    window.KeyRelease(Key.F9, RawInputModifiers.Shift, PhysicalKey.F9, null);
     Pump(300);
-    var screen = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<CapriceForever.Desktop.Views.CpcScreen>().First();
-    var r = screen.ImageRect;
-    var center = screen.TranslatePoint(new Point(r.X + r.Width / 2, r.Y + r.Height / 2), window).Value;
+    CpcScreen screen = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<CapriceForever.Desktop.Views.CpcScreen>().First();
+    Rect r = screen.ImageRect;
+    Point center = screen.TranslatePoint(new Point(r.X + r.Width / 2, r.Y + r.Height / 2), window).Value;
     window.MouseMove(center, RawInputModifiers.None);
     Pump(300);
-    var q = window.Runner.InvokeAsync(m => $"{m.MouseDevice}, décalage du crayon {m.LightpenOffset}");
-    while (!q.IsCompleted) Pump(5);
+    Task<string> q = window.Runner.InvokeAsync(m => $"{m.MouseDevice}, décalage du crayon {m.LightpenOffset}");
+    while (!q.IsCompleted)
+        Pump(5);
     Console.WriteLine("Après Maj+F9 et souris au centre : " + q.Result + ", curseur " + screen.Cursor);
-    window.KeyPress(Key.F9, RawInputModifiers.Shift, PhysicalKey.F9, null); window.KeyRelease(Key.F9, RawInputModifiers.Shift, PhysicalKey.F9, null);
+    window.KeyPress(Key.F9, RawInputModifiers.Shift, PhysicalKey.F9, null);
+    window.KeyRelease(Key.F9, RawInputModifiers.Shift, PhysicalKey.F9, null);
     Pump(300);
-    q = window.Runner.InvokeAsync(m => $"{m.MouseDevice}"); while (!q.IsCompleted) Pump(5);
+    q = window.Runner.InvokeAsync(m => $"{m.MouseDevice}");
+    while (!q.IsCompleted)
+        Pump(5);
     Console.WriteLine("Maj+F9 encore : " + q.Result);
     window.SetMouseDevice(CapriceForever.Core.Host.CpcMouseDevice.GunStick);
     Pump(600);
@@ -2222,41 +2964,74 @@ if (Environment.GetEnvironmentVariable("ASICTEST") is string asicShot)
     // CPC+ set up by hand: sprite 0 (stripes) and sprite 5 (square), sprite colours, DMA channel 0 playing on voice A
     window.Runner.Post(m =>
     {
-        for (int i = 0; i < 256; i++) m.WriteAsic((ushort)(0x4000 + i), (byte)((i % 15) + 1));
-        for (int i = 0; i < 256; i++) m.WriteAsic((ushort)(0x4500 + i), (byte)((i / 16 is 0 or 15 || i % 16 is 0 or 15) ? 3 : 0));
-        m.WriteAsic(0x6000, 100); m.WriteAsic(0x6002, 60); m.WriteAsic(0x6004, 0x0A);       // sprite 0: x2 / x2
-        m.WriteAsic(0x6028, 200); m.WriteAsic(0x602A, 90); m.WriteAsic(0x602C, 0x0F);       // sprite 5: x4 / x4
-        for (int c = 1; c < 16; c++) { m.WriteAsic((ushort)(0x6420 + c * 2), (byte)((c << 4) | (15 - c))); m.WriteAsic((ushort)(0x6421 + c * 2), (byte)(c / 2)); }
-        byte[] list = { 0xC8, 0x00, 0x00, 0x01, 0x3E, 0x07, 0xFF, 0x2F, 0x0F, 0x08, 0x20, 0x10, 0x06, 0x08, 0x20, 0x10, 0x01, 0x40, 0x20, 0x40 };
-        for (int i = 0; i < list.Length; i++) m.PokeZ80((ushort)(0x9000 + i), list[i]);
-        m.WriteAsic(0x6C00, 0x00); m.WriteAsic(0x6C01, 0x90); m.WriteAsic(0x6C02, 0); m.WriteAsic(0x6C0F, 1);
+        for (int i = 0; i < 256; i++)
+            m.WriteAsic((ushort)(0x4000 + i), (byte)((i % 15) + 1));
+        for (int i = 0; i < 256; i++)
+            m.WriteAsic((ushort)(0x4500 + i), (byte)((i / 16 is 0 or 15 || i % 16 is 0 or 15) ? 3 : 0));
+        m.WriteAsic(0x6000, 100);
+        m.WriteAsic(0x6002, 60);
+        m.WriteAsic(0x6004, 0x0A);       // sprite 0: x2 / x2
+        m.WriteAsic(0x6028, 200);
+        m.WriteAsic(0x602A, 90);
+        m.WriteAsic(0x602C, 0x0F);       // sprite 5: x4 / x4
+        for (int c = 1; c < 16; c++)
+        {
+            m.WriteAsic((ushort)(0x6420 + c * 2), (byte)((c << 4) | (15 - c)));
+            m.WriteAsic((ushort)(0x6421 + c * 2), (byte)(c / 2));
+        }
+        byte[] list = [0xC8, 0x00, 0x00, 0x01, 0x3E, 0x07, 0xFF, 0x2F, 0x0F, 0x08, 0x20, 0x10, 0x06, 0x08, 0x20, 0x10, 0x01, 0x40, 0x20, 0x40];
+        for (int i = 0; i < list.Length; i++)
+            m.PokeZ80((ushort)(0x9000 + i), list[i]);
+        m.WriteAsic(0x6C00, 0x00);
+        m.WriteAsic(0x6C01, 0x90);
+        m.WriteAsic(0x6C02, 0);
+        m.WriteAsic(0x6C0F, 1);
     });
     Pump(1500);
-    var w = window.OpenHardware(CapriceForever.Core.Host.HardwareComponent.Asic);
+    HardwareWindow w = window.OpenHardware(CapriceForever.Core.Host.HardwareComponent.Asic);
     Pump(1500);
     Console.WriteLine("DMA : " + string.Join(" ", w.VuLevelsForTest.Select(v => v.ToString("F2"))));
     window.CaptureRenderedFrame()?.Save(asicShot.Replace(".png", "_ecran1.png"));
     w.SetSpriteHiddenForTest(5, true);
-    var t = w.SetAsicColourAsync(16, 15, 0, 15); while (!t.IsCompleted) Pump(20);           // border magenta
+    Task t = w.SetAsicColourAsync(16, 15, 0, 15);
+    while (!t.IsCompleted)
+        Pump(20);           // border magenta
     w.SetMutedForTest(0, true);
     Pump(1500);
     Console.WriteLine("DMA coupé : " + string.Join(" ", w.VuLevelsForTest.Select(v => v.ToString("F2"))));
-    var st = window.Runner.InvokeAsync(m => $"bord {m.GetAsicColour(16)}, sprite 5 caché {m.IsSpriteHidden(5)}, mag programme &{m.GetHardwareInfo(CapriceForever.Core.Host.HardwareComponent.Asic)[2].Rows[5].Value}");
-    while (!st.IsCompleted) Pump(5);
+    Task<string> st = window.Runner.InvokeAsync(m => $"bord {m.GetAsicColour(16)}, sprite 5 caché {m.IsSpriteHidden(5)}, mag programme &{m.GetHardwareInfo(CapriceForever.Core.Host.HardwareComponent.Asic)[2].Rows[5].Value}");
+    while (!st.IsCompleted)
+        Pump(5);
     Console.WriteLine(st.Result);
     window.CaptureRenderedFrame()?.Save(asicShot.Replace(".png", "_ecran2.png"));
-    string Hidden() { var h = window.Runner.InvokeAsync(m => string.Concat(Enumerable.Range(0, 16).Select(i => m.IsSpriteHidden(i) ? "C" : "v"))); while (!h.IsCompleted) Pump(5); return h.Result; }
-    w.ToggleSpriteForTest(0); Pump(200); Console.WriteLine("clic sprite 0 : " + Hidden());
-    w.ToggleSpriteForTest(0); Pump(200); Console.WriteLine("clic sprite 0 : " + Hidden());
-    w.SetAllSpritesHiddenForTest(true); Pump(200); Console.WriteLine("Cacher tous : " + Hidden());
+    string Hidden()
+    {
+        Task<string> h = window.Runner.InvokeAsync(m => string.Concat(Enumerable.Range(0, 16).Select(i => m.IsSpriteHidden(i) ? "C" : "v")));
+        while (!h.IsCompleted)
+            Pump(5);
+        return h.Result;
+    }
+    w.ToggleSpriteForTest(0);
+    Pump(200);
+    Console.WriteLine("clic sprite 0 : " + Hidden());
+    w.ToggleSpriteForTest(0);
+    Pump(200);
+    Console.WriteLine("clic sprite 0 : " + Hidden());
+    w.SetAllSpritesHiddenForTest(true);
+    Pump(200);
+    Console.WriteLine("Cacher tous : " + Hidden());
     w.CaptureRenderedFrame()?.Save(asicShot.Replace(".png", "_tous.png"));
-    w.SetAllSpritesHiddenForTest(false); Pump(200); Console.WriteLine("Afficher tous : " + Hidden());
+    w.SetAllSpritesHiddenForTest(false);
+    Pump(200);
+    Console.WriteLine("Afficher tous : " + Hidden());
     w.ShowRgbPickerForTest(17);
     Pump(600);
     w.CaptureRenderedFrame()?.Save(asicShot);
-    w.Close(); Pump(500);
+    w.Close();
+    Pump(500);
     st = window.Runner.InvokeAsync(m => $"après fermeture : sprite 5 caché {m.IsSpriteHidden(5)}, DMA 0 coupé {m.IsDmaMuted(0)}");
-    while (!st.IsCompleted) Pump(5);
+    while (!st.IsCompleted)
+        Pump(5);
     Console.WriteLine(st.Result);
 }
 
@@ -2267,46 +3042,83 @@ if (Environment.GetEnvironmentVariable("PSGVU") is string vuShot)
     window.Runner.Post(m => m.AutoType("sound 1,200,5000,15:sound 2,300,5000,5\r"));
     Pump(9000);
     window.CaptureRenderedFrame()?.Save(vuShot.Replace(".png", "_ecran.png"));
-    var w = window.OpenHardware(CapriceForever.Core.Host.HardwareComponent.Psg);
+    HardwareWindow w = window.OpenHardware(CapriceForever.Core.Host.HardwareComponent.Psg);
     Pump(1500);
     Console.WriteLine("Vu-mètres : " + string.Join(" ", w.VuLevelsForTest.Select(v => v.ToString("F2"))));
     w.SetMutedForTest(0, true);
     Pump(1000);
     Console.WriteLine("A coupée : " + string.Join(" ", w.VuLevelsForTest.Select(v => v.ToString("F2"))));
-    var lv = window.Runner.InvokeAsync(m => m.IsPsgChannelMuted(0)); while (!lv.IsCompleted) Pump(5);
+    Task<bool> lv = window.Runner.InvokeAsync(m => m.IsPsgChannelMuted(0));
+    while (!lv.IsCompleted)
+        Pump(5);
     Console.WriteLine("Machine : A coupée = " + lv.Result);
     w.CaptureRenderedFrame()?.Save(vuShot);
-    w.Close(); Pump(300);
-    lv = window.Runner.InvokeAsync(m => m.IsPsgChannelMuted(0)); while (!lv.IsCompleted) Pump(5);
+    w.Close();
+    Pump(300);
+    lv = window.Runner.InvokeAsync(m => m.IsPsgChannelMuted(0));
+    while (!lv.IsCompleted)
+        Pump(5);
     Console.WriteLine("Après fermeture : A coupée = " + lv.Result);
 }
 
 if (Environment.GetEnvironmentVariable("INKS") is string inkShot)
 {
-    var w = window.OpenHardware(CapriceForever.Core.Host.HardwareComponent.GateArray);
+    HardwareWindow w = window.OpenHardware(CapriceForever.Core.Host.HardwareComponent.GateArray);
     Pump(1000);
-    string V() { var r = window.Runner.InvokeAsync(m => m.GetHardwareInfo(CapriceForever.Core.Host.HardwareComponent.GateArray)[3].Rows[0].Value); while (!r.IsCompleted) Pump(5); return r.Result; }
+    string V()
     {
-        var r = window.Runner.InvokeAsync(m =>
+        Task<string> r = window.Runner.InvokeAsync(m => m.GetHardwareInfo(CapriceForever.Core.Host.HardwareComponent.GateArray)[3].Rows[0].Value);
+        while (!r.IsCompleted)
+            Pump(5);
+        return r.Result;
+    }
+    {
+        Task<string> r = window.Runner.InvokeAsync(m =>
         {
-            var inks = m.GetHardwareInfo(CapriceForever.Core.Host.HardwareComponent.GateArray)[3].Rows.Select(x => Convert.ToByte(x.Value[1..], 16)).ToArray();
-            var found = new System.Collections.Generic.List<string>();
+            byte[] inks = m.GetHardwareInfo(CapriceForever.Core.Host.HardwareComponent.GateArray)[3].Rows.Select(x => Convert.ToByte(x.Value[1..], 16)).ToArray();
+            List<string> found = [];
             for (int a = 0x8000; a < 0xFFF0; a++)
             {
                 bool ok = true, ok40 = true;
-                for (int i = 0; i < 14; i++) { byte v = m.PeekZ80((ushort)(a + i)); ok &= v == inks[i]; ok40 &= v == (inks[i] | 0x40); }
-                if (ok || ok40) found.Add($"&{a:X4}{(ok40 ? "+40" : "")}");
+                for (int i = 0; i < 14; i++)
+                {
+                    byte v = m.PeekZ80((ushort)(a + i));
+                    ok &= v == inks[i];
+                    ok40 &= v == (inks[i] | 0x40);
+                }
+                if (ok || ok40)
+                    found.Add($"&{a:X4}{(ok40 ? "+40" : "")}");
             }
             return string.Join(" ", inks.Select(x => x.ToString("X2"))) + " -> " + string.Join(", ", found);
         });
-        while (!r.IsCompleted) Pump(5);
+        while (!r.IsCompleted)
+            Pump(5);
         Console.WriteLine("Tables : " + r.Result);
     }
-    var t = w.SetInkAsync(0, 28); while (!t.IsCompleted) Pump(20);      // paper: red (INK 3)
-    { var r = window.Runner.InvokeAsync(m => { m.SetInk(0, 28); return m.GetHardwareInfo(CapriceForever.Core.Host.HardwareComponent.GateArray)[3].Rows[0].Value; }); while (!r.IsCompleted) Pump(5); Console.WriteLine("même appel : " + r.Result); }
-    Console.WriteLine("juste après : " + V()); Pump(50); Console.WriteLine("50 ms : " + V()); Pump(500); Console.WriteLine("550 ms : " + V());
-    t = w.SetInkAsync(0, 28); while (!t.IsCompleted) Pump(20);
-    t = w.SetInkAsync(16, 18); while (!t.IsCompleted) Pump(20);         // border: bright green (INK 18)
+    Task t = w.SetInkAsync(0, 28);
+    while (!t.IsCompleted)
+        Pump(20);      // paper: red (INK 3)
+    {
+        Task<string> r = window.Runner.InvokeAsync(m =>
+        {
+            m.SetInk(0, 28);
+            return m.GetHardwareInfo(CapriceForever.Core.Host.HardwareComponent.GateArray)[3].Rows[0].Value;
+        });
+        while (!r.IsCompleted)
+            Pump(5);
+        Console.WriteLine("même appel : " + r.Result);
+    }
+    Console.WriteLine("juste après : " + V());
+    Pump(50);
+    Console.WriteLine("50 ms : " + V());
+    Pump(500);
+    Console.WriteLine("550 ms : " + V());
+    t = w.SetInkAsync(0, 28);
+    while (!t.IsCompleted)
+        Pump(20);
+    t = w.SetInkAsync(16, 18);
+    while (!t.IsCompleted)
+        Pump(20);         // border: bright green (INK 18)
     Pump(500);
     w.ShowInkPickerForTest(1);
     Pump(500);
@@ -2316,9 +3128,9 @@ if (Environment.GetEnvironmentVariable("INKS") is string inkShot)
 
 if (Environment.GetEnvironmentVariable("HW") is string hwShot)
 {
-    foreach (var c in Enum.GetValues<CapriceForever.Core.Host.HardwareComponent>())
+    foreach (HardwareComponent c in Enum.GetValues<CapriceForever.Core.Host.HardwareComponent>())
     {
-        var w = window.OpenHardware(c);
+        HardwareWindow w = window.OpenHardware(c);
         Pump(1200);
         w.CaptureRenderedFrame()?.Save($"{hwShot}_{c}.png");
         w.Close();
@@ -2328,24 +3140,45 @@ if (Environment.GetEnvironmentVariable("HW") is string hwShot)
 
 if (Environment.GetEnvironmentVariable("DASMNAV") is string navShot)
 {
-    var dbg = window.OpenDebugger();
+    DebuggerWindow dbg = window.OpenDebugger();
     Pump(800);
-    void K(Key k) { var t = dbg.RunCommand(k); while (!t.IsCompleted) Pump(20); Pump(300); }
-    void D(Key k) { var t = dbg.DasmKeyForTest(k); while (!t.IsCompleted) Pump(20); Pump(100); }
-    void S(string what) { var st = dbg.DasmStateForTest; Console.WriteLine($"{what,-22} sel={st.Selected,2} haut=&{st.FirstAddress:X4} ligne=&{st.SelectedAddress:X4}  focus : {dbg.FocusedForTest}"); }
+    void K(Key k)
+    {
+        Task t = dbg.RunCommand(k);
+        while (!t.IsCompleted)
+            Pump(20);
+        Pump(300);
+    }
+    void D(Key k)
+    {
+        Task t = dbg.DasmKeyForTest(k);
+        while (!t.IsCompleted)
+            Pump(20);
+        Pump(100);
+    }
+    void S(string what)
+    {
+        (int Selected, ushort FirstAddress, ushort SelectedAddress) st = dbg.DasmStateForTest;
+        Console.WriteLine($"{what,-22} sel={st.Selected,2} haut=&{st.FirstAddress:X4} ligne=&{st.SelectedAddress:X4}  focus : {dbg.FocusedForTest}");
+    }
     K(Key.F5);
     dbg.Activate();
-    var lbx = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dbg).OfType<Avalonia.Controls.ListBox>().First();
+    ListBox lbx = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dbg).OfType<Avalonia.Controls.ListBox>().First();
     (lbx.ContainerFromIndex(lbx.SelectedIndex) as Avalonia.Controls.Control)?.Focus();
     Pump(100);
     S("pause");
-    for (int i = 0; i < 40; i++) D(Key.Down);
+    for (int i = 0; i < 40; i++)
+        D(Key.Down);
     S("40 x bas");
-    for (int i = 0; i < 60; i++) D(Key.Up);
+    for (int i = 0; i < 60; i++)
+        D(Key.Up);
     S("60 x haut");
-    D(Key.PageDown); S("PageDown");
-    D(Key.PageDown); S("PageDown");
-    D(Key.PageUp); S("PageUp");
+    D(Key.PageDown);
+    S("PageDown");
+    D(Key.PageDown);
+    S("PageDown");
+    D(Key.PageUp);
+    S("PageUp");
     for (int i = 0; i < 2; i++)
     {
         K(Key.F6);
@@ -2359,12 +3192,25 @@ if (Environment.GetEnvironmentVariable("DASMNAV") is string navShot)
 if (Environment.GetEnvironmentVariable("ASM") is string asmShot)
 {
     // inline assembler: paused machine, instructions written at &4000
-    var dbg = window.OpenDebugger();
+    DebuggerWindow dbg = window.OpenDebugger();
     dbg.Width = double.Parse(Environment.GetEnvironmentVariable("DBG_WIDTH") ?? "1180");
     Pump(800);
-    void K(Key k) { var t = dbg.RunCommand(k); while (!t.IsCompleted) Pump(20); Pump(300); }
+    void K(Key k)
+    {
+        Task t = dbg.RunCommand(k);
+        while (!t.IsCompleted)
+            Pump(20);
+        Pump(300);
+    }
     K(Key.F5);
-    string A(ushort at, string src) { var t = dbg.AssembleForTest(at, src); while (!t.IsCompleted) Pump(20); Pump(200); return t.Result; }
+    string A(ushort at, string src)
+    {
+        Task<string> t = dbg.AssembleForTest(at, src);
+        while (!t.IsCompleted)
+            Pump(20);
+        Pump(200);
+        return t.Result;
+    }
     Console.WriteLine(A(0x4000, "ld a,&12"));
     Console.WriteLine(A(0x4002, "ld (ix+5),#ff"));
     Console.WriteLine(A(0x4006, "jr $-6"));
@@ -2372,16 +3218,22 @@ if (Environment.GetEnvironmentVariable("ASM") is string asmShot)
     Console.WriteLine(A(0x400B, "mov a,b"));
     Console.WriteLine(A(0x400B, "jr &4200"));
     Console.WriteLine(A(0x400B, "db \"CPC\",0"));
-    var bytes = window.Runner.InvokeAsync(m => Enumerable.Range(0, 16).Select(i => m.PeekZ80((ushort)(0x4000 + i))).ToArray());
-    while (!bytes.IsCompleted) Pump(20);
+    Task<byte[]> bytes = window.Runner.InvokeAsync(m => Enumerable.Range(0, 16).Select(i => m.PeekZ80((ushort)(0x4000 + i))).ToArray());
+    while (!bytes.IsCompleted)
+        Pump(20);
     Console.WriteLine("Mémoire &4000 : " + string.Join(" ", bytes.Result.Select(b => b.ToString("X2"))));
     // leave the input open on the next line for the screenshot
-    var t2 = dbg.AssembleForTest(0x4000, "nop"); while (!t2.IsCompleted) Pump(20);
-    if (t2.IsFaulted) Console.WriteLine(t2.Exception);
+    Task<string> t2 = dbg.AssembleForTest(0x4000, "nop");
+    while (!t2.IsCompleted)
+        Pump(20);
+    if (t2.IsFaulted)
+        Console.WriteLine(t2.Exception);
     Console.WriteLine("nop : " + t2.Result);
-    var b2 = window.Runner.InvokeAsync(m => m.PeekZ80(0x4000)); while (!b2.IsCompleted) Pump(20);
+    Task<byte> b2 = window.Runner.InvokeAsync(m => m.PeekZ80(0x4000));
+    while (!b2.IsCompleted)
+        Pump(20);
     Console.WriteLine($"&4000 = {b2.Result:X2}");
-    var lb = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dbg).OfType<Avalonia.Controls.ListBox>().First();
+    ListBox lb = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dbg).OfType<Avalonia.Controls.ListBox>().First();
     Console.WriteLine("Liste : " + string.Join(" | ", ((System.Collections.Generic.IEnumerable<string>)lb.ItemsSource).Take(3)) + " sel=" + lb.SelectedIndex);
     Pump(500);
     Console.WriteLine("Liste : " + string.Join(" | ", ((System.Collections.Generic.IEnumerable<string>)lb.ItemsSource).Take(3)) + " sel=" + lb.SelectedIndex);
@@ -2391,19 +3243,23 @@ if (Environment.GetEnvironmentVariable("ASM") is string asmShot)
 
 if (Environment.GetEnvironmentVariable("MF2") == "1")
 {
-    window.KeyPress(Key.F10, RawInputModifiers.None, PhysicalKey.F10, null); window.KeyRelease(Key.F10, RawInputModifiers.None, PhysicalKey.F10, null);
+    window.KeyPress(Key.F10, RawInputModifiers.None, PhysicalKey.F10, null);
+    window.KeyRelease(Key.F10, RawInputModifiers.None, PhysicalKey.F10, null);
     Pump(3000);
 }
 
 if (Environment.GetEnvironmentVariable("QUICK") == "1")
 {
     // F3 = quick save, F5 = reset, Shift+F3 = quick load
-    window.KeyPress(Key.F3, RawInputModifiers.None, PhysicalKey.F3, null); window.KeyRelease(Key.F3, RawInputModifiers.None, PhysicalKey.F3, null);
+    window.KeyPress(Key.F3, RawInputModifiers.None, PhysicalKey.F3, null);
+    window.KeyRelease(Key.F3, RawInputModifiers.None, PhysicalKey.F3, null);
     Pump(1500);
-    window.KeyPress(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null); window.KeyRelease(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null);
+    window.KeyPress(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null);
+    window.KeyRelease(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null);
     Pump(3000);
     window.CaptureRenderedFrame()?.Save("after_reset.png");
-    window.KeyPress(Key.F3, RawInputModifiers.Shift, PhysicalKey.F3, null); window.KeyRelease(Key.F3, RawInputModifiers.Shift, PhysicalKey.F3, null);
+    window.KeyPress(Key.F3, RawInputModifiers.Shift, PhysicalKey.F3, null);
+    window.KeyRelease(Key.F3, RawInputModifiers.Shift, PhysicalKey.F3, null);
     Pump(1500);
 }
 
@@ -2423,12 +3279,15 @@ if (text != null)
             '\n' => (PhysicalKey.Enter, false),
             _ => (PhysicalKey.None, false),
         };
-        if (key == PhysicalKey.None) continue;
-        if (shift) window.KeyPress(Key.LeftShift, RawInputModifiers.None, PhysicalKey.ShiftLeft, null);
+        if (key == PhysicalKey.None)
+            continue;
+        if (shift)
+            window.KeyPress(Key.LeftShift, RawInputModifiers.None, PhysicalKey.ShiftLeft, null);
         window.KeyPress(Key.None, RawInputModifiers.None, key, null);
         Pump(keyMs);
         window.KeyRelease(Key.None, RawInputModifiers.None, key, null);
-        if (shift) window.KeyRelease(Key.LeftShift, RawInputModifiers.None, PhysicalKey.ShiftLeft, null);
+        if (shift)
+            window.KeyRelease(Key.LeftShift, RawInputModifiers.None, PhysicalKey.ShiftLeft, null);
         Pump(keyMs);
     }
     Pump(int.Parse(Environment.GetEnvironmentVariable("AFTER_MS") ?? "1500"));
@@ -2436,14 +3295,16 @@ if (text != null)
 
 if (Environment.GetEnvironmentVariable("JOYTEST") == "1")
 {
-    window.KeyPress(Key.F8, RawInputModifiers.None, PhysicalKey.F8, null); Pump(100);
-    window.KeyRelease(Key.F8, RawInputModifiers.None, PhysicalKey.F8, null); Pump(100);
+    window.KeyPress(Key.F8, RawInputModifiers.None, PhysicalKey.F8, null);
+    Pump(100);
+    window.KeyRelease(Key.F8, RawInputModifiers.None, PhysicalKey.F8, null);
+    Pump(100);
     window.KeyPress(Key.Up, RawInputModifiers.None, PhysicalKey.ArrowUp, null);
     window.KeyPress(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.ControlLeft, null);
     Pump(1500);
 }
 
-var frame = window.CaptureRenderedFrame();
+WriteableBitmap frame = window.CaptureRenderedFrame();
 frame?.Save(output);
 Console.WriteLine($"Capture : {output}  ({window.Runner.Speed * 100:F0} % de la vitesse réelle, son {(window.Runner.AudioAvailable ? "disponible" : "indisponible")})");
 window.Close();

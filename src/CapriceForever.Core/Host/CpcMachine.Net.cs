@@ -15,39 +15,10 @@ using System.IO;
 
 namespace CapriceForever.Core.Host;
 
-/// <summary>The link with the other player.</summary>
-public interface INetPlay
-{
-    /// <summary>This side is the host (its actions go to the two machines; those of the guest are refused).</summary>
-    bool IsHost { get; }
-
-    /// <summary>
-    /// Gives the keys (and the actions, <paramref name="localEvents"/>, may be null) of this side for a frame to
-    /// come and returns what the CPC does at this frame (the keys of the two players, the actions of the host);
-    /// null: the link is lost. <paramref name="stateHash"/> gives the imprint of the machine now, to check that
-    /// both sides are still identical.
-    /// </summary>
-    NetFrameData Exchange(byte[] localKeys, List<byte[]> localEvents, Func<ulong> stateHash);
-
-    /// <summary>Why the link ended (null while it lives).</summary>
-    string EndReason { get; }
-}
-
-/// <summary>What the CPC does at a frame of a network game.</summary>
-public sealed class NetFrameData
-{
-    /// <summary>Matrix of the keyboard (10 lines, the keys of the two players).</summary>
-    public byte[] Matrix;
-    /// <summary>Actions of the host on the machine at this frame (type + data, as in the SNR 2 sessions), or null.</summary>
-    public List<byte[]> Events;
-    /// <summary>The host sends its whole machine again (it restarted): the machine of this side must start from it.</summary>
-    public byte[] NewState;
-}
-
 public sealed unsafe partial class CpcMachine
 {
     INetPlay _net;
-    readonly List<byte[]> _netOut = new();      // actions of the host to send at the next frame
+    readonly List<byte[]> _netOut = [];      // actions of the host to send at the next frame
     byte[] _remapFrom = Array.Empty<byte>(), _remapTo = Array.Empty<byte>();   // Réseau > Remapper les touches envoyées
     byte[] _netLocal;           // keys pressed on this side (10 lines of the matrix, a bit at 0 = pressed)
 
@@ -67,7 +38,8 @@ public sealed unsafe partial class CpcMachine
     public void StartNetGame(INetPlay link)
     {
         _netLocal = new byte[16];
-        for (int i = 0; i < 16; i++) _netLocal[i] = NativeCPC->keyboard_matrix[i];
+        for (int i = 0; i < 16; i++)
+            _netLocal[i] = NativeCPC->keyboard_matrix[i];
         _netOut.Clear();
         _net = link;
     }
@@ -75,20 +47,27 @@ public sealed unsafe partial class CpcMachine
     /// <summary>Ends the network game: the keyboard is that of this side again.</summary>
     public void StopNetGame()
     {
-        if (_net == null) return;
+        if (_net == null)
+            return;
         _net = null;
         _netOut.Clear();
-        for (int i = 0; i < 16; i++) NativeCPC->keyboard_matrix[i] = _netLocal[i];
+        for (int i = 0; i < 16; i++)
+            NativeCPC->keyboard_matrix[i] = _netLocal[i];
         _netLocal = null;
     }
 
     void NetFrame()
     {
-        if (_net == null) return;
-        var keys = RemapKeys(_netLocal);
+        if (_net == null)
+            return;
+        byte[] keys = RemapKeys(_netLocal);
         List<byte[]> mine = null;
-        if (_netOut.Count > 0) { mine = new List<byte[]>(_netOut); _netOut.Clear(); }
-        var frame = _net.Exchange(keys, mine, StateHash);
+        if (_netOut.Count > 0)
+        {
+            mine = new List<byte[]>(_netOut);
+            _netOut.Clear();
+        }
+        NetFrameData frame = _net.Exchange(keys, mine, StateHash);
         if (frame == null)
         {
             string reason = _net.EndReason;
@@ -107,17 +86,27 @@ public sealed unsafe partial class CpcMachine
             _snrApplying = true;
             try
             {
-                foreach (var e in frame.Events)
+                foreach (byte[] e in frame.Events)
                 {
-                    if (e.Length == 0) continue;
+                    if (e.Length == 0)
+                        continue;
                     // a bad action (disk that cannot be read...) fails the same way on both sides
-                    try { ApplySnr2Event((Ev)e[0], new BinaryReader(new MemoryStream(e, 1, e.Length - 1))); }
-                    catch (Exception) { }
+                    try
+                    {
+                        ApplySnr2Event((Ev)e[0], new BinaryReader(new MemoryStream(e, 1, e.Length - 1)));
+                    }
+                    catch (Exception)
+                    {
+                    }
                 }
             }
-            finally { _snrApplying = false; }
+            finally
+            {
+                _snrApplying = false;
+            }
         }
-        for (int i = 0; i < 10; i++) NativeCPC->keyboard_matrix[i] = frame.Matrix[i];
+        for (int i = 0; i < 10; i++)
+            NativeCPC->keyboard_matrix[i] = frame.Matrix[i];
     }
 
     /// <summary>
@@ -128,19 +117,22 @@ public sealed unsafe partial class CpcMachine
     /// </summary>
     bool Act(Ev type, Action<BinaryWriter> payload = null)
     {
-        if (_snrApplying || _recGuard > 0) return false;
+        if (_snrApplying || _recGuard > 0)
+            return false;
         if (_net != null)
         {
-            if (!_net.IsHost) return true;
-            var ms = new MemoryStream();
-            var w = new BinaryWriter(ms);
+            if (!_net.IsHost)
+                return true;
+            MemoryStream ms = new();
+            BinaryWriter w = new(ms);
             w.Write((byte)type);
             payload?.Invoke(w);
             w.Flush();
             _netOut.Add(ms.ToArray());
             return true;
         }
-        if (Rec(type)) payload?.Invoke(_snr2W);
+        if (Rec(type))
+            payload?.Invoke(_snr2W);
         return false;
     }
 
@@ -150,7 +142,11 @@ public sealed unsafe partial class CpcMachine
     /// </summary>
     public void RunDisk()
     {
-        if (_net != null && !_snrApplying && _recGuard == 0) { Act(Ev.RunDisk); return; }
+        if (_net != null && !_snrApplying && _recGuard == 0)
+        {
+            Act(Ev.RunDisk);
+            return;
+        }
         RunDiskCore();
     }
 
@@ -160,7 +156,8 @@ public sealed unsafe partial class CpcMachine
         Reset();
         // wait for the BASIC prompt (TEmulator: AUTOTYPERESETTIME_MS = 2 s); the keys typed by the host go to the
         // two machines
-        if (_net == null || _net.IsHost) AutoType(AutoTypeStartBasic + (cmd != null ? cmd + "\n" : "cat\n"), 100);
+        if (_net == null || _net.IsHost)
+            AutoType(AutoTypeStartBasic + (cmd != null ? cmd + "\n" : "cat\n"), 100);
     }
 
     // ------------------------------------------------------------------ keys sent
@@ -171,12 +168,14 @@ public sealed unsafe partial class CpcMachine
     /// </summary>
     public void SetNetRemap(IReadOnlyList<(byte From, byte To)> pairs)
     {
-        var from = new List<byte>();
-        var to = new List<byte>();
-        foreach (var (f, t) in pairs ?? Array.Empty<(byte, byte)>())
+        List<byte> from = [];
+        List<byte> to = [];
+        foreach ((byte f, byte t) in pairs ?? Array.Empty<(byte, byte)>())
         {
-            if (f >> 4 > 9 || t >> 4 > 9 || (f & 15) > 7 || (t & 15) > 7) continue;
-            from.Add(f); to.Add(t);
+            if (f >> 4 > 9 || t >> 4 > 9 || (f & 15) > 7 || (t & 15) > 7)
+                continue;
+            from.Add(f);
+            to.Add(t);
         }
         _remapFrom = from.ToArray();
         _remapTo = to.ToArray();
@@ -185,23 +184,29 @@ public sealed unsafe partial class CpcMachine
     /// <summary>The 10 lines of the matrix sent: the keys pressed here, the remapped ones replaced by their keys.</summary>
     byte[] RemapKeys(byte[] local)
     {
-        var keys = new byte[10];
+        byte[] keys = new byte[10];
         Array.Copy(local, keys, 10);
         byte[] from = _remapFrom, to = _remapTo;
-        if (from.Length == 0) return keys;
+        if (from.Length == 0)
+            return keys;
         // the remapped keys no longer go as they are (even one remapped to another one: an exchange works)
-        foreach (byte f in from) keys[f >> 4] |= (byte)(1 << (f & 7));
+        foreach (byte f in from)
+            keys[f >> 4] |= (byte)(1 << (f & 7));
         for (int i = 0; i < from.Length; i++)
-            if ((local[from[i] >> 4] & (1 << (from[i] & 7))) == 0) keys[to[i] >> 4] &= (byte)~(1 << (to[i] & 7));
+            if ((local[from[i] >> 4] & (1 << (from[i] & 7))) == 0)
+                keys[to[i] >> 4] &= (byte)~(1 << (to[i] & 7));
         return keys;
     }
 
     /// <summary>The keys pressed on this side now (10 lines of the matrix, a bit at 0 = pressed): keyboard, joysticks...</summary>
     public byte[] LocalKeys()
     {
-        var keys = new byte[10];
-        if (_netLocal != null) Array.Copy(_netLocal, keys, 10);
-        else for (int i = 0; i < 10; i++) keys[i] = NativeCPC->keyboard_matrix[i];
+        byte[] keys = new byte[10];
+        if (_netLocal != null)
+            Array.Copy(_netLocal, keys, 10);
+        else
+            for (int i = 0; i < 10; i++)
+                keys[i] = NativeCPC->keyboard_matrix[i];
         return keys;
     }
 
@@ -212,7 +217,11 @@ public sealed unsafe partial class CpcMachine
         ulong h = 14695981039346656037UL;
         void Add(byte* p, long len)
         {
-            for (long i = 0; i < len; i++) { h ^= p[i]; h *= 1099511628211UL; }
+            for (long i = 0; i < len; i++)
+            {
+                h ^= p[i];
+                h *= 1099511628211UL;
+            }
         }
         Add(n->pbRAM, (long)n->ram_size * 1024);
         Add((byte*)&n->Z80->Regs, sizeof(tZ80Regs));
@@ -228,14 +237,14 @@ public sealed unsafe partial class CpcMachine
     {
         StopSnrPlayback();
         StopSnr2Playback();
-        var start = SaveSnr2Start();
-        var output = new System.IO.MemoryStream();
+        byte[] start = SaveSnr2Start();
+        MemoryStream output = new();
         output.Write(Snr2Magic);
         output.WriteByte(Snr2Version);
-        using (var gz = new System.IO.Compression.GZipStream(output, System.IO.Compression.CompressionLevel.Fastest, leaveOpen: true))
+        using (System.IO.Compression.GZipStream gz = new(output, System.IO.Compression.CompressionLevel.Fastest, leaveOpen: true))
         {
             gz.Write(start);
-            WriteChunk(gz, "EVNT", new byte[] { 0, (byte)Ev.End });
+            WriteChunk(gz, "EVNT", [0, (byte)Ev.End]);
         }
         return output.ToArray();
     }

@@ -10,65 +10,6 @@ namespace CapriceForever.Core.Host;
 /// <summary>Receives 16 bits signed stereo samples (L/R interleaved).</summary>
 public delegate void AudioHandler(ReadOnlySpan<short> samples);
 
-/// <summary>Machine configuration (subset of TSettings used by the engine).</summary>
-public sealed class CpcSettings
-{
-    public int CPCDevice = Native.CPC_MODEL_6128_UK;
-    public int CPCBrand = 0;            // 0 = Amstrad
-    public int CRTCType = 0;
-    public bool UseFloppyDrive = true;
-    public bool UseFastFDC = false;
-    public bool Use64kMemoryExtension = false;
-    public bool Use256kMemoryExtension = false;
-    public bool Use256kSiliconDisc = false;
-    public bool Use4MMemoryExtension = false;
-    public bool ColorMonitor = true;
-    public int ScreenIntensity = 10;
-    public bool ShowBrightSYNC = false;
-    public int VHoldAdjust = 0;
-    public bool AudioSpeakerStereo = true;
-    public bool AudioSpeaker16Bits = true;
-    public int AudioSpeakerFreq = (int)Native.SND_FREQ;
-
-    /// <summary>Lower ROM (OS), 16 Ko.</summary>
-    public byte[] LowerROM;
-    /// <summary>Upper ROM 0 (BASIC), 16 Ko.</summary>
-    public byte[] BasicROM;
-    /// <summary>Upper ROM 7 (AMSDOS), 16 Ko, or null.</summary>
-    public byte[] AmsdosROM;
-    /// <summary>The 32 upper ROMs (null = empty slot). When null, BasicROM and AmsdosROM are used.</summary>
-    public byte[][] UpperROMs;
-    /// <summary>16 Ko pages of the cartridge (CPC+ only). Page 0 = lower ROM, 1 = BASIC, 3 = AMSDOS.</summary>
-    public byte[][] CartridgePages;
-    /// <summary>Path of the cartridge file (information, snapshots).</summary>
-    public string CartridgePath;
-    /// <summary>ROM of the Multiface 2 (8 Ko); null = no Multiface 2.</summary>
-    public byte[] Multiface2ROM;
-    /// <summary>ROM of Le Hacker / Hackit (16 Ko, foreground); null = no Hacker (CpcMachine.Hacker.cs).</summary>
-    public byte[] HackerROM;
-    /// <summary>Techni-Musique speech synthesizer (TMPI, MEA 8000).</summary>
-    public bool UseTechniMusique;
-    /// <summary>PlayCity (two more AY sound chips, stereo).</summary>
-    public bool UsePlayCity;
-    /// <summary>Digiblaster (8 bits DAC on the printer port).</summary>
-    public bool UseDigiblaster;
-    /// <summary>Speech synthesizer with the SP0256 chip: dk'tronics or Amstrad SSA-1 (one at a time).</summary>
-    public SpeechSynthesizer Speech;
-
-    /// <summary>X-Mem: content of its flash (512 Ko, 32 ROMs of 16 Ko); null = no X-Mem. Its RAM (512 Ko) comes with it.</summary>
-    public byte[] XMemRom;
-    /// <summary>File of the X-Mem flash, written again when the CPC changes the flash.</summary>
-    public string XMemPath;
-    /// <summary>Flash chip of the X-Mem: SST (true) or Winbond (false), which are programmed differently.</summary>
-    public bool XMemSST;
-    /// <summary>Start on the X-Mem: lower ROM = page 7 of the flash, ROM 0 = page 0.</summary>
-    public bool XMemBoot;
-    /// <summary>X-Mass (IDE interface): image file of its disk; null = no X-Mass.</summary>
-    public string XMassPath;
-    /// <summary>Albireo (USB, CH376): folder of the PC seen as the USB key; null = no Albireo.</summary>
-    public string AlbireoFolder;
-}
-
 /// <summary>
 /// One emulated Amstrad CPC. Owns the engine "context" (one unmanaged memory block,
 /// exactly like the original code) and the 32 bits per pixel screen buffer.
@@ -122,8 +63,8 @@ public sealed unsafe partial class CpcMachine : IDisposable
         cpc->PlayCity16Bits = 1;
         cpc->PlayCityFreq = (ushort)_settings.AudioSpeakerFreq;
 
-        int[] brandJumpers = { Native.CPC_JUMPER_AMSTRAD, Native.CPC_JUMPER_ORION, Native.CPC_JUMPER_SCHNEIDER, Native.CPC_JUMPER_AWA,
-            Native.CPC_JUMPER_SOLAVOX, Native.CPC_JUMPER_SAISHO, Native.CPC_JUMPER_TRIUMPH, Native.CPC_JUMPER_ISP };
+        int[] brandJumpers = [Native.CPC_JUMPER_AMSTRAD, Native.CPC_JUMPER_ORION, Native.CPC_JUMPER_SCHNEIDER, Native.CPC_JUMPER_AWA,
+            Native.CPC_JUMPER_SOLAVOX, Native.CPC_JUMPER_SAISHO, Native.CPC_JUMPER_TRIUMPH, Native.CPC_JUMPER_ISP];
         cpc->jumpers = (byte)(Native.CPC_JUMPER_50HZ |
             (_settings.CPCBrand >= 0 && _settings.CPCBrand < brandJumpers.Length ? brandJumpers[_settings.CPCBrand] : Native.CPC_JUMPER_AMSTRAD));
         cpc->CPCModel = (byte)_settings.CPCDevice;
@@ -162,7 +103,8 @@ public sealed unsafe partial class CpcMachine : IDisposable
         SetupCartridge(cpc);
 
         // Keyboard: all keys released
-        for (int i = 0; i < Native.NATIVECPC_KEYBOARD_MATRIX_NBLINES; i++) cpc->keyboard_matrix[i] = 0xFF;
+        for (int i = 0; i < Native.NATIVECPC_KEYBOARD_MATRIX_NBLINES; i++)
+            cpc->keyboard_matrix[i] = 0xFF;
         KeyboardMap = _settings.CPCDevice switch
         {
             Native.CPC_MODEL_464_FR or Native.CPC_MODEL_6128_FR or Native.PLUS_MODEL_464_FR or Native.PLUS_MODEL_6128_FR => Native.cpc_kbd_fr,
@@ -171,7 +113,8 @@ public sealed unsafe partial class CpcMachine : IDisposable
         };
 
         uint err = Native.Engine_CPCStart(cpc);
-        if (err != 0) return err;
+        if (err != 0)
+            return err;
 
         SetupXMem(cpc);
         ApplyROMMapping();
@@ -181,10 +124,12 @@ public sealed unsafe partial class CpcMachine : IDisposable
         SetupSpeech();
 
         err = Reset();
-        if (err != 0) return err;
+        if (err != 0)
+            return err;
 
         err = Native.Engine_CPCSetColor(cpc);
-        if (err != 0) return err;
+        if (err != 0)
+            return err;
 
         err = Native.Engine_FirstCPCExecute(cpc);
 
@@ -206,7 +151,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         cpc->pbROMlo = boot ? xmem + 7 * Native.ROM_SIZE : lower;
         Copy(_settings.LowerROM, lower);
 
-        var roms = _settings.UpperROMs;
+        byte[][] roms = _settings.UpperROMs;
         if (roms == null)
         {
             roms = new byte[Native.NB_UPPER_ROMS][];
@@ -220,8 +165,16 @@ public sealed unsafe partial class CpcMachine : IDisposable
         for (int i = 1; i < Native.NB_UPPER_ROMS; i++)
         {
             // X-Mem: every upper ROM but the 7 (AMSDOS) is the page of the flash of the same number
-            if (xmem != null && i != 7) { cpc->memmap_ROM[i] = xmem + i * Native.ROM_SIZE; continue; }
-            if (roms[i] == null) { cpc->memmap_ROM[i] = null; continue; }
+            if (xmem != null && i != 7)
+            {
+                cpc->memmap_ROM[i] = xmem + i * Native.ROM_SIZE;
+                continue;
+            }
+            if (roms[i] == null)
+            {
+                cpc->memmap_ROM[i] = null;
+                continue;
+            }
             cpc->memmap_ROM[i] = upper + i * Native.ROM_SIZE;
             Copy(roms[i], cpc->memmap_ROM[i]);
         }
@@ -234,7 +187,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
     void SetupCartridge(tNativeCPC* cpc)
     {
         FreeCartridge();
-        var pages = _settings.CartridgePages;
+        byte[][] pages = _settings.CartridgePages;
         if (pages == null || pages.Length == 0 || _settings.CPCDevice < Native.PLUS_MODEL_464_UK)
         {
             cpc->CartridgePagesCount = 0;
@@ -248,15 +201,18 @@ public sealed unsafe partial class CpcMachine : IDisposable
         _cartridgeTable = (byte**)NativeMemory.AllocZeroed((nuint)(entries * sizeof(byte*)));
         for (int i = 0; i < pages.Length; i++)
             pages[i].AsSpan(0, Math.Min(pages[i].Length, Native.ROM_SIZE)).CopyTo(new Span<byte>(_cartridgeData + i * Native.ROM_SIZE, Native.ROM_SIZE));
-        for (int i = 0; i < entries; i++) _cartridgeTable[i] = _cartridgeData + (i % pages.Length) * Native.ROM_SIZE;
+        for (int i = 0; i < entries; i++)
+            _cartridgeTable[i] = _cartridgeData + (i % pages.Length) * Native.ROM_SIZE;
         cpc->CartridgePagesCount = (uint)pages.Length;
         cpc->CartridgePages = _cartridgeTable;
     }
 
     void FreeCartridge()
     {
-        if (_cartridgeData != null) NativeMemory.Free(_cartridgeData);
-        if (_cartridgeTable != null) NativeMemory.Free(_cartridgeTable);
+        if (_cartridgeData != null)
+            NativeMemory.Free(_cartridgeData);
+        if (_cartridgeTable != null)
+            NativeMemory.Free(_cartridgeTable);
         _cartridgeData = null;
         _cartridgeTable = null;
     }
@@ -266,8 +222,13 @@ public sealed unsafe partial class CpcMachine : IDisposable
 
     static void Copy(byte[] src, byte* dst)
     {
-        if (src == null) { new Span<byte>(dst, Native.ROM_SIZE).Clear(); return; }
-        if (src.Length < Native.ROM_SIZE) throw new InvalidDataException(Lang.T("CpcMachine.ROMTooShort"));
+        if (src == null)
+        {
+            new Span<byte>(dst, Native.ROM_SIZE).Clear();
+            return;
+        }
+        if (src.Length < Native.ROM_SIZE)
+            throw new InvalidDataException(Lang.T("CpcMachine.ROMTooShort"));
         src.AsSpan(0, Native.ROM_SIZE).CopyTo(new Span<byte>(dst, Native.ROM_SIZE));
     }
 
@@ -311,7 +272,11 @@ public sealed unsafe partial class CpcMachine : IDisposable
         cpc->Digiblaster->FilledBufferSize = 0;
 
         // Multiface 2: memory paged by the engine when STOP is pressed
-        if (_mf2Memory != null) { NativeMemory.Free(_mf2Memory); _mf2Memory = null; }
+        if (_mf2Memory != null)
+        {
+            NativeMemory.Free(_mf2Memory);
+            _mf2Memory = null;
+        }
         cpc->pbMF2ROM = null;
         if (_settings.Multiface2ROM != null)
         {
@@ -323,7 +288,8 @@ public sealed unsafe partial class CpcMachine : IDisposable
 
     void RestoreMultiface2Rom()
     {
-        if (_mf2Memory == null || _settings.Multiface2ROM == null) return;
+        if (_mf2Memory == null || _settings.Multiface2ROM == null)
+            return;
         int n = Math.Min(_settings.Multiface2ROM.Length, Native.MULTIFACE2_ROM_SIZE);
         _settings.Multiface2ROM.AsSpan(0, n).CopyTo(new Span<byte>(_mf2Memory, n));
     }
@@ -333,11 +299,9 @@ public sealed unsafe partial class CpcMachine : IDisposable
     /// <summary>Red STOP button of the Multiface 2 (TEmulator::StopMultiFace2): NMI at the next instruction.</summary>
     void StopMultiface2Core()
     {
-        if (_mf2Memory != null) NativeCPC->mf2_stop_pressed = 1;
+        if (_mf2Memory != null)
+            NativeCPC->mf2_stop_pressed = 1;
     }
-
-    /// <summary>Monitor of the CPC (Engine_CPCSetColor): colour CTM644, green GT65, or red "night mode".</summary>
-    public enum Monitor { Colour, Green, Night }
 
     /// <summary>
     /// Changes the monitor and the brightness (<paramref name="intensity"/> 5 to 15, 10 = normal) of the running
@@ -359,16 +323,26 @@ public sealed unsafe partial class CpcMachine : IDisposable
     /// <summary>PRESS_KEY macro (Native_CPC.h).</summary>
     public void PressMatrixKey(ushort key)
     {
-        if (InputLocked) return;               // a session is played: the keyboard is that of the session
-        if (_netLocal != null) { _netLocal[(byte)key >> 4] &= (byte)~(1 << ((byte)key & 7)); return; }   // network game
+        if (InputLocked)
+            return;               // a session is played: the keyboard is that of the session
+        if (_netLocal != null)
+        {
+            _netLocal[(byte)key >> 4] &= (byte)~(1 << ((byte)key & 7));
+            return;
+        }   // network game
         NativeCPC->keyboard_matrix[(byte)key >> 4] &= (byte)~(1 << ((byte)key & 7));
     }
 
     /// <summary>RELEASE_KEY macro (Native_CPC.h).</summary>
     public void ReleaseMatrixKey(ushort key)
     {
-        if (InputLocked) return;
-        if (_netLocal != null) { _netLocal[(byte)key >> 4] |= (byte)(1 << ((byte)key & 7)); return; }
+        if (InputLocked)
+            return;
+        if (_netLocal != null)
+        {
+            _netLocal[(byte)key >> 4] |= (byte)(1 << ((byte)key & 7));
+            return;
+        }
         NativeCPC->keyboard_matrix[(byte)key >> 4] |= (byte)(1 << ((byte)key & 7));
     }
 
@@ -377,23 +351,32 @@ public sealed unsafe partial class CpcMachine : IDisposable
     {
         ushort k = KeyboardMap[cpcKeyIndex];
         PressMatrixKey(k);
-        if ((k & Native.MOD_CPC_SHIFT) != 0) PressMatrixKey(Native.CPC_KBD_SHIFT); else ReleaseMatrixKey(Native.CPC_KBD_SHIFT);
-        if ((k & Native.MOD_CPC_CTRL) != 0) PressMatrixKey(Native.CPC_KBD_CTRL); else ReleaseMatrixKey(Native.CPC_KBD_CTRL);
+        if ((k & Native.MOD_CPC_SHIFT) != 0)
+            PressMatrixKey(Native.CPC_KBD_SHIFT);
+        else
+            ReleaseMatrixKey(Native.CPC_KBD_SHIFT);
+        if ((k & Native.MOD_CPC_CTRL) != 0)
+            PressMatrixKey(Native.CPC_KBD_CTRL);
+        else
+            ReleaseMatrixKey(Native.CPC_KBD_CTRL);
     }
 
     public void CpcKeyUp(int cpcKeyIndex)
     {
         ushort k = KeyboardMap[cpcKeyIndex];
         ReleaseMatrixKey(k);
-        if ((k & Native.MOD_CPC_SHIFT) != 0) ReleaseMatrixKey(Native.CPC_KBD_SHIFT);
-        if ((k & Native.MOD_CPC_CTRL) != 0) ReleaseMatrixKey(Native.CPC_KBD_CTRL);
+        if ((k & Native.MOD_CPC_SHIFT) != 0)
+            ReleaseMatrixKey(Native.CPC_KBD_SHIFT);
+        if ((k & Native.MOD_CPC_CTRL) != 0)
+            ReleaseMatrixKey(Native.CPC_KBD_CTRL);
     }
 
     /// <summary>TEmulator::KeyboardSetAsciiKeyDown</summary>
     public bool AsciiKeyDown(char c)
     {
         byte idx = Native.ascii_to_cpc_keyindex[(byte)c];
-        if (idx == Native.CPC_KEY_INVALID) return false;
+        if (idx == Native.CPC_KEY_INVALID)
+            return false;
         CpcKeyDown(idx);
         return true;
     }
@@ -402,7 +385,8 @@ public sealed unsafe partial class CpcMachine : IDisposable
     public void AsciiKeyUp(char c)
     {
         byte idx = Native.ascii_to_cpc_keyindex[(byte)c];
-        if (idx != Native.CPC_KEY_INVALID) CpcKeyUp(idx);
+        if (idx != Native.CPC_KEY_INVALID)
+            CpcKeyUp(idx);
     }
 
     /// <summary>Types a text (one key per 2 frames, released for 2 frames).</summary>
@@ -410,10 +394,13 @@ public sealed unsafe partial class CpcMachine : IDisposable
     {
         foreach (char c in text)
         {
-            if (!AsciiKeyDown(c)) continue;
-            RunFrame(); RunFrame();
+            if (!AsciiKeyDown(c))
+                continue;
+            RunFrame();
+            RunFrame();
             AsciiKeyUp(c);
-            RunFrame(); RunFrame();
+            RunFrame();
+            RunFrame();
         }
     }
 
@@ -425,7 +412,11 @@ public sealed unsafe partial class CpcMachine : IDisposable
     public bool AudioEnabled
     {
         get => NativeCPC != null && NativeCPC->PSG->snd_enabled != 0;
-        set { if (NativeCPC != null) NativeCPC->PSG->snd_enabled = (byte)(value ? 1 : 0); }
+        set
+        {
+            if (NativeCPC != null)
+                NativeCPC->PSG->snd_enabled = (byte)(value ? 1 : 0);
+        }
     }
 
     /// <summary>
@@ -451,7 +442,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         uint bytes = psg->FilledBufferSize;
         if (bytes > 0 && AudioOutput != null)
         {
-            var speaker = new ReadOnlySpan<short>(psg->pbSndBuffer, (int)(bytes / 2));
+            ReadOnlySpan<short> speaker = new(psg->pbSndBuffer, (int)(bytes / 2));
             int frames = speaker.Length / 2;
             int voice = tmpi->enabled != 0 ? (int)(tmpi->FilledBufferSize / 2) : 0;
             int cityFrames = city->enabled != 0 ? (int)(city->FilledBufferSize / 4) : 0;
@@ -462,7 +453,8 @@ public sealed unsafe partial class CpcMachine : IDisposable
                 AudioOutput(speaker);
             else
             {
-                if (_mix.Length != speaker.Length) _mix = new short[speaker.Length];
+                if (_mix.Length != speaker.Length)
+                    _mix = new short[speaker.Length];
                 float speech = _mixVolume[(int)SoundSource.Speech], playCity = _mixVolume[(int)SoundSource.PlayCity];
                 float digiblaster = _mixVolume[(int)SoundSource.Digiblaster];
                 short* v = (short*)tmpi->pbBufferStart;
@@ -471,16 +463,41 @@ public sealed unsafe partial class CpcMachine : IDisposable
                 for (int i = 0; i < frames; i++)
                 {
                     int l = speaker[2 * i], r = speaker[2 * i + 1];
-                    if (i < voice) { int s = (int)(v[i] / 2 * speech); l += s; r += s; }
-                    if (i < cityFrames) { l += (int)(c[2 * i] * playCity); r += (int)(c[2 * i + 1] * playCity); }
-                    if (i < digiFrames) { l += (int)((d[2 * i] - 128) * 128 * digiblaster); r += (int)((d[2 * i + 1] - 128) * 128 * digiblaster); }
-                    if (drive) { int s = DriveSoundSample(i); l += s; r += s; }
-                    if (spo) { int s = SpeechSample(i); l += s; r += s; }
+                    if (i < voice)
+                    {
+                        int s = (int)(v[i] / 2 * speech);
+                        l += s;
+                        r += s;
+                    }
+                    if (i < cityFrames)
+                    {
+                        l += (int)(c[2 * i] * playCity);
+                        r += (int)(c[2 * i + 1] * playCity);
+                    }
+                    if (i < digiFrames)
+                    {
+                        l += (int)((d[2 * i] - 128) * 128 * digiblaster);
+                        r += (int)((d[2 * i + 1] - 128) * 128 * digiblaster);
+                    }
+                    if (drive)
+                    {
+                        int s = DriveSoundSample(i);
+                        l += s;
+                        r += s;
+                    }
+                    if (spo)
+                    {
+                        int s = SpeechSample(i);
+                        l += s;
+                        r += s;
+                    }
                     _mix[2 * i] = (short)Math.Clamp(l, short.MinValue, short.MaxValue);
                     _mix[2 * i + 1] = (short)Math.Clamp(r, short.MinValue, short.MaxValue);
                 }
-                if (drive) EndDriveSound(frames);
-                if (spo) EndSpeechSound();
+                if (drive)
+                    EndDriveSound(frames);
+                if (spo)
+                    EndSpeechSound();
                 AudioOutput(_mix);
             }
         }
@@ -521,13 +538,16 @@ public sealed unsafe partial class CpcMachine : IDisposable
             CheckLightgunTrigger();
             if ((code & Native.EC_SOUND_BUFFER) != 0)
                 FlushAudio();
-            if ((code & Native.EC_ERROR_MASK) != 0) break;
+            if ((code & Native.EC_ERROR_MASK) != 0)
+                break;
             // debugger: stop in the middle of the frame (the next RunFrame goes on from there)
-            if ((code & Native.EC_BREAKPOINT) != 0 && OnBreakpoint()) return code;
+            if ((code & Native.EC_BREAKPOINT) != 0 && OnBreakpoint())
+                return code;
         }
         while ((code & Native.EC_FRAME_COMPLETE) == 0 && ++guard < 100000);
         UpdateDiskLed();
-        if (_rwRendering) return code;
+        if (_rwRendering)
+            return code;
         FrameCount++;
         TickTapeRecording();
         TickCheatMode();
@@ -543,16 +563,25 @@ public sealed unsafe partial class CpcMachine : IDisposable
 
     public void Dispose()
     {
-        if (NativeCPC != null) SaveXMemIfModified();
+        if (NativeCPC != null)
+            SaveXMemIfModified();
         FreeHacker();
         CloseExpansions();
-        if (NativeCPC != null) Native.Engine_CPCStop(NativeCPC);
+        if (NativeCPC != null)
+            Native.Engine_CPCStop(NativeCPC);
         NativeCPC = null;
-        Rt.Free(_context); _context = null;
-        Rt.Free(_screen); _screen = null;
-        Rt.Free(_palette); _palette = null;
+        Rt.Free(_context);
+        _context = null;
+        Rt.Free(_screen);
+        _screen = null;
+        Rt.Free(_palette);
+        _palette = null;
         FreeCartridge();
-        if (_mf2Memory != null) { NativeMemory.Free(_mf2Memory); _mf2Memory = null; }
+        if (_mf2Memory != null)
+        {
+            NativeMemory.Free(_mf2Memory);
+            _mf2Memory = null;
+        }
         FreeBreakpoints();
     }
 }

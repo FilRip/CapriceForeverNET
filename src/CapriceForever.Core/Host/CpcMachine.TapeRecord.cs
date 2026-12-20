@@ -27,7 +27,8 @@ public sealed unsafe partial class CpcMachine
     /// <summary>Inserts a new blank tape and presses REC (TEmulator::RecordTape).</summary>
     public void StartTapeRecording(string name)
     {
-        if (RecTapeRecord(name)) return;
+        if (RecTapeRecord(name))
+            return;
         Guarded(() => StartTapeRecordingCore(name));
     }
 
@@ -59,7 +60,8 @@ public sealed unsafe partial class CpcMachine
     /// </summary>
     public void StartTapeRecordingAt(byte[] samples, long position, string name)
     {
-        if (RecTapeRecordAt(samples, position, name)) return;
+        if (RecTapeRecordAt(samples, position, name))
+            return;
         Guarded(() => StartTapeRecordingAtCore(samples, position, name));
     }
 
@@ -85,18 +87,20 @@ public sealed unsafe partial class CpcMachine
     /// </summary>
     public byte[] GetTapeSamples()
     {
-        if (!IsTapeInserted || _tapeImage == null) return null;
+        if (!IsTapeInserted || _tapeImage == null)
+            return null;
         string ext = Path.GetExtension(_tapeName ?? "").ToLowerInvariant();
-        var samples = new System.Collections.Generic.List<byte>();
+        System.Collections.Generic.List<byte> samples = [];
         if (ext is ".wav" or ".csw")
         {
-            var (pulses, rate, high) = ext == ".wav" ? TapeAudio.WavToPulses(_tapeImage) : TapeAudio.ReadCsw(_tapeImage);
+            (System.Collections.Generic.List<uint> pulses, uint rate, bool high) = ext == ".wav" ? TapeAudio.WavToPulses(_tapeImage) : TapeAudio.ReadCsw(_tapeImage);
             double pos = 0;
             bool level = high;
             foreach (uint p in pulses)
             {
                 double end = pos + p * (double)TapeRecordRate / rate;
-                while (samples.Count < (long)end) samples.Add(level ? (byte)1 : (byte)0);
+                while (samples.Count < (long)end)
+                    samples.Add(level ? (byte)1 : (byte)0);
                 pos = end;
                 level = !level;
             }
@@ -107,15 +111,20 @@ public sealed unsafe partial class CpcMachine
         Native.Engine_TapeRewind(&copy);
         long count = ((long)Tape->total_duration_ms + 1000) * TapeRecordRate / 1000;
         long cyclesPerSample = ((long)Native.CLOCK_Z80 << Native.CYCLE_ADJUST_SHIFT) / TapeRecordRate;
-        var data = new byte[count];
+        byte[] data = new byte[count];
         for (long i = 0; i < count; i++)
         {
             if (copy.dwTapeStage != Native.TAPE_END)
             {
                 copy.iTapeCycleCount -= cyclesPerSample;
-                if (copy.iTapeCycleCount <= 0) Native.Engine_Tape_UpdateLevel(&copy);
+                if (copy.iTapeCycleCount <= 0)
+                    Native.Engine_Tape_UpdateLevel(&copy);
             }
-            else if (i > 0) { Array.Resize(ref data, (int)i); break; }
+            else if (i > 0)
+            {
+                Array.Resize(ref data, (int)i);
+                break;
+            }
             data[i] = copy.bTapeLevel != 0 ? (byte)1 : (byte)0;
         }
         return data;
@@ -124,9 +133,12 @@ public sealed unsafe partial class CpcMachine
     /// <summary>Position after the last signal of a tape (half a second after its last edge): to record after it.</summary>
     public static long EndOfTapeData(byte[] samples)
     {
-        if (samples == null || samples.Length == 0) return 0;
+        if (samples == null || samples.Length == 0)
+            return 0;
         long last = 0;
-        for (long i = 1; i < samples.Length; i++) if (samples[i] != samples[i - 1]) last = i;
+        for (long i = 1; i < samples.Length; i++)
+            if (samples[i] != samples[i - 1])
+                last = i;
         return last == 0 ? 0 : Math.Min(samples.Length, last + TapeRecordRate / 2);
     }
 
@@ -136,14 +148,16 @@ public sealed unsafe partial class CpcMachine
     /// </summary>
     public void WindTapeToEnd()
     {
-        if (RecSimple(Ev.TapeWindEnd)) return;
+        if (RecSimple(Ev.TapeWindEnd))
+            return;
         Guarded(WindTapeToEndCore);
     }
 
     void WindTapeToEndCore()
     {
-        var samples = GetTapeSamples();
-        if (samples == null) return;
+        byte[] samples = GetTapeSamples();
+        if (samples == null)
+            return;
         long end = EndOfTapeData(samples);
         tTape* t = Tape;
         t->tape_play_button = 0;
@@ -152,7 +166,8 @@ public sealed unsafe partial class CpcMachine
             long index = end * t->csw_sample_rate / TapeRecordRate;
             t->pbPPIData = t->pbPPIBuffer + Math.Min(index, t->pbPPIEnd - t->pbPPIBuffer);
         }
-        else t->dwTapeStage = Native.TAPE_END;
+        else
+            t->dwTapeStage = Native.TAPE_END;
         t->timer_from_play_ms = (uint)(end * 1000 / TapeRecordRate);
     }
 
@@ -163,9 +178,11 @@ public sealed unsafe partial class CpcMachine
     void TickTapeRecording()
     {
         tTape* t = Tape;
-        if (t->tape_rec_button == 0 || t->pbPPIBuffer == null) return;
+        if (t->tape_rec_button == 0 || t->pbPPIBuffer == null)
+            return;
         long used = Math.Max(t->pbPPIData - t->pbPPIBuffer, _tapeRecordLength), size = t->pbPPIEnd - t->pbPPIBuffer;
-        if (size - used > TapeRecordRate * 2L) return;
+        if (size - used > TapeRecordRate * 2L)
+            return;
         long newSize = size * 2;
         byte* buffer = (byte*)Rt.Malloc((nuint)newSize);
         Buffer.MemoryCopy(t->pbPPIBuffer, buffer, newSize, used);
@@ -181,14 +198,24 @@ public sealed unsafe partial class CpcMachine
     {
         tTape* t = Tape;
         int n = (int)Math.Min(Math.Max(TapeRecordedSamples, _tapeRecordLength), int.MaxValue - 64);
-        var ms = new MemoryStream(44 + n);
-        var w = new BinaryWriter(ms);
-        w.Write("RIFF"u8); w.Write(36 + n); w.Write("WAVE"u8);
-        w.Write("fmt "u8); w.Write(16); w.Write((short)1); w.Write((short)1);
-        w.Write(TapeRecordRate); w.Write(TapeRecordRate); w.Write((short)1); w.Write((short)8);
-        w.Write("data"u8); w.Write(n);
-        var data = new byte[n];
-        for (int i = 0; i < n; i++) data[i] = t->pbPPIBuffer[i] != 0 ? (byte)0xE0 : (byte)0x20;
+        MemoryStream ms = new(44 + n);
+        BinaryWriter w = new(ms);
+        w.Write("RIFF"u8);
+        w.Write(36 + n);
+        w.Write("WAVE"u8);
+        w.Write("fmt "u8);
+        w.Write(16);
+        w.Write((short)1);
+        w.Write((short)1);
+        w.Write(TapeRecordRate);
+        w.Write(TapeRecordRate);
+        w.Write((short)1);
+        w.Write((short)8);
+        w.Write("data"u8);
+        w.Write(n);
+        byte[] data = new byte[n];
+        for (int i = 0; i < n; i++)
+            data[i] = t->pbPPIBuffer[i] != 0 ? (byte)0xE0 : (byte)0x20;
         w.Write(data);
         return ms.ToArray();
     }
@@ -197,7 +224,7 @@ public sealed unsafe partial class CpcMachine
     public byte[] StopTapeRecording()
     {
         RewindClear();
-        var wav = GetRecordedTapeWav();
+        byte[] wav = GetRecordedTapeWav();
         Tape->tape_rec_button = 0;
         EjectTape();
         return wav;

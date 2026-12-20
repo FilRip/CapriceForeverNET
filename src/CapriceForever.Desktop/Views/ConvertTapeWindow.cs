@@ -5,6 +5,7 @@
 // - CSW: the pulses, RLE.
 // The source is by default the tape inserted; the destination its name with the new extension.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using Avalonia;
@@ -20,7 +21,7 @@ namespace CapriceForever.Desktop.Views;
 public sealed class ConvertTapeWindow : Window
 {
     static readonly IBrush Dim = new SolidColorBrush(Color.FromRgb(0xA0, 0xA0, 0xA0));
-    static readonly int[] Rates = { 22050, 44100, 48000, 96000 };
+    static readonly int[] Rates = [22050, 44100, 48000, 96000];
 
     readonly EmulatorRunner _runner;
     readonly TextBox _source = new() { MinWidth = 420 };
@@ -34,7 +35,8 @@ public sealed class ConvertTapeWindow : Window
             Lang.T("ConvertTape.DataBlocks11RestAs"),
             Lang.T("ConvertTape.DirectRecordingOnly15"),
         },
-        SelectedIndex = 0, MinWidth = 320,
+        SelectedIndex = 0,
+        MinWidth = 320,
     };
     readonly StackPanel _cdtOptions;
     readonly TextBlock _rateLabel = new() { VerticalAlignment = VerticalAlignment.Center, Width = 150 };
@@ -51,34 +53,41 @@ public sealed class ConvertTapeWindow : Window
         SizeToContent = SizeToContent.WidthAndHeight;
         CanResize = false;
 
-        var browseSource = new Button { Content = "..." };
+        Button browseSource = new() { Content = "..." };
         browseSource.Click += async (_, _) => await PickSource();
-        var browseDestination = new Button { Content = "..." };
+        Button browseDestination = new() { Content = "..." };
         browseDestination.Click += async (_, _) => await PickDestination();
         _source.TextChanged += (_, _) => UpdateDestination();
-        _format.SelectionChanged += (_, _) => { UpdateOptions(); UpdateDestination(); };
+        _format.SelectionChanged += (_, _) =>
+        {
+            UpdateOptions();
+            UpdateDestination();
+        };
         _method.SelectionChanged += (_, _) => UpdateOptions();
         _convert.Click += async (_, _) => await Convert();
 
         _cdtOptions = new StackPanel
         {
-            Orientation = Orientation.Horizontal, Spacing = 8,
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
             Children = { new TextBlock { Text = Lang.T("ConvertTape.Method"), VerticalAlignment = VerticalAlignment.Center, Width = 150 }, _method },
         };
 
         Control Row(string label, params Control[] c)
         {
-            var p = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            StackPanel p = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
             p.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Width = 150 });
-            foreach (var x in c) p.Children.Add(x);
+            foreach (Control x in c)
+                p.Children.Add(x);
             return p;
         }
-        var cancel = new Button { Content = Lang.T("Mixer.Close"), MinWidth = 110, HorizontalContentAlignment = HorizontalAlignment.Center };
+        Button cancel = new() { Content = Lang.T("Mixer.Close"), MinWidth = 110, HorizontalContentAlignment = HorizontalAlignment.Center };
         cancel.Click += (_, _) => Close();
 
         Content = new StackPanel
         {
-            Margin = new Thickness(16), Spacing = 10,
+            Margin = new Thickness(16),
+            Spacing = 10,
             Children =
             {
                 Row(Lang.T("ConvertTape.TapeConvert"), _source, browseSource),
@@ -96,7 +105,8 @@ public sealed class ConvertTapeWindow : Window
             },
         };
 
-        if (tapePath != null && File.Exists(tapePath) && IsTape(tapePath)) _source.Text = tapePath;
+        if (tapePath != null && File.Exists(tapePath) && IsTape(tapePath))
+            _source.Text = tapePath;
         UpdateOptions();
         UpdateDestination();
     }
@@ -108,7 +118,10 @@ public sealed class ConvertTapeWindow : Window
     // ------------------------------------------------------------------ test helpers
     public void SetForTest(string source, int format, int method, int rateIndex, string destination)
     {
-        _source.Text = source; _format.SelectedIndex = format; _method.SelectedIndex = method; _rate.SelectedIndex = rateIndex;
+        _source.Text = source;
+        _format.SelectedIndex = format;
+        _method.SelectedIndex = method;
+        _rate.SelectedIndex = rateIndex;
         _destination.Text = destination;
     }
     public Task ConvertForTest() => Convert();
@@ -134,7 +147,8 @@ public sealed class ConvertTapeWindow : Window
     void UpdateDestination()
     {
         string src = _source.Text?.Trim();
-        if (string.IsNullOrEmpty(src)) return;
+        if (string.IsNullOrEmpty(src))
+            return;
         string proposed = Path.ChangeExtension(src, TargetExtension);
         if (string.Equals(proposed, src, StringComparison.OrdinalIgnoreCase))
             proposed = Path.Combine(Path.GetDirectoryName(src) ?? "", Path.GetFileNameWithoutExtension(src) + "_converti" + TargetExtension);
@@ -147,18 +161,19 @@ public sealed class ConvertTapeWindow : Window
 
     async Task PickSource()
     {
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = Lang.T("ConvertTape.TapeConvert2"),
             FileTypeFilter = new[] { new FilePickerFileType(Lang.T("ConvertTape.TapesCDTTZXWAVCSW")) { Patterns = new[] { "*.cdt", "*.tzx", "*.wav", "*.csw", "*.CDT", "*.TZX", "*.WAV", "*.CSW" } } },
         });
         string path = files.Count > 0 ? files[0].LocalPath() : null;
-        if (path != null) _source.Text = path;
+        if (path != null)
+            _source.Text = path;
     }
 
     async Task PickDestination()
     {
-        var file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
+        IStorageFile file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
         {
             Title = Lang.T("ConvertTape.DestinationFile2"),
             SuggestedFileName = Path.GetFileName(_destination.Text ?? Lang.T("Main.Tape") + TargetExtension),
@@ -166,16 +181,28 @@ public sealed class ConvertTapeWindow : Window
             ShowOverwritePrompt = true,
         });
         string path = file?.LocalPath();
-        if (path != null) _destination.Text = path;
+        if (path != null)
+            _destination.Text = path;
     }
 
     async Task Convert()
     {
         string src = _source.Text?.Trim(), dst = _destination.Text?.Trim();
-        if (string.IsNullOrEmpty(src) || !File.Exists(src)) { _status.Text = Lang.T("ConvertTape.ChooseTapeConvert"); return; }
-        if (string.IsNullOrEmpty(dst)) { _status.Text = Lang.T("ConvertTape.ChooseDestinationFile"); return; }
+        if (string.IsNullOrEmpty(src) || !File.Exists(src))
+        {
+            _status.Text = Lang.T("ConvertTape.ChooseTapeConvert");
+            return;
+        }
+        if (string.IsNullOrEmpty(dst))
+        {
+            _status.Text = Lang.T("ConvertTape.ChooseDestinationFile");
+            return;
+        }
         if (string.Equals(Path.GetFullPath(src), Path.GetFullPath(dst), StringComparison.OrdinalIgnoreCase))
-        { _status.Text = Lang.T("ConvertTape.DestinationMustAnotherFileThan"); return; }
+        {
+            _status.Text = Lang.T("ConvertTape.DestinationMustAnotherFileThan");
+            return;
+        }
         int format = _format.SelectedIndex, method = _method.SelectedIndex;
         int rate = Rates[Math.Max(0, _rate.SelectedIndex)];
         _convert.IsEnabled = false;
@@ -191,29 +218,45 @@ public sealed class ConvertTapeWindow : Window
                 // CDT / TZX: played by the engine (emulation thread, on a copy of the tape)
                 _ => await _runner.InvokeAsync(m => m.CdtToPulses(image)),
             };
-            if (pulses == null) { _status.Text = Lang.T("ConvertTape.NoMachineRunningReadCDTTape"); return; }
+            if (pulses == null)
+            {
+                _status.Text = Lang.T("ConvertTape.NoMachineRunningReadCDTTape");
+                return;
+            }
             string result;
             byte[] output;
             switch (format)
             {
                 case 1:
-                {
-                    var cdt = await Task.Run(() => TapeConverter.ToCdt(pulses, method == 1 ? CdtMethod.DirectRecording : CdtMethod.DataBlocks,
+                    {
+                        CdtConversion cdt = await Task.Run(() => TapeConverter.ToCdt(pulses, method == 1 ? CdtMethod.DirectRecording : CdtMethod.DataBlocks,
                         rate, Lang.F("ConvertTape.ConvertedCapriceForeverNET", Path.GetFileName(src))));
-                    output = cdt.File;
-                    result = method == 1
-                        ? Lang.F("ConvertTape.DirectRecordingBlockS", cdt.DirectBlocks)
-                        : Lang.F("ConvertTape.DataBlocksPausesDirectRecordingS", cdt.DataBlocks, cdt.Pauses, cdt.DirectBlocks);
+                        output = cdt.File;
+                        result = method == 1
+                            ? Lang.F("ConvertTape.DirectRecordingBlockS", cdt.DirectBlocks)
+                            : Lang.F("ConvertTape.DataBlocksPausesDirectRecordingS", cdt.DataBlocks, cdt.Pauses, cdt.DirectBlocks);
+                        break;
+                    }
+                case 2:
+                    output = await Task.Run(() => TapeConverter.ToCsw(pulses, rate));
+                    result = $"{rate} Hz";
                     break;
-                }
-                case 2: output = await Task.Run(() => TapeConverter.ToCsw(pulses, rate)); result = $"{rate} Hz"; break;
-                default: output = await Task.Run(() => TapeConverter.ToWav(pulses, rate)); result = Lang.F("ConvertTape.Hz8BitsMono", rate); break;
+                default:
+                    output = await Task.Run(() => TapeConverter.ToWav(pulses, rate));
+                    result = Lang.F("ConvertTape.Hz8BitsMono", rate);
+                    break;
             }
             await File.WriteAllBytesAsync(dst, output);
             double d = pulses.Duration;
             _status.Text = Lang.F("ConvertTape.WrittenKBMinS", Path.GetFileName(dst), output.Length / 1024, (int)d / 60, (int)d % 60, result);
         }
-        catch (Exception ex) { _status.Text = Lang.T("ConvertTape.CannotConvert") + ex.Message; }
-        finally { _convert.IsEnabled = true; }
+        catch (Exception ex)
+        {
+            _status.Text = Lang.T("ConvertTape.CannotConvert") + ex.Message;
+        }
+        finally
+        {
+            _convert.IsEnabled = true;
+        }
     }
 }

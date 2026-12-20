@@ -10,21 +10,19 @@ using System.Text;
 
 namespace CapriceForever.Core.Disk;
 
-public enum BlankDiskFormat { Data, System }
-
 public static class BlankDisk
 {
     const int Tracks = 40, Sectors = 9, SizeCode = 2, SectorSize = 128 << SizeCode, Gap3 = 0x52;
     const byte Filler = 0xE5;
-    static readonly byte[] DataIds = { 0xC1, 0xC6, 0xC2, 0xC7, 0xC3, 0xC8, 0xC4, 0xC9, 0xC5 };
-    static readonly byte[] SystemIds = { 0x41, 0x46, 0x42, 0x47, 0x43, 0x48, 0x44, 0x49, 0x45 };
+    static readonly byte[] DataIds = [0xC1, 0xC6, 0xC2, 0xC7, 0xC3, 0xC8, 0xC4, 0xC9, 0xC5];
+    static readonly byte[] SystemIds = [0x41, 0x46, 0x42, 0x47, 0x43, 0x48, 0x44, 0x49, 0x45];
 
     /// <summary>DSK image of a new disk, formatted (all the sectors filled with &E5, empty catalogue).</summary>
     public static byte[] Create(BlankDiskFormat format)
     {
-        var ids = format == BlankDiskFormat.System ? SystemIds : DataIds;
+        byte[] ids = format == BlankDiskFormat.System ? SystemIds : DataIds;
         int trackSize = 0x100 + Sectors * SectorSize;                 // track header + data
-        var image = new byte[0x100 + Tracks * trackSize];
+        byte[] image = new byte[0x100 + Tracks * trackSize];
         // disk header
         Encoding.ASCII.GetBytes("MV - CPCEMU Disk-File\r\nDisk-Info\r\n").CopyTo(image, 0);
         Encoding.ASCII.GetBytes("Caprice .NET").CopyTo(image, 0x22);  // creator (14 bytes)

@@ -4,11 +4,6 @@
 // beam detection on the drawn pixels, joystick lines).
 namespace CapriceForever.Core.Host;
 
-public enum CpcMouseDevice { None, Symbiface, Amx, Lightpen, MagnumLightPhaser, GunStick, WestPhaser, Multiplay }
-
-/// <summary>Mouse buttons as the CPC peripherals see them.</summary>
-public enum CpcMouseButton { Left, Middle, Right }
-
 public unsafe partial class CpcMachine
 {
     // Keys.h of the original (Windows version)
@@ -90,7 +85,9 @@ public unsafe partial class CpcMachine
                 break;
             case CpcMouseDevice.Amx:
                 cpc->amx_mouse_active = 0;
-                ReleaseMatrixKey(KbdJ0Fire1); ReleaseMatrixKey(KbdJ0Fire2); ReleaseMatrixKey(KbdJ0Spare);
+                ReleaseMatrixKey(KbdJ0Fire1);
+                ReleaseMatrixKey(KbdJ0Fire2);
+                ReleaseMatrixKey(KbdJ0Spare);
                 break;
             case CpcMouseDevice.Symbiface:
                 cpc->symbiface_mouse_active = 0;
@@ -117,10 +114,12 @@ public unsafe partial class CpcMachine
                 LightpenMove((int)(x * Native.CPC_VISIBLE_SCR_WIDTH), (int)(y * Native.CPC_VISIBLE_SCR_HEIGHT));
                 break;
             case CpcMouseDevice.MagnumLightPhaser:
-                if (_lightgunPressed) LightpenMove((int)(x * Native.CPC_VISIBLE_SCR_WIDTH), (int)(y * Native.CPC_VISIBLE_SCR_HEIGHT));
+                if (_lightgunPressed)
+                    LightpenMove((int)(x * Native.CPC_VISIBLE_SCR_WIDTH), (int)(y * Native.CPC_VISIBLE_SCR_HEIGHT));
                 break;
             case CpcMouseDevice.GunStick:
-                if (_lightgunPressed) PhaserMove((int)(x * Native.CPC_VISIBLE_SCR_WIDTH), (int)(y * Native.CPC_VISIBLE_SCR_HEIGHT));
+                if (_lightgunPressed)
+                    PhaserMove((int)(x * Native.CPC_VISIBLE_SCR_WIDTH), (int)(y * Native.CPC_VISIBLE_SCR_HEIGHT));
                 break;
             case CpcMouseDevice.WestPhaser:
                 PhaserMove((int)(x * Native.CPC_VISIBLE_SCR_WIDTH), (int)(y * Native.CPC_VISIBLE_SCR_HEIGHT));
@@ -140,9 +139,12 @@ public unsafe partial class CpcMachine
     /// <summary>The mouse left the CPC screen: the mice start again from the next position.</summary>
     void MouseLeaveCore()
     {
-        if (_mouseDevice == CpcMouseDevice.Amx) NativeCPC->amx_mouse_reset = 1;
-        else if (_mouseDevice == CpcMouseDevice.Symbiface) NativeCPC->symbiface_mouse_reset = 1;
-        else if (_mouseDevice == CpcMouseDevice.Multiplay) NativeCPC->multiplay_mouse_reset = 1;
+        if (_mouseDevice == CpcMouseDevice.Amx)
+            NativeCPC->amx_mouse_reset = 1;
+        else if (_mouseDevice == CpcMouseDevice.Symbiface)
+            NativeCPC->symbiface_mouse_reset = 1;
+        else if (_mouseDevice == CpcMouseDevice.Multiplay)
+            NativeCPC->multiplay_mouse_reset = 1;
     }
 
     void MouseButtonChangedCore(CpcMouseButton button, bool pressed, double x, double y)
@@ -200,41 +202,56 @@ public unsafe partial class CpcMachine
                 }
                 break;
             case CpcMouseDevice.Amx:
-            {
-                byte key = button switch { CpcMouseButton.Right => KbdJ0Fire2, CpcMouseButton.Middle => KbdJ0Spare, _ => KbdJ0Fire1 };
-                if (pressed) PressMatrixKey(key); else ReleaseMatrixKey(key);
-                break;
-            }
+                {
+                    byte key = button switch
+                    {
+                        CpcMouseButton.Right => KbdJ0Fire2,
+                        CpcMouseButton.Middle => KbdJ0Spare,
+                        _ => KbdJ0Fire1
+                    };
+                    if (pressed)
+                        PressMatrixKey(key);
+                    else
+                        ReleaseMatrixKey(key);
+                    break;
+                }
             case CpcMouseDevice.Symbiface:
-            {
-                uint bit = button switch
                 {
-                    CpcMouseButton.Right => Native.SYMBIFACE_MOUSE_BUTTON_R, CpcMouseButton.Middle => Native.SYMBIFACE_MOUSE_BUTTON_M,
-                    _ => Native.SYMBIFACE_MOUSE_BUTTON_L,
-                };
-                cpc->symbiface_mouse_state |= Native.SYMBIFACE_MOUSE_STATUS;
-                if (pressed) cpc->symbiface_mouse_state |= bit;
-                else cpc->symbiface_mouse_state &= ~bit;
-                break;
-            }
+                    uint bit = button switch
+                    {
+                        CpcMouseButton.Right => Native.SYMBIFACE_MOUSE_BUTTON_R,
+                        CpcMouseButton.Middle => Native.SYMBIFACE_MOUSE_BUTTON_M,
+                        _ => Native.SYMBIFACE_MOUSE_BUTTON_L,
+                    };
+                    cpc->symbiface_mouse_state |= Native.SYMBIFACE_MOUSE_STATUS;
+                    if (pressed)
+                        cpc->symbiface_mouse_state |= bit;
+                    else
+                        cpc->symbiface_mouse_state &= ~bit;
+                    break;
+                }
             case CpcMouseDevice.Multiplay:
-            {
-                uint bit = button switch
                 {
-                    CpcMouseButton.Right => Native.MULTIPLAY_MOUSE_BUTTON_R, CpcMouseButton.Middle => Native.MULTIPLAY_MOUSE_BUTTON_M,
-                    _ => Native.MULTIPLAY_MOUSE_BUTTON_L,
-                };
-                if (pressed) cpc->multiplay_mouse_state |= bit;
-                else cpc->multiplay_mouse_state &= ~bit;
-                break;
-            }
+                    uint bit = button switch
+                    {
+                        CpcMouseButton.Right => Native.MULTIPLAY_MOUSE_BUTTON_R,
+                        CpcMouseButton.Middle => Native.MULTIPLAY_MOUSE_BUTTON_M,
+                        _ => Native.MULTIPLAY_MOUSE_BUTTON_L,
+                    };
+                    if (pressed)
+                        cpc->multiplay_mouse_state |= bit;
+                    else
+                        cpc->multiplay_mouse_state &= ~bit;
+                    break;
+                }
         }
     }
 
     /// <summary>End of the West Phaser trigger (called by RunFrame).</summary>
     void CheckLightgunTrigger()
     {
-        if (!_westPhaserTriggerEnd) return;
+        if (!_westPhaserTriggerEnd)
+            return;
         tNativeCPC* cpc = NativeCPC;
         if ((uint)cpc->timer_from_reset > cpc->lightgun_trigger_duration)
         {
@@ -276,7 +293,8 @@ public unsafe partial class CpcMachine
             cpc->amx_mouse_X_pulses += x - cpc->amx_mouse_last_pos_X;
             cpc->amx_mouse_Y_pulses += y - cpc->amx_mouse_last_pos_Y;
         }
-        else cpc->amx_mouse_reset = 0;
+        else
+            cpc->amx_mouse_reset = 0;
         cpc->amx_mouse_last_pos_X = x;
         cpc->amx_mouse_last_pos_Y = y;
     }
@@ -289,7 +307,8 @@ public unsafe partial class CpcMachine
             cpc->symbiface_mouse_X_offset += x - cpc->symbiface_mouse_last_pos_X;
             cpc->symbiface_mouse_Y_offset -= y - cpc->symbiface_mouse_last_pos_Y;
         }
-        else cpc->symbiface_mouse_reset = 0;
+        else
+            cpc->symbiface_mouse_reset = 0;
         cpc->symbiface_mouse_last_pos_X = x;
         cpc->symbiface_mouse_last_pos_Y = y;
         cpc->symbiface_mouse_X_offset = System.Math.Clamp(cpc->symbiface_mouse_X_offset, Native.SYMBIFACE_MOUSE_MIN_OFFSET, Native.SYMBIFACE_MOUSE_MAX_OFFSET);
@@ -305,7 +324,8 @@ public unsafe partial class CpcMachine
             cpc->multiplay_mouse_X_offset += x - cpc->multiplay_mouse_last_pos_X;
             cpc->multiplay_mouse_Y_offset += y - cpc->multiplay_mouse_last_pos_Y;
         }
-        else cpc->multiplay_mouse_reset = 0;
+        else
+            cpc->multiplay_mouse_reset = 0;
         cpc->multiplay_mouse_last_pos_X = x;
         cpc->multiplay_mouse_last_pos_Y = y;
         cpc->multiplay_mouse_X_offset = System.Math.Clamp(cpc->multiplay_mouse_X_offset, Native.MULTIPLAY_MOUSE_MIN_OFFSET, Native.MULTIPLAY_MOUSE_MAX_OFFSET);

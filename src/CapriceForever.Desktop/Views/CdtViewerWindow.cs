@@ -45,7 +45,7 @@ public sealed class CdtViewerWindow : Window
     CdtBlockDetail _detail;
     bool _dataShown, _filling;
     int _played = -1;
-    readonly List<NumericUpDown> _paramBoxes = new();
+    readonly List<NumericUpDown> _paramBoxes = [];
 
     public CdtViewerWindow(MainWindow main, EmulatorRunner runner)
     {
@@ -64,9 +64,14 @@ public sealed class CdtViewerWindow : Window
         _blocks.SelectionChanged += async (_, e) =>
         {
             // the colour of the type stays: the line selected gets a dark frame
-            foreach (var o in e.RemovedItems) if (o is Border r) r.BorderBrush = Brushes.Transparent;
-            foreach (var o in e.AddedItems) if (o is Border a) a.BorderBrush = Selection;
-            if (!_filling) await ShowSelected();
+            foreach (object o in e.RemovedItems)
+                if (o is Border r)
+                    r.BorderBrush = Brushes.Transparent;
+            foreach (object o in e.AddedItems)
+                if (o is Border a)
+                    a.BorderBrush = Selection;
+            if (!_filling)
+                await ShowSelected();
         };
         _banner.Child = _bannerText;
 
@@ -75,40 +80,46 @@ public sealed class CdtViewerWindow : Window
         _headerTab = Tab(Lang.T("CdtViewer.Header"), _header);
         _paramTab = Tab(Lang.T("CdtViewer.Parameters"), new ScrollViewer { Content = _params });
         _tabs.ItemsSource = null;
-        foreach (var t in new[] { _infoTab, _dataTab, _headerTab, _paramTab }) _tabs.Items.Add(t);
-        _tabs.SelectionChanged += (_, e) => { if (e.Source == _tabs && _tabs.SelectedItem == _dataTab) ShowData(); };
+        foreach (TabItem t in new[] { _infoTab, _dataTab, _headerTab, _paramTab })
+            _tabs.Items.Add(t);
+        _tabs.SelectionChanged += (_, e) =>
+        {
+            if (e.Source == _tabs && _tabs.SelectedItem == _dataTab)
+                ShowData();
+        };
 
-        var played = new Button { Content = Lang.T("CdtViewer.BlockRead") };
+        Button played = new() { Content = Lang.T("CdtViewer.BlockRead") };
         played.Click += (_, _) => SelectBlock(_runnerPlayed());
         ToolTip.SetTip(played, Lang.T("CdtViewer.SelectsBlockBeingRead"));
-        var go = new Button { Content = Lang.T("Debugger.Go") };
+        Button go = new() { Content = Lang.T("Debugger.Go") };
         go.Click += (_, _) => SelectBlock((int)(_goTo.Value ?? 1) - 1);
-        var play = new Button { Content = Lang.T("CdtViewer.ReadFromThisBlock") };
+        Button play = new() { Content = Lang.T("CdtViewer.ReadFromThisBlock") };
         play.Click += async (_, _) => await PlayFromSelected();
         ToolTip.SetTip(play, Lang.T("CdtViewer.SelectedBlockBecomesNextBlockRead"));
 
         _tapePanel = new StackPanel
         {
-            Orientation = Orientation.Horizontal, Spacing = 8,
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
             Children = { played, new TextBlock { Text = Lang.T("CdtViewer.GoBlock"), VerticalAlignment = VerticalAlignment.Center }, _goTo, go, play },
         };
-        var top = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        DockPanel top = new() { Margin = new Thickness(0, 0, 0, 8) };
         DockPanel.SetDock(_tapePanel, Dock.Right);
         top.Children.Add(_tapePanel);
         top.Children.Add(_tapeInfo);
 
-        var right = new DockPanel { Margin = new Thickness(10, 0, 0, 0) };
+        DockPanel right = new() { Margin = new Thickness(10, 0, 0, 0) };
         DockPanel.SetDock(_banner, Dock.Top);
         right.Children.Add(_banner);
         right.Children.Add(_tabs);
 
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("420,*") };
-        var list = new Border { BorderBrush = new SolidColorBrush(Color.FromRgb(0x50, 0x50, 0x50)), BorderThickness = new Thickness(1), Child = _blocks };
+        Grid grid = new() { ColumnDefinitions = new ColumnDefinitions("420,*") };
+        Border list = new() { BorderBrush = new SolidColorBrush(Color.FromRgb(0x50, 0x50, 0x50)), BorderThickness = new Thickness(1), Child = _blocks };
         grid.Children.Add(list);
         Grid.SetColumn(right, 1);
         grid.Children.Add(right);
 
-        var root = new DockPanel { Margin = new Thickness(12) };
+        DockPanel root = new() { Margin = new Thickness(12) };
         DockPanel.SetDock(top, Dock.Top);
         DockPanel.SetDock(_status, Dock.Bottom);
         _status.Margin = new Thickness(0, 6, 0, 0);
@@ -119,7 +130,11 @@ public sealed class CdtViewerWindow : Window
 
         // the block played and the tape inserted are followed
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, async (_, _) => await Poll());
-        Opened += async (_, _) => { await Reload(); _timer.Start(); };
+        Opened += async (_, _) =>
+        {
+            await Reload();
+            _timer.Start();
+        };
         Closed += (_, _) => _timer.Stop();
     }
 
@@ -127,12 +142,19 @@ public sealed class CdtViewerWindow : Window
 
     static TextBox ReadOnlyText() => new()
     {
-        FontFamily = Mono, FontSize = 13, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap,
+        FontFamily = Mono,
+        FontSize = 13,
+        IsReadOnly = true,
+        AcceptsReturn = true,
+        TextWrapping = TextWrapping.NoWrap,
     };
 
     static TabItem Tab(string header, Control content) => new()
     {
-        Header = new TextBlock { Text = header, FontSize = 14 }, Content = content, Padding = new Thickness(10, 2), MinHeight = 0,
+        Header = new TextBlock { Text = header, FontSize = 14 },
+        Content = content,
+        Padding = new Thickness(10, 2),
+        MinHeight = 0,
     };
 
     static IBrush Brush(int rgb) => new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
@@ -146,12 +168,20 @@ public sealed class CdtViewerWindow : Window
     public void SelectForTest(int i) => SelectBlock(i);
     public string InfoTextForTest => _info.Text;
     public string HeaderTextForTest => _header.Text;
-    public string DataTextForTest { get { ShowData(); return _data.Text; } }
+    public string DataTextForTest
+    {
+        get
+        {
+            ShowData();
+            return _data.Text;
+        }
+    }
     public void ShowTabForTest(int i) => _tabs.SelectedIndex = i;
     public Task PlayFromSelectedForTest() => PlayFromSelected();
     public Task<bool> ApplyParamsForTest(int[] values)
     {
-        for (int i = 0; i < values.Length && i < _paramBoxes.Count; i++) _paramBoxes[i].Value = values[i];
+        for (int i = 0; i < values.Length && i < _paramBoxes.Count; i++)
+            _paramBoxes[i].Value = values[i];
         return ApplyParams();
     }
     public string StatusForTest => _status.Text;
@@ -159,8 +189,9 @@ public sealed class CdtViewerWindow : Window
     // ------------------------------------------------------------------ tape
     async Task Reload()
     {
-        var tape = await _runner.InvokeAsync(m => m.GetCdtInfo());
-        if (tape == null) return;
+        CdtTapeInfo tape = await _runner.InvokeAsync(m => m.GetCdtInfo());
+        if (tape == null)
+            return;
         _tape = tape;
         _played = tape.CurrentBlock;
         Title = tape.Name != null ? Lang.F("CdtViewer.TapeContent2", System.IO.Path.GetFileName(tape.Name)) : Lang.T("CdtViewer.TapeContent");
@@ -185,11 +216,15 @@ public sealed class CdtViewerWindow : Window
 
     Control BlockItem(CdtBlockInfo b) => new Border
     {
-        Background = Brush(CpcMachine.CdtColour(b.Id)), Padding = new Thickness(4, 1), Margin = new Thickness(0),
-        BorderThickness = new Thickness(2), BorderBrush = Brushes.Transparent,
+        Background = Brush(CpcMachine.CdtColour(b.Id)),
+        Padding = new Thickness(4, 1),
+        Margin = new Thickness(0),
+        BorderThickness = new Thickness(2),
+        BorderBrush = Brushes.Transparent,
         Child = new TextBlock
         {
-            Foreground = Brushes.Black, Text = $"{(b.Index == _played ? "▶" : " ")} {b.Index + 1,4}: {b.Label}",
+            Foreground = Brushes.Black,
+            Text = $"{(b.Index == _played ? "▶" : " ")} {b.Index + 1,4}: {b.Label}",
             TextTrimming = TextTrimming.CharacterEllipsis,
         },
         Tag = b,
@@ -197,9 +232,14 @@ public sealed class CdtViewerWindow : Window
 
     async Task Poll()
     {
-        var state = await _runner.InvokeAsync(m => (m.TapeName, m.CurrentTapeBlock));
-        if (state.TapeName != _tape?.Name) { await Reload(); return; }
-        if (_tape == null || !_tape.IsCdt || state.CurrentTapeBlock == _played) return;
+        (string TapeName, int CurrentTapeBlock) state = await _runner.InvokeAsync(m => (m.TapeName, m.CurrentTapeBlock));
+        if (state.TapeName != _tape?.Name)
+        {
+            await Reload();
+            return;
+        }
+        if (_tape == null || !_tape.IsCdt || state.CurrentTapeBlock == _played)
+            return;
         int old = _played;
         _played = state.CurrentTapeBlock;
         // the ▶ moves (only the two lines change)
@@ -211,7 +251,8 @@ public sealed class CdtViewerWindow : Window
 
     void SelectBlock(int index)
     {
-        if (_tape == null || !_tape.IsCdt || index < 0 || index >= _tape.Blocks.Count) return;
+        if (_tape == null || !_tape.IsCdt || index < 0 || index >= _tape.Blocks.Count)
+            return;
         _blocks.SelectedIndex = index;
         _blocks.ScrollIntoView(index);
     }
@@ -219,8 +260,13 @@ public sealed class CdtViewerWindow : Window
     async Task PlayFromSelected()
     {
         int i = _blocks.SelectedIndex;
-        if (i < 0) return;
-        await _runner.InvokeAsync(m => { m.SetTapeBlock(i); return 0; });
+        if (i < 0)
+            return;
+        await _runner.InvokeAsync(m =>
+        {
+            m.SetTapeBlock(i);
+            return 0;
+        });
         _status.Text = Lang.F("CdtViewer.BlockNextBlockReadPLAYStartReading", i + 1);
         await Poll();
     }
@@ -229,9 +275,11 @@ public sealed class CdtViewerWindow : Window
     async Task ShowSelected()
     {
         int i = _blocks.SelectedIndex;
-        if (i < 0) return;
-        var detail = await _runner.InvokeAsync(m => m.GetCdtBlock(i));
-        if (detail == null) return;
+        if (i < 0)
+            return;
+        CdtBlockDetail detail = await _runner.InvokeAsync(m => m.GetCdtBlock(i));
+        if (detail == null)
+            return;
         _detail = detail;
         _goTo.Value = i + 1;
         _banner.Background = Brush(CpcMachine.CdtColour(detail.Id));
@@ -245,21 +293,24 @@ public sealed class CdtViewerWindow : Window
         _paramTab.IsVisible = detail.Params != null;
         BuildParams(detail);
         // the tab stays the same when it is still there (StringGridBlocksSelectCell)
-        if (_tabs.SelectedItem is not TabItem t || !t.IsVisible) _tabs.SelectedItem = _infoTab;
-        if (_tabs.SelectedItem == _dataTab) ShowData();
+        if (_tabs.SelectedItem is not TabItem t || !t.IsVisible)
+            _tabs.SelectedItem = _infoTab;
+        if (_tabs.SelectedItem == _dataTab)
+            ShowData();
     }
 
     /// <summary>The data in hexadecimal and text, 16 bytes a line (made only when the tab is shown: blocks can be long).</summary>
     void ShowData()
     {
-        if (_dataShown || _detail?.Data == null) return;
+        if (_dataShown || _detail?.Data == null)
+            return;
         _dataShown = true;
-        var d = _detail.Data;
-        var sb = new StringBuilder(d.Length * 5);
+        byte[] d = _detail.Data;
+        StringBuilder sb = new(d.Length * 5);
         for (int a = 0; a < d.Length; a += 16)
         {
             sb.Append(a.ToString("X6")).Append(":  ");
-            var text = new StringBuilder(16);
+            StringBuilder text = new(16);
             for (int i = 0; i < 16; i++)
             {
                 if (a + i < d.Length)
@@ -268,8 +319,10 @@ public sealed class CdtViewerWindow : Window
                     sb.Append(b.ToString("X2")).Append(' ');
                     text.Append(b >= 32 && b < 127 ? (char)b : '.');
                 }
-                else sb.Append("   ");
-                if (i == 7) sb.Append(' ');
+                else
+                    sb.Append("   ");
+                if (i == 7)
+                    sb.Append(' ');
             }
             sb.Append("  ").Append(text).AppendLine();
         }
@@ -280,23 +333,29 @@ public sealed class CdtViewerWindow : Window
     {
         _params.Children.Clear();
         _paramBoxes.Clear();
-        if (detail.Params == null) return;
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto"), RowSpacing = 6, ColumnSpacing = 12 };
+        if (detail.Params == null)
+            return;
+        Grid grid = new() { ColumnDefinitions = new ColumnDefinitions("Auto,Auto"), RowSpacing = 6, ColumnSpacing = 12 };
         for (int i = 0; i < detail.Params.Length; i++)
         {
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var label = new TextBlock { Text = detail.Params[i].Label + " :", VerticalAlignment = VerticalAlignment.Center };
-            var box = new NumericUpDown { Minimum = 0, Maximum = 65535, Value = detail.Params[i].Value, Increment = 1, FormatString = "0", Width = 150 };
-            Grid.SetRow(label, i); Grid.SetRow(box, i); Grid.SetColumn(box, 1);
-            grid.Children.Add(label); grid.Children.Add(box);
+            TextBlock label = new() { Text = detail.Params[i].Label + " :", VerticalAlignment = VerticalAlignment.Center };
+            NumericUpDown box = new() { Minimum = 0, Maximum = 65535, Value = detail.Params[i].Value, Increment = 1, FormatString = "0", Width = 150 };
+            Grid.SetRow(label, i);
+            Grid.SetRow(box, i);
+            Grid.SetColumn(box, 1);
+            grid.Children.Add(label);
+            grid.Children.Add(box);
             _paramBoxes.Add(box);
         }
-        var apply = new Button { Content = Lang.T("CdtViewer.Apply") };
+        Button apply = new() { Content = Lang.T("CdtViewer.Apply") };
         apply.Click += async (_, _) => await ApplyParams();
         _params.Children.Add(new TextBlock
         {
             Text = Lang.T("CdtViewer.DurationsZ80Cycles35MHzLikeTZXFormat"),
-            TextWrapping = TextWrapping.Wrap, Foreground = Dim, FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = Dim,
+            FontSize = 12,
         });
         _params.Children.Add(grid);
         _params.Children.Add(apply);
@@ -304,14 +363,15 @@ public sealed class CdtViewerWindow : Window
 
     async Task<bool> ApplyParams()
     {
-        if (_detail == null) return false;
+        if (_detail == null)
+            return false;
         int index = _detail.Index;
         int[] values = _paramBoxes.Select(b => (int)(b.Value ?? 0)).ToArray();
         bool ok = await _runner.InvokeAsync(m => m.SetCdtParams(index, values));
         _status.Text = ok ? Lang.T("CdtViewer.NewParametersTakenIntoAccount") : Lang.T("CdtViewer.InvalidValues");
         if (ok)
         {
-            var keep = _tabs.SelectedItem;
+            object keep = _tabs.SelectedItem;
             await ShowSelected();
             _tabs.SelectedItem = keep;
         }

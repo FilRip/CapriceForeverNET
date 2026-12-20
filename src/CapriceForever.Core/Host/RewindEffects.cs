@@ -10,22 +10,25 @@ public sealed unsafe partial class CpcMachine
     public void DrawRewindNoise(int tick)
     {
         uint* screen = _screen;
-        if (screen == null) return;
+        if (screen == null)
+            return;
         int w = ScreenWidth, h = VisibleHeight;
-        var rnd = new Random(tick * 7919 + 17);
+        Random rnd = new(tick * 7919 + 17);
         uint* line = stackalloc uint[w];
         // 2 or 3 bands that go down the screen, each at its speed
         for (int b = 0; b < 3; b++)
         {
             int height = 8 + (b * 5 + tick) % 11;
             int y0 = (tick * (3 + b * 2) + b * 97) % (h + height) - height;
-            if (b == 2 && (tick / 25) % 2 == 0) continue;
+            if (b == 2 && (tick / 25) % 2 == 0)
+                continue;
             for (int y = Math.Max(0, y0); y < Math.Min(h, y0 + height); y++)
             {
                 uint* row = screen + (VisibleY + y) * w;
                 // the line moved sideways, mixed with noise (stronger in the middle of the band)
                 int shift = rnd.Next(-10, 11);
-                for (int x = 0; x < w; x++) line[x] = row[Math.Clamp(x - shift, 0, w - 1)];
+                for (int x = 0; x < w; x++)
+                    line[x] = row[Math.Clamp(x - shift, 0, w - 1)];
                 double middle = 1 - Math.Abs((y - y0) * 2.0 / height - 1);
                 int strength = (int)(90 + 140 * middle);
                 for (int x = 0; x < w; x++)
@@ -47,7 +50,8 @@ public sealed unsafe partial class CpcMachine
             screen[(VisibleY + y) * w + x] = 0xFFE8E8E8;
         }
         int tear = rnd.Next(h);
-        for (int x = 0; x < w; x++) screen[(VisibleY + tear) * w + x] = 0xFFFFFFFF;
+        for (int x = 0; x < w; x++)
+            screen[(VisibleY + tear) * w + x] = 0xFFFFFFFF;
     }
 
     // ------------------------------------------------------------------ sound

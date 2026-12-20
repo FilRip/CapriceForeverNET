@@ -12,7 +12,11 @@ public partial class MainWindow
     /// <summary>Opens Cassette > Voir le contenu (or brings it to the front).</summary>
     public CdtViewerWindow OpenCdtViewer()
     {
-        if (_cdtViewer != null) { _cdtViewer.Activate(); return _cdtViewer; }
+        if (_cdtViewer != null)
+        {
+            _cdtViewer.Activate();
+            return _cdtViewer;
+        }
         _cdtViewer = new CdtViewerWindow(this, _runner);
         WindowPlacement.Attach(_cdtViewer, "ContenuCassette", _settings);
         _cdtViewer.Closed += (_, _) => _cdtViewer = null;

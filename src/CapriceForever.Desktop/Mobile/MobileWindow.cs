@@ -43,7 +43,10 @@ public class MobileWindow : UserControl
     public static readonly StyledProperty<string> TitleProperty =
         AvaloniaProperty.Register<MobileWindow, string>(nameof(Title), "");
 
-    public string Title { get => GetValue(TitleProperty); set => SetValue(TitleProperty, value); }
+    public string Title
+    {
+        get => GetValue(TitleProperty); set => SetValue(TitleProperty, value);
+    }
 
     // members of Window without effect here (no frame, no position: the view takes the place that it is given)
     public object Icon { get; set; }
@@ -130,12 +133,18 @@ public class MobileWindow : UserControl
 
     public void Show(MobileWindow owner)
     {
-        if (IsMainView) return;
-        if (IsOpen) { Activate(); return; }
+        if (IsMainView)
+            return;
+        if (IsOpen)
+        {
+            Activate();
+            return;
+        }
         Owner = owner;
         IsOpen = true;
         IsVisible = true;
-        if (Host == null) throw new InvalidOperationException(Lang.T("Mobile.NoMainViewShowWindow"));
+        if (Host == null)
+            throw new InvalidOperationException(Lang.T("Mobile.NoMainViewShowWindow"));
         Host.ShowWindow(this);
         if (!_openedRaised && VisualRoot != null)
         {
@@ -150,13 +159,14 @@ public class MobileWindow : UserControl
     {
         _dialog = new TaskCompletionSource<object>();
         Show(owner);
-        var result = await _dialog.Task;
+        object result = await _dialog.Task;
         return result is T t ? t : default;
     }
 
     public void Activate()
     {
-        if (IsOpen && !IsMainView) Host?.ActivateWindow(this);
+        if (IsOpen && !IsMainView)
+            Host?.ActivateWindow(this);
     }
 
     public void Hide() => Close();
@@ -165,10 +175,12 @@ public class MobileWindow : UserControl
 
     public void Close(object dialogResult)
     {
-        if (!IsOpen && !IsMainView) return;
-        var args = new MobileWindowClosingEventArgs();
+        if (!IsOpen && !IsMainView)
+            return;
+        MobileWindowClosingEventArgs args = new();
         OnClosing(args);
-        if (args.Cancel) return;
+        if (args.Cancel)
+            return;
         if (IsMainView)
         {
             OnClosed(EventArgs.Empty);
@@ -179,7 +191,7 @@ public class MobileWindow : UserControl
         IsVisible = false;
         Host?.RemoveWindow(this);
         OnClosed(EventArgs.Empty);
-        var dialog = _dialog;
+        TaskCompletionSource<object> dialog = _dialog;
         _dialog = null;
         dialog?.TrySetResult(dialogResult);
     }
@@ -187,7 +199,8 @@ public class MobileWindow : UserControl
     /// <summary>The tab of the view is shown (true) or another one (false).</summary>
     internal void SetActive(bool active)
     {
-        if (IsActive == active) return;
+        if (IsActive == active)
+            return;
         IsActive = active;
         (active ? Activated : Deactivated)?.Invoke(this, EventArgs.Empty);
     }
@@ -198,7 +211,8 @@ public class MobileWindow : UserControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == TitleProperty && IsOpen) Host?.TitleChanged(this);
+        if (change.Property == TitleProperty && IsOpen)
+            Host?.TitleChanged(this);
     }
 }
 #endif

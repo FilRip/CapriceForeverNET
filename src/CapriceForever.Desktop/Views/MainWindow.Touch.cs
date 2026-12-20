@@ -4,7 +4,6 @@
 // and the menu at once; then ◀ over the screen (at its right, as transparent as the touch joystick) shows them.
 using System;
 using System.Linq;
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -14,7 +13,7 @@ namespace CapriceForever.Desktop.Views;
 
 public partial class MainWindow
 {
-    static readonly int[] TouchTransparencies = { 10, 25, 40, 50, 60, 75, 90 };
+    static readonly int[] TouchTransparencies = [10, 25, 40, 50, 60, 75, 90];
 
     void InitTouch()
     {
@@ -25,7 +24,7 @@ public partial class MainWindow
 
         foreach (int t in TouchTransparencies)
         {
-            var item = new MenuItem { Header = $"{t} %", ToggleType = MenuItemToggleType.Radio, GroupName = "touchTransparency", Tag = t };
+            MenuItem item = new() { Header = $"{t} %", ToggleType = MenuItemToggleType.Radio, GroupName = "touchTransparency", Tag = t };
             item.Click += (_, _) => SetTouchTransparency(t);
             TouchTransparencyMenu.Items.Add(item);
         }
@@ -33,10 +32,14 @@ public partial class MainWindow
         ShowVirtualKeyboard(_settings.VirtualKeyboard ?? (OperatingSystem.IsAndroid() || OperatingSystem.IsIOS()));
         ShowTouchJoystick(_settings.TouchJoystick);
 
-        ScreenArea.SizeChanged += (_, _) => { PlaceVirtualKeyboard(); UpdateChromeShortcut(); };
+        ScreenArea.SizeChanged += (_, _) =>
+        {
+            PlaceVirtualKeyboard();
+            UpdateChromeShortcut();
+        };
         InitChromeShortcuts();
         // language of the labels: that of the machine
-        var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => UpdateVirtualKeyboardLayout());
+        DispatcherTimer timer = new(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => UpdateVirtualKeyboardLayout());
         timer.Start();
         UpdateVirtualKeyboardLayout();
     }
@@ -47,12 +50,17 @@ public partial class MainWindow
     /// <summary>Shows or hides the visual keyboard of the CPC (Entrées > Afficher le clavier visuel du CPC).</summary>
     public void ShowVirtualKeyboard(bool show)
     {
-        if (!show) VirtualKeyboard.ReleaseAll();
+        if (!show)
+            VirtualKeyboard.ReleaseAll();
         VirtualKeyboardHost.IsVisible = show;
         VirtualKeyboardItem.IsChecked = show;
         _settings.VirtualKeyboard = show;
 #if !MOBILE
-        if (show && _chromeHiddenByShortcut) { _chromeHiddenByShortcut = false; UpdateChromeShortcut(); }
+        if (show && _chromeHiddenByShortcut)
+        {
+            _chromeHiddenByShortcut = false;
+            UpdateChromeShortcut();
+        }
 #endif
         PlaceVirtualKeyboard();
     }
@@ -60,7 +68,8 @@ public partial class MainWindow
     /// <summary>Shows or hides the touch joystick (Entrées > Afficher le joystick tactile).</summary>
     public void ShowTouchJoystick(bool show)
     {
-        if (!show) TouchJoystickPad.ReleaseAll();
+        if (!show)
+            TouchJoystickPad.ReleaseAll();
         TouchJoystickPad.IsVisible = show;
         TouchJoystickItem.IsChecked = show;
         TouchTransparencyMenu.IsEnabled = show;
@@ -73,7 +82,8 @@ public partial class MainWindow
         _settings.TouchJoystickTransparency = percent;
         TouchJoystickPad.Transparency = percent;
         UpdateChromeShortcut();
-        foreach (var i in TouchTransparencyMenu.Items.OfType<MenuItem>()) i.IsChecked = (int)i.Tag == percent;
+        foreach (MenuItem i in TouchTransparencyMenu.Items.OfType<MenuItem>())
+            i.IsChecked = (int)i.Tag == percent;
     }
 
     /// <summary>Portrait (taller than wide): keyboard below the screen; landscape: at its right.</summary>
@@ -83,9 +93,11 @@ public partial class MainWindow
         // Android, iOS: the keyboard is a tab, with the windows (MainWindow.Mobile.cs)
         UpdateMobileDock();
 #else
-        if (!VirtualKeyboardHost.IsVisible) return;
+        if (!VirtualKeyboardHost.IsVisible)
+            return;
         double w = ScreenArea.Bounds.Width, h = ScreenArea.Bounds.Height;
-        if (w <= 0 || h <= 0) return;
+        if (w <= 0 || h <= 0)
+            return;
         bool portrait = h > w;
         VirtualKeyboard.Stacked = !portrait;
         DockPanel.SetDock(VirtualKeyboardHost, portrait ? Dock.Bottom : Dock.Right);
@@ -112,11 +124,19 @@ public partial class MainWindow
     {
         ShowChromeButton.Child = CpcVirtualKeyboard.Arrow(left: true, 10);
         ShowChromeButton.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
-        ShowChromeButton.PointerPressed += (_, e) => { e.Handled = true; ShowChromeByShortcut(); };
+        ShowChromeButton.PointerPressed += (_, e) =>
+        {
+            e.Handled = true;
+            ShowChromeByShortcut();
+        };
         VirtualKeyboard.HideRequested += HideChromeByShortcut;
 #if MOBILE
         // iOS: no Back key, ◀ is the only way to see the menu again: always there
-        if (OperatingSystem.IsIOS()) { _settings.ChromeShortcuts = true; ChromeShortcutsItem.IsVisible = false; }
+        if (OperatingSystem.IsIOS())
+        {
+            _settings.ChromeShortcuts = true;
+            ChromeShortcutsItem.IsVisible = false;
+        }
 #endif
         ChromeShortcutsItem.IsChecked = _settings.ChromeShortcuts;
         VirtualKeyboard.ShowHideKey = _settings.ChromeShortcuts;
@@ -170,20 +190,27 @@ public partial class MainWindow
         bool hidden = _chromeHiddenByShortcut;
 #endif
         ShowChromeButton.IsVisible = _settings.ChromeShortcuts && hidden;
-        if (!ShowChromeButton.IsVisible) return;
+        if (!ShowChromeButton.IsVisible)
+            return;
         // the size of the keys of the keyboard when it was shown; before: 7 % of the screen
         double key = VirtualKeyboard.KeyPixelSize;
-        if (key <= 0) key = Math.Max(24, Math.Min(ScreenArea.Bounds.Width, ScreenArea.Bounds.Height) * 0.07);
+        if (key <= 0)
+            key = Math.Max(24, Math.Min(ScreenArea.Bounds.Width, ScreenArea.Bounds.Height) * 0.07);
         ShowChromeButton.Width = key;
         ShowChromeButton.Height = key * 3;
-        if (ShowChromeButton.Child is Control arrow) { arrow.Width = key * 0.5; arrow.Height = key; }
+        if (ShowChromeButton.Child is Control arrow)
+        {
+            arrow.Width = key * 0.5;
+            arrow.Height = key;
+        }
         ShowChromeButton.Opacity = 1 - _settings.TouchJoystickTransparency / 100.0;
     }
 
     void UpdateVirtualKeyboardLayout()
     {
-        var p = _profile;
-        if (p == null || p.Device < 0 || p.Device >= MachineProfile.DeviceNames.Length) return;
+        MachineProfile p = _profile;
+        if (p == null || p.Device < 0 || p.Device >= MachineProfile.DeviceNames.Length)
+            return;
         string name = MachineProfile.DeviceNames[p.Device];
         VirtualKeyboard.Layout = name.EndsWith("_FR", StringComparison.Ordinal) ? 1 : name.EndsWith("_SP", StringComparison.Ordinal) ? 2 : 0;
     }

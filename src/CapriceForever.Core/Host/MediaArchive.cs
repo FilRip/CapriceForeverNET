@@ -31,7 +31,7 @@ public static class MediaArchive
     /// <summary>Files of an archive (directories and macOS metadata excluded).</summary>
     public static IReadOnlyList<(string Name, long Size)> List(string archive)
     {
-        using var zip = ZipFile.OpenRead(archive);
+        using ZipArchive zip = ZipFile.OpenRead(archive);
         return zip.Entries
             .Where(e => e.Name.Length > 0 && !e.FullName.StartsWith("__MACOSX/", StringComparison.OrdinalIgnoreCase) && !e.Name.StartsWith("._"))
             .Select(e => (e.FullName, e.Length))
@@ -40,27 +40,33 @@ public static class MediaArchive
 
     public static byte[] Read(string path)
     {
-        if (!TrySplit(path, out var archive, out var entryName)) return File.ReadAllBytes(path);
-        using var zip = ZipFile.OpenRead(archive);
-        var entry = zip.GetEntry(entryName)
+        if (!TrySplit(path, out string archive, out string entryName))
+            return File.ReadAllBytes(path);
+        using ZipArchive zip = ZipFile.OpenRead(archive);
+        ZipArchiveEntry entry = zip.GetEntry(entryName)
             ?? zip.Entries.FirstOrDefault(e => e.FullName.Equals(entryName, StringComparison.OrdinalIgnoreCase))
             ?? throw new FileNotFoundException(Lang.F("MediaArchive.MissingFromArchive", entryName, Path.GetFileName(archive)));
-        using var st = entry.Open();
-        using var ms = new MemoryStream((int)Math.Min(entry.Length, int.MaxValue));
+        using Stream st = entry.Open();
+        using MemoryStream ms = new((int)Math.Min(entry.Length, int.MaxValue));
         st.CopyTo(ms);
         return ms.ToArray();
     }
 
     public static bool Exists(string path)
     {
-        if (!TrySplit(path, out var archive, out var entryName)) return File.Exists(path);
-        if (!File.Exists(archive)) return false;
+        if (!TrySplit(path, out string archive, out string entryName))
+            return File.Exists(path);
+        if (!File.Exists(archive))
+            return false;
         try
         {
-            using var zip = ZipFile.OpenRead(archive);
+            using ZipArchive zip = ZipFile.OpenRead(archive);
             return zip.Entries.Any(e => e.FullName.Equals(entryName, StringComparison.OrdinalIgnoreCase));
         }
-        catch { return false; }
+        catch
+        {
+            return false;
+        }
     }
 
     /// <summary>An archive is never written back: its files are read-only for saving.</summary>
@@ -69,12 +75,14 @@ public static class MediaArchive
     /// <summary>File name to show: "game.dsk" for "C:\...\games.zip|disks/game.dsk".</summary>
     public static string DisplayName(string path)
     {
-        if (path == null) return null;
-        if (TrySplit(path, out _, out var entry)) return Path.GetFileName(entry.Replace('\\', '/').Split('/').Last());
+        if (path == null)
+            return null;
+        if (TrySplit(path, out _, out string entry))
+            return Path.GetFileName(entry.Replace('\\', '/').Split('/').Last());
         return Path.GetFileName(path);
     }
 
     /// <summary>Folder where a modified copy can be saved (the folder of the archive).</summary>
     public static string Folder(string path) =>
-        Path.GetDirectoryName(TrySplit(path, out var archive, out _) ? archive : path);
+        Path.GetDirectoryName(TrySplit(path, out string archive, out _) ? archive : path);
 }

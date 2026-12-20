@@ -12,7 +12,11 @@ public partial class MainWindow
     /// <summary>Opens the Explorateur graphique window.</summary>
     public GraphicsExplorerWindow OpenGraphicsExplorer()
     {
-        if (_graphicsExplorer != null) { _graphicsExplorer.Activate(); return _graphicsExplorer; }
+        if (_graphicsExplorer != null)
+        {
+            _graphicsExplorer.Activate();
+            return _graphicsExplorer;
+        }
         _graphicsExplorer = new GraphicsExplorerWindow(this, _runner);
         WindowPlacement.Attach(_graphicsExplorer, "ExplorateurGraphique", _settings);
         _graphicsExplorer.Closed += (_, _) => _graphicsExplorer = null;

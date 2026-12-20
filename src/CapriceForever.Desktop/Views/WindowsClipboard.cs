@@ -29,7 +29,7 @@ static class WindowsClipboard
     public static void SetImage(IntPtr owner, uint[] pixels, int w, int h, byte[] png)
     {
         // DIB: BITMAPINFOHEADER then the lines from the bottom, 32 bits BGRx
-        var dib = new byte[40 + w * h * 4];
+        byte[] dib = new byte[40 + w * h * 4];
         BitConverter.GetBytes(40).CopyTo(dib, 0);           // biSize
         BitConverter.GetBytes(w).CopyTo(dib, 4);            // biWidth
         BitConverter.GetBytes(h).CopyTo(dib, 8);            // biHeight (> 0: bottom-up)
@@ -54,25 +54,33 @@ static class WindowsClipboard
 
         // the clipboard may be busy (another program reads it): a few tries
         bool open = false;
-        for (int i = 0; i < 10 && !(open = OpenClipboard(owner)); i++) Thread.Sleep(20);
-        if (!open) throw new InvalidOperationException(Lang.T("sClipboard.ClipboardUsedAnotherProgram"));
+        for (int i = 0; i < 10 && !(open = OpenClipboard(owner)); i++)
+            Thread.Sleep(20);
+        if (!open)
+            throw new InvalidOperationException(Lang.T("sClipboard.ClipboardUsedAnotherProgram"));
         try
         {
-            if (!EmptyClipboard()) throw new InvalidOperationException(Lang.T("sClipboard.CannotEmptyClipboard"));
+            if (!EmptyClipboard())
+                throw new InvalidOperationException(Lang.T("sClipboard.CannotEmptyClipboard"));
             Put(CF_DIB, dib);
             if (png != null)
             {
                 uint pngFormat = RegisterClipboardFormat("PNG");
-                if (pngFormat != 0) Put(pngFormat, png);
+                if (pngFormat != 0)
+                    Put(pngFormat, png);
             }
         }
-        finally { CloseClipboard(); }
+        finally
+        {
+            CloseClipboard();
+        }
     }
 
     static void Put(uint format, byte[] data)
     {
         IntPtr mem = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)(uint)data.Length);
-        if (mem == IntPtr.Zero) throw new OutOfMemoryException();
+        if (mem == IntPtr.Zero)
+            throw new OutOfMemoryException();
         IntPtr p = GlobalLock(mem);
         Marshal.Copy(data, 0, p, data.Length);
         GlobalUnlock(mem);

@@ -26,9 +26,10 @@ public sealed unsafe partial class CpcMachine
     /// <summary>TEmulator::Start (USE_XMEM): flash content, chip identity (Winbond or SST), writable.</summary>
     void SetupXMem(tNativeCPC* cpc)
     {
-        if (_settings.XMemRom == null) return;
+        if (_settings.XMemRom == null)
+            return;
         cpc->pbXMEMROM = _context + Native.CONTEXT_OFFSET_XMEMROM;
-        var flash = new Span<byte>(cpc->pbXMEMROM, Native.XMEM_ROM_SIZE);
+        Span<byte> flash = new(cpc->pbXMEMROM, Native.XMEM_ROM_SIZE);
         flash.Fill(0xFF);
         _settings.XMemRom.AsSpan(0, Math.Min(_settings.XMemRom.Length, Native.XMEM_ROM_SIZE)).CopyTo(flash);
         cpc->XMEM_writable = 1;
@@ -44,28 +45,38 @@ public sealed unsafe partial class CpcMachine
     void TickXMem()
     {
         TickXMass();
-        if (XMemFlash == null || NativeCPC->XMEM_modified == 0) { _xmemDirtyFrames = 0; return; }
-        if (++_xmemDirtyFrames >= 100) SaveXMemIfModified();
+        if (XMemFlash == null || NativeCPC->XMEM_modified == 0)
+        {
+            _xmemDirtyFrames = 0;
+            return;
+        }
+        if (++_xmemDirtyFrames >= 100)
+            SaveXMemIfModified();
     }
 
     /// <summary>TEmulator::UpdateXMEMROM: the modified flash written in its file (without asking, as in quiet mode).</summary>
     public void SaveXMemIfModified()
     {
         byte* flash = XMemFlash;
-        if (flash == null || NativeCPC->XMEM_modified == 0) return;
+        if (flash == null || NativeCPC->XMEM_modified == 0)
+            return;
         NativeCPC->XMEM_modified = 0;
         _xmemDirtyFrames = 0;
-        if (string.IsNullOrEmpty(_settings.XMemPath)) return;
+        if (string.IsNullOrEmpty(_settings.XMemPath))
+            return;
         try
         {
-            var data = new ReadOnlySpan<byte>(flash, Native.XMEM_ROM_SIZE).ToArray();
+            byte[] data = new ReadOnlySpan<byte>(flash, Native.XMEM_ROM_SIZE).ToArray();
             string temp = _settings.XMemPath + ".tmp";
             File.WriteAllBytes(temp, data);
             File.Move(temp, _settings.XMemPath, overwrite: true);
             _settings.XMemRom = data;
             XMemSaved?.Invoke(null);
         }
-        catch (Exception ex) { XMemSaved?.Invoke(Lang.F("Expansions.XMemCannotSave", ex.Message)); }
+        catch (Exception ex)
+        {
+            XMemSaved?.Invoke(Lang.F("Expansions.XMemCannotSave", ex.Message));
+        }
     }
 
     // ------------------------------------------------------------------ X-Mass
@@ -87,7 +98,8 @@ public sealed unsafe partial class CpcMachine
     /// <summary>TEmulator::Start (USE_XMASS): the disk image, its size, the sector buffer of the IDE.</summary>
     void SetupXMass(tNativeCPC* cpc)
     {
-        if (_settings.XMassPath == null) return;
+        if (_settings.XMassPath == null)
+            return;
         tIDE* ide = cpc->IDE;
         ide->sector_size = (uint)Native.IDE_DOM_512M_SECTOR_SIZE;
         ide->nb_sectors = 0;
@@ -95,12 +107,15 @@ public sealed unsafe partial class CpcMachine
         {
             _xmass = new FileStream(_settings.XMassPath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
             ide->nb_sectors = (uint)Math.Min(_xmass.Length / ide->sector_size, uint.MaxValue);
-            var (c, h, s) = XMassGeometry(_xmass.Length);
+            (uint c, uint h, uint s) = XMassGeometry(_xmass.Length);
             ide->nb_cylinders = c;
             ide->nb_heads = h;
             ide->nb_sectors_per_cylinder = s;
         }
-        catch (Exception) { _xmass = null; }       // no image: every access ends in error, as in the original
+        catch (Exception)
+        {
+            _xmass = null;
+        }       // no image: every access ends in error, as in the original
         _ideCache = (byte*)NativeMemory.AllocZeroed(ide->sector_size);
         ide->cacheP = _ideCache;
         ide->end_cacheP = _ideCache + ide->sector_size;
@@ -115,12 +130,25 @@ public sealed unsafe partial class CpcMachine
     /// <summary>TFormMain: the icon of the X-Mass shown some frames after each access (DisplayIDERead / Write).</summary>
     void TickXMass()
     {
-        if (!HasXMass) return;
+        if (!HasXMass)
+            return;
         tIDE* ide = NativeCPC->IDE;
         // kept half a second, so that the status bar (refreshed twice per second) shows it
-        if (ide->display_write_frames > 0) { ide->display_write_frames--; XMassActivity = 2; _xmassHold = 25; }
-        else if (ide->display_read_frames > 0) { ide->display_read_frames--; if (_xmassHold == 0 || XMassActivity != 2) XMassActivity = 1; _xmassHold = Math.Max(_xmassHold, 25); }
-        else if (_xmassHold > 0 && --_xmassHold == 0) XMassActivity = 0;
+        if (ide->display_write_frames > 0)
+        {
+            ide->display_write_frames--;
+            XMassActivity = 2;
+            _xmassHold = 25;
+        }
+        else if (ide->display_read_frames > 0)
+        {
+            ide->display_read_frames--;
+            if (_xmassHold == 0 || XMassActivity != 2)
+                XMassActivity = 1;
+            _xmassHold = Math.Max(_xmassHold, 25);
+        }
+        else if (_xmassHold > 0 && --_xmassHold == 0)
+            XMassActivity = 0;
     }
 
     int _xmassHold;
@@ -129,15 +157,21 @@ public sealed unsafe partial class CpcMachine
     void ServiceIde(tNativeCPC* cpc)
     {
         tIDE* ide = cpc->IDE;
-        if (_xmass == null) { Native.Engine_IDESetError(cpc); return; }
+        if (_xmass == null)
+        {
+            Native.Engine_IDESetError(cpc);
+            return;
+        }
         try
         {
-            var buffer = new Span<byte>(ide->cacheP, (int)ide->sector_size);
+            Span<byte> buffer = new(ide->cacheP, (int)ide->sector_size);
             if (ide->read_count != 0)
             {
                 _xmass.Position = ide->read_address;
-                if (_xmass.Read(buffer) == buffer.Length) Native.Engine_IDEResumeReadOperation(cpc);
-                else Native.Engine_IDESetError(cpc);
+                if (_xmass.Read(buffer) == buffer.Length)
+                    Native.Engine_IDEResumeReadOperation(cpc);
+                else
+                    Native.Engine_IDESetError(cpc);
             }
             else if (ide->write_count != 0)
             {
@@ -146,7 +180,10 @@ public sealed unsafe partial class CpcMachine
                 Native.Engine_IDEResumeWriteOperation(cpc);
             }
         }
-        catch (Exception) { Native.Engine_IDESetError(cpc); }
+        catch (Exception)
+        {
+            Native.Engine_IDESetError(cpc);
+        }
     }
 
     // ------------------------------------------------------------------ Albireo
@@ -162,7 +199,8 @@ public sealed unsafe partial class CpcMachine
     {
         _albireo?.Dispose();
         _albireo = null;
-        if (_settings.AlbireoFolder == null) return;
+        if (_settings.AlbireoFolder == null)
+            return;
         _albireo = new AlbireoHost(_settings.AlbireoFolder);
         _albireo.Log += line => AlbireoLog?.Invoke(line);
     }
@@ -176,9 +214,11 @@ public sealed unsafe partial class CpcMachine
         get => NativeCPC != null && NativeCPC->albireo_event_capture != 0;
         set
         {
-            if (NativeCPC == null) return;
+            if (NativeCPC == null)
+                return;
             NativeCPC->albireo_event_capture = value ? 1u : 0u;
-            if (_albireo != null) _albireo.Monitor = value;
+            if (_albireo != null)
+                _albireo.Monitor = value;
             ClearAlbireoSignals(NativeCPC->Albireo);
         }
     }
@@ -187,7 +227,11 @@ public sealed unsafe partial class CpcMachine
     public bool AlbireoVerbose
     {
         get => _albireo?.Verbose == true;
-        set { if (_albireo != null) _albireo.Verbose = value; }
+        set
+        {
+            if (_albireo != null)
+                _albireo.Verbose = value;
+        }
     }
 
     /// <summary>After each run of the engine: X-Mass sector, Albireo operation, monitoring.</summary>
@@ -196,7 +240,8 @@ public sealed unsafe partial class CpcMachine
         tNativeCPC* cpc = NativeCPC;
         if (cpc->UseXMass != 0 && cpc->IDE->connected != 0 && Native.Engine_IDEIsFileOperationRequested(cpc) != 0)
             ServiceIde(cpc);
-        if (_albireo == null) return;
+        if (_albireo == null)
+            return;
         tAlbireo* albireo = cpc->Albireo;
         if (cpc->albireo_event_capture != 0 && albireo->signal_updated != 0)
         {
@@ -224,7 +269,11 @@ public sealed unsafe partial class CpcMachine
     {
         _xmass?.Dispose();
         _xmass = null;
-        if (_ideCache != null) { NativeMemory.Free(_ideCache); _ideCache = null; }
+        if (_ideCache != null)
+        {
+            NativeMemory.Free(_ideCache);
+            _ideCache = null;
+        }
         _albireo?.Dispose();
         _albireo = null;
     }

@@ -16,7 +16,8 @@ public sealed unsafe partial class CpcMachine
     /// </summary>
     public void SetPrinterOnline(bool online)
     {
-        if (online) Native.Engine_PrinterSetOnline(NativeCPC->Printer);
+        if (online)
+            Native.Engine_PrinterSetOnline(NativeCPC->Printer);
         else
         {
             Native.Engine_PrinterSetOffline(NativeCPC->Printer);
@@ -31,10 +32,13 @@ public sealed unsafe partial class CpcMachine
     {
         tPrinter* p = NativeCPC->Printer;
         uint n = p->data_counter;
-        if (n == 0) return;
-        if (n > 2048) n = 2048;
-        var data = new byte[n];
-        for (int i = 0; i < n; i++) data[i] = p->data_buffer[i];
+        if (n == 0)
+            return;
+        if (n > 2048)
+            n = 2048;
+        byte[] data = new byte[n];
+        for (int i = 0; i < n; i++)
+            data[i] = p->data_buffer[i];
         p->data_counter = 0;
         PrinterOutput?.Invoke(data);
     }

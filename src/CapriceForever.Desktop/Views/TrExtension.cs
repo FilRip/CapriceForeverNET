@@ -8,8 +8,13 @@ namespace CapriceForever.Desktop.Views;
 
 public sealed class TrExtension : MarkupExtension
 {
-    public TrExtension() { }
-    public TrExtension(string key) { Key = key; }
+    public TrExtension()
+    {
+    }
+    public TrExtension(string key)
+    {
+        Key = key;
+    }
 
     public string Key { get; set; }
 
@@ -20,7 +25,10 @@ public sealed class TrExtension : MarkupExtension
     {
         readonly string _key;
 
-        public TextOf(string key) { _key = key; }
+        public TextOf(string key)
+        {
+            _key = key;
+        }
 
         public IDisposable Subscribe(IObserver<string> observer)
         {
@@ -34,7 +42,14 @@ public sealed class TrExtension : MarkupExtension
     sealed class Unsubscribe : IDisposable
     {
         Action _action;
-        public Unsubscribe(Action action) { _action = action; }
-        public void Dispose() { _action?.Invoke(); _action = null; }
+        public Unsubscribe(Action action)
+        {
+            _action = action;
+        }
+        public void Dispose()
+        {
+            _action?.Invoke();
+            _action = null;
+        }
     }
 }

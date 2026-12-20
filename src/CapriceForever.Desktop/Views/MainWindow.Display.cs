@@ -1,5 +1,4 @@
 // Display options: monitor (colour / green / night), brightness, scanlines, integer zoom.
-using System;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using CapriceForever.Core.Host;
@@ -13,7 +12,7 @@ public partial class MainWindow
         (Lang.T("Main.GreenGT65"), 1),
         (Lang.T("Main.NightModeRed"), 2),
     };
-    static readonly int[] BrightnessLevels = { 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+    static readonly int[] BrightnessLevels = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
     static (string Label, int Value)[] ScanlineLevels => new (string Label, int Value)[] {
         (Lang.T("Main.None"), 0), (Lang.T("Main.Light25"), 25), (Lang.T("Main.Medium50"), 50), (Lang.T("Main.Strong75"), 75),
     };
@@ -41,28 +40,45 @@ public partial class MainWindow
     void BuildDisplayMenus()
     {
         MonitorMenu.Items.Clear();
-        foreach (var (label, value) in Monitors)
+        foreach ((string label, int value) in Monitors)
         {
-            var item = new MenuItem { Header = label, ToggleType = MenuItemToggleType.Radio, GroupName = "monitor", IsChecked = value == _settings.Monitor };
-            item.Click += (_, _) => { _settings.Monitor = value; ApplyDisplay(); BuildDisplayMenus(); };
+            MenuItem item = new() { Header = label, ToggleType = MenuItemToggleType.Radio, GroupName = "monitor", IsChecked = value == _settings.Monitor };
+            item.Click += (_, _) =>
+            {
+                _settings.Monitor = value;
+                ApplyDisplay();
+                BuildDisplayMenus();
+            };
             MonitorMenu.Items.Add(item);
         }
         BrightnessMenu.Items.Clear();
         foreach (int level in BrightnessLevels)
         {
-            var item = new MenuItem
+            MenuItem item = new()
             {
                 Header = level == 10 ? Lang.T("Main.100Normal") : $"{level * 10} %",
-                ToggleType = MenuItemToggleType.Radio, GroupName = "brightness", IsChecked = level == _settings.Brightness,
+                ToggleType = MenuItemToggleType.Radio,
+                GroupName = "brightness",
+                IsChecked = level == _settings.Brightness,
             };
-            item.Click += (_, _) => { _settings.Brightness = level; ApplyDisplay(); BuildDisplayMenus(); };
+            item.Click += (_, _) =>
+            {
+                _settings.Brightness = level;
+                ApplyDisplay();
+                BuildDisplayMenus();
+            };
             BrightnessMenu.Items.Add(item);
         }
         ScanlinesMenu.Items.Clear();
-        foreach (var (label, value) in ScanlineLevels)
+        foreach ((string label, int value) in ScanlineLevels)
         {
-            var item = new MenuItem { Header = label, ToggleType = MenuItemToggleType.Radio, GroupName = "scanlines", IsChecked = value == _settings.Scanlines };
-            item.Click += (_, _) => { _settings.Scanlines = value; Screen.Scanlines = value / 100.0; BuildDisplayMenus(); };
+            MenuItem item = new() { Header = label, ToggleType = MenuItemToggleType.Radio, GroupName = "scanlines", IsChecked = value == _settings.Scanlines };
+            item.Click += (_, _) =>
+            {
+                _settings.Scanlines = value;
+                Screen.Scanlines = value / 100.0;
+                BuildDisplayMenus();
+            };
             ScanlinesMenu.Items.Add(item);
         }
     }

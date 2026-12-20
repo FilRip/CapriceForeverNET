@@ -16,19 +16,22 @@ static class LinuxX11
     static IntPtr _display;
 
     static readonly string[] ClipboardAtoms =
-    {
+    [
         "CLIPBOARD", "CLIPBOARD_MANAGER", "SAVE_TARGETS", "TARGETS", "MULTIPLE", "UTF8_STRING", "UTF16_STRING",
         "OEMTEXT", "UNICODETEXT", "ATOM_PAIR", "INCR",
-    };
+    ];
 
     public static void PrepareClipboard()
     {
-        if (!OperatingSystem.IsLinux() || string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY"))) return;
+        if (!OperatingSystem.IsLinux() || string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")))
+            return;
         try
         {
             _display = XOpenDisplay(IntPtr.Zero);
-            if (_display == IntPtr.Zero) return;
-            foreach (var name in ClipboardAtoms) XInternAtom(_display, name, false);
+            if (_display == IntPtr.Zero)
+                return;
+            foreach (string name in ClipboardAtoms)
+                XInternAtom(_display, name, false);
             XFlush(_display);
         }
         catch (Exception) { /* no libX11 (Wayland only): nothing to do */ }

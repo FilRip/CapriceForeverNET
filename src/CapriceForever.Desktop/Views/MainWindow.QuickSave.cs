@@ -70,8 +70,9 @@ public partial class MainWindow
         }
         source ??= _lastSnapshotPath;
         string name;
-        if (source == null) name = Lang.T("Main.NoGame");
-        else if (MediaArchive.TrySplit(source, out var archive, out _))
+        if (source == null)
+            name = Lang.T("Main.NoGame");
+        else if (MediaArchive.TrySplit(source, out string archive, out _))
             name = Path.GetFileNameWithoutExtension(archive);      // a game archive gives its name to all its files
         else
             name = FaceSuffix.Replace(Path.GetFileNameWithoutExtension(source), "");
@@ -80,9 +81,10 @@ public partial class MainWindow
 
     static string SafeFolderName(string name)
     {
-        var invalid = Path.GetInvalidFileNameChars().Concat(new[] { '<', '>', ':', '"', '/', '\\', '|', '?', '*' }).ToHashSet();
-        var sb = new StringBuilder();
-        foreach (char c in name) sb.Append(invalid.Contains(c) || char.IsControl(c) ? '_' : c);
+        System.Collections.Generic.HashSet<char> invalid = Path.GetInvalidFileNameChars().Concat(new[] { '<', '>', ':', '"', '/', '\\', '|', '?', '*' }).ToHashSet();
+        StringBuilder sb = new();
+        foreach (char c in name)
+            sb.Append(invalid.Contains(c) || char.IsControl(c) ? '_' : c);
         string s = sb.ToString().Trim().TrimEnd('.').Trim();
         return s.Length == 0 ? Lang.T("Main.NoGame") : s;
     }
@@ -100,7 +102,11 @@ public partial class MainWindow
     async Task QuickSave()
     {
         string error = EnsureSnapshotsDirectory();
-        if (error != null) { ShowMessage(Lang.T("Main.QuickSave"), error); return; }
+        if (error != null)
+        {
+            ShowMessage(Lang.T("Main.QuickSave"), error);
+            return;
+        }
         int slot = _settings.QuickSaveSlot;
         string path = QuickSavePath(slot);
         error = await _runner.InvokeAsync(m =>
@@ -111,15 +117,23 @@ public partial class MainWindow
                 File.WriteAllBytes(path, m.SaveSnapshot());
                 return null;
             }
-            catch (Exception ex) { return ex.Message; }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
         });
-        if (error != null) { ShowMessage(Lang.T("Main.QuickSave"), error); return; }
+        if (error != null)
+        {
+            ShowMessage(Lang.T("Main.QuickSave"), error);
+            return;
+        }
         Flash(Lang.F("Main.QuickSave2", slot, CurrentGameName()));
     }
 
     async Task QuickLoad()
     {
-        if (NetRefuses()) return;
+        if (NetRefuses())
+            return;
         int slot = _settings.QuickSaveSlot;
         string path = QuickSavePath(slot);
         if (!File.Exists(path))
@@ -134,7 +148,11 @@ public partial class MainWindow
             data = await File.ReadAllBytesAsync(path);
             info = SnapshotInfo.Read(data);
         }
-        catch (Exception ex) { ShowMessage(Lang.T("Main.QuickLoad"), ex.Message); return; }
+        catch (Exception ex)
+        {
+            ShowMessage(Lang.T("Main.QuickLoad"), ex.Message);
+            return;
+        }
 
         if (info.CpcModel == CurrentSnapshotModel())
         {
@@ -142,10 +160,22 @@ public partial class MainWindow
             ReleaseAllKeys();
             string error = await _runner.InvokeAsync(m =>
             {
-                try { m.LoadSnapshot(data); NetResyncNow(m); return null; }
-                catch (Exception ex) { return ex.Message; }
+                try
+                {
+                    m.LoadSnapshot(data);
+                    NetResyncNow(m);
+                    return null;
+                }
+                catch (Exception ex)
+                {
+                    return ex.Message;
+                }
             });
-            if (error != null) { ShowMessage(Lang.T("Main.QuickLoad"), error); return; }
+            if (error != null)
+            {
+                ShowMessage(Lang.T("Main.QuickLoad"), error);
+                return;
+            }
         }
         else
         {
@@ -161,7 +191,8 @@ public partial class MainWindow
     /// <summary>CPC model code of the snapshot header for the current machine.</summary>
     int CurrentSnapshotModel()
     {
-        if (_profile == null) return -1;
+        if (_profile == null)
+            return -1;
         return _profile.Device switch
         {
             Core.Native.CPC_MODEL_464_UK or Core.Native.CPC_MODEL_464_FR or Core.Native.CPC_MODEL_464_SP => 0,
@@ -179,14 +210,19 @@ public partial class MainWindow
         for (int i = 1; i <= 9; i++)
         {
             int slot = i;
-            var item = new MenuItem
+            MenuItem item = new()
             {
                 Header = Lang.F("Main.Slot", slot),
                 ToggleType = MenuItemToggleType.Radio,
                 GroupName = "slot",
                 IsChecked = slot == _settings.QuickSaveSlot,
             };
-            item.Click += (_, _) => { _settings.QuickSaveSlot = slot; BuildSlotsMenu(); Flash(Lang.F("Main.QuickSaveSlot", slot)); };
+            item.Click += (_, _) =>
+            {
+                _settings.QuickSaveSlot = slot;
+                BuildSlotsMenu();
+                Flash(Lang.F("Main.QuickSaveSlot", slot));
+            };
             SlotsMenu.Items.Add(item);
         }
     }
@@ -197,7 +233,11 @@ public partial class MainWindow
     async void OnOpenSnapshotsFolder(object s, RoutedEventArgs e)
     {
         string error = EnsureSnapshotsDirectory();
-        if (error != null) { ShowMessage("Snapshots", error); return; }
+        if (error != null)
+        {
+            ShowMessage("Snapshots", error);
+            return;
+        }
         string game = Path.Combine(SnapshotsDirectory, CurrentGameName());
         string dir = Directory.Exists(game) ? game : SnapshotsDirectory;
         await Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(dir));
@@ -205,11 +245,15 @@ public partial class MainWindow
 
     async void OnPreferences(object s, RoutedEventArgs e)
     {
-        var dlg = new PreferencesWindow(_settings.RomsDirectory, _settings.SnapshotsDirectory, DefaultSnapshotsDirectory,
-            _settings.AutoTurboDisk, _settings.AutoTurboTape, AppTheme.Current) { Icon = Icon };
+        PreferencesWindow dlg = new(_settings.RomsDirectory, _settings.SnapshotsDirectory, DefaultSnapshotsDirectory,
+            _settings.AutoTurboDisk, _settings.AutoTurboTape, AppTheme.Current)
+        {
+            Icon = Icon
+        };
         WindowPlacement.Attach(dlg, "Preferences", _settings);
         await dlg.ShowDialog(this);
-        if (!dlg.Accepted) return;
+        if (!dlg.Accepted)
+            return;
         _runner.AutoTurboDisk = _settings.AutoTurboDisk = dlg.AutoTurboDisk;
         _runner.AutoTurboTape = _settings.AutoTurboTape = dlg.AutoTurboTape;
         // the theme of the interface (already applied while it was chosen)
@@ -217,12 +261,15 @@ public partial class MainWindow
         dlg.ChosenTheme.ToSettings(_settings);
         _settings.SnapshotsDirectory = dlg.SnapshotsDirectory;
         string error = EnsureSnapshotsDirectory();
-        if (error != null) ShowMessage("Snapshots", error);
+        if (error != null)
+            ShowMessage("Snapshots", error);
         if (dlg.RomsDirectory != _settings.RomsDirectory)
         {
             _settings.RomsDirectory = dlg.RomsDirectory;
-            if (_profile == null) StartEmulation();
-            else ChangeModel(_profile);
+            if (_profile == null)
+                StartEmulation();
+            else
+                ChangeModel(_profile);
         }
         _settings.Save();
     }

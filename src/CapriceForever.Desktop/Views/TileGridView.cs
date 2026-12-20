@@ -47,7 +47,15 @@ public sealed class TileGridView : Control
     public bool ShowLines
     {
         get => _lines;
-        set { if (_lines != value) { _lines = value; InvalidateMeasure(); Redraw(); } }
+        set
+        {
+            if (_lines != value)
+            {
+                _lines = value;
+                InvalidateMeasure();
+                Redraw();
+            }
+        }
     }
     public GraphicsLayout Layout => _layout;
 
@@ -55,7 +63,14 @@ public sealed class TileGridView : Control
     public int Selected
     {
         get => _selected;
-        set { if (_selected != value) { _selected = value; Redraw(); } }
+        set
+        {
+            if (_selected != value)
+            {
+                _selected = value;
+                Redraw();
+            }
+        }
     }
 
     public void SetContent(GraphicsLayout layout, int zoom, int mode, short[] data, int[] pens, int selected)
@@ -68,7 +83,8 @@ public sealed class TileGridView : Control
         _data = data;
         _pens = pens;
         _selected = selected;
-        if (resized) InvalidateMeasure();
+        if (resized)
+            InvalidateMeasure();
         Redraw();
     }
 
@@ -78,8 +94,10 @@ public sealed class TileGridView : Control
     void Redraw()
     {
         int w = _layout.Cols * CellWidth, h = _layout.Rows * CellHeight;
-        if (w <= 0 || h <= 0) return;
-        if (_pixels.Length != w * h) _pixels = new uint[w * h];
+        if (w <= 0 || h <= 0)
+            return;
+        if (_pixels.Length != w * h)
+            _pixels = new uint[w * h];
         Array.Fill(_pixels, Background);
         int tileBytes = _layout.TileBytes;
         for (int row = 0; row < _layout.Rows; row++)
@@ -88,12 +106,15 @@ public sealed class TileGridView : Control
                 int index = row * _layout.Cols + col;
                 int x0 = col * CellWidth, y0 = row * CellHeight;
                 int first = index * tileBytes;
-                if (first >= _data.Length || _data[first] < 0) continue;     // tile beyond the memory: empty
+                if (first >= _data.Length || _data[first] < 0)
+                    continue;     // tile beyond the memory: empty
                 bool selected = index == _selected;
                 if (_lines)
                 {
-                    if (selected) Rect(w, x0, y0, CellWidth, CellHeight, Frame, Frame);
-                    else Rect(w, x0, y0, CellWidth, CellHeight, Light, Dark);
+                    if (selected)
+                        Rect(w, x0, y0, CellWidth, CellHeight, Frame, Frame);
+                    else
+                        Rect(w, x0, y0, CellWidth, CellHeight, Light, Dark);
                 }
                 int b = Border2 / 2;
                 DrawTile(_pixels, w, x0 + b, y0 + b, first, selected);
@@ -104,7 +125,7 @@ public sealed class TileGridView : Control
             _bitmap?.Dispose();
             _bitmap = new WriteableBitmap(new PixelSize(w, h), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
         }
-        using (var fb = _bitmap.Lock())
+        using (ILockedFramebuffer fb = _bitmap.Lock())
         {
             unsafe
             {
@@ -118,8 +139,16 @@ public sealed class TileGridView : Control
     /// <summary>Frame of a cell: top and right in <paramref name="topRight"/>, bottom and left in <paramref name="bottomLeft"/>.</summary>
     void Rect(int stride, int x, int y, int cw, int ch, uint topRight, uint bottomLeft)
     {
-        for (int i = 0; i < cw; i++) { _pixels[y * stride + x + i] = topRight; _pixels[(y + ch - 1) * stride + x + i] = bottomLeft; }
-        for (int j = 0; j < ch; j++) { _pixels[(y + j) * stride + x] = bottomLeft; _pixels[(y + j) * stride + x + cw - 1] = topRight; }
+        for (int i = 0; i < cw; i++)
+        {
+            _pixels[y * stride + x + i] = topRight;
+            _pixels[(y + ch - 1) * stride + x + i] = bottomLeft;
+        }
+        for (int j = 0; j < ch; j++)
+        {
+            _pixels[(y + j) * stride + x] = bottomLeft;
+            _pixels[(y + j) * stride + x + cw - 1] = topRight;
+        }
         _pixels[y * stride + x] = topRight;
     }
 
@@ -132,8 +161,9 @@ public sealed class TileGridView : Control
             for (int tx = 0; tx < _layout.TileX; tx++)
             {
                 short d = _data[first + ty * _layout.TileX + tx];
-                if (d < 0) continue;
-                var pens = CpcMachine.DecodePixels((byte)d, _mode);
+                if (d < 0)
+                    continue;
+                int[] pens = CpcMachine.DecodePixels((byte)d, _mode);
                 for (int p = 0; p < pens.Length; p++)
                 {
                     uint c = (uint)_pens[pens[p] & 15];
@@ -155,15 +185,16 @@ public sealed class TileGridView : Control
     /// </summary>
     public static (uint[] Pixels, int Width, int Height) RenderImage(GraphicsLayout layout, int mode, short[] data, int[] pens)
     {
-        var view = new TileGridView { _layout = layout, _zoom = 1, _mode = mode, _data = data, _pens = pens };
+        TileGridView view = new() { _layout = layout, _zoom = 1, _mode = mode, _data = data, _pens = pens };
         int tw = 8 * layout.TileX, th = 2 * layout.TileY;
         int w = layout.Cols * tw, h = layout.Rows * th;
-        var pixels = new uint[w * h];
+        uint[] pixels = new uint[w * h];
         for (int row = 0; row < layout.Rows; row++)
             for (int col = 0; col < layout.Cols; col++)
             {
                 int first = (row * layout.Cols + col) * layout.TileBytes;
-                if (first < data.Length && data[first] >= 0) view.DrawTile(pixels, w, col * tw, row * th, first, false);
+                if (first < data.Length && data[first] >= 0)
+                    view.DrawTile(pixels, w, col * tw, row * th, first, false);
             }
         return (pixels, w, h);
     }
@@ -177,18 +208,20 @@ public sealed class TileGridView : Control
     (int Col, int Row, int X, int Y) Hit(Point p)
     {
         int col = (int)(p.X / CellWidth), row = (int)(p.Y / CellHeight);
-        if (p.X < 0 || p.Y < 0 || col >= _layout.Cols || row >= _layout.Rows) return (-1, -1, -1, -1);
+        if (p.X < 0 || p.Y < 0 || col >= _layout.Cols || row >= _layout.Rows)
+            return (-1, -1, -1, -1);
         int b = Border2 / 2;
         int ix = (int)p.X - col * CellWidth - b, iy = (int)p.Y - row * CellHeight - b;
         int x = ix < 0 ? -1 : ix / (8 * _zoom), y = iy < 0 ? -1 : iy / (2 * _zoom);
-        if (x >= _layout.TileX || y >= _layout.TileY) x = y = -1;
+        if (x >= _layout.TileX || y >= _layout.TileY)
+            x = y = -1;
         return (col, row, x < 0 || y < 0 ? -1 : x, x < 0 || y < 0 ? -1 : y);
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        var (c, r, x, y) = Hit(e.GetPosition(this));
+        (int c, int r, int x, int y) = Hit(e.GetPosition(this));
         PointerOverByte?.Invoke(c, r, x, y);
     }
 
@@ -202,11 +235,15 @@ public sealed class TileGridView : Control
     {
         base.OnPointerPressed(e);
         Focus();
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-        var (c, r, _, _) = Hit(e.GetPosition(this));
-        if (c < 0) return;
-        if (e.ClickCount == 2) TileDoubleClicked?.Invoke(c, r);
-        else TileClicked?.Invoke(c, r);
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
+        (int c, int r, int _, int _) = Hit(e.GetPosition(this));
+        if (c < 0)
+            return;
+        if (e.ClickCount == 2)
+            TileDoubleClicked?.Invoke(c, r);
+        else
+            TileClicked?.Invoke(c, r);
         e.Handled = true;
     }
 }

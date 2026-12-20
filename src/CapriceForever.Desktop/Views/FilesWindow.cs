@@ -69,36 +69,50 @@ public sealed class FilesWindow : Window
         _driveB.Click += (_, _) => SelectDrive(DiskDrive.B);
         _format.SelectionChanged += (_, _) =>
         {
-            if (_filling) return;
+            if (_filling)
+                return;
             _chosenFormat = _format.SelectedIndex == 1 ? AmsdosFormat.System : AmsdosFormat.Data;
             _chosenTrack = null;                   // the track of the catalogue of this format
             _ = RefreshAsync(force: true);
         };
         _dirTrack.ValueChanged += (_, _) =>
         {
-            if (_filling || _dirTrack.Value is not decimal v) return;
+            if (_filling || _dirTrack.Value is not decimal v)
+                return;
             _chosenTrack = (int)v;
             _ = RefreshAsync(force: true);
         };
-        _list.SelectionChanged += (_, _) => { if (!_filling) ShowSelection(); };
+        _list.SelectionChanged += (_, _) =>
+        {
+            if (!_filling)
+                ShowSelection();
+        };
         _list.Styles.Add(new Style(x => x.OfType<ListBoxItem>())
         {
             Setters = { new Setter(ListBoxItem.PaddingProperty, new Thickness(8, 3)) },
         });
-        _map.FileClicked += i => { if (_view != null && i < _view.Files.Count) _list.SelectedIndex = i; };
+        _map.FileClicked += i =>
+        {
+            if (_view != null && i < _view.Files.Count)
+                _list.SelectedIndex = i;
+        };
 
-        var import = new Button { Content = Lang.T("Files.Import") };
-        var export = new Button { Content = Lang.T("Files.Export") };
-        var copy = new Button { Content = Lang.T("Files.Copy") };
-        var delete = new Button { Content = Lang.T("Debugger.Delete") };
+        Button import = new() { Content = Lang.T("Files.Import") };
+        Button export = new() { Content = Lang.T("Files.Export") };
+        Button copy = new() { Content = Lang.T("Files.Copy") };
+        Button delete = new() { Content = Lang.T("Debugger.Delete") };
         import.Click += async (_, _) => await Import();
         export.Click += async (_, _) => await Export();
         copy.Click += async (_, _) => await Copy();
         delete.Click += async (_, _) => await Delete();
-        foreach (var b in new[] { import, export, copy, delete }) { b.MinWidth = 90; b.HorizontalContentAlignment = HorizontalAlignment.Center; }
+        foreach (Button b in new[] { import, export, copy, delete })
+        {
+            b.MinWidth = 90;
+            b.HorizontalContentAlignment = HorizontalAlignment.Center;
+        }
 
-        var left = new DockPanel { Width = 420, Margin = new Thickness(0, 0, 16, 0) };
-        var top = new StackPanel
+        DockPanel left = new() { Width = 420, Margin = new Thickness(0, 0, 16, 0) };
+        StackPanel top = new()
         {
             Spacing = 8,
             Children =
@@ -115,7 +129,7 @@ public sealed class FilesWindow : Window
                 new TextBlock { Text = Lang.T("Files.Files"), Margin = new Thickness(0, 6, 0, 0) },
             },
         };
-        var bottom = new StackPanel
+        StackPanel bottom = new()
         {
             Children =
             {
@@ -124,21 +138,24 @@ public sealed class FilesWindow : Window
                 _keepHeader, _status,
             },
         };
-        foreach (var b in new[] { import, export, copy, delete }) b.Margin = new Thickness(0, 0, 8, 8);
+        foreach (Button b in new[] { import, export, copy, delete })
+            b.Margin = new Thickness(0, 0, 8, 8);
         DockPanel.SetDock(top, Dock.Top);
         DockPanel.SetDock(bottom, Dock.Bottom);
         left.Children.Add(top);
         left.Children.Add(bottom);
         left.Children.Add(new Border { BorderBrush = new SolidColorBrush(Color.FromRgb(0x50, 0x50, 0x50)), BorderThickness = new Thickness(1), Child = _list });
 
-        var legend = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
-        foreach (var (brush, text) in SectorMapView.Legend)
+        WrapPanel legend = new() { Margin = new Thickness(0, 10, 0, 0) };
+        foreach ((IBrush brush, string text) in SectorMapView.Legend)
             legend.Children.Add(new StackPanel
             {
-                Orientation = Orientation.Horizontal, Spacing = 5, Margin = new Thickness(0, 0, 16, 4),
+                Orientation = Orientation.Horizontal,
+                Spacing = 5,
+                Margin = new Thickness(0, 0, 16, 4),
                 Children = { new Border { Width = 14, Height = 14, Background = brush, VerticalAlignment = VerticalAlignment.Center }, new TextBlock { Text = text, FontSize = 12 } },
             });
-        var right = new StackPanel
+        StackPanel right = new()
         {
             Children =
             {
@@ -151,14 +168,18 @@ public sealed class FilesWindow : Window
                 },
             },
         };
-        var root = new DockPanel { Margin = new Thickness(12) };
+        DockPanel root = new() { Margin = new Thickness(12) };
         DockPanel.SetDock(left, Dock.Left);
         root.Children.Add(left);
         root.Children.Add(right);
         Content = root;
 
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, async (_, _) => await RefreshAsync());
-        Opened += async (_, _) => { await RefreshAsync(force: true); _timer.Start(); };
+        Opened += async (_, _) =>
+        {
+            await RefreshAsync(force: true);
+            _timer.Start();
+        };
         Closed += (_, _) => _timer.Stop();
     }
 
@@ -166,7 +187,8 @@ public sealed class FilesWindow : Window
     {
         _driveA.IsChecked = drive == DiskDrive.A;
         _driveB.IsChecked = drive == DiskDrive.B;
-        if (drive == _drive) return;
+        if (drive == _drive)
+            return;
         _drive = drive;
         _chosenFormat = null;
         _chosenTrack = null;
@@ -178,14 +200,14 @@ public sealed class FilesWindow : Window
     static View Read(CpcMachine m, DiskDrive drive, AmsdosFormat? format, int? track)
     {
         if (!m.IsDiskInserted(drive))
-            return new View(false, null, null, 0, 0, 0, new(), 0, 0, null, null, false, "vide");
-        var f = format ?? m.DetectAmsdosFormat(drive) ?? AmsdosFormat.Data;
+            return new View(false, null, null, 0, 0, 0, [], 0, 0, null, null, false, "vide");
+        AmsdosFormat f = format ?? m.DetectAmsdosFormat(drive) ?? AmsdosFormat.Data;
         int t = track ?? AmsdosFileSystem.DefaultDirectoryTrack(f);
-        var fs = m.OpenFileSystem(drive, f, t);
+        AmsdosFileSystem fs = m.OpenFileSystem(drive, f, t);
         if (fs == null)
-            return new View(true, m.GetDiskName(drive), f, t, 0, 0, new(), 0, 0, null, null, m.IsDiskWriteProtected(drive),
+            return new View(true, m.GetDiskName(drive), f, t, 0, 0, [], 0, 0, null, null, m.IsDiskWriteProtected(drive),
                 $"{m.GetDiskName(drive)}|{f}|{t}|illisible");
-        var files = fs.Files.Select(x => (x, fs.ReadHeader(x))).ToList();
+        List<(AmsdosFile x, AmsdosHeader)> files = fs.Files.Select(x => (x, fs.ReadHeader(x))).ToList();
         string sig = $"{m.GetDiskName(drive)}|{f}|{t}|{fs.FreeKB}|{m.IsDiskWriteProtected(drive)}|" +
                      string.Join(";", files.Select(x => $"{x.x.Key}/{x.x.Records}/{x.x.ReadOnly}/{x.x.Hidden}/{string.Join(",", x.x.Blocks)}"));
         return new View(true, m.GetDiskName(drive), f, t, fs.Tracks, fs.FirstSectorId, files, fs.FreeKB, fs.FreeEntries,
@@ -194,16 +216,19 @@ public sealed class FilesWindow : Window
 
     public async Task RefreshAsync(bool force = false)
     {
-        if (_busy) return;
+        if (_busy)
+            return;
         _busy = true;
         try
         {
-            var drive = _drive;
-            var format = _chosenFormat;
-            var track = _chosenTrack;
-            var view = await _runner.InvokeAsync(m => Read(m, drive, format, track));
-            if (view == null || drive != _drive) return;
-            if (!force && _view != null && view.Signature == _view.Signature) return;
+            DiskDrive drive = _drive;
+            AmsdosFormat? format = _chosenFormat;
+            int? track = _chosenTrack;
+            View view = await _runner.InvokeAsync(m => Read(m, drive, format, track));
+            if (view == null || drive != _drive)
+                return;
+            if (!force && _view != null && view.Signature == _view.Signature)
+                return;
             Show(view);
         }
         catch (Exception)
@@ -220,7 +245,8 @@ public sealed class FilesWindow : Window
     {
         _view = view;
         _filling = true;
-        if (view.Format is AmsdosFormat f) _format.SelectedIndex = f == AmsdosFormat.System ? 1 : 0;
+        if (view.Format is AmsdosFormat f)
+            _format.SelectedIndex = f == AmsdosFormat.System ? 1 : 0;
         _dirTrack.Value = view.DirectoryTrack;
         _list.ItemsSource = view.Files.Select(x =>
             $"{x.File.User:D2}: {x.File.FullName,-12} {x.File.SizeKB,3}K" + (x.File.ReadOnly ? "  L" : "") + (x.File.Hidden ? "  C" : "")).ToList();
@@ -228,8 +254,16 @@ public sealed class FilesWindow : Window
         _list.SelectedIndex = index;
         _filling = false;
         _map.SetMap(view.Map, view.Owner, view.Tracks, view.FirstId);
-        if (!view.Inserted) { _free.Text = Lang.F("Files.DriveEmptyNoDisk", _drive); _free.Foreground = Warning; }
-        else if (view.Map == null) { _free.Text = Lang.T("Files.NoReadableAMSDOSCatalogueWithThis"); _free.Foreground = Warning; }
+        if (!view.Inserted)
+        {
+            _free.Text = Lang.F("Files.DriveEmptyNoDisk", _drive);
+            _free.Foreground = Warning;
+        }
+        else if (view.Map == null)
+        {
+            _free.Text = Lang.T("Files.NoReadableAMSDOSCatalogueWithThis");
+            _free.Foreground = Warning;
+        }
         else
         {
             _free.Text = Lang.F("Files.FreeKFreeEntries64", view.FreeKB, view.FreeEntries) + (view.WriteProtected ? Lang.T("Files.Protected") : "");
@@ -248,7 +282,7 @@ public sealed class FilesWindow : Window
             _info.Text = "";
             return;
         }
-        var (file, header) = _view.Files[i];
+        (AmsdosFile file, AmsdosHeader header) = _view.Files[i];
         _selectedKey = file.Key;
         _map.Selected = i;
         string attributes = (file.ReadOnly ? Lang.T("Files.ReadOnly") : "") + (file.Hidden ? Lang.T("Files.Hidden") : "");
@@ -271,47 +305,82 @@ public sealed class FilesWindow : Window
     // ------------------------------------------------------------------ actions
     async Task Export()
     {
-        if (Current is not { } current) { Status(Lang.T("Files.ChooseFile"), true); return; }
-        var drive = _drive; var format = _view.Format; int track = _view.DirectoryTrack; bool keep = _keepHeader.IsChecked == true;
-        string key = current.File.Key;
-        var data = await _runner.InvokeAsync(m =>
+        if (Current is not { } current)
         {
-            var fs = m.OpenFileSystem(drive, format, track);
-            var f = fs?.Files.FirstOrDefault(x => x.Key == key);
+            Status(Lang.T("Files.ChooseFile"), true);
+            return;
+        }
+        DiskDrive drive = _drive;
+        AmsdosFormat? format = _view.Format;
+        int track = _view.DirectoryTrack;
+        bool keep = _keepHeader.IsChecked == true;
+        string key = current.File.Key;
+        byte[] data = await _runner.InvokeAsync(m =>
+        {
+            AmsdosFileSystem fs = m.OpenFileSystem(drive, format, track);
+            AmsdosFile f = fs?.Files.FirstOrDefault(x => x.Key == key);
             return f == null ? null : fs.ReadFile(f, keep);
         });
-        if (data == null) { Status(Lang.T("Files.FileNotFoundHasDiskChanged"), true); return; }
-        var file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
+        if (data == null)
+        {
+            Status(Lang.T("Files.FileNotFoundHasDiskChanged"), true);
+            return;
+        }
+        IStorageFile file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
         {
             Title = Lang.F("Files.Export2", current.File.FullName),
             SuggestedFileName = current.File.FullName,
             ShowOverwritePrompt = true,
         });
         string path = file?.LocalPath();
-        if (path == null) return;
-        try { await File.WriteAllBytesAsync(path, data); Status(Lang.F("Files.ExportedBytes", current.File.FullName, data.Length, path)); }
-        catch (Exception ex) { Status(ex.Message, true); }
+        if (path == null)
+            return;
+        try
+        {
+            await File.WriteAllBytesAsync(path, data);
+            Status(Lang.F("Files.ExportedBytes", current.File.FullName, data.Length, path));
+        }
+        catch (Exception ex)
+        {
+            Status(ex.Message, true);
+        }
     }
 
     async Task Delete()
     {
-        if (Current is not { } current) { Status(Lang.T("Files.ChooseFile"), true); return; }
+        if (Current is not { } current)
+        {
+            Status(Lang.T("Files.ChooseFile"), true);
+            return;
+        }
         string msg = Lang.F("Files.DeleteFromDiskDrive", current.File.FullName, _drive) + (current.File.ReadOnly ? Lang.T("Files.NNThisFileReadOnly") : "");
-        if (await Ask(Lang.T("Files.DeleteFile"), msg, Lang.T("Debugger.Delete"), Lang.T("Main.Cancel")) != 0) return;
-        var drive = _drive; var format = _view.Format; int track = _view.DirectoryTrack; string key = current.File.Key;
+        if (await Ask(Lang.T("Files.DeleteFile"), msg, Lang.T("Debugger.Delete"), Lang.T("Main.Cancel")) != 0)
+            return;
+        DiskDrive drive = _drive;
+        AmsdosFormat? format = _view.Format;
+        int track = _view.DirectoryTrack;
+        string key = current.File.Key;
         string error = await _runner.InvokeAsync(m =>
         {
             try
             {
-                var fs = m.OpenFileSystem(drive, format, track);
-                var f = fs?.Files.FirstOrDefault(x => x.Key == key);
-                if (f == null) return Lang.T("TapeToDisk.FileNotFound");
+                AmsdosFileSystem fs = m.OpenFileSystem(drive, format, track);
+                AmsdosFile f = fs?.Files.FirstOrDefault(x => x.Key == key);
+                if (f == null)
+                    return Lang.T("TapeToDisk.FileNotFound");
                 fs.Delete(f);
                 return null;
             }
-            catch (Exception ex) { return ex.Message; }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
         });
-        if (error != null) { Status(error, true); return; }
+        if (error != null)
+        {
+            Status(error, true);
+            return;
+        }
         Status(Lang.F("Files.Deleted", current.File.FullName));
         _selectedKey = null;
         await RefreshAsync(force: true);
@@ -319,74 +388,121 @@ public sealed class FilesWindow : Window
 
     async Task Import()
     {
-        if (_view == null || !_view.Inserted || _view.Map == null) { Status(Lang.T("Files.NoAMSDOSDiskThisDrive"), true); return; }
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = Lang.T("Files.ImportFileDisk"), AllowMultiple = false });
+        if (_view == null || !_view.Inserted || _view.Map == null)
+        {
+            Status(Lang.T("Files.NoAMSDOSDiskThisDrive"), true);
+            return;
+        }
+        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = Lang.T("Files.ImportFileDisk"), AllowMultiple = false });
         string path = files.Count > 0 ? files[0].LocalPath() : null;
-        if (path == null) return;
+        if (path == null)
+            return;
         byte[] data;
-        try { data = await File.ReadAllBytesAsync(path); }
-        catch (Exception ex) { Status(ex.Message, true); return; }
-        var header = AmsdosHeader.Read(data);
-        var (name, ext) = SuggestName(Path.GetFileName(path));
-        var answer = await AskName(Lang.T("Files.Import2") + Path.GetFileName(path), name, ext, 0, drive: null, header: header, newFile: true);
-        if (answer == null) return;
-        var a = answer.Value;
+        try
+        {
+            data = await File.ReadAllBytesAsync(path);
+        }
+        catch (Exception ex)
+        {
+            Status(ex.Message, true);
+            return;
+        }
+        AmsdosHeader header = AmsdosHeader.Read(data);
+        (string name, string ext) = SuggestName(Path.GetFileName(path));
+        NameAnswer? answer = await AskName(Lang.T("Files.Import2") + Path.GetFileName(path), name, ext, 0, drive: null, header: header, newFile: true);
+        if (answer == null)
+            return;
+        NameAnswer a = answer.Value;
         byte[] content = data;
-        if (header != null) { content = (byte[])data.Clone(); AmsdosHeader.Rename(content, a.Name, a.Ext, a.User); }
-        else if (a.AddHeader) content = AmsdosHeader.CreateBinary(a.Name, a.Ext, data.Length, a.Load, a.Entry, a.User).Concat(data).ToArray();
+        if (header != null)
+        {
+            content = (byte[])data.Clone();
+            AmsdosHeader.Rename(content, a.Name, a.Ext, a.User);
+        }
+        else if (a.AddHeader)
+            content = AmsdosHeader.CreateBinary(a.Name, a.Ext, data.Length, a.Load, a.Entry, a.User).Concat(data).ToArray();
         await WriteFile(_drive, a.Name, a.Ext, a.User, content, Lang.F("Files.Imported", Path.GetFileName(path)));
     }
 
     async Task Copy()
     {
-        if (Current is not { } current) { Status(Lang.T("Files.ChooseFile"), true); return; }
-        var drive = _drive; var format = _view.Format; int track = _view.DirectoryTrack; string key = current.File.Key;
-        var data = await _runner.InvokeAsync(m =>
+        if (Current is not { } current)
         {
-            var fs = m.OpenFileSystem(drive, format, track);
-            var f = fs?.Files.FirstOrDefault(x => x.Key == key);
+            Status(Lang.T("Files.ChooseFile"), true);
+            return;
+        }
+        DiskDrive drive = _drive;
+        AmsdosFormat? format = _view.Format;
+        int track = _view.DirectoryTrack;
+        string key = current.File.Key;
+        byte[] data = await _runner.InvokeAsync(m =>
+        {
+            AmsdosFileSystem fs = m.OpenFileSystem(drive, format, track);
+            AmsdosFile f = fs?.Files.FirstOrDefault(x => x.Key == key);
             return f == null ? null : fs.ReadFile(f, true);
         });
-        if (data == null) { Status(Lang.T("Files.FileNotFoundHasDiskChanged"), true); return; }
+        if (data == null)
+        {
+            Status(Lang.T("Files.FileNotFoundHasDiskChanged"), true);
+            return;
+        }
         bool otherInserted = await _runner.InvokeAsync(m => m.IsDiskInserted(drive == DiskDrive.A ? DiskDrive.B : DiskDrive.A));
-        var target = otherInserted ? (drive == DiskDrive.A ? DiskDrive.B : DiskDrive.A) : drive;
-        var answer = await AskName(Lang.F("Files.Copy2", current.File.FullName), current.File.Name, current.File.Extension, current.File.User, target, null, newFile: false);
-        if (answer == null) return;
-        var a = answer.Value;
+        DiskDrive target = otherInserted ? (drive == DiskDrive.A ? DiskDrive.B : DiskDrive.A) : drive;
+        NameAnswer? answer = await AskName(Lang.F("Files.Copy2", current.File.FullName), current.File.Name, current.File.Extension, current.File.User, target, null, newFile: false);
+        if (answer == null)
+            return;
+        NameAnswer a = answer.Value;
         if (a.Drive == drive && a.Name == current.File.Name && a.Ext == current.File.Extension && a.User == current.File.User)
-        { Status(Lang.T("Files.SameDiskGiveAnotherNameCopy"), true); return; }
-        var header = AmsdosHeader.Read(data);
-        if (header != null) AmsdosHeader.Rename(data, a.Name, a.Ext, a.User);
+        {
+            Status(Lang.T("Files.SameDiskGiveAnotherNameCopy"), true);
+            return;
+        }
+        AmsdosHeader header = AmsdosHeader.Read(data);
+        if (header != null)
+            AmsdosHeader.Rename(data, a.Name, a.Ext, a.User);
         await WriteFile(a.Drive ?? drive, a.Name, a.Ext, a.User, data, Lang.F("Files.Copied", current.File.FullName));
     }
 
     /// <summary>Writes a file on a drive (with its detected format), after asking before replacing one.</summary>
     async Task WriteFile(DiskDrive drive, string name, string ext, int user, byte[] content, string done)
     {
-        var (format, track) = drive == _drive && _view?.Format != null ? (_view.Format, (int?)_view.DirectoryTrack) : ((AmsdosFormat?)null, (int?)null);
+        (AmsdosFormat? format, int? track) = drive == _drive && _view?.Format != null ? (_view.Format, (int?)_view.DirectoryTrack) : ((AmsdosFormat?)null, (int?)null);
         bool exists = await _runner.InvokeAsync(m => m.OpenFileSystem(drive, format ?? m.DetectAmsdosFormat(drive), track)?.Find(user, name, ext) != null);
         string full = ext.Length > 0 ? $"{name}.{ext}" : name;
-        if (exists && await Ask(Lang.T("Files.ExistingFile"), Lang.F("Files.AlreadyExistsDiskDriveReplace", full, drive), Lang.T("TapeToDisk.Replace"), Lang.T("Main.Cancel")) != 0) return;
+        if (exists && await Ask(Lang.T("Files.ExistingFile"), Lang.F("Files.AlreadyExistsDiskDriveReplace", full, drive), Lang.T("TapeToDisk.Replace"), Lang.T("Main.Cancel")) != 0)
+            return;
         string error = await _runner.InvokeAsync(m =>
         {
             try
             {
-                var fs = m.OpenFileSystem(drive, format ?? m.DetectAmsdosFormat(drive), track);
-                if (fs == null) return Lang.F("Files.NoReadableAMSDOSDiskDrive", drive);
+                AmsdosFileSystem fs = m.OpenFileSystem(drive, format ?? m.DetectAmsdosFormat(drive), track);
+                if (fs == null)
+                    return Lang.F("Files.NoReadableAMSDOSDiskDrive", drive);
                 fs.Write(user, name, ext, content);
                 return null;
             }
-            catch (Exception ex) { return ex.Message; }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
         });
-        if (error != null) { Status(error, true); return; }
+        if (error != null)
+        {
+            Status(error, true);
+            return;
+        }
         Status(Lang.F("Files.DiskDriveBytes", done, full, drive, content.Length));
-        if (drive == _drive) { _selectedKey = $"{user}:{full}"; await RefreshAsync(force: true); }
+        if (drive == _drive)
+        {
+            _selectedKey = $"{user}:{full}";
+            await RefreshAsync(force: true);
+        }
     }
 
     /// <summary>An AMSDOS name from the name of a PC file: letters kept, 8 + 3 characters, in capitals.</summary>
     static (string Name, string Ext) SuggestName(string fileName)
     {
-        static string Clean(string s, int max) => new string(s.ToUpperInvariant().Where(c => c > ' ' && c <= '~' && "<>.,;:=?*[]\"|/\\".IndexOf(c) < 0).Take(max).ToArray());
+        static string Clean(string s, int max) => new(s.ToUpperInvariant().Where(c => c > ' ' && c <= '~' && "<>.,;:=?*[]\"|/\\".IndexOf(c) < 0).Take(max).ToArray());
         string ext = Path.GetExtension(fileName).TrimStart('.');
         string name = Path.GetFileNameWithoutExtension(fileName);
         name = Clean(name, 8);
@@ -402,22 +518,24 @@ public sealed class FilesWindow : Window
     /// </summary>
     Task<NameAnswer?> AskName(string title, string name, string ext, int user, DiskDrive? drive, AmsdosHeader header, bool newFile)
     {
-        var tcs = new TaskCompletionSource<NameAnswer?>();
-        var nameBox = new TextBox { Text = name, MaxLength = 8, Width = 120, FontFamily = Mono };
-        var extBox = new TextBox { Text = ext, MaxLength = 3, Width = 60, FontFamily = Mono };
-        var userBox = new NumericUpDown { Minimum = 0, Maximum = 15, Value = user, Increment = 1, FormatString = "0", Width = 100 };
-        var upper = new CheckBox { Content = Lang.T("Files.Capitals"), IsChecked = true };
-        var error = new TextBlock { Foreground = Warning, TextWrapping = TextWrapping.Wrap, MaxWidth = 460 };
-        var panel = new StackPanel { Margin = new Thickness(20), Spacing = 10, MaxWidth = 520 };
+        TaskCompletionSource<NameAnswer?> tcs = new();
+        TextBox nameBox = new() { Text = name, MaxLength = 8, Width = 120, FontFamily = Mono };
+        TextBox extBox = new() { Text = ext, MaxLength = 3, Width = 60, FontFamily = Mono };
+        NumericUpDown userBox = new() { Minimum = 0, Maximum = 15, Value = user, Increment = 1, FormatString = "0", Width = 100 };
+        CheckBox upper = new() { Content = Lang.T("Files.Capitals"), IsChecked = true };
+        TextBlock error = new() { Foreground = Warning, TextWrapping = TextWrapping.Wrap, MaxWidth = 460 };
+        StackPanel panel = new() { Margin = new Thickness(20), Spacing = 10, MaxWidth = 520 };
         panel.Children.Add(new TextBlock { Text = Lang.T("Files.AMSDOSName8CharactersMostExtension3"), TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(new StackPanel
         {
-            Orientation = Orientation.Horizontal, Spacing = 6,
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
             Children = { nameBox, new TextBlock { Text = ".", VerticalAlignment = VerticalAlignment.Center }, extBox, upper },
         });
         panel.Children.Add(new StackPanel
         {
-            Orientation = Orientation.Horizontal, Spacing = 8,
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
             Children = { new TextBlock { Text = Lang.T("Files.User"), VerticalAlignment = VerticalAlignment.Center }, userBox },
         });
         ToggleButton toA = null, toB = null;
@@ -425,11 +543,20 @@ public sealed class FilesWindow : Window
         {
             toA = new ToggleButton { Content = Lang.T("Main.Drive"), MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center, IsChecked = drive == DiskDrive.A };
             toB = new ToggleButton { Content = Lang.T("Main.DriveB"), MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center, IsChecked = drive == DiskDrive.B };
-            toA.Click += (_, _) => { toA.IsChecked = true; toB.IsChecked = false; };
-            toB.Click += (_, _) => { toB.IsChecked = true; toA.IsChecked = false; };
+            toA.Click += (_, _) =>
+            {
+                toA.IsChecked = true;
+                toB.IsChecked = false;
+            };
+            toB.Click += (_, _) =>
+            {
+                toB.IsChecked = true;
+                toA.IsChecked = false;
+            };
             panel.Children.Add(new StackPanel
             {
-                Orientation = Orientation.Horizontal, Spacing = 8,
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
                 Children = { new TextBlock { Text = Lang.T("Files.Copy3"), VerticalAlignment = VerticalAlignment.Center }, toA, toB },
             });
         }
@@ -441,16 +568,18 @@ public sealed class FilesWindow : Window
                 panel.Children.Add(new TextBlock
                 {
                     Text = Lang.F("Files.FileAlreadyHasAMSDOSHeaderLoad", header.TypeName, header.Load, header.Entry),
-                    TextWrapping = TextWrapping.Wrap, Foreground = Dim,
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = Dim,
                 });
             else
             {
                 addHeader = new CheckBox { Content = Lang.T("Files.AddBinaryAMSDOSHeaderWithoutFileSeen"), IsChecked = true };
                 load = new TextBox { Text = "4000", Width = 80, FontFamily = Mono, MaxLength = 4 };
                 entry = new TextBox { Text = "4000", Width = 80, FontFamily = Mono, MaxLength = 4 };
-                var addresses = new StackPanel
+                StackPanel addresses = new()
                 {
-                    Orientation = Orientation.Horizontal, Spacing = 6,
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 6,
                     Children =
                     {
                         new TextBlock { Text = Lang.T("Files.Load"), VerticalAlignment = VerticalAlignment.Center }, load,
@@ -462,52 +591,75 @@ public sealed class FilesWindow : Window
                 panel.Children.Add(addresses);
             }
         }
-        var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 90 };
-        var cancel = new Button { Content = Lang.T("Main.Cancel"), IsCancel = true, MinWidth = 90 };
+        Button ok = new() { Content = "OK", IsDefault = true, MinWidth = 90 };
+        Button cancel = new() { Content = Lang.T("Main.Cancel"), IsCancel = true, MinWidth = 90 };
         panel.Children.Add(error);
         panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { ok, cancel } });
-        var dlg = new Window
+        Window dlg = new()
         {
-            Icon = Icon, Title = title, Content = panel, CanResize = false,
-            SizeToContent = SizeToContent.WidthAndHeight, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Icon = Icon,
+            Title = title,
+            Content = panel,
+            CanResize = false,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
         };
         ok.Click += (_, _) =>
         {
             string n = (nameBox.Text ?? "").Trim(), x = (extBox.Text ?? "").Trim();
-            if (upper.IsChecked == true) { n = n.ToUpperInvariant(); x = x.ToUpperInvariant(); }
+            if (upper.IsChecked == true)
+            {
+                n = n.ToUpperInvariant();
+                x = x.ToUpperInvariant();
+            }
             string err = AmsdosFileSystem.CheckName(n, x);
             int l = 0, e = 0;
             if (err == null && addHeader?.IsChecked == true &&
                 (!int.TryParse(load.Text, System.Globalization.NumberStyles.HexNumber, null, out l) || l > 0xFFFF ||
                  !int.TryParse(entry.Text, System.Globalization.NumberStyles.HexNumber, null, out e) || e > 0xFFFF))
                 err = Lang.T("Files.AddressesHexadecimalFrom0000FFFF");
-            if (err != null) { error.Text = err; return; }
+            if (err != null)
+            {
+                error.Text = err;
+                return;
+            }
             DiskDrive? d = drive == null ? null : toB.IsChecked == true ? DiskDrive.B : DiskDrive.A;
             tcs.TrySetResult(new NameAnswer(n, x, (int)(userBox.Value ?? 0), d, addHeader?.IsChecked == true, l, e));
             dlg.Close();
         };
         cancel.Click += (_, _) => dlg.Close();
         dlg.Closed += (_, _) => tcs.TrySetResult(null);
-        dlg.Opened += (_, _) => { nameBox.Focus(); nameBox.SelectAll(); };
+        dlg.Opened += (_, _) =>
+        {
+            nameBox.Focus();
+            nameBox.SelectAll();
+        };
         dlg.ShowDialog(this);
         return tcs.Task;
     }
 
     Task<int> Ask(string title, string text, params string[] buttons)
     {
-        var tcs = new TaskCompletionSource<int>();
-        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Margin = new Thickness(0, 16, 0, 0) };
-        var dlg = new Window
+        TaskCompletionSource<int> tcs = new();
+        StackPanel row = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Margin = new Thickness(0, 16, 0, 0) };
+        Window dlg = new()
         {
-            Icon = Icon, Title = title, CanResize = false,
-            SizeToContent = SizeToContent.WidthAndHeight, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Icon = Icon,
+            Title = title,
+            CanResize = false,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Content = new StackPanel { Margin = new Thickness(20), MaxWidth = 480, Children = { new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, row } },
         };
         for (int i = 0; i < buttons.Length; i++)
         {
             int index = i;
-            var b = new Button { Content = buttons[i], MinWidth = 90 };
-            b.Click += (_, _) => { tcs.TrySetResult(index); dlg.Close(); };
+            Button b = new() { Content = buttons[i], MinWidth = 90 };
+            b.Click += (_, _) =>
+            {
+                tcs.TrySetResult(index);
+                dlg.Close();
+            };
             row.Children.Add(b);
         }
         dlg.Closed += (_, _) => tcs.TrySetResult(-1);

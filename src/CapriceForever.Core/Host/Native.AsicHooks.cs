@@ -12,9 +12,17 @@ public static unsafe partial class Native
     /// </summary>
     public static void AsicDmaWriteAY(tNativeCPC* NativeCPC, int channel, uint register, byte value)
     {
-        int voice = register switch { 0 or 1 or 8 => 0, 2 or 3 or 9 => 1, 4 or 5 or 10 => 2, _ => -1 };
-        if (voice >= 0) AsicTools.VoiceOwner[channel, voice] = AsicTools.Frame + 1;
-        if (AsicTools.DmaMuted[channel] && register is >= 8 and <= 10) value = 0;
+        int voice = register switch
+        {
+            0 or 1 or 8 => 0,
+            2 or 3 or 9 => 1,
+            4 or 5 or 10 => 2,
+            _ => -1
+        };
+        if (voice >= 0)
+            AsicTools.VoiceOwner[channel, voice] = AsicTools.Frame + 1;
+        if (AsicTools.DmaMuted[channel] && register is >= 8 and <= 10)
+            value = 0;
         audio_set_AY_Register(NativeCPC->PSG, register, value);
     }
 }

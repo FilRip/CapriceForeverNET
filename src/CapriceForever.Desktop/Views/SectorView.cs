@@ -10,7 +10,7 @@ using Avalonia.Media;
 
 namespace CapriceForever.Desktop.Views;
 
-public sealed class SectorView : Control
+public sealed partial class SectorView : Control
 {
     const int FirstByteColumn = 6;                    // "0000  "
     const int TextColumn = FirstByteColumn + 16 * 3 + 2;
@@ -19,8 +19,6 @@ public sealed class SectorView : Control
     readonly double _fontSize;
     readonly double _charWidth, _lineHeight;
     byte[] _bytes = Array.Empty<byte>();
-
-    public enum EditMode { None, Hex, Text }
     EditMode _mode;
     int _edit;                                        // offset of the edited byte
     int _nibble;                                      // 0 = high digit, 1 = low digit
@@ -36,7 +34,7 @@ public sealed class SectorView : Control
         _fontSize = fontSize;
         Focusable = true;
         Cursor = new Cursor(StandardCursorType.Ibeam);
-        var probe = Text("0");
+        FormattedText probe = Text("0");
         _charWidth = probe.WidthIncludingTrailingWhitespace;
         _lineHeight = Math.Ceiling(probe.Height);
     }
@@ -66,9 +64,12 @@ public sealed class SectorView : Control
     {
         bool resized = (bytes?.Length ?? 0) != _bytes.Length;
         _bytes = bytes ?? Array.Empty<byte>();
-        if (!sameSector || _edit >= _bytes.Length) _mode = EditMode.None;
-        if (!sameSector) _found = -1;
-        if (resized) InvalidateMeasure();
+        if (!sameSector || _edit >= _bytes.Length)
+            _mode = EditMode.None;
+        if (!sameSector)
+            _found = -1;
+        if (resized)
+            InvalidateMeasure();
         InvalidateVisual();
     }
 
@@ -80,10 +81,10 @@ public sealed class SectorView : Control
     public override void Render(DrawingContext context)
     {
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
-        var offsetBrush = new SolidColorBrush(Color.FromRgb(0x90, 0x90, 0x90));
-        var editBrush = new SolidColorBrush(Color.FromRgb(0x26, 0x5E, 0xA8));
-        var framePen = new Pen(Brushes.Orange, 1);
-        var foundBrush = new SolidColorBrush(Color.FromRgb(0x8A, 0x5A, 0x10));
+        SolidColorBrush offsetBrush = new(Color.FromRgb(0x90, 0x90, 0x90));
+        SolidColorBrush editBrush = new(Color.FromRgb(0x26, 0x5E, 0xA8));
+        Pen framePen = new(Brushes.Orange, 1);
+        SolidColorBrush foundBrush = new(Color.FromRgb(0x8A, 0x5A, 0x10));
         if (_bytes.Length == 0)
         {
             context.DrawText(Text(Lang.T("SectorView.NoData"), offsetBrush), new Point(0, 0));
@@ -127,13 +128,15 @@ public sealed class SectorView : Control
     (int Offset, EditMode Mode)? HitTest(Point p)
     {
         int line = (int)(p.Y / _lineHeight);
-        if (line < 0 || line >= Lines) return null;
+        if (line < 0 || line >= Lines)
+            return null;
         double col = p.X / _charWidth;
         for (int i = 0; i < 16; i++)
             if (col >= ByteColumn(i) - 0.5 && col < ByteColumn(i) + 2.5)
                 return line * 16 + i < _bytes.Length ? (line * 16 + i, EditMode.Hex) : null;
         int t = (int)Math.Floor(col) - TextColumn;
-        if (t >= 0 && t < 16 && line * 16 + t < _bytes.Length) return (line * 16 + t, EditMode.Text);
+        if (t >= 0 && t < 16 && line * 16 + t < _bytes.Length)
+            return (line * 16 + t, EditMode.Text);
         return null;
     }
 
@@ -141,9 +144,11 @@ public sealed class SectorView : Control
     {
         base.OnPointerPressed(e);
         Focus();
-        if (e.ClickCount < 2) return;
-        var hit = HitTest(e.GetPosition(this));
-        if (hit == null) return;
+        if (e.ClickCount < 2)
+            return;
+        (int Offset, EditMode Mode)? hit = HitTest(e.GetPosition(this));
+        if (hit == null)
+            return;
         _mode = hit.Value.Mode;
         _edit = hit.Value.Offset;
         _nibble = 0;
@@ -159,7 +164,8 @@ public sealed class SectorView : Control
 
     public void StopEditing()
     {
-        if (_mode == EditMode.None) return;
+        if (_mode == EditMode.None)
+            return;
         _mode = EditMode.None;
         InvalidateVisual();
     }
@@ -174,7 +180,8 @@ public sealed class SectorView : Control
 
     void Write(byte value)
     {
-        if (_edit >= _bytes.Length) return;
+        if (_edit >= _bytes.Length)
+            return;
         _bytes[_edit] = value;                       // shown at once, confirmed by the next refresh
         WriteByte?.Invoke(_edit, value);
     }
@@ -182,36 +189,74 @@ public sealed class SectorView : Control
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (_mode == EditMode.None) return;
+        if (_mode == EditMode.None)
+            return;
         switch (e.Key)
         {
             case Key.Escape:
             case Key.Enter:
-                StopEditing(); e.Handled = true; return;
+                StopEditing();
+                e.Handled = true;
+                return;
             case Key.Left:
-                if (_mode == EditMode.Hex && _nibble == 1) _nibble = 0;
-                else if (_edit > 0) { _nibble = _mode == EditMode.Hex ? 1 : 0; MoveTo(_edit - 1); }
-                InvalidateVisual(); e.Handled = true; return;
+                if (_mode == EditMode.Hex && _nibble == 1)
+                    _nibble = 0;
+                else if (_edit > 0)
+                {
+                    _nibble = _mode == EditMode.Hex ? 1 : 0;
+                    MoveTo(_edit - 1);
+                }
+                InvalidateVisual();
+                e.Handled = true;
+                return;
             case Key.Right:
-                if (_mode == EditMode.Hex && _nibble == 0) _nibble = 1;
-                else if (_edit < _bytes.Length - 1) { _nibble = 0; MoveTo(_edit + 1); }
-                InvalidateVisual(); e.Handled = true; return;
-            case Key.Up: if (_edit >= 16) MoveTo(_edit - 16); e.Handled = true; return;
-            case Key.Down: if (_edit + 16 < _bytes.Length) MoveTo(_edit + 16); e.Handled = true; return;
-            case Key.PageUp: MoveTo(_edit - 256); e.Handled = true; return;
-            case Key.PageDown: MoveTo(_edit + 256); e.Handled = true; return;
+                if (_mode == EditMode.Hex && _nibble == 0)
+                    _nibble = 1;
+                else if (_edit < _bytes.Length - 1)
+                {
+                    _nibble = 0;
+                    MoveTo(_edit + 1);
+                }
+                InvalidateVisual();
+                e.Handled = true;
+                return;
+            case Key.Up:
+                if (_edit >= 16)
+                    MoveTo(_edit - 16);
+                e.Handled = true;
+                return;
+            case Key.Down:
+                if (_edit + 16 < _bytes.Length)
+                    MoveTo(_edit + 16);
+                e.Handled = true;
+                return;
+            case Key.PageUp:
+                MoveTo(_edit - 256);
+                e.Handled = true;
+                return;
+            case Key.PageDown:
+                MoveTo(_edit + 256);
+                e.Handled = true;
+                return;
             case Key.Back:
-                _nibble = 0; MoveTo(_edit - 1); e.Handled = true; return;
+                _nibble = 0;
+                MoveTo(_edit - 1);
+                e.Handled = true;
+                return;
             case Key.Tab:
                 _mode = _mode == EditMode.Hex ? EditMode.Text : EditMode.Hex;
-                _nibble = 0; InvalidateVisual(); e.Handled = true; return;
+                _nibble = 0;
+                InvalidateVisual();
+                e.Handled = true;
+                return;
         }
     }
 
     protected override void OnTextInput(TextInputEventArgs e)
     {
         base.OnTextInput(e);
-        if (_mode == EditMode.None || string.IsNullOrEmpty(e.Text) || _bytes.Length == 0) return;
+        if (_mode == EditMode.None || string.IsNullOrEmpty(e.Text) || _bytes.Length == 0)
+            return;
         e.Handled = true;
         foreach (char ch in e.Text)
         {
@@ -219,17 +264,25 @@ public sealed class SectorView : Control
             if (_mode == EditMode.Hex)
             {
                 int digit = Uri.IsHexDigit(ch) ? Convert.ToInt32(ch.ToString(), 16) : -1;
-                if (digit < 0) continue;
+                if (digit < 0)
+                    continue;
                 byte old = _bytes[_edit];
                 Write(_nibble == 0 ? (byte)((old & 0x0F) | digit << 4) : (byte)((old & 0xF0) | digit));
-                if (_nibble == 0) _nibble = 1;
-                else if (!last) { _nibble = 0; MoveTo(_edit + 1); }
+                if (_nibble == 0)
+                    _nibble = 1;
+                else if (!last)
+                {
+                    _nibble = 0;
+                    MoveTo(_edit + 1);
+                }
             }
             else
             {
-                if (ch < 32 || ch > 255) continue;
+                if (ch < 32 || ch > 255)
+                    continue;
                 Write((byte)ch);
-                if (!last) MoveTo(_edit + 1);
+                if (!last)
+                    MoveTo(_edit + 1);
             }
         }
         InvalidateVisual();

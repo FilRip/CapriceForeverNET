@@ -22,7 +22,7 @@ public partial class MainWindow : AppWindow
 {
     readonly AppSettings _settings = AppSettings.Load();
     readonly EmulatorRunner _runner = new();
-    readonly HashSet<PhysicalKey> _pressed = new();
+    readonly HashSet<PhysicalKey> _pressed = [];
     readonly DispatcherTimer _statusTimer;
     int _framePending;
     bool _closeConfirmed;
@@ -92,14 +92,16 @@ public partial class MainWindow : AppWindow
                 if (await ConfirmSaveDisk(DiskDrive.A) && await ConfirmSaveDisk(DiskDrive.B))
                 {
                     // a session being recorded is written before quitting
-                    if (_snrState == SnrState.Recording) await StopSnr();
+                    if (_snrState == SnrState.Recording)
+                        await StopSnr();
                     // and a video being recorded is completed, a tape being recorded written
                     await StopVideo(showMessage: false);
                     await FinishTapeRecording(reinsert: true);
                     _closeConfirmed = true;
                     Close();
                 }
-                else UpdateCloseCancelled();
+                else
+                    UpdateCloseCancelled();
                 return;
             }
             // a network game: the other player is told
@@ -125,7 +127,8 @@ public partial class MainWindow : AppWindow
             _printerWindow?.Close();
             _albireoWindow?.Close();
             StopScript();
-            foreach (var w in _hardware.Values.ToList()) w.Close();
+            foreach (HardwareWindow w in _hardware.Values.ToList())
+                w.Close();
             // the media in the drives (their paths) are inserted again at the next start
             _settings.DiskA = _diskPaths[0];
             _settings.DiskB = _diskPaths[1];
@@ -139,8 +142,9 @@ public partial class MainWindow : AppWindow
     void StartEmulation()
     {
         // command line (the first start only): /Settings, /Quiet... are taken before the machine is made
-        var commandLine = TakeCommandLine();
-        if (commandLine != null) ApplyEarlyOptions(commandLine);
+        CommandLine commandLine = TakeCommandLine();
+        if (commandLine != null)
+            ApplyEarlyOptions(commandLine);
         _hideAll = commandLine?.HideAll == true;
         if (commandLine?.HideMenu == true)
         {
@@ -152,17 +156,18 @@ public partial class MainWindow : AppWindow
         if (string.IsNullOrEmpty(roms) || !Directory.Exists(roms))
             roms = CpcModel.FindRomsDirectory(AppContext.BaseDirectory) ?? CpcModel.FindRomsDirectory(Environment.CurrentDirectory);
         _settings.RomsDirectory = roms;
-        var profile = _settings.Profile ??
+        MachineProfile profile = _settings.Profile ??
             (MachineProfile.BuiltIn.FirstOrDefault(m => m.Name == _settings.Model) ?? MachineProfile.BuiltIn.First(m => m.Name == "CPC 6128 FR")).Clone();
         try
         {
-            var warnings = new List<string>();
-            var settings = profile.CreateSettings(roms, warnings);
+            List<string> warnings = [];
+            CpcSettings settings = profile.CreateSettings(roms, warnings);
             _profile = profile;
             UpdateRewindKeys();
             _runner.AudioDevice = _settings.AudioDevice;           // Son > Mixage > Sortie audio
             _runner.Start(settings, MarkStarted(StartupAction(commandLine)));
-            if (warnings.Count > 0) ShowMessage("ROMs", string.Join("\n", warnings));
+            if (warnings.Count > 0)
+                ShowMessage("ROMs", string.Join("\n", warnings));
         }
         catch (Exception ex)
         {
@@ -174,18 +179,20 @@ public partial class MainWindow : AppWindow
     /// <summary>Restarts the emulator with another machine profile (the disks and the tape stay inserted).</summary>
     public async Task<bool> ApplyProfile(MachineProfile profile)
     {
-        if (NetRefuses()) return false;
-        if (!await ConfirmSaveDisk(DiskDrive.A) || !await ConfirmSaveDisk(DiskDrive.B)) return false;
+        if (NetRefuses())
+            return false;
+        if (!await ConfirmSaveDisk(DiskDrive.A) || !await ConfirmSaveDisk(DiskDrive.B))
+            return false;
         await FinishTapeRecording(reinsert: true);       // a new tape being recorded goes on as an ordinary tape
         try
         {
-            var warnings = new List<string>();
-            var settings = profile.CreateSettings(_settings.RomsDirectory, warnings);
+            List<string> warnings = [];
+            CpcSettings settings = profile.CreateSettings(_settings.RomsDirectory, warnings);
             _profile = profile;
             UpdateRewindKeys();
             _settings.Profile = profile;
             ReleaseAllKeys();
-            var disks = _diskPaths.ToArray();
+            string[] disks = _diskPaths.ToArray();
             string tape = _tapePath;
             _runner.Restart(settings, NetResyncAfter(m =>
             {
@@ -195,7 +202,8 @@ public partial class MainWindow : AppWindow
                 if (tape != null && MediaArchive.Exists(tape))
                     m.InsertTape(MediaArchive.Read(tape), MediaArchive.DisplayName(tape));
             }));
-            if (warnings.Count > 0) ShowMessage("ROMs", string.Join("\n", warnings));
+            if (warnings.Count > 0)
+                ShowMessage("ROMs", string.Join("\n", warnings));
             return true;
         }
         catch (Exception ex)
@@ -216,7 +224,7 @@ public partial class MainWindow : AppWindow
     {
         get
         {
-            var parent = _settings.RomsDirectory == null ? null : Directory.GetParent(Path.TrimEndingDirectorySeparator(_settings.RomsDirectory));
+            DirectoryInfo parent = _settings.RomsDirectory == null ? null : Directory.GetParent(Path.TrimEndingDirectorySeparator(_settings.RomsDirectory));
             string dir = parent == null ? null : Path.Combine(parent.FullName, "Settings");
             return dir != null && Directory.Exists(dir) ? dir : null;
         }
@@ -227,7 +235,7 @@ public partial class MainWindow : AppWindow
         ModelsMenu.Items.Clear();
         void Add(MachineProfile p, string header)
         {
-            var item = new MenuItem
+            MenuItem item = new()
             {
                 Header = header,
                 ToggleType = MenuItemToggleType.Radio,
@@ -237,19 +245,27 @@ public partial class MainWindow : AppWindow
             item.Click += (_, _) => ChangeModel(p);
             ModelsMenu.Items.Add(item);
         }
-        foreach (var p in MachineProfile.BuiltIn) Add(p, p.Name);
+        foreach (MachineProfile p in MachineProfile.BuiltIn)
+            Add(p, p.Name);
         string dir = ProfilesDirectory;
         if (dir != null)
         {
-            var files = Directory.GetFiles(dir, "*.ini").OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+            List<string> files = Directory.GetFiles(dir, "*.ini").OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
             if (files.Count > 0)
             {
-                var sub = new MenuItem { Header = Lang.T("Main.CapriceForeverProfilesSettingsFolder") };
-                foreach (var f in files)
+                MenuItem sub = new() { Header = Lang.T("Main.CapriceForeverProfilesSettingsFolder") };
+                foreach (string f in files)
                 {
                     MachineProfile p;
-                    try { p = MachineProfile.Load(f); } catch { continue; }
-                    var item = new MenuItem
+                    try
+                    {
+                        p = MachineProfile.Load(f);
+                    }
+                    catch
+                    {
+                        continue;
+                    }
+                    MenuItem item = new()
                     {
                         Header = p.Name + (p.IsPlus ? Lang.T("Main.CPCSoon") : ""),
                         IsEnabled = !p.IsPlus,
@@ -265,23 +281,39 @@ public partial class MainWindow : AppWindow
             }
         }
         ModelsMenu.Items.Add(new Separator());
-        var open = new MenuItem { Header = Lang.T("Main.OpenIniProfile") };
+        MenuItem open = new() { Header = Lang.T("Main.OpenIniProfile") };
         open.Click += async (_, _) =>
         {
-            var p = await PickFile(Lang.T("Main.MachineProfile"), new Avalonia.Platform.Storage.FilePickerFileType(Lang.T("Main.ProfilesIni")) { Patterns = new[] { "*.ini", "*.INI" } });
-            if (p == null) return;
-            try { await ApplyProfile(MachineProfile.Load(p)); }
-            catch (Exception ex) { ShowMessage(Lang.T("Main.Profile"), ex.Message); }
+            string p = await PickFile(Lang.T("Main.MachineProfile"), new Avalonia.Platform.Storage.FilePickerFileType(Lang.T("Main.ProfilesIni")) { Patterns = new[] { "*.ini", "*.INI" } });
+            if (p == null)
+                return;
+            try
+            {
+                await ApplyProfile(MachineProfile.Load(p));
+            }
+            catch (Exception ex)
+            {
+                ShowMessage(Lang.T("Main.Profile"), ex.Message);
+            }
         };
-        var save = new MenuItem { Header = Lang.T("Main.SaveProfileAs") };
+        MenuItem save = new() { Header = Lang.T("Main.SaveProfileAs") };
         save.Click += async (_, _) =>
         {
-            if (_profile == null) return;
-            var path = await PickSaveFile(Lang.T("Main.SaveProfile"), (_profile.Name.TrimEnd(' ', '*')) + ".ini",
+            if (_profile == null)
+                return;
+            string path = await PickSaveFile(Lang.T("Main.SaveProfile"), (_profile.Name.TrimEnd(' ', '*')) + ".ini",
                 new Avalonia.Platform.Storage.FilePickerFileType(Lang.T("Main.ProfilesIni")) { Patterns = new[] { "*.ini", "*.INI" } });
-            if (path == null) return;
-            try { _profile.Save(path); _settings.Profile = _profile; }
-            catch (Exception ex) { ShowMessage(Lang.T("Main.Profile"), ex.Message); }
+            if (path == null)
+                return;
+            try
+            {
+                _profile.Save(path);
+                _settings.Profile = _profile;
+            }
+            catch (Exception ex)
+            {
+                ShowMessage(Lang.T("Main.Profile"), ex.Message);
+            }
         };
         ModelsMenu.Items.Add(open);
         ModelsMenu.Items.Add(save);
@@ -289,17 +321,20 @@ public partial class MainWindow : AppWindow
 
     async void OnMachineSettings(object sender, RoutedEventArgs e)
     {
-        if (_profile == null || NetRefuses()) return;
-        var dlg = new SettingsWindow(_profile, _settings.RomsDirectory) { Icon = Icon };
+        if (_profile == null || NetRefuses())
+            return;
+        SettingsWindow dlg = new(_profile, _settings.RomsDirectory) { Icon = Icon };
         WindowPlacement.Attach(dlg, "Configuration", _settings);
         await dlg.ShowDialog(this);
-        if (dlg.Result != null) await ApplyProfile(dlg.Result);
+        if (dlg.Result != null)
+            await ApplyProfile(dlg.Result);
     }
 
     void OnFrameReady()
     {
         // one pending UI update at most
-        if (System.Threading.Interlocked.Exchange(ref _framePending, 1) == 1) return;
+        if (System.Threading.Interlocked.Exchange(ref _framePending, 1) == 1)
+            return;
         Dispatcher.UIThread.Post(() =>
         {
             _framePending = 0;
@@ -313,7 +348,12 @@ public partial class MainWindow : AppWindow
             + (_profile.Multiface2 ? "  MF2" : "") + (_profile.Hacker ? "  Hacker" : "") + (_profile.TechniMusique ? "  TMPI" : "")
             + (_profile.PlayCity ? "  PlayCity" : "") + (_profile.Digiblaster ? "  Digiblaster" : "")
             + (_runner.HasXMem ? "  X-Mem" : "")
-            + (_runner.HasXMass ? (_runner.XMassActivity switch { 1 => "  X-Mass ▶", 2 => "  X-Mass ●", _ => "  X-Mass" }) : "")
+            + (_runner.HasXMass ? (_runner.XMassActivity switch
+            {
+                1 => "  X-Mass ▶",
+                2 => "  X-Mass ●",
+                _ => "  X-Mass"
+            }) : "")
             + (_runner.HasAlbireo ? "  Albireo" : "") + NetStatus();
         Multiface2Item.IsEnabled = Multiface2ResetItem.IsEnabled = _profile?.Multiface2 == true;
         HackerItem.IsEnabled = _profile?.Hacker == true;
@@ -332,7 +372,8 @@ public partial class MainWindow : AppWindow
         UpdatePauseButton();
         _runner.RewindBlocked = RewindBlockReason() != null;
         SaveTapeRecordingIfIdle();
-        if (_snrState != SnrState.None) UpdateSnrStatus();
+        if (_snrState != SnrState.None)
+            UpdateSnrStatus();
     }
 
     // ------------------------------------------------------------------ keyboard
@@ -340,7 +381,12 @@ public partial class MainWindow : AppWindow
     {
 #if MOBILE
         // Android: the Back key comes as Escape, without the Escape key of a keyboard (MainWindow.Mobile.cs)
-        if (IsBackKey(e)) { e.Handled = true; OnBackPressed(); return; }
+        if (IsBackKey(e))
+        {
+            e.Handled = true;
+            OnBackPressed();
+            return;
+        }
 #endif
         // Emulator shortcuts
         if (e.KeyModifiers == KeyModifiers.Shift && MouseDeviceForKey(e.Key) is { } device)
@@ -357,33 +403,72 @@ public partial class MainWindow : AppWindow
             return;
         }
         // rewind: back, forward, pause (keys of the machine settings)
-        if (RewindKeyDown(e)) return;
+        if (RewindKeyDown(e))
+            return;
         switch (e.Key)
         {
-            case Key.F1: OnShowMenu(null, null); e.Handled = true; return;
-            case Key.F2: OnOpenAndRun(null, null); e.Handled = true; return;
-            case Key.F3:
-                if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)) OnQuickLoad(null, null);
-                else OnQuickSave(null, null);
+            case Key.F1:
+                OnShowMenu(null, null);
                 e.Handled = true;
                 return;
-            case Key.F4: OnMachineSettings(null, null); e.Handled = true; return;
-            case Key.F5: OnReset(null, null); e.Handled = true; return;
-            case Key.F6: OnTapePlay(null, null); e.Handled = true; return;
-            case Key.F7: OnTapeStop(null, null); e.Handled = true; return;
-            case Key.F8: OnKeyboardJoystick(null, null); e.Handled = true; return;
-            case Key.F9: OnTurbo(null, null); e.Handled = true; return;
-            case Key.F10: OnMultiface2Stop(null, null); e.Handled = true; return;
+            case Key.F2:
+                OnOpenAndRun(null, null);
+                e.Handled = true;
+                return;
+            case Key.F3:
+                if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+                    OnQuickLoad(null, null);
+                else
+                    OnQuickSave(null, null);
+                e.Handled = true;
+                return;
+            case Key.F4:
+                OnMachineSettings(null, null);
+                e.Handled = true;
+                return;
+            case Key.F5:
+                OnReset(null, null);
+                e.Handled = true;
+                return;
+            case Key.F6:
+                OnTapePlay(null, null);
+                e.Handled = true;
+                return;
+            case Key.F7:
+                OnTapeStop(null, null);
+                e.Handled = true;
+                return;
+            case Key.F8:
+                OnKeyboardJoystick(null, null);
+                e.Handled = true;
+                return;
+            case Key.F9:
+                OnTurbo(null, null);
+                e.Handled = true;
+                return;
+            case Key.F10:
+                OnMultiface2Stop(null, null);
+                e.Handled = true;
+                return;
             // the red button of Le Hacker (only when it is connected: End can be a key of the CPC otherwise)
-            case Key.End when _profile?.Hacker == true: OnHackerButton(null, null); e.Handled = true; return;
-            case Key.F11: OnFullScreen(null, null); e.Handled = true; return;
+            case Key.End when _profile?.Hacker == true:
+                OnHackerButton(null, null);
+                e.Handled = true;
+                return;
+            case Key.F11:
+                OnFullScreen(null, null);
+                e.Handled = true;
+                return;
             case Key.F12:
-                if (e.KeyModifiers.HasFlag(KeyModifiers.Control)) OnMute(null, null);
-                else OpenDebugger();
+                if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
+                    OnMute(null, null);
+                else
+                    OpenDebugger();
                 e.Handled = true;
                 return;
         }
-        if (KeyboardJoystickKey(e, true)) return;
+        if (KeyboardJoystickKey(e, true))
+            return;
         KeyboardMapper.NoteSymbol(e.PhysicalKey, e.KeySymbol);       // names of the keys (keyboard mapping window)
         if (KeyboardMapper.TryGetCpcKey(e.PhysicalKey, out byte code))
         {
@@ -396,10 +481,16 @@ public partial class MainWindow : AppWindow
     void OnPreviewKeyUp(object sender, KeyEventArgs e)
     {
 #if MOBILE
-        if (IsBackKey(e)) { e.Handled = true; return; }
+        if (IsBackKey(e))
+        {
+            e.Handled = true;
+            return;
+        }
 #endif
-        if (RewindKeyUp(e)) return;
-        if (KeyboardJoystickKey(e, false)) return;
+        if (RewindKeyUp(e))
+            return;
+        if (KeyboardJoystickKey(e, false))
+            return;
         if (KeyboardMapper.TryGetCpcKey(e.PhysicalKey, out byte code))
         {
             _pressed.Remove(e.PhysicalKey);
@@ -432,7 +523,8 @@ public partial class MainWindow : AppWindow
     /// <summary>Red STOP button of the Multiface 2 (F10).</summary>
     void OnMultiface2Stop(object sender, RoutedEventArgs e)
     {
-        if (_profile?.Multiface2 != true || NetRefuses()) return;
+        if (_profile?.Multiface2 != true || NetRefuses())
+            return;
         ReleaseAllKeys();
         _runner.Post(m => m.StopMultiface2());
         Screen.Focus();
@@ -445,7 +537,8 @@ public partial class MainWindow : AppWindow
     /// </summary>
     void OnMultiface2Reset(object sender, RoutedEventArgs e)
     {
-        if (_profile?.Multiface2 != true || NetRefuses()) return;
+        if (_profile?.Multiface2 != true || NetRefuses())
+            return;
         ReleaseAllKeys();
         _runner.Post(m => m.Reset());
         Screen.Focus();
@@ -457,22 +550,28 @@ public partial class MainWindow : AppWindow
     /// </summary>
     void OnHackerButton(object sender, RoutedEventArgs e)
     {
-        if (_profile?.Hacker != true || NetRefusesAll()) return;
-        if (RunningScript is { ResumeAtReset: false }) StopScript();
+        if (_profile?.Hacker != true || NetRefusesAll())
+            return;
+        if (RunningScript is { ResumeAtReset: false })
+            StopScript();
         ReleaseAllKeys();
         _runner.Post(m =>
         {
-            if (m.HasHacker) m.PressHackerButton();
-            else Avalonia.Threading.Dispatcher.UIThread.Post(() => Flash(Lang.T("Main.HackerNoROM")));
+            if (m.HasHacker)
+                m.PressHackerButton();
+            else
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => Flash(Lang.T("Main.HackerNoROM")));
         });
         Screen.Focus();
     }
 
     void OnReset(object sender, RoutedEventArgs e)
     {
-        if (NetRefuses()) return;
+        if (NetRefuses())
+            return;
         // a reset of the user stops the script, unless it asked otherwise (resumescriptatreset)
-        if (RunningScript is { ResumeAtReset: false }) StopScript();
+        if (RunningScript is { ResumeAtReset: false })
+            StopScript();
         ReleaseAllKeys();
         _runner.Post(m => m.Reset());
         Screen.Focus();
@@ -492,23 +591,29 @@ public partial class MainWindow : AppWindow
             _debugger.Closed += (_, _) => _debugger = null;
             _debugger.Show();
         }
-        else _debugger.Activate();
+        else
+            _debugger.Activate();
         return _debugger;
     }
 
     // chip windows (Outils menu): one per chip
-    readonly Dictionary<HardwareComponent, HardwareWindow> _hardware = new();
+    readonly Dictionary<HardwareComponent, HardwareWindow> _hardware = [];
 
     void OnHardware(object sender, RoutedEventArgs e)
     {
-        if (sender is MenuItem { Tag: string tag } && Enum.TryParse(tag, out HardwareComponent c)) OpenHardware(c);
+        if (sender is MenuItem { Tag: string tag } && Enum.TryParse(tag, out HardwareComponent c))
+            OpenHardware(c);
     }
 
     /// <summary>Opens the window of a chip (or brings it to the front).</summary>
     public HardwareWindow OpenHardware(HardwareComponent component)
     {
-        if (_hardware.TryGetValue(component, out var existing)) { existing.Activate(); return existing; }
-        var w = new HardwareWindow(this, _runner, component);
+        if (_hardware.TryGetValue(component, out HardwareWindow existing))
+        {
+            existing.Activate();
+            return existing;
+        }
+        HardwareWindow w = new(this, _runner, component);
         WindowPlacement.Attach(w, "Composant." + component, _settings);
         w.Closed += (_, _) => _hardware.Remove(component);
         _hardware[component] = w;
@@ -519,7 +624,8 @@ public partial class MainWindow : AppWindow
     /// <summary>Pause or restart the emulation (debugger).</summary>
     public void SetPaused(bool paused)
     {
-        if (paused) ReleaseAllKeys();
+        if (paused)
+            ReleaseAllKeys();
         _runner.Paused = paused;
         SyncPause();
     }
@@ -535,7 +641,8 @@ public partial class MainWindow : AppWindow
     {
         // gone back in time: the machine goes on from the image shown (what was after is forgotten)
         _runner.RewindDirection = 0;
-        if (!_runner.Paused) ReleaseAllKeys();
+        if (!_runner.Paused)
+            ReleaseAllKeys();
         _runner.Paused = !_runner.Paused;
         PauseItem.IsChecked = _runner.Paused;
         UpdateStatus();
@@ -583,7 +690,8 @@ public partial class MainWindow : AppWindow
 #else
         bool show = !MenuBar.IsVisible;
         MenuBar.IsVisible = show;
-        if (WindowState == WindowState.FullScreen) StatusBar.IsVisible = show && _settings.ShowStatusBar;
+        if (WindowState == WindowState.FullScreen)
+            StatusBar.IsVisible = show && _settings.ShowStatusBar;
         ShowMenuItem.IsChecked = show;
         Screen.Focus();
 #endif
@@ -611,14 +719,15 @@ public partial class MainWindow : AppWindow
     /// </summary>
     void OnStatusAudioPressed(object sender, PointerPressedEventArgs e)
     {
-        var point = e.GetCurrentPoint(StatusAudio);
+        PointerPoint point = e.GetCurrentPoint(StatusAudio);
         if (point.Properties.IsRightButtonPressed)
         {
             e.Handled = true;
             OnMixer(null, null);
             return;
         }
-        if (!point.Properties.IsLeftButtonPressed || !_runner.AudioAvailable) return;
+        if (!point.Properties.IsLeftButtonPressed || !_runner.AudioAvailable)
+            return;
         e.Handled = true;
         OnMute(null, null);
         Screen.Focus();
@@ -635,25 +744,32 @@ public partial class MainWindow : AppWindow
     async void OnScreenshot(object sender, RoutedEventArgs e)
     {
         // the image of the moment of the click: the CPC goes on while the file is chosen
-        var image = CaptureScreen();
-        var file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
+        uint[] image = CaptureScreen();
+        IStorageFile file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
         {
             Title = Lang.T("Main.Screenshot"),
             SuggestedFileName = "capture.png",
             DefaultExtension = "png",
             FileTypeChoices = new[] { new FilePickerFileType(Lang.T("Main.PNGImage")) { Patterns = new[] { "*.png" } } }
         });
-        var path = file?.LocalPath();
-        if (path == null) return;
-        try { SaveScreenshot(path, image); }
-        catch (Exception ex) { ShowMessage(Lang.T("Main.Screenshot"), Lang.F("Main.CannotWriteImageN", ex.Message)); }
+        string path = file?.LocalPath();
+        if (path == null)
+            return;
+        try
+        {
+            SaveScreenshot(path, image);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(Lang.T("Main.Screenshot"), Lang.F("Main.CannotWriteImageN", ex.Message));
+        }
     }
 
     /// <summary>The current image of the CPC (768 x 544, each line doubled), 0x00RRGGBB.</summary>
     public unsafe uint[] CaptureScreen()
     {
         int w = CpcMachine.VisibleWidth, h = CpcMachine.VisibleHeight;
-        var img = new uint[w * h * 2];
+        uint[] img = new uint[w * h * 2];
         fixed (uint* p = img)
         {
             _runner.CopyScreen(p, w * 8); // even lines
@@ -670,7 +786,8 @@ public partial class MainWindow : AppWindow
     public unsafe void SaveScreenshot(string path, uint[] image)
     {
         int w = CpcMachine.VisibleWidth, h = CpcMachine.VisibleHeight;
-        fixed (uint* p = image) PngWriter.Save(path, p, w, h * 2, w * 4);
+        fixed (uint* p = image)
+            PngWriter.Save(path, p, w, h * 2, w * 4);
     }
 
     void OnQuit(object sender, RoutedEventArgs e) => Close();
@@ -691,7 +808,7 @@ public partial class MainWindow : AppWindow
     void OnAbout(object sender, RoutedEventArgs e)
     {
         // the versions, "Site officiel :" and the link to the project (clickable), then the rest of the text
-        var link = new TextBlock
+        TextBlock link = new()
         {
             Text = ProjectUrl,
             Foreground = Brushes.DodgerBlue,
@@ -700,8 +817,13 @@ public partial class MainWindow : AppWindow
         };
         link.PointerReleased += async (_, _) =>
         {
-            try { await Launcher.LaunchUriAsync(new Uri(ProjectUrl)); }
-            catch (Exception) { }
+            try
+            {
+                await Launcher.LaunchUriAsync(new Uri(ProjectUrl));
+            }
+            catch (Exception)
+            {
+            }
         };
         ShowMessage(Lang.T("Main.About"),
             Lang.F("Main.CapriceForeverNETVNCapriceForever", AppVersion, CoreVersion).TrimEnd('\n'),
@@ -736,8 +858,8 @@ public partial class MainWindow : AppWindow
             Flash($"{title} : {text.Split('\n')[0]}");
             return;
         }
-        var ok = new Button { Content = "OK", HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
-        var dlg = new Window
+        Button ok = new() { Content = "OK", HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
+        Window dlg = new()
         {
             Icon = Icon,
             Title = title,
@@ -751,11 +873,16 @@ public partial class MainWindow : AppWindow
                 Children = { new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap } }
             }
         };
-        var panel = (StackPanel)dlg.Content;
-        if (middle != null) panel.Children.Add(middle);
-        if (after != null) panel.Children.Add(new TextBlock { Text = after, TextWrapping = TextWrapping.Wrap });
+        StackPanel panel = (StackPanel)dlg.Content;
+        if (middle != null)
+            panel.Children.Add(middle);
+        if (after != null)
+            panel.Children.Add(new TextBlock { Text = after, TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(ok);
         ok.Click += (_, _) => dlg.Close();
-        if (IsVisible) dlg.ShowDialog(this); else dlg.Show();
+        if (IsVisible)
+            dlg.ShowDialog(this);
+        else
+            dlg.Show();
     }
 }

@@ -1,5 +1,4 @@
 // Choice of a colour (Fichier > Préférences > Thème): the 27 colours of the CPC, red / green / blue, or #RRGGBB.
-using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -30,15 +29,20 @@ public sealed class ColorPickWindow : Window
         Color = start;
 
         // the 27 colours of the CPC (INK 0 to 26)
-        var inks = new UniformGrid { Columns = 9 };
+        UniformGrid inks = new() { Columns = 9 };
         for (int ink = 0; ink < 27; ink++)
         {
             int rgb = CpcMachine.HardwareColors[CpcMachine.FirmwareToHardware[ink]];
-            var c = Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
-            var b = new Button
+            Color c = Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+            Button b = new()
             {
-                Width = 30, Height = 24, Margin = new Thickness(2), Padding = new Thickness(0),
-                Background = new SolidColorBrush(c), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1),
+                Width = 30,
+                Height = 24,
+                Margin = new Thickness(2),
+                Padding = new Thickness(0),
+                Background = new SolidColorBrush(c),
+                BorderBrush = Brushes.Gray,
+                BorderThickness = new Thickness(1),
             };
             ToolTip.SetTip(b, $"INK {ink} ({AppTheme.Hex(c)})");
             // the colour stays, even under the pointer
@@ -48,32 +52,50 @@ public sealed class ColorPickWindow : Window
             inks.Children.Add(b);
         }
 
-        var rgbGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,260,40"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto") };
-        string[] names = { Lang.T("ColorPick.Red"), Lang.T("ColorPick.Green"), Lang.T("ColorPick.Blue") };
+        Grid rgbGrid = new() { ColumnDefinitions = new ColumnDefinitions("Auto,260,40"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto") };
+        string[] names = [Lang.T("ColorPick.Red"), Lang.T("ColorPick.Green"), Lang.T("ColorPick.Blue")];
         for (int i = 0; i < 3; i++)
         {
-            var label = new TextBlock { Text = names[i], VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+            TextBlock label = new() { Text = names[i], VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
             _sliders[i] = new Slider { Minimum = 0, Maximum = 255, SmallChange = 1, LargeChange = 16, IsSnapToTickEnabled = true, TickFrequency = 1 };
             _values[i] = new TextBlock { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
             _sliders[i].PropertyChanged += (_, e) =>
             {
-                if (e.Property != RangeBase.ValueProperty || _updating) return;
+                if (e.Property != RangeBase.ValueProperty || _updating)
+                    return;
                 Set(Color.FromRgb((byte)_sliders[0].Value, (byte)_sliders[1].Value, (byte)_sliders[2].Value));
             };
-            Grid.SetRow(label, i); Grid.SetRow(_sliders[i], i); Grid.SetRow(_values[i], i);
-            Grid.SetColumn(_sliders[i], 1); Grid.SetColumn(_values[i], 2);
-            rgbGrid.Children.Add(label); rgbGrid.Children.Add(_sliders[i]); rgbGrid.Children.Add(_values[i]);
+            Grid.SetRow(label, i);
+            Grid.SetRow(_sliders[i], i);
+            Grid.SetRow(_values[i], i);
+            Grid.SetColumn(_sliders[i], 1);
+            Grid.SetColumn(_values[i], 2);
+            rgbGrid.Children.Add(label);
+            rgbGrid.Children.Add(_sliders[i]);
+            rgbGrid.Children.Add(_values[i]);
         }
         _hex.LostFocus += (_, _) => FromHex();
-        _hex.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) { FromHex(); e.Handled = true; } };
+        _hex.KeyDown += (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Enter)
+            {
+                FromHex();
+                e.Handled = true;
+            }
+        };
 
-        var old = new Border { Width = 70, Height = 40, Background = new SolidColorBrush(start), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) };
+        Border old = new() { Width = 70, Height = 40, Background = new SolidColorBrush(start), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) };
         ToolTip.SetTip(old, Lang.T("ColorPick.Before"));
         ToolTip.SetTip(_new, Lang.T("ColorPick.After"));
 
-        var ok = new Button { Content = "OK", MinWidth = 90, IsDefault = true };
-        ok.Click += (_, _) => { FromHex(); Result = Color; Close(); };
-        var cancel = new Button { Content = Lang.T("Main.Cancel"), MinWidth = 90, IsCancel = true };
+        Button ok = new() { Content = "OK", MinWidth = 90, IsDefault = true };
+        ok.Click += (_, _) =>
+        {
+            FromHex();
+            Result = Color;
+            Close();
+        };
+        Button cancel = new() { Content = Lang.T("Main.Cancel"), MinWidth = 90, IsCancel = true };
         cancel.Click += (_, _) => Close();
 
         Content = new StackPanel
@@ -98,17 +120,23 @@ public sealed class ColorPickWindow : Window
 
     void FromHex()
     {
-        if (AppTheme.Parse(_hex.Text) is Color c) Set(c);
-        else _hex.Text = AppTheme.Hex(Color);
+        if (AppTheme.Parse(_hex.Text) is Color c)
+            Set(c);
+        else
+            _hex.Text = AppTheme.Hex(Color);
     }
 
     void Set(Color c)
     {
         Color = c;
         _updating = true;
-        _sliders[0].Value = c.R; _sliders[1].Value = c.G; _sliders[2].Value = c.B;
+        _sliders[0].Value = c.R;
+        _sliders[1].Value = c.G;
+        _sliders[2].Value = c.B;
         _updating = false;
-        _values[0].Text = c.R.ToString(); _values[1].Text = c.G.ToString(); _values[2].Text = c.B.ToString();
+        _values[0].Text = c.R.ToString();
+        _values[1].Text = c.G.ToString();
+        _values[2].Text = c.B.ToString();
         _hex.Text = AppTheme.Hex(c);
         _new.Background = new SolidColorBrush(c);
     }

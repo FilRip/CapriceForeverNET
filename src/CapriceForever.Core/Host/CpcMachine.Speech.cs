@@ -19,19 +19,16 @@ using System.Collections.Generic;
 
 namespace CapriceForever.Core.Host;
 
-/// <summary>Speech synthesizer plugged on the expansion port.</summary>
-public enum SpeechSynthesizer { None, DkTronics, Ssa1 }
-
 public unsafe partial class CpcMachine
 {
     /// <summary>Names of the 64 allophones of the SP0256-AL2 (also the names of the recordings).</summary>
     public static readonly string[] Allophones =
-    {
+    [
         "PA1", "PA2", "PA3", "PA4", "PA5", "OY", "AY", "EH", "KK3", "PP", "JH", "NN1", "IH", "TT2", "RR1", "AX",
         "MM", "TT1", "DH1", "IY", "EY", "DD1", "UW1", "AO", "AA", "YY2", "AE", "HH1", "BB1", "TH", "UH", "UW2",
         "AW", "DD2", "GG3", "VV", "GG1", "SH", "ZH", "RR2", "FF", "KK2", "KK1", "ZZ", "NG", "LL", "WW", "XR",
         "WH", "YY1", "CH", "ER1", "ER2", "OW", "DH2", "SS", "NN2", "HH2", "OR", "AR", "YR", "GG2", "EL", "BB2",
-    };
+    ];
 
     const int SpeechLoadCycles = 400;              // allophone written while silent: 100 µs before it is spoken
     const int CyclesPerFrameUnit = 80000;          // NativeCPC->cycle_count counts down 4 MHz / 50 Hz
@@ -61,13 +58,21 @@ public unsafe partial class CpcMachine
     public int SpokenAllophones { get; private set; }
 
     /// <summary>The chip is speaking (or has an allophone waiting).</summary>
-    public bool SpeechBusy { get { SpeechUpdate(SpeechNow); return _spoPlaying >= 0 || _spoLatch >= 0; } }
+    public bool SpeechBusy
+    {
+        get
+        {
+            SpeechUpdate(SpeechNow);
+            return _spoPlaying >= 0 || _spoLatch >= 0;
+        }
+    }
 
     void SetupSpeech()
     {
         _speech = _settings.Speech;
         SpeechPortsActive = _speech != SpeechSynthesizer.None;
-        if (_speech != SpeechSynthesizer.None) LoadSpeechSounds();
+        if (_speech != SpeechSynthesizer.None)
+            LoadSpeechSounds();
         SpeechReset();
     }
 
@@ -82,14 +87,15 @@ public unsafe partial class CpcMachine
     /// <summary>After a piece of execution of the engine: a new frame unit of the cycle counter.</summary>
     void SpeechAfterExecute(uint code)
     {
-        if ((code & Native.EC_CYCLE_COUNT) != 0) _speechFrameBase += CyclesPerFrameUnit;
+        if ((code & Native.EC_CYCLE_COUNT) != 0)
+            _speechFrameBase += CyclesPerFrameUnit;
     }
 
     long SpeechNow => NativeCPC == null ? 0 : _speechFrameBase + (CyclesPerFrameUnit - NativeCPC->cycle_count);
 
     short[] SpeechSound(int allophone)
     {
-        var set = _speech == SpeechSynthesizer.Ssa1 ? _ssa1Sounds : _dkSounds;
+        short[][] set = _speech == SpeechSynthesizer.Ssa1 ? _ssa1Sounds : _dkSounds;
         return set?[allophone & 63] ?? _ssa1Sounds?[allophone & 63] ?? new short[1];
     }
 
@@ -102,13 +108,23 @@ public unsafe partial class CpcMachine
         {
             if (_spoPlaying >= 0)
             {
-                if (now < _spoEnd) return;
+                if (now < _spoEnd)
+                    return;
                 long end = _spoEnd;
                 _spoPlaying = -1;
-                if (_spoLatch >= 0) { Start(_spoLatch, end); _spoLatch = -1; }
+                if (_spoLatch >= 0)
+                {
+                    Start(_spoLatch, end);
+                    _spoLatch = -1;
+                }
             }
-            else if (_spoLatch >= 0 && now >= _spoLoadAt) { Start(_spoLatch, _spoLoadAt); _spoLatch = -1; }
-            else return;
+            else if (_spoLatch >= 0 && now >= _spoLoadAt)
+            {
+                Start(_spoLatch, _spoLoadAt);
+                _spoLatch = -1;
+            }
+            else
+                return;
         }
 
         void Start(int allophone, long at)
@@ -128,8 +144,9 @@ public unsafe partial class CpcMachine
     /// <summary>Read of a port (hook in z80_IN_handler): the status of the chip.</summary>
     internal static void OnSpeechIn(ushort port, byte* value, byte* update)
     {
-        var m = _running;
-        if (m == null || !m.IsSpeechPort(port)) return;
+        CpcMachine m = _running;
+        if (m == null || !m.IsSpeechPort(port))
+            return;
         m.SpeechUpdate(m.SpeechNow);
         bool lrq = m._spoLatch >= 0;                          // busy: the latch is full
         bool standby = m._spoPlaying < 0 && m._spoLatch < 0;
@@ -143,12 +160,14 @@ public unsafe partial class CpcMachine
     /// <summary>Write to a port (hook in z80_OUT_handler): an allophone.</summary>
     internal static void OnSpeechOut(ushort port, byte value)
     {
-        var m = _running;
-        if (m == null || !m.IsSpeechPort(port)) return;
+        CpcMachine m = _running;
+        if (m == null || !m.IsSpeechPort(port))
+            return;
         long now = m.SpeechNow;
         m.SpeechUpdate(now);
         int allophone = value & 63;
-        if (m._spoPlaying < 0 && m._spoLatch < 0) m._spoLoadAt = now + SpeechLoadCycles;
+        if (m._spoPlaying < 0 && m._spoLatch < 0)
+            m._spoLoadAt = now + SpeechLoadCycles;
         m._spoLatch = allophone;                              // a write while busy replaces the waiting one
         m.SpokenAllophones++;
         m.QueueSpeechSound(m.SpeechSound(allophone));
@@ -156,15 +175,18 @@ public unsafe partial class CpcMachine
 
     void QueueSpeechSound(short[] sound)
     {
-        if (!AudioEnabled || _mixVolume[(int)SoundSource.Speech] <= 0) return;
-        if (_spoQueuedSamples > AudioFrequency * 4) return;  // far behind (fast emulation): dropped
+        if (!AudioEnabled || _mixVolume[(int)SoundSource.Speech] <= 0)
+            return;
+        if (_spoQueuedSamples > AudioFrequency * 4)
+            return;  // far behind (fast emulation): dropped
         if (_spoSound == null)
         {
             _spoSound = sound;
             _spoPos = 0;
             _spoDelay = (int)(NativeCPC->PSG->FilledBufferSize / 4);   // starts at this sample of the buffer
         }
-        else _spoQueue.Enqueue(sound);
+        else
+            _spoQueue.Enqueue(sound);
         _spoQueuedSamples += sound.Length;
     }
 
@@ -173,7 +195,8 @@ public unsafe partial class CpcMachine
     /// <summary>Sample <paramref name="i"/> of the buffer (called for each sample, in order).</summary>
     int SpeechSample(int i)
     {
-        if (_spoSound == null || i < _spoDelay) return 0;
+        if (_spoSound == null || i < _spoDelay)
+            return 0;
         int s = _spoSound[_spoPos++];
         _spoQueuedSamples--;
         if (_spoPos >= _spoSound.Length)
@@ -188,9 +211,10 @@ public unsafe partial class CpcMachine
 
     static void LoadSpeechSounds()
     {
-        if (_ssa1Sounds != null) return;
-        var ssa1 = new short[64][];
-        var dk = new short[64][];
+        if (_ssa1Sounds != null)
+            return;
+        short[][] ssa1 = new short[64][];
+        short[][] dk = new short[64][];
         for (int i = 0; i < 64; i++)
         {
             string name = Allophones[i].ToLowerInvariant() + ".wav";
@@ -203,7 +227,8 @@ public unsafe partial class CpcMachine
 
     static short[] TryLoadSound(string name)
     {
-        if (typeof(CpcMachine).Assembly.GetManifestResourceInfo(name) == null) return null;
+        if (typeof(CpcMachine).Assembly.GetManifestResourceInfo(name) == null)
+            return null;
         return LoadSound(name);
     }
 }

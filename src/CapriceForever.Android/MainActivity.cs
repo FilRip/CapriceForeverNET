@@ -70,21 +70,24 @@ public class MainActivity : AvaloniaMainActivity<App>
     public override void OnWindowFocusChanged(bool hasFocus)
     {
         base.OnWindowFocusChanged(hasFocus);
-        if (hasFocus) HideSystemBars();
+        if (hasFocus)
+            HideSystemBars();
     }
 
     /// <summary>Full screen: no status bar nor navigation bar (they come back for a moment with a swipe).</summary>
     void HideSystemBars()
     {
-        var window = Window;
-        if (window == null) return;
+        Android.Views.Window window = Window;
+        if (window == null)
+            return;
         if (OperatingSystem.IsAndroidVersionAtLeast(28))
             window.Attributes.LayoutInDisplayCutoutMode = LayoutInDisplayCutoutMode.ShortEdges;
         if (OperatingSystem.IsAndroidVersionAtLeast(30))
         {
             window.SetDecorFitsSystemWindows(false);
-            var controller = window.InsetsController;
-            if (controller == null) return;
+            IWindowInsetsController controller = window.InsetsController;
+            if (controller == null)
+                return;
             controller.Hide(WindowInsets.Type.SystemBars());
             controller.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
         }

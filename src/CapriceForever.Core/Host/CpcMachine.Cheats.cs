@@ -5,8 +5,6 @@
 // The left / right directions of joystick 1 then change the speed instead of moving.
 namespace CapriceForever.Core.Host;
 
-public enum CheatMode { None, Decathlon, CombatSchool }
-
 public unsafe partial class CpcMachine
 {
     const int DecathlonPeriodStart = 8, DecathlonPeriodMin = 2, DecathlonPeriodMax = 15;
@@ -25,7 +23,8 @@ public unsafe partial class CpcMachine
 
     public void SetCheatMode(CheatMode mode)
     {
-        if (_cheatMode != CheatMode.None) ReleaseMatrixKey(_cheatKey);
+        if (_cheatMode != CheatMode.None)
+            ReleaseMatrixKey(_cheatKey);
         _cheatMode = mode;
         _cheatCount = 1;            // starts at once
         _cheatKey = KbdJ0Left;
@@ -53,20 +52,29 @@ public unsafe partial class CpcMachine
     /// </summary>
     public bool CheatModeTakesKey(ushort key, bool pressed)
     {
-        if (_cheatMode == CheatMode.None || (key != KbdJ0Left && key != KbdJ0Right)) return false;
-        if (pressed) AdjustCheatSpeed(key == KbdJ0Right ? 1 : -1);
+        if (_cheatMode == CheatMode.None || (key != KbdJ0Left && key != KbdJ0Right))
+            return false;
+        if (pressed)
+            AdjustCheatSpeed(key == KbdJ0Right ? 1 : -1);
         return true;
     }
 
     /// <summary>Once per frame (RunFrame).</summary>
     void TickCheatMode()
     {
-        if (_cheatMode == CheatMode.None || --_cheatCount > 0) return;
+        if (_cheatMode == CheatMode.None || --_cheatCount > 0)
+            return;
         _cheatCount = CheatPeriod;
         ReleaseMatrixKey(_cheatKey);
         _cheatKey = _cheatMode == CheatMode.Decathlon
             ? (_cheatKey == KbdJ0Left ? KbdJ0Right : KbdJ0Left)
-            : _cheatKey switch { KbdJ0Left => KbdJ0Up, KbdJ0Up => KbdJ0Right, KbdJ0Right => KbdJ0Down, _ => KbdJ0Left };
+            : _cheatKey switch
+            {
+                KbdJ0Left => KbdJ0Up,
+                KbdJ0Up => KbdJ0Right,
+                KbdJ0Right => KbdJ0Down,
+                _ => KbdJ0Left
+            };
         PressMatrixKey(_cheatKey);
     }
 }

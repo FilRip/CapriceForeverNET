@@ -51,7 +51,11 @@ public partial class MainWindow
     /// <summary>Opens the Poke window (one only; it stays open to write again).</summary>
     public PokeWindow OpenPoke()
     {
-        if (_poke != null) { _poke.Activate(); return _poke; }
+        if (_poke != null)
+        {
+            _poke.Activate();
+            return _poke;
+        }
         _poke = new PokeWindow(this, _runner);
         WindowPlacement.Attach(_poke, "Poke", _settings);
         _poke.Closed += (_, _) => _poke = null;
@@ -64,7 +68,11 @@ public partial class MainWindow
 
     async void AdjustCheat(int faster)
     {
-        _cheatPeriod = await _runner.InvokeAsync(m => { m.AdjustCheatSpeed(faster); return m.CheatPeriod; });
+        _cheatPeriod = await _runner.InvokeAsync(m =>
+        {
+            m.AdjustCheatSpeed(faster);
+            return m.CheatPeriod;
+        });
         UpdateStatus();
     }
 
@@ -75,7 +83,11 @@ public partial class MainWindow
     /// <summary>Opens Cheats Mode > Action Replay (or brings it to the front).</summary>
     public ActionReplayWindow OpenActionReplay()
     {
-        if (_actionReplay != null) { _actionReplay.Activate(); return _actionReplay; }
+        if (_actionReplay != null)
+        {
+            _actionReplay.Activate();
+            return _actionReplay;
+        }
         _actionReplay = new ActionReplayWindow(this, _runner);
         WindowPlacement.Attach(_actionReplay, "ActionReplay", _settings);
         _actionReplay.Closed += (_, _) => _actionReplay = null;

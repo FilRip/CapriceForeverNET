@@ -9,8 +9,6 @@ using System.Text;
 
 namespace CapriceForever.Core.Host;
 
-public enum DiskDrive { A = 0, B = 1 }
-
 public sealed unsafe partial class CpcMachine
 {
     // ================================================================== disks
@@ -68,8 +66,10 @@ public sealed unsafe partial class CpcMachine
     {
         RewindClear();       // its buffers change: the states kept no longer fit
         // IPF / RAW (TEmulator: TIPFContainer / TRAWContainer then BuildDSKStructure)
-        if (Disk.FluxDiskImage.IsIpf(image)) image = Disk.FluxDiskImage.IpfToDsk(image, checkPlatform: false);
-        else if (Disk.FluxDiskImage.IsRaw(image)) image = Disk.FluxDiskImage.RawToDsk(image);
+        if (Disk.FluxDiskImage.IsIpf(image))
+            image = Disk.FluxDiskImage.IpfToDsk(image, checkPlatform: false);
+        else if (Disk.FluxDiskImage.IsRaw(image))
+            image = Disk.FluxDiskImage.RawToDsk(image);
         EjectDisk(d);
         tDiskOperation* op = DiskOperation;
         op->NativeCPC = NativeCPC;
@@ -110,7 +110,8 @@ public sealed unsafe partial class CpcMachine
     public byte[] GetDiskImage(DiskDrive d)
     {
         tDrive* drive = GetDrive(d);
-        if (drive->dataP == null) return null;
+        if (drive->dataP == null)
+            return null;
         tDiskOperation* op = DiskOperation;
         op->NativeCPC = NativeCPC;
         op->Drive = drive;
@@ -120,8 +121,9 @@ public sealed unsafe partial class CpcMachine
             drive->new_dataP = (byte*)Rt.Malloc(drive->new_data_size);
         }
         uint err = Native.Engine_DiskSave(op);
-        if (err != 0) throw new IOException(Lang.F("Media.ErrorWhileSavingDiskImageCode0x", err));
-        var result = new byte[drive->data_size];
+        if (err != 0)
+            throw new IOException(Lang.F("Media.ErrorWhileSavingDiskImageCode0x", err));
+        byte[] result = new byte[drive->data_size];
         new ReadOnlySpan<byte>(drive->dataP, result.Length).CopyTo(result);
         drive->altered = 0;
         return result;
@@ -139,7 +141,8 @@ public sealed unsafe partial class CpcMachine
         new Span<byte>(command, 64).Clear();
         op->Param = command;
         uint rc = Native.Native_DiskAutoStart(op);
-        if (rc != Native.AutoStartOK) return null;
+        if (rc != Native.AutoStartOK)
+            return null;
         return Rt.ToStr((sbyte*)command);
     }
 
@@ -155,7 +158,8 @@ public sealed unsafe partial class CpcMachine
     public void AutoType(string text, int delayFrames = 0)
     {
         _autoType.Clear();
-        foreach (char c in text) _autoType.Enqueue(c == '\n' ? '\r' : c);
+        foreach (char c in text)
+            _autoType.Enqueue(c == '\n' ? '\r' : c);
         _autoTypeDelay = Math.Max(1, delayFrames);
         _autoTypeState = 1;
     }
@@ -168,11 +172,14 @@ public sealed unsafe partial class CpcMachine
     /// <summary>Stops the typing in progress (the keys are released).</summary>
     public void CancelAutoType()
     {
-        if (_autoTypeState == 0) return;
+        if (_autoTypeState == 0)
+            return;
         if (_autoTypeState == 2)
         {
-            if (_autoTypeChar == AutoTypeF1) ReleaseMatrixKey(0x15);
-            else AsciiKeyUp(_autoTypeChar);
+            if (_autoTypeChar == AutoTypeF1)
+                ReleaseMatrixKey(0x15);
+            else
+                AsciiKeyUp(_autoTypeChar);
         }
         _autoType.Clear();
         ReleaseMatrixKey(Native.CPC_KBD_SHIFT);
@@ -189,7 +196,7 @@ public sealed unsafe partial class CpcMachine
     public string TextForKeyboard(string text, out int skipped)
     {
         skipped = 0;
-        var sb = new System.Text.StringBuilder(text.Length);
+        StringBuilder sb = new(text.Length);
         text = text.Replace("\r\n", "\n").Replace('\r', '\n');
         foreach (char raw in text)
         {
@@ -200,24 +207,38 @@ public sealed unsafe partial class CpcMachine
                 '\u2013' or '\u2014' or '\u2212' => "-",
                 '\u2026' => "...",
                 '\u00A0' or '\u202F' or '\u2009' => " ",
-                '\u0153' => "oe", '\u0152' => "OE", '\u00E6' => "ae", '\u00C6' => "AE",
+                '\u0153' => "oe",
+                '\u0152' => "OE",
+                '\u00E6' => "ae",
+                '\u00C6' => "AE",
                 _ => raw.ToString(),
             };
             foreach (char ch in c)
             {
-                if (ch == '\n') { sb.Append('\n').Append(AutoTypeShortPause); continue; }
-                if (Typeable(ch)) { sb.Append(ch); continue; }
+                if (ch == '\n')
+                {
+                    sb.Append('\n').Append(AutoTypeShortPause);
+                    continue;
+                }
+                if (Typeable(ch))
+                {
+                    sb.Append(ch);
+                    continue;
+                }
                 // é -> e when the CPC (keyboard other than French) has no such key
                 string plain = ch.ToString().Normalize(System.Text.NormalizationForm.FormD);
-                if (plain.Length > 1 && Typeable(plain[0])) sb.Append(plain[0]);
-                else skipped++;
+                if (plain.Length > 1 && Typeable(plain[0]))
+                    sb.Append(plain[0]);
+                else
+                    skipped++;
             }
         }
         return sb.ToString();
 
         bool Typeable(char ch)
         {
-            if (ch >= 256) return false;
+            if (ch >= 256)
+                return false;
             byte index = Native.ascii_to_cpc_keyindex[ch];
             return index != Native.CPC_KEY_INVALID && KeyboardMap[index] != 0xFF;
         }
@@ -234,7 +255,8 @@ public sealed unsafe partial class CpcMachine
 
     void HandleAutoType()
     {
-        if (_autoTypeState == 0 || --_autoTypeDelay > 0) return;
+        if (_autoTypeState == 0 || --_autoTypeDelay > 0)
+            return;
         switch (_autoTypeState)
         {
             case 1: // next key
@@ -246,16 +268,28 @@ public sealed unsafe partial class CpcMachine
                     return;
                 }
                 _autoTypeChar = _autoType.Dequeue();
-                if (_autoTypeChar == AutoTypePause) { _autoTypeDelay = 50; return; }
-                if (_autoTypeChar == AutoTypeShortPause) { _autoTypeDelay = 15; return; }
-                if (_autoTypeChar == AutoTypeF1) PressMatrixKey(0x15);
-                else AsciiKeyDown(_autoTypeChar);
+                if (_autoTypeChar == AutoTypePause)
+                {
+                    _autoTypeDelay = 50;
+                    return;
+                }
+                if (_autoTypeChar == AutoTypeShortPause)
+                {
+                    _autoTypeDelay = 15;
+                    return;
+                }
+                if (_autoTypeChar == AutoTypeF1)
+                    PressMatrixKey(0x15);
+                else
+                    AsciiKeyDown(_autoTypeChar);
                 _autoTypeDelay = AutoTypePressFrames;
                 _autoTypeState = 2;
                 break;
             case 2: // release
-                if (_autoTypeChar == AutoTypeF1) ReleaseMatrixKey(0x15);
-                else AsciiKeyUp(_autoTypeChar);
+                if (_autoTypeChar == AutoTypeF1)
+                    ReleaseMatrixKey(0x15);
+                else
+                    AsciiKeyUp(_autoTypeChar);
                 _autoTypeDelay = AutoTypeReleaseFrames;
                 _autoTypeState = 1;
                 break;
@@ -280,7 +314,8 @@ public sealed unsafe partial class CpcMachine
         get
         {
             for (int i = 0; i < Native.NATIVECPC_KEYBOARD_MATRIX_NBLINES; i++)
-                if (NativeCPC->keyboard_matrix[i] != 0xFF) return true;
+                if (NativeCPC->keyboard_matrix[i] != 0xFF)
+                    return true;
             return false;
         }
     }
@@ -300,10 +335,14 @@ public sealed unsafe partial class CpcMachine
         bool motor = fdc->motor != 0;
         uint sig = fdc->phase * 0x9E3779B1u ^ fdc->cmd_index * 0x85EBCA6Bu ^ fdc->byte_count * 0xC2B2AE35u
                    ^ fdc->sector_read_count * 0x27D4EB2Fu ^ fdc->DriveA->current_track * 31u ^ fdc->DriveB->current_track * 131u;
-        if (!motor) _diskHoldFrames = 0;
-        else if (!_diskMotorWasOn) _diskHoldFrames = 75;                          // spin-up wait of AMSDOS
-        else if (sig != _fdcSignature || fdc->phase != Native.CMD_PHASE) _diskHoldFrames = Math.Max(_diskHoldFrames, 25);
-        else if (_diskHoldFrames > 0) _diskHoldFrames--;
+        if (!motor)
+            _diskHoldFrames = 0;
+        else if (!_diskMotorWasOn)
+            _diskHoldFrames = 75;                          // spin-up wait of AMSDOS
+        else if (sig != _fdcSignature || fdc->phase != Native.CMD_PHASE)
+            _diskHoldFrames = Math.Max(_diskHoldFrames, 25);
+        else if (_diskHoldFrames > 0)
+            _diskHoldFrames--;
         _fdcSignature = sig;
         _diskMotorWasOn = motor;
         return motor && _diskHoldFrames > 0;
@@ -333,7 +372,8 @@ public sealed unsafe partial class CpcMachine
             DiskLed = (fdc->active_drive == fdc->DriveB ? 2 : 1) | (write ? 4 : 0);
             _ledHold = 6;                                 // 120 ms
         }
-        else if (_ledHold > 0 && --_ledHold == 0) DiskLed = 0;
+        else if (_ledHold > 0 && --_ledHold == 0)
+            DiskLed = 0;
     }
 
     public uint TapePositionMs => Tape->timer_from_play_ms;
@@ -346,8 +386,16 @@ public sealed unsafe partial class CpcMachine
         tTape* t = Tape;
         t->tape_play_button = 0;
         t->tape_rec_button = 0;
-        if (t->pbCSWBuffer != null) { Rt.Free(t->pbCSWBuffer); t->pbCSWBuffer = null; }
-        if (t->pbPPIBuffer != null) { Rt.Free(t->pbPPIBuffer); t->pbPPIBuffer = null; }
+        if (t->pbCSWBuffer != null)
+        {
+            Rt.Free(t->pbCSWBuffer);
+            t->pbCSWBuffer = null;
+        }
+        if (t->pbPPIBuffer != null)
+        {
+            Rt.Free(t->pbPPIBuffer);
+            t->pbPPIBuffer = null;
+        }
         Native.Engine_TapeEject(t);
         _tapeName = null;
         _tapeImage = null;
@@ -361,12 +409,12 @@ public sealed unsafe partial class CpcMachine
         EjectTape();
         if (ext == ".wav")
         {
-            var (pulses, rate, polarity) = TapeAudio.WavToPulses(image);
+            (List<uint> pulses, uint rate, bool polarity) = TapeAudio.WavToPulses(image);
             InsertTapePulses(pulses, rate, polarity);
         }
         else if (ext == ".csw")
         {
-            var (pulses, rate, polarity) = TapeAudio.ReadCsw(image);
+            (List<uint> pulses, uint rate, bool polarity) = TapeAudio.ReadCsw(image);
             InsertTapePulses(pulses, rate, polarity);
         }
         else
@@ -389,10 +437,11 @@ public sealed unsafe partial class CpcMachine
     /// <summary>TEmulator::InsertTapeCSW (the tape is a list of pulse lengths in samples).</summary>
     void InsertTapePulses(List<uint> pulses, uint sampleRate, bool startHigh)
     {
-        if (pulses.Count == 0) throw new InvalidDataException(Lang.T("Media.NoUsableSignalThisAudioFile"));
+        if (pulses.Count == 0)
+            throw new InvalidDataException(Lang.T("Media.NoUsableSignalThisAudioFile"));
         tTape* t = Tape;
         // CSW buffer (RLE), kept for the engine
-        var csw = TapeAudio.EncodeCswRle(pulses);
+        byte[] csw = TapeAudio.EncodeCswRle(pulses);
         t->bTapeLevel = (byte)(startHigh ? Native.TAPE_LEVEL_HIGH : Native.TAPE_LEVEL_LOW);
         t->csw_sample_rate = sampleRate;
         t->csw_cycles_per_sample = (uint)(((Native.CLOCK_Z80 + (sampleRate / 2)) << Native.TAPE_CSW_CYCLE_SHIFT) / sampleRate);
@@ -402,7 +451,8 @@ public sealed unsafe partial class CpcMachine
         t->pbCSWData = t->pbCSWBuffer;
         t->pbCSWEnd = t->pbCSWBuffer + csw.Length;
         ulong total = 0;
-        foreach (var p in pulses) total += p;
+        foreach (uint p in pulses)
+            total += p;
         t->total_duration_s = (uint)(total / sampleRate) + 1;
         t->total_duration_ms = (t->total_duration_s + 1) * 1000;
         // first pulse
@@ -418,7 +468,7 @@ public sealed unsafe partial class CpcMachine
         t->pbPPIEnd = t->pbPPIBuffer + total;
         byte level = (byte)(startHigh ? Native.TAPE_LEVEL_HIGH : Native.TAPE_LEVEL_LOW);
         byte* p2 = t->pbPPIBuffer;
-        foreach (var n in pulses)
+        foreach (uint n in pulses)
         {
             new Span<byte>(p2, (int)n).Fill(level);
             p2 += n;
@@ -432,7 +482,8 @@ public sealed unsafe partial class CpcMachine
     {
         tTape* t = Tape;
         Native.Engine_TapeRewind(t);
-        if (t->pbPPIBuffer != null) t->pbPPIData = t->pbPPIBuffer;
+        if (t->pbPPIBuffer != null)
+            t->pbPPIData = t->pbPPIBuffer;
         t->timer_from_play_ms = t->blocks != null ? t->blocks[t->current_block].time_offset_ms : 0;
         t->timer_play_ms = 0;
     }
@@ -458,14 +509,16 @@ public sealed unsafe partial class CpcMachine
     /// <summary>Applies a snapshot (TEmulator::LoadSnapshot / ApplySnapshot). The machine must already be the right model.</summary>
     public void LoadSnapshot(byte[] file)
     {
-        var info = SnapshotInfo.Read(file);
+        SnapshotInfo info = SnapshotInfo.Read(file);
         fixed (byte* fileP = file)
         {
             byte* end = fileP + file.Length;
             // header + RAM dump
             uint ramBytes = info.DumpSizeKB * 1024;
-            if (ramBytes > NativeCPC->ram_size * 1024) ramBytes = NativeCPC->ram_size * 1024;
-            if (0x100 + ramBytes > file.Length) ramBytes = (uint)Math.Max(0, file.Length - 0x100);
+            if (ramBytes > NativeCPC->ram_size * 1024)
+                ramBytes = NativeCPC->ram_size * 1024;
+            if (0x100 + ramBytes > file.Length)
+                ramBytes = (uint)Math.Max(0, file.Length - 0x100);
             Buffer.MemoryCopy(fileP + 0x100, NativeCPC->pbRAM, ramBytes, ramBytes);
             if (NativeCPC->Z80OUTHandlerPtr == null || NativeCPC->SetAYRegisterPtr == null)
                 throw new InvalidOperationException(Lang.T("Media.EngineNotReady"));
@@ -475,7 +528,8 @@ public sealed unsafe partial class CpcMachine
             while (p + 8 <= end)
             {
                 uint size = (uint)(p[4] | p[5] << 8 | p[6] << 16 | p[7] << 24);
-                if (p + 8 + size > end) break;
+                if (p + 8 + size > end)
+                    break;
                 if ((p[0] == 'M' && p[1] == 'E' && p[2] == 'M') || (p[0] == 'M' && p[1] == 'X'))
                     ApplySnapshotChunkMEM(p, size);
                 else if (p[0] == 'C' && p[1] == 'P' && p[2] == 'C' && p[3] == '+' && IsPlus)
@@ -491,7 +545,8 @@ public sealed unsafe partial class CpcMachine
     /// <summary>TEmulator::ApplySnapshotChunkPLUS: sprites, palette, ASIC registers and DMA.</summary>
     void ApplySnapshotChunkPLUS(byte* dataP, uint size)
     {
-        if (size != SNA_CHUNK_PLUS_SIZE) throw new InvalidDataException(Lang.T("Media.InvalidCPCBlockSnapshot"));
+        if (size != SNA_CHUNK_PLUS_SIZE)
+            throw new InvalidDataException(Lang.T("Media.InvalidCPCBlockSnapshot"));
         tNativeCPC* n = NativeCPC;
         tASIC* asic = n->ASIC;
         dataP += 8;
@@ -504,17 +559,22 @@ public sealed unsafe partial class CpcMachine
         // hardware sprites settings
         for (uint addr = 0; addr < 0x80; addr++, dataP++)
         {
-            if ((addr & 7) < 5) Native.Engine_WriteASIC(n, 0x6000 + addr, *dataP);
-            else asic->RegisterPage[0x2000 + addr] = *dataP;
+            if ((addr & 7) < 5)
+                Native.Engine_WriteASIC(n, 0x6000 + addr, *dataP);
+            else
+                asic->RegisterPage[0x2000 + addr] = *dataP;
         }
         // palette
-        for (uint addr = 0; addr < 0x40; addr++, dataP++) Native.Engine_WriteASIC(n, 0x6400 + addr, *dataP);
+        for (uint addr = 0; addr < 0x40; addr++, dataP++)
+            Native.Engine_WriteASIC(n, 0x6400 + addr, *dataP);
         // registers
-        for (uint addr = 0x6800; addr <= 0x6805; addr++) Native.Engine_WriteASIC(n, addr, *dataP++);
+        for (uint addr = 0x6800; addr <= 0x6805; addr++)
+            Native.Engine_WriteASIC(n, addr, *dataP++);
         dataP += 2;  // internal data
         dataP += 8;  // analog input channels
         // DMA
-        for (uint addr = 0; addr < 0xc; addr++, dataP++) Native.Engine_WriteASIC(n, 0x6c00 + addr, *dataP);
+        for (uint addr = 0; addr < 0xc; addr++, dataP++)
+            Native.Engine_WriteASIC(n, 0x6c00 + addr, *dataP);
         dataP += 3;  // unused
         Native.Engine_WriteASIC(n, 0x6c0f, *dataP);
         asic->RegisterPage[0x2c0f] = *dataP++;
@@ -535,29 +595,42 @@ public sealed unsafe partial class CpcMachine
     /// <summary>TEmulator::SaveSnapshotChunkPLUS.</summary>
     byte[] SaveSnapshotChunkPLUS()
     {
-        var chunk = new byte[8 + SNA_CHUNK_PLUS_SIZE];
+        byte[] chunk = new byte[8 + SNA_CHUNK_PLUS_SIZE];
         tASIC* asic = NativeCPC->ASIC;
         fixed (byte* start = chunk)
         {
             byte* p = start;
-            *p++ = (byte)'C'; *p++ = (byte)'P'; *p++ = (byte)'C'; *p++ = (byte)'+';
-            *p++ = SNA_CHUNK_PLUS_SIZE & 0xff; *p++ = SNA_CHUNK_PLUS_SIZE >> 8; *p++ = 0; *p++ = 0;
+            *p++ = (byte)'C';
+            *p++ = (byte)'P';
+            *p++ = (byte)'C';
+            *p++ = (byte)'+';
+            *p++ = SNA_CHUNK_PLUS_SIZE & 0xff;
+            *p++ = SNA_CHUNK_PLUS_SIZE >> 8;
+            *p++ = 0;
+            *p++ = 0;
             for (int addr = 0; addr < 0x800; addr++)
                 *p++ = (byte)(((asic->sprites[addr * 2] & 0xf) << 4) | (asic->sprites[addr * 2 + 1] & 0xf));
-            for (int addr = 0; addr < 0x80; addr++) *p++ = asic->RegisterPage[0x2000 + addr];
-            for (int addr = 0; addr < 0x40; addr++) *p++ = asic->RegisterPage[0x2400 + addr];
-            for (int addr = 0; addr < 6; addr++) *p++ = asic->RegisterPage[0x2800 + addr];
+            for (int addr = 0; addr < 0x80; addr++)
+                *p++ = asic->RegisterPage[0x2000 + addr];
+            for (int addr = 0; addr < 0x40; addr++)
+                *p++ = asic->RegisterPage[0x2400 + addr];
+            for (int addr = 0; addr < 6; addr++)
+                *p++ = asic->RegisterPage[0x2800 + addr];
             p += 2;   // internal data
             p += 8;   // analog input channels
-            for (int addr = 0; addr < 0xc; addr++) *p++ = asic->RegisterPage[0x2c00 + addr];
+            for (int addr = 0; addr < 0xc; addr++)
+                *p++ = asic->RegisterPage[0x2c00 + addr];
             p += 3;   // unused
             *p++ = asic->RegisterPage[0x2c0f];
             tDMAChannel* ch = &asic->dma_ch_0;
             for (int i = 0; i < Native.ASIC_NB_DMA_CHANNELS; i++)
             {
-                *p++ = (byte)ch[i].loops; *p++ = (byte)(ch[i].loops >> 8);
-                *p++ = (byte)ch[i].loop_address; *p++ = (byte)(ch[i].loop_address >> 8);
-                *p++ = (byte)ch[i].pause_ticks; *p++ = (byte)(ch[i].pause_ticks >> 8);
+                *p++ = (byte)ch[i].loops;
+                *p++ = (byte)(ch[i].loops >> 8);
+                *p++ = (byte)ch[i].loop_address;
+                *p++ = (byte)(ch[i].loop_address >> 8);
+                *p++ = (byte)ch[i].pause_ticks;
+                *p++ = (byte)(ch[i].pause_ticks >> 8);
                 *p++ = ch[i].tick_cycles;
             }
             p += 1;   // internal data
@@ -570,21 +643,27 @@ public sealed unsafe partial class CpcMachine
     void ApplySnapshotChunkMEM(byte* p, uint size)
     {
         uint offset;
-        if (p[2] == 'M') offset = (uint)(p[3] - '0') * 0x10000;
+        if (p[2] == 'M')
+            offset = (uint)(p[3] - '0') * 0x10000;
         else
         {
             offset = (uint)((p[2] - '0') * 0x10) * 0x10000;
-            if (p[3] >= 'a') offset += (uint)(p[3] - 'a' + 0xA) * 0x10000;
-            else if (p[3] >= 'A') offset += (uint)(p[3] - 'A' + 0xA) * 0x10000;
-            else offset += (uint)(p[3] - '0') * 0x10000;
+            if (p[3] >= 'a')
+                offset += (uint)(p[3] - 'a' + 0xA) * 0x10000;
+            else if (p[3] >= 'A')
+                offset += (uint)(p[3] - 'A' + 0xA) * 0x10000;
+            else
+                offset += (uint)(p[3] - '0') * 0x10000;
         }
-        if (offset > (NativeCPC->ram_size - 64) * 1024) return;
+        if (offset > (NativeCPC->ram_size - 64) * 1024)
+            return;
         if (size < 0x10000)
         {
             if (Native.DecodeRLE(NativeCPC->pbRAM + offset, p + 8, size, 0x10000, 0xE5) != 0x10000)
                 throw new InvalidDataException(Lang.T("Media.InvalidSnapshotWrongCompressedMemory"));
         }
-        else Buffer.MemoryCopy(p + 8, NativeCPC->pbRAM + offset, 0x10000, 0x10000);
+        else
+            Buffer.MemoryCopy(p + 8, NativeCPC->pbRAM + offset, 0x10000, 0x10000);
     }
 
     /// <summary>TEmulator::ApplySnapshot</summary>
@@ -592,24 +671,38 @@ public sealed unsafe partial class CpcMachine
     {
         tNativeCPC* n = NativeCPC;
         tZ80* z = n->Z80;
-        z->Regs.AF.UChar.h = sh[0x12]; z->Regs.AF.UChar.l = sh[0x11];
-        z->Regs.BC.UChar.h = sh[0x14]; z->Regs.BC.UChar.l = sh[0x13];
-        z->Regs.DE.UChar.h = sh[0x16]; z->Regs.DE.UChar.l = sh[0x15];
-        z->Regs.HL.UChar.h = sh[0x18]; z->Regs.HL.UChar.l = sh[0x17];
+        z->Regs.AF.UChar.h = sh[0x12];
+        z->Regs.AF.UChar.l = sh[0x11];
+        z->Regs.BC.UChar.h = sh[0x14];
+        z->Regs.BC.UChar.l = sh[0x13];
+        z->Regs.DE.UChar.h = sh[0x16];
+        z->Regs.DE.UChar.l = sh[0x15];
+        z->Regs.HL.UChar.h = sh[0x18];
+        z->Regs.HL.UChar.l = sh[0x17];
         z->Regs.R = (byte)(sh[0x19] & 0x7F);
         z->Regs.Rb7 = (byte)(sh[0x19] & 0x80);
         z->Regs.I = sh[0x1A];
-        if (sh[0x1B] != 0) z->Regs.IFF1 = Native.Pflag;
-        if (sh[0x1C] != 0) z->Regs.IFF2 = Native.Pflag;
-        z->Regs.IX.UChar.h = sh[0x1E]; z->Regs.IX.UChar.l = sh[0x1D];
-        z->Regs.IY.UChar.h = sh[0x20]; z->Regs.IY.UChar.l = sh[0x1F];
-        z->Regs.SP.UChar.h = sh[0x22]; z->Regs.SP.UChar.l = sh[0x21];
-        z->Regs.PC.UChar.h = sh[0x24]; z->Regs.PC.UChar.l = sh[0x23];
+        if (sh[0x1B] != 0)
+            z->Regs.IFF1 = Native.Pflag;
+        if (sh[0x1C] != 0)
+            z->Regs.IFF2 = Native.Pflag;
+        z->Regs.IX.UChar.h = sh[0x1E];
+        z->Regs.IX.UChar.l = sh[0x1D];
+        z->Regs.IY.UChar.h = sh[0x20];
+        z->Regs.IY.UChar.l = sh[0x1F];
+        z->Regs.SP.UChar.h = sh[0x22];
+        z->Regs.SP.UChar.l = sh[0x21];
+        z->Regs.PC.UChar.h = sh[0x24];
+        z->Regs.PC.UChar.l = sh[0x23];
         z->Regs.IM = sh[0x25];
-        z->Regs.AFx.UChar.h = sh[0x27]; z->Regs.AFx.UChar.l = sh[0x26];
-        z->Regs.BCx.UChar.h = sh[0x29]; z->Regs.BCx.UChar.l = sh[0x28];
-        z->Regs.DEx.UChar.h = sh[0x2B]; z->Regs.DEx.UChar.l = sh[0x2A];
-        z->Regs.HLx.UChar.h = sh[0x2D]; z->Regs.HLx.UChar.l = sh[0x2C];
+        z->Regs.AFx.UChar.h = sh[0x27];
+        z->Regs.AFx.UChar.l = sh[0x26];
+        z->Regs.BCx.UChar.h = sh[0x29];
+        z->Regs.BCx.UChar.l = sh[0x28];
+        z->Regs.DEx.UChar.h = sh[0x2B];
+        z->Regs.DEx.UChar.l = sh[0x2A];
+        z->Regs.HLx.UChar.h = sh[0x2D];
+        z->Regs.HLx.UChar.l = sh[0x2C];
 
         // Gate Array
         tGateArray* ga = n->GateArray;
@@ -642,17 +735,23 @@ public sealed unsafe partial class CpcMachine
         port.UChar.h = 0xDF;
         n->Z80OUTHandlerPtr(n, port, sh[0x55]);
         // PPI
-        port.UChar.h = 0xF7; n->Z80OUTHandlerPtr(n, port, sh[0x59]);
-        port.UChar.h = 0xF4; n->Z80OUTHandlerPtr(n, port, sh[0x56]);
-        port.UChar.h = 0xF5; n->Z80OUTHandlerPtr(n, port, sh[0x57]);
-        port.UChar.h = 0xF6; n->Z80OUTHandlerPtr(n, port, sh[0x58]);
+        port.UChar.h = 0xF7;
+        n->Z80OUTHandlerPtr(n, port, sh[0x59]);
+        port.UChar.h = 0xF4;
+        n->Z80OUTHandlerPtr(n, port, sh[0x56]);
+        port.UChar.h = 0xF5;
+        n->Z80OUTHandlerPtr(n, port, sh[0x57]);
+        port.UChar.h = 0xF6;
+        n->Z80OUTHandlerPtr(n, port, sh[0x58]);
         // PSG
         tPSG* psg = n->PSG;
         psg->control = n->PPI->portC;
         psg->reg_select = sh[0x5A];
-        for (int i = 0; i < 16; i++) n->SetAYRegisterPtr(psg, (uint)i, sh[0x5B + i]);
+        for (int i = 0; i < 16; i++)
+            n->SetAYRegisterPtr(psg, (uint)i, sh[0x5B + i]);
 
-        if (sh[0x10] < 3) return;
+        if (sh[0x10] < 3)
+            return;
 
         // Version 3
         n->FDC->motor = sh[0x9C];
@@ -662,14 +761,17 @@ public sealed unsafe partial class CpcMachine
         psg->AmplitudeEnv = sh[0xA2] << 1;
         psg->FirstPeriod = 0;
         byte env = psg->RegisterAY.UChar.EnvType;
-        if (sh[0xA3] == 0x01 && env is 4 or 5 or 6 or 7 or 13 or 14 or 15) psg->FirstPeriod = 1;
-        else if (sh[0xA3] == 0xFF && env is 0 or 1 or 2 or 3 or 9 or 10 or 11) psg->FirstPeriod = 1;
+        if (sh[0xA3] == 0x01 && env is 4 or 5 or 6 or 7 or 13 or 14 or 15)
+            psg->FirstPeriod = 1;
+        else if (sh[0xA3] == 0xFF && env is 0 or 1 or 2 or 3 or 9 or 10 or 11)
+            psg->FirstPeriod = 1;
 
         tCRTC* crtc = n->CRTC;
         tVDU* vdu = n->VDU;
         crtc->addr = (uint)(sh[0xA5] + sh[0xA6] * 256);
         vdu->scanline = sh[0xA7] + sh[0xA8] * 256;
-        if (vdu->scanline > crtc->MaxVSync) vdu->scanline = crtc->MaxVSync;
+        if (vdu->scanline > crtc->MaxVSync)
+            vdu->scanline = crtc->MaxVSync;
         crtc->char_count = sh[0xA9];
         crtc->line_count = (uint)(sh[0xAB] & 127);
         crtc->raster_count = (uint)(sh[0xAC] & 31);
@@ -681,7 +783,8 @@ public sealed unsafe partial class CpcMachine
         {
             crtc->flags1.inHSYNC = 0xFF;
             crtc->flag_hadhsync = 1;
-            if (crtc->hsw_count >= 3 && crtc->hsw_count < 7) crtc->flag_inmonhsync = 1;
+            if (crtc->hsw_count >= 3 && crtc->hsw_count < 7)
+                crtc->flag_inmonhsync = 1;
         }
         crtc->flag_invta = (flags & 0x80) != 0 ? 1u : 0u;
         ga->hs_count = (uint)(sh[0xB2] & 3);
@@ -695,42 +798,60 @@ public sealed unsafe partial class CpcMachine
     {
         tNativeCPC* n = NativeCPC;
         uint ramKB = Math.Min(n->ram_size, 128u);
-        var file = new byte[0x100 + ramKB * 1024];
+        byte[] file = new byte[0x100 + ramKB * 1024];
         fixed (byte* sh = file)
         {
             Encoding.ASCII.GetBytes("MV - SNA").CopyTo(file, 0);
             sh[0x10] = 3;
             tZ80* z = n->Z80;
-            sh[0x11] = z->Regs.AF.UChar.l; sh[0x12] = z->Regs.AF.UChar.h;
-            sh[0x13] = z->Regs.BC.UChar.l; sh[0x14] = z->Regs.BC.UChar.h;
-            sh[0x15] = z->Regs.DE.UChar.l; sh[0x16] = z->Regs.DE.UChar.h;
-            sh[0x17] = z->Regs.HL.UChar.l; sh[0x18] = z->Regs.HL.UChar.h;
+            sh[0x11] = z->Regs.AF.UChar.l;
+            sh[0x12] = z->Regs.AF.UChar.h;
+            sh[0x13] = z->Regs.BC.UChar.l;
+            sh[0x14] = z->Regs.BC.UChar.h;
+            sh[0x15] = z->Regs.DE.UChar.l;
+            sh[0x16] = z->Regs.DE.UChar.h;
+            sh[0x17] = z->Regs.HL.UChar.l;
+            sh[0x18] = z->Regs.HL.UChar.h;
             sh[0x19] = (byte)((z->Regs.R & 0x7F) | (z->Regs.Rb7 & 0x80));
             sh[0x1A] = z->Regs.I;
             sh[0x1B] = (byte)(z->Regs.IFF1 != 0 ? 1 : 0);
             sh[0x1C] = (byte)(z->Regs.IFF2 != 0 ? 1 : 0);
-            sh[0x1D] = z->Regs.IX.UChar.l; sh[0x1E] = z->Regs.IX.UChar.h;
-            sh[0x1F] = z->Regs.IY.UChar.l; sh[0x20] = z->Regs.IY.UChar.h;
-            sh[0x21] = z->Regs.SP.UChar.l; sh[0x22] = z->Regs.SP.UChar.h;
-            sh[0x23] = z->Regs.PC.UChar.l; sh[0x24] = z->Regs.PC.UChar.h;
+            sh[0x1D] = z->Regs.IX.UChar.l;
+            sh[0x1E] = z->Regs.IX.UChar.h;
+            sh[0x1F] = z->Regs.IY.UChar.l;
+            sh[0x20] = z->Regs.IY.UChar.h;
+            sh[0x21] = z->Regs.SP.UChar.l;
+            sh[0x22] = z->Regs.SP.UChar.h;
+            sh[0x23] = z->Regs.PC.UChar.l;
+            sh[0x24] = z->Regs.PC.UChar.h;
             sh[0x25] = z->Regs.IM;
-            sh[0x26] = z->Regs.AFx.UChar.l; sh[0x27] = z->Regs.AFx.UChar.h;
-            sh[0x28] = z->Regs.BCx.UChar.l; sh[0x29] = z->Regs.BCx.UChar.h;
-            sh[0x2A] = z->Regs.DEx.UChar.l; sh[0x2B] = z->Regs.DEx.UChar.h;
-            sh[0x2C] = z->Regs.HLx.UChar.l; sh[0x2D] = z->Regs.HLx.UChar.h;
+            sh[0x26] = z->Regs.AFx.UChar.l;
+            sh[0x27] = z->Regs.AFx.UChar.h;
+            sh[0x28] = z->Regs.BCx.UChar.l;
+            sh[0x29] = z->Regs.BCx.UChar.h;
+            sh[0x2A] = z->Regs.DEx.UChar.l;
+            sh[0x2B] = z->Regs.DEx.UChar.h;
+            sh[0x2C] = z->Regs.HLx.UChar.l;
+            sh[0x2D] = z->Regs.HLx.UChar.h;
             tGateArray* ga = n->GateArray;
             sh[0x2E] = (byte)ga->pen;
-            for (int i = 0; i < 17; i++) sh[0x2F + i] = (byte)ga->ink_values[i];
+            for (int i = 0; i < 17; i++)
+                sh[0x2F + i] = (byte)ga->ink_values[i];
             sh[0x40] = (byte)(ga->ROM_config & 0x3F);
             sh[0x41] = (byte)(ga->RAM_config & 0x3F);
             sh[0x42] = (byte)n->CRTC->reg_select;
-            for (int i = 0; i < 18; i++) sh[0x43 + i] = (byte)n->CRTC->registers[i];
+            for (int i = 0; i < 18; i++)
+                sh[0x43 + i] = (byte)n->CRTC->registers[i];
             sh[0x55] = (byte)ga->upper_ROM;
-            sh[0x56] = (byte)n->PPI->portA; sh[0x57] = (byte)n->PPI->portB;
-            sh[0x58] = (byte)n->PPI->portC; sh[0x59] = (byte)n->PPI->control;
+            sh[0x56] = (byte)n->PPI->portA;
+            sh[0x57] = (byte)n->PPI->portB;
+            sh[0x58] = (byte)n->PPI->portC;
+            sh[0x59] = (byte)n->PPI->control;
             sh[0x5A] = (byte)n->PSG->reg_select;
-            for (int i = 0; i < 16; i++) sh[0x5B + i] = n->PSG->RegisterAY.Index[i];
-            sh[0x6B] = (byte)ramKB; sh[0x6C] = (byte)(ramKB >> 8);
+            for (int i = 0; i < 16; i++)
+                sh[0x5B + i] = n->PSG->RegisterAY.Index[i];
+            sh[0x6B] = (byte)ramKB;
+            sh[0x6C] = (byte)(ramKB >> 8);
             sh[0x6D] = n->CPCModel switch
             {
                 Native.PLUS_MODEL_6128_UK or Native.PLUS_MODEL_6128_FR or Native.PLUS_MODEL_6128_SP => 4,
@@ -744,8 +865,10 @@ public sealed unsafe partial class CpcMachine
             sh[0x9E] = (byte)n->FDC->DriveB->current_track;
             sh[0xA1] = (byte)(n->printer_port ^ 0x80);
             sh[0xA4] = (byte)n->crtc_type;
-            sh[0xA5] = (byte)n->CRTC->addr; sh[0xA6] = (byte)(n->CRTC->addr >> 8);
-            sh[0xA7] = (byte)n->VDU->scanline; sh[0xA8] = (byte)(n->VDU->scanline >> 8);
+            sh[0xA5] = (byte)n->CRTC->addr;
+            sh[0xA6] = (byte)(n->CRTC->addr >> 8);
+            sh[0xA7] = (byte)n->VDU->scanline;
+            sh[0xA8] = (byte)(n->VDU->scanline >> 8);
             sh[0xA9] = (byte)n->CRTC->char_count;
             sh[0xAB] = (byte)n->CRTC->line_count;
             sh[0xAC] = (byte)n->CRTC->raster_count;
@@ -762,48 +885,11 @@ public sealed unsafe partial class CpcMachine
         // CPC+ : ASIC state in a "CPC+" chunk (version 3 format)
         if (IsPlus)
         {
-            var plus = SaveSnapshotChunkPLUS();
+            byte[] plus = SaveSnapshotChunkPLUS();
             int len = file.Length;
             Array.Resize(ref file, len + plus.Length);
             plus.CopyTo(file, len);
         }
         return file;
-    }
-}
-
-/// <summary>Information read from a snapshot header (to choose the machine before loading it).</summary>
-public sealed class SnapshotInfo
-{
-    public int Version;
-    /// <summary>0 = CPC 464, 1 = CPC 664, 2 = CPC 6128, 4 = 6128 Plus, 5 = 464 Plus, 6 = GX4000 (version 2 and above).</summary>
-    public int CpcModel = 2;
-    public int CrtcType;
-    /// <summary>RAM dump size in the header (Ko).</summary>
-    public uint DumpSizeKB;
-    /// <summary>Total RAM size including the MEM chunks (Ko).</summary>
-    public uint RamSizeKB;
-
-    public static SnapshotInfo Read(byte[] f)
-    {
-        if (f.Length < 0x100 || Encoding.ASCII.GetString(f, 0, 8) != "MV - SNA")
-            throw new InvalidDataException(Lang.T("Media.ThisFileNotCPCSnapshotSna"));
-        var info = new SnapshotInfo
-        {
-            Version = f[0x10],
-            DumpSizeKB = (uint)((f[0x6B] + f[0x6C] * 256) & ~0x3F),
-        };
-        if (info.Version >= 2) info.CpcModel = f[0x6D];
-        if (info.Version >= 3) info.CrtcType = f[0xA4];
-        info.RamSizeKB = info.DumpSizeKB;
-        int p = 0x100 + (int)info.DumpSizeKB * 1024;
-        while (p + 8 <= f.Length)
-        {
-            int size = f[p + 4] | f[p + 5] << 8 | f[p + 6] << 16 | f[p + 7] << 24;
-            if (f[p] == 'M' && f[p + 1] == 'E' && f[p + 2] == 'M' && f[p + 3] >= '0' && f[p + 3] <= '8')
-                info.RamSizeKB = Math.Max(info.RamSizeKB, (uint)(64 + (f[p + 3] - '0') * 64));
-            if (size < 0 || p + 8 + size > f.Length) break;
-            p += 8 + size;
-        }
-        return info;
     }
 }

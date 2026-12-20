@@ -20,7 +20,11 @@ public sealed class KeyPickerButton : Button
     public PhysicalKey Key
     {
         get => _key;
-        set { _key = value; Show(); }
+        set
+        {
+            _key = value;
+            Show();
+        }
     }
 
     /// <summary>Name of the key (Avalonia.Input.PhysicalKey), as kept in the profile; "": none.</summary>
@@ -33,11 +37,16 @@ public sealed class KeyPickerButton : Button
     public KeyPickerButton()
     {
         MinWidth = 160;
-        Click += (_, _) => { _waiting = !_waiting; Show(); };
+        Click += (_, _) =>
+        {
+            _waiting = !_waiting;
+            Show();
+        };
         // the keys go to the button that waits (before the button itself: SPACE and RETURN do not click it)
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (!_waiting || e.PhysicalKey == PhysicalKey.None) return;
+            if (!_waiting || e.PhysicalKey == PhysicalKey.None)
+                return;
             e.Handled = true;
             _taken = e.PhysicalKey;
             _waiting = false;
@@ -46,9 +55,20 @@ public sealed class KeyPickerButton : Button
         }, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, (_, e) =>
         {
-            if (_waiting || e.PhysicalKey == _taken) { e.Handled = true; _taken = PhysicalKey.None; }
+            if (_waiting || e.PhysicalKey == _taken)
+            {
+                e.Handled = true;
+                _taken = PhysicalKey.None;
+            }
         }, RoutingStrategies.Tunnel);
-        LostFocus += (_, _) => { if (_waiting) { _waiting = false; Show(); } };
+        LostFocus += (_, _) =>
+        {
+            if (_waiting)
+            {
+                _waiting = false;
+                Show();
+            }
+        };
         Show();
     }
 
@@ -56,5 +76,9 @@ public sealed class KeyPickerButton : Button
         : _key == PhysicalKey.None ? Lang.T("Settings.NoKey") : KeyboardMapper.Name(_key);
 
     // tests
-    public void PressForTest(PhysicalKey key) { _waiting = false; Key = key; }
+    public void PressForTest(PhysicalKey key)
+    {
+        _waiting = false;
+        Key = key;
+    }
 }

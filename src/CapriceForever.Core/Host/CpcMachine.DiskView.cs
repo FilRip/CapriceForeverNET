@@ -6,16 +6,6 @@ using System.Collections.Generic;
 
 namespace CapriceForever.Core.Host;
 
-/// <summary>A sector of a track: its ID (C H R N), its status bytes and the size of its data.</summary>
-public sealed record DiskSectorInfo(int Index, byte C, byte H, byte R, byte N, byte St1, byte St2, int Size, int DeclaredSize, int Copies);
-
-/// <summary>A track of one side of the disk and its sectors (in the order of the track).</summary>
-public sealed record DiskTrackInfo(int Track, int Side, DiskSectorInfo[] Sectors);
-
-/// <summary>The disk in a drive.</summary>
-public sealed record DiskInfo(string Name, bool Extended, int Tracks, int Sides, string Format, bool WriteProtected,
-    bool Modified, DiskTrackInfo[] TrackList);
-
 public sealed unsafe partial class CpcMachine
 {
     tTrack* GetTrack(tDrive* drive, int track, int side) => &drive->track_0 + track * Native.DSK_SIDEMAX + side;
@@ -24,17 +14,18 @@ public sealed unsafe partial class CpcMachine
     public DiskInfo GetDiskInfo(DiskDrive d)
     {
         tDrive* drive = GetDrive(d);
-        if (drive->dataP == null || drive->tracks == 0) return null;
+        if (drive->dataP == null || drive->tracks == 0)
+            return null;
         bool extended = drive->data_size >= 8 && new ReadOnlySpan<byte>(drive->dataP, 8).SequenceEqual("EXTENDED"u8);
         int sides = drive->sides != 0 ? 2 : 1;
         int tracks = (int)Math.Min(drive->tracks, (uint)Native.DSK_TRACKMAX);
-        var list = new List<DiskTrackInfo>();
+        List<DiskTrackInfo> list = [];
         for (int t = 0; t < tracks; t++)
             for (int s = 0; s < sides; s++)
             {
                 tTrack* track = GetTrack(drive, t, s);
                 int count = (int)Math.Min(track->sectors, (uint)Native.DSK_SECTORMAX);
-                var sectors = new DiskSectorInfo[count];
+                DiskSectorInfo[] sectors = new DiskSectorInfo[count];
                 for (int i = 0; i < count; i++)
                 {
                     tSector* sector = &track->sector_0 + i;
@@ -52,14 +43,20 @@ public sealed unsafe partial class CpcMachine
     /// <summary>Format from the sectors of the first track (AMSDOS Data / System, IBM, or other).</summary>
     static string GuessFormat(List<DiskTrackInfo> tracks)
     {
-        var first = tracks.Count > 0 ? tracks[0].Sectors : Array.Empty<DiskSectorInfo>();
-        if (first.Length == 0) return Lang.T("DiskView.NotFormatted");
+        DiskSectorInfo[] first = tracks.Count > 0 ? tracks[0].Sectors : Array.Empty<DiskSectorInfo>();
+        if (first.Length == 0)
+            return Lang.T("DiskView.NotFormatted");
         int min = 255;
-        foreach (var s in first) min = Math.Min(min, s.R);
+        foreach (DiskSectorInfo s in first)
+            min = Math.Min(min, s.R);
         int sizeCode = first[0].N;
         bool regular = true;
-        foreach (var t in tracks)
-            if (t.Sectors.Length != first.Length || Array.Exists(t.Sectors, s => s.N != sizeCode)) { regular = false; break; }
+        foreach (DiskTrackInfo t in tracks)
+            if (t.Sectors.Length != first.Length || Array.Exists(t.Sectors, s => s.N != sizeCode))
+            {
+                regular = false;
+                break;
+            }
         string kind = min switch
         {
             0xC1 => "Data (AMSDOS)",
@@ -75,8 +72,9 @@ public sealed unsafe partial class CpcMachine
     public byte[] ReadDiskSector(DiskDrive d, int track, int side, int index)
     {
         tSector* sector = GetSector(d, track, side, index);
-        if (sector == null || sector->data == null) return null;
-        var data = new byte[sector->data_size];
+        if (sector == null || sector->data == null)
+            return null;
+        byte[] data = new byte[sector->data_size];
         new ReadOnlySpan<byte>(sector->data, data.Length).CopyTo(data);
         return data;
     }
@@ -85,16 +83,19 @@ public sealed unsafe partial class CpcMachine
     {
         tDrive* drive = GetDrive(d);
         if (drive->dataP == null || track < 0 || track >= drive->tracks || track >= Native.DSK_TRACKMAX
-            || side < 0 || side >= (drive->sides != 0 ? 2 : 1)) return null;
+            || side < 0 || side >= (drive->sides != 0 ? 2 : 1))
+            return null;
         tTrack* t = GetTrack(drive, track, side);
-        if (index < 0 || index >= t->sectors || index >= Native.DSK_SECTORMAX) return null;
+        if (index < 0 || index >= t->sectors || index >= Native.DSK_SECTORMAX)
+            return null;
         return &t->sector_0 + index;
     }
 
     /// <summary>Changes a byte of a sector (the disk becomes modified, as written by the CPC). Recorded in an SNR 2.</summary>
     public bool WriteDiskSectorByte(DiskDrive d, int track, int side, int index, int offset, byte value)
     {
-        if (RecDiskByte(d, track, side, index, offset, value)) return true;
+        if (RecDiskByte(d, track, side, index, offset, value))
+            return true;
         return Guarded(() => WriteDiskSectorByteCore(d, track, side, index, offset, value));
     }
 
@@ -102,24 +103,28 @@ public sealed unsafe partial class CpcMachine
     public int FindDiskSector(DiskDrive d, int track, int side, byte id)
     {
         tDrive* drive = GetDrive(d);
-        if (drive->dataP == null || track < 0 || track >= drive->tracks || track >= Native.DSK_TRACKMAX) return -1;
+        if (drive->dataP == null || track < 0 || track >= drive->tracks || track >= Native.DSK_TRACKMAX)
+            return -1;
         tTrack* t = GetTrack(drive, track, side);
         for (int i = 0; i < t->sectors && i < Native.DSK_SECTORMAX; i++)
-            if ((&t->sector_0)[i].CHRN[2] == id) return i;
+            if ((&t->sector_0)[i].CHRN[2] == id)
+                return i;
         return -1;
     }
 
     /// <summary>Writes the data of a whole sector (the disk becomes modified). Recorded in an SNR 2.</summary>
     public bool WriteDiskSector(DiskDrive d, int track, int side, int index, byte[] data)
     {
-        if (RecDiskSector(d, track, side, index, data)) return true;
+        if (RecDiskSector(d, track, side, index, data))
+            return true;
         return Guarded(() => WriteDiskSectorCore(d, track, side, index, data));
     }
 
     bool WriteDiskSectorCore(DiskDrive d, int track, int side, int index, byte[] data)
     {
         tSector* sector = GetSector(d, track, side, index);
-        if (sector == null || sector->data == null) return false;
+        if (sector == null || sector->data == null)
+            return false;
         int n = Math.Min(data.Length, (int)sector->data_size);
         data.AsSpan(0, n).CopyTo(new Span<byte>(sector->data, n));
         tDrive* drive = GetDrive(d);
@@ -132,7 +137,8 @@ public sealed unsafe partial class CpcMachine
     /// <summary>The AMSDOS file system of the disk (Outils > Fichiers), null when the format is not recognised.</summary>
     public Disk.AmsdosFileSystem OpenFileSystem(DiskDrive d, Disk.AmsdosFormat? format = null, int? directoryTrack = null)
     {
-        if (!IsDiskInserted(d)) return null;
+        if (!IsDiskInserted(d))
+            return null;
         return Disk.AmsdosFileSystem.Open(new DriveSectors(this, d), format, directoryTrack);
     }
 
@@ -145,7 +151,11 @@ public sealed unsafe partial class CpcMachine
     {
         readonly CpcMachine _m;
         readonly DiskDrive _d;
-        public DriveSectors(CpcMachine m, DiskDrive d) { _m = m; _d = d; }
+        public DriveSectors(CpcMachine m, DiskDrive d)
+        {
+            _m = m;
+            _d = d;
+        }
         public int Tracks => _m.GetDrive(_d)->dataP == null ? 0 : (int)_m.GetDrive(_d)->tracks;
         public bool WriteProtected => _m.IsDiskWriteProtected(_d);
         public byte[] Read(int track, byte id)
@@ -163,7 +173,8 @@ public sealed unsafe partial class CpcMachine
     bool WriteDiskSectorByteCore(DiskDrive d, int track, int side, int index, int offset, byte value)
     {
         tSector* sector = GetSector(d, track, side, index);
-        if (sector == null || sector->data == null || offset < 0 || offset >= sector->data_size) return false;
+        if (sector == null || sector->data == null || offset < 0 || offset >= sector->data_size)
+            return false;
         sector->data[offset] = value;
         tDrive* drive = GetDrive(d);
         drive->altered = 1;
@@ -172,9 +183,6 @@ public sealed unsafe partial class CpcMachine
         return true;
     }
 }
-
-/// <summary>Place of a byte on the disk: track, side, sector (index on the track) and offset in its data.</summary>
-public readonly record struct DiskPosition(int Track, int Side, int Index, int Offset);
 
 public sealed unsafe partial class CpcMachine
 {
@@ -190,10 +198,11 @@ public sealed unsafe partial class CpcMachine
         DiskPosition? from, bool backward, bool includeFrom = false)
     {
         tDrive* drive = GetDrive(d);
-        if (drive->dataP == null || pattern == null || pattern.Length == 0) return null;
+        if (drive->dataP == null || pattern == null || pattern.Length == 0)
+            return null;
         // the data of the disk end to end, with the place of each sector
-        var parts = new List<(DiskPosition Start, int Length)>();
-        var all = new List<byte>();
+        List<(DiskPosition Start, int Length)> parts = [];
+        List<byte> all = [];
         int sides = drive->sides != 0 ? 2 : 1;
         int tracks = (int)Math.Min(drive->tracks, (uint)Native.DSK_TRACKMAX);
         for (int t = 0; t < tracks; t++)
@@ -201,51 +210,65 @@ public sealed unsafe partial class CpcMachine
             {
                 tTrack* track = GetTrack(drive, t, s);
                 int count = (int)Math.Min(track->sectors, (uint)Native.DSK_SECTORMAX);
-                var order = new List<int>();
-                for (int i = 0; i < count; i++) order.Add(i);
+                List<int> order = [];
+                for (int i = 0; i < count; i++)
+                    order.Add(i);
                 order.Sort((a, b) => (&track->sector_0)[a].CHRN[2].CompareTo((&track->sector_0)[b].CHRN[2]) is int c && c != 0 ? c : a.CompareTo(b));
                 foreach (int i in order)
                 {
                     tSector* sector = &track->sector_0 + i;
-                    if (sector->data == null || sector->data_size == 0) continue;
+                    if (sector->data == null || sector->data_size == 0)
+                        continue;
                     parts.Add((new DiskPosition(t, s, i, all.Count), (int)sector->data_size));
-                    for (int o = 0; o < sector->data_size; o++) all.Add(sector->data[o]);
+                    for (int o = 0; o < sector->data_size; o++)
+                        all.Add(sector->data[o]);
                 }
             }
         int total = all.Count, n = pattern.Length;
-        if (total < n) return null;
+        if (total < n)
+            return null;
 
         byte Norm(byte b)
         {
-            if (!text) return b;
+            if (!text)
+                return b;
             b &= 0x7F;
             return ignoreCase && b >= 'a' && b <= 'z' ? (byte)(b - 32) : b;
         }
-        var want = new byte?[n];
-        for (int i = 0; i < n; i++) want[i] = pattern[i] is byte p ? Norm(p) : null;
+        byte?[] want = new byte?[n];
+        for (int i = 0; i < n; i++)
+            want[i] = pattern[i] is byte p ? Norm(p) : null;
         bool Match(int at)
         {
             for (int i = 0; i < n; i++)
-                if (want[i] is byte w && Norm(all[at + i]) != w) return false;
+                if (want[i] is byte w && Norm(all[at + i]) != w)
+                    return false;
             return true;
         }
         // global position of the starting point
         int last = total - n;
         int start = backward ? last + 1 : -1;
         if (from is DiskPosition f)
-            foreach (var p in parts)
+            foreach ((DiskPosition Start, int Length) p in parts)
                 if (p.Start.Track == f.Track && p.Start.Side == f.Side && p.Start.Index == f.Index)
-                { start = p.Start.Offset + Math.Clamp(f.Offset, 0, p.Length - 1); break; }
+                {
+                    start = p.Start.Offset + Math.Clamp(f.Offset, 0, p.Length - 1);
+                    break;
+                }
         int first = includeFrom && from != null ? 0 : 1;
         for (int step = first; step < first + last + 1; step++)
         {
             int at = backward ? start - step : start + step;
             bool wrapped = at < 0 || at > last;
             at = ((at % (last + 1)) + (last + 1)) % (last + 1);
-            if (!Match(at)) continue;
-            foreach (var p in parts)
+            if (!Match(at))
+                continue;
+            foreach ((DiskPosition Start, int Length) p in parts)
                 if (at >= p.Start.Offset && at < p.Start.Offset + p.Length)
-                    return (p.Start with { Offset = at - p.Start.Offset }, wrapped && from != null);
+                    return (p.Start with
+                    {
+                        Offset = at - p.Start.Offset
+                    }, wrapped && from != null);
         }
         return null;
     }
@@ -259,25 +282,30 @@ public sealed unsafe partial class CpcMachine
     /// </summary>
     public void SwapDisks()
     {
-        var a = TakeDisk(DiskDrive.A);
-        var b = TakeDisk(DiskDrive.B);
-        if (a.Image != null) EjectDisk(DiskDrive.A);
-        if (b.Image != null) EjectDisk(DiskDrive.B);
+        (byte[] Image, string Name, bool WriteProtected, bool Modified) a = TakeDisk(DiskDrive.A);
+        (byte[] Image, string Name, bool WriteProtected, bool Modified) b = TakeDisk(DiskDrive.B);
+        if (a.Image != null)
+            EjectDisk(DiskDrive.A);
+        if (b.Image != null)
+            EjectDisk(DiskDrive.B);
         PutDisk(DiskDrive.A, b);
         PutDisk(DiskDrive.B, a);
     }
 
     (byte[] Image, string Name, bool WriteProtected, bool Modified) TakeDisk(DiskDrive d)
     {
-        if (!IsDiskInserted(d)) return default;
+        if (!IsDiskInserted(d))
+            return default;
         bool modified = IsDiskModified(d);
         return (GetDiskImage(d), GetDiskName(d), IsDiskWriteProtected(d), modified);
     }
 
     void PutDisk(DiskDrive d, (byte[] Image, string Name, bool WriteProtected, bool Modified) disk)
     {
-        if (disk.Image == null) return;
+        if (disk.Image == null)
+            return;
         InsertDisk(d, disk.Image, disk.Name, disk.WriteProtected);
-        if (disk.Modified) GetDrive(d)->altered = 1;      // still to be saved
+        if (disk.Modified)
+            GetDrive(d)->altered = 1;      // still to be saved
     }
 }

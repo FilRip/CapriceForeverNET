@@ -10,7 +10,7 @@ using Avalonia.Media;
 
 namespace CapriceForever.Desktop.Views;
 
-public sealed class MemoryView : Control
+public sealed partial class MemoryView : Control
 {
     public const int Lines = 16;
     const int FirstByteColumn = 6;                    // "0000  "
@@ -22,9 +22,6 @@ public sealed class MemoryView : Control
 
     ushort _start;
     readonly byte[] _bytes = new byte[Lines * 16];
-
-    /// <summary>Edit mode: none, hexadecimal or text.</summary>
-    public enum EditMode { None, Hex, Text }
     EditMode _mode;
     ushort _editAddress;
     int _nibble;                                      // 0 = high digit, 1 = low digit
@@ -43,7 +40,7 @@ public sealed class MemoryView : Control
         _fontSize = fontSize;
         Focusable = true;
         Cursor = new Cursor(StandardCursorType.Ibeam);
-        var probe = Text("0");
+        FormattedText probe = Text("0");
         _charWidth = probe.WidthIncludingTrailingWhitespace;
         _lineHeight = Math.Ceiling(probe.Height);
     }
@@ -70,9 +67,9 @@ public sealed class MemoryView : Control
     public override void Render(DrawingContext context)
     {
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
-        var foreground = Brushes.White;
-        var editBrush = new SolidColorBrush(Color.FromRgb(0x26, 0x5E, 0xA8));
-        var highlightPen = new Pen(Brushes.Orange, 1);
+        IImmutableSolidColorBrush foreground = Brushes.White;
+        SolidColorBrush editBrush = new(Color.FromRgb(0x26, 0x5E, 0xA8));
+        Pen highlightPen = new(Brushes.Orange, 1);
         for (int line = 0; line < Lines; line++)
         {
             double y = line * _lineHeight;
@@ -99,9 +96,7 @@ public sealed class MemoryView : Control
                     }
                 }
                 else if (Highlight == a)
-                {
                     context.DrawRectangle(highlightPen, new Rect(xHex - 1, y, 2 * _charWidth + 2, _lineHeight));
-                }
                 context.DrawText(Text(b.ToString("X2"), foreground), new Point(xHex, y));
                 char c = (char)(b & 0x7F);
                 context.DrawText(Text(c >= 32 && c < 127 ? c.ToString() : ".", foreground), new Point(xText, y));
@@ -113,12 +108,15 @@ public sealed class MemoryView : Control
     (int Index, EditMode Mode)? HitTest(Point p)
     {
         int line = (int)(p.Y / _lineHeight);
-        if (line < 0 || line >= Lines) return null;
+        if (line < 0 || line >= Lines)
+            return null;
         double col = p.X / _charWidth;
         for (int i = 0; i < 16; i++)
-            if (col >= ByteColumn(i) - 0.5 && col < ByteColumn(i) + 2.5) return (line * 16 + i, EditMode.Hex);
+            if (col >= ByteColumn(i) - 0.5 && col < ByteColumn(i) + 2.5)
+                return (line * 16 + i, EditMode.Hex);
         int t = (int)Math.Floor(col) - TextColumn;
-        if (t >= 0 && t < 16) return (line * 16 + t, EditMode.Text);
+        if (t >= 0 && t < 16)
+            return (line * 16 + t, EditMode.Text);
         return null;
     }
 
@@ -126,9 +124,11 @@ public sealed class MemoryView : Control
     {
         base.OnPointerPressed(e);
         Focus();
-        if (e.ClickCount < 2) return;
-        var hit = HitTest(e.GetPosition(this));
-        if (hit == null) return;
+        if (e.ClickCount < 2)
+            return;
+        (int Index, EditMode Mode)? hit = HitTest(e.GetPosition(this));
+        if (hit == null)
+            return;
         _mode = hit.Value.Mode;
         _editAddress = (ushort)(_start + hit.Value.Index);
         _nibble = 0;
@@ -151,7 +151,8 @@ public sealed class MemoryView : Control
 
     public void StopEditing()
     {
-        if (_mode == EditMode.None) return;
+        if (_mode == EditMode.None)
+            return;
         _mode = EditMode.None;
         InvalidateVisual();
     }
@@ -161,15 +162,18 @@ public sealed class MemoryView : Control
         _editAddress = (ushort)address;
         int offset = (ushort)(_editAddress - _start);
         // keep the edited byte visible
-        if (offset >= 0x8000) StartChanged?.Invoke((ushort)(_editAddress & 0xFFF0));                     // before the view
-        else if (offset >= Lines * 16) StartChanged?.Invoke((ushort)((_editAddress - (Lines - 1) * 16) & 0xFFF0));  // after
+        if (offset >= 0x8000)
+            StartChanged?.Invoke((ushort)(_editAddress & 0xFFF0));                     // before the view
+        else if (offset >= Lines * 16)
+            StartChanged?.Invoke((ushort)((_editAddress - (Lines - 1) * 16) & 0xFFF0));  // after
         InvalidateVisual();
     }
 
     void Write(byte value)
     {
         int index = (ushort)(_editAddress - _start);
-        if (index < _bytes.Length) _bytes[index] = value;    // shown at once, confirmed by the next refresh
+        if (index < _bytes.Length)
+            _bytes[index] = value;    // shown at once, confirmed by the next refresh
         WriteByte?.Invoke(_editAddress, value);
     }
 
@@ -182,50 +186,87 @@ public sealed class MemoryView : Control
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (_mode == EditMode.None) return;
+        if (_mode == EditMode.None)
+            return;
         switch (e.Key)
         {
             case Key.Escape:
             case Key.Enter:
-                StopEditing(); e.Handled = true; return;
+                StopEditing();
+                e.Handled = true;
+                return;
             case Key.Left:
-                if (_mode == EditMode.Hex && _nibble == 1) _nibble = 0;
-                else { _nibble = _mode == EditMode.Hex ? 1 : 0; MoveTo(_editAddress - 1); }
-                InvalidateVisual(); e.Handled = true; return;
+                if (_mode == EditMode.Hex && _nibble == 1)
+                    _nibble = 0;
+                else
+                {
+                    _nibble = _mode == EditMode.Hex ? 1 : 0;
+                    MoveTo(_editAddress - 1);
+                }
+                InvalidateVisual();
+                e.Handled = true;
+                return;
             case Key.Right:
-                if (_mode == EditMode.Hex && _nibble == 0) _nibble = 1;
-                else { _nibble = 0; MoveTo(_editAddress + 1); }
-                InvalidateVisual(); e.Handled = true; return;
-            case Key.Up: MoveTo(_editAddress - 16); e.Handled = true; return;
-            case Key.Down: MoveTo(_editAddress + 16); e.Handled = true; return;
+                if (_mode == EditMode.Hex && _nibble == 0)
+                    _nibble = 1;
+                else
+                {
+                    _nibble = 0;
+                    MoveTo(_editAddress + 1);
+                }
+                InvalidateVisual();
+                e.Handled = true;
+                return;
+            case Key.Up:
+                MoveTo(_editAddress - 16);
+                e.Handled = true;
+                return;
+            case Key.Down:
+                MoveTo(_editAddress + 16);
+                e.Handled = true;
+                return;
             case Key.Back:
-                _nibble = 0; MoveTo(_editAddress - 1); e.Handled = true; return;
+                _nibble = 0;
+                MoveTo(_editAddress - 1);
+                e.Handled = true;
+                return;
             case Key.Tab:
                 _mode = _mode == EditMode.Hex ? EditMode.Text : EditMode.Hex;
-                _nibble = 0; InvalidateVisual(); e.Handled = true; return;
+                _nibble = 0;
+                InvalidateVisual();
+                e.Handled = true;
+                return;
         }
     }
 
     protected override void OnTextInput(TextInputEventArgs e)
     {
         base.OnTextInput(e);
-        if (_mode == EditMode.None || string.IsNullOrEmpty(e.Text)) return;
+        if (_mode == EditMode.None || string.IsNullOrEmpty(e.Text))
+            return;
         e.Handled = true;
         foreach (char ch in e.Text)
         {
             if (_mode == EditMode.Hex)
             {
                 int digit = Uri.IsHexDigit(ch) ? Convert.ToInt32(ch.ToString(), 16) : -1;
-                if (digit < 0) continue;
+                if (digit < 0)
+                    continue;
                 byte old = CurrentByte();
                 byte value = _nibble == 0 ? (byte)((old & 0x0F) | digit << 4) : (byte)((old & 0xF0) | digit);
                 Write(value);
-                if (_nibble == 0) _nibble = 1;
-                else { _nibble = 0; MoveTo(_editAddress + 1); }
+                if (_nibble == 0)
+                    _nibble = 1;
+                else
+                {
+                    _nibble = 0;
+                    MoveTo(_editAddress + 1);
+                }
             }
             else
             {
-                if (ch < 32 || ch > 255) continue;
+                if (ch < 32 || ch > 255)
+                    continue;
                 Write((byte)ch);
                 MoveTo(_editAddress + 1);
             }

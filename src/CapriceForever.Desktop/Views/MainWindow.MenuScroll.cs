@@ -18,7 +18,8 @@ public partial class MainWindow
         // the wheel over the menu bar scrolls it sideways
         MenuScroll.PointerWheelChanged += (_, e) =>
         {
-            if (!MenuScrollButtons.IsVisible) return;
+            if (!MenuScrollButtons.IsVisible)
+                return;
             ScrollMenu(e.Delta.Y > 0 || e.Delta.X > 0 ? -1 : 1);
             e.Handled = true;
         };
@@ -28,7 +29,8 @@ public partial class MainWindow
     {
         double extent = MenuScroll.Extent.Width, viewport = MenuScroll.Viewport.Width, offset = MenuScroll.Offset.X;
         bool needed = extent > viewport + 0.5 || offset > 0.5;
-        if (MenuScrollButtons.IsVisible != needed) MenuScrollButtons.IsVisible = needed;
+        if (MenuScrollButtons.IsVisible != needed)
+            MenuScrollButtons.IsVisible = needed;
         MenuLeft.IsEnabled = offset > 0.5;
         MenuRight.IsEnabled = offset + viewport < extent - 0.5;
     }
@@ -40,21 +42,23 @@ public partial class MainWindow
     public void ScrollMenu(int direction)
     {
         double offset = MenuScroll.Offset.X, viewport = MenuScroll.Viewport.Width;
-        var items = MainMenu.Items.OfType<MenuItem>().Where(i => i.IsVisible)
+        System.Collections.Generic.List<(double Left, double Right)> items = MainMenu.Items.OfType<MenuItem>().Where(i => i.IsVisible)
             .Select(i => (Left: i.TranslatePoint(new Point(0, 0), MainMenu)?.X ?? 0, i.Bounds.Width))
             .Select(i => (i.Left, Right: i.Left + i.Width)).ToList();
         double target = offset;
         if (direction > 0)
         {
             // the first title cut on the right comes entirely into view
-            var next = items.FirstOrDefault(i => i.Right > offset + viewport + 0.5);
-            if (next != default) target = next.Right - viewport;
+            (double Left, double Right) next = items.FirstOrDefault(i => i.Right > offset + viewport + 0.5);
+            if (next != default)
+                target = next.Right - viewport;
         }
         else
         {
             // the last title cut on the left comes entirely into view, at the left edge
-            var previous = items.LastOrDefault(i => i.Left < offset - 0.5);
-            if (previous != default) target = previous.Left;
+            (double Left, double Right) previous = items.LastOrDefault(i => i.Left < offset - 0.5);
+            if (previous != default)
+                target = previous.Left;
         }
         target = Math.Clamp(target, 0, Math.Max(0, MenuScroll.Extent.Width - viewport));
         MenuScroll.Offset = new Vector(target, 0);
@@ -67,7 +71,7 @@ public partial class MainWindow
         get
         {
             double offset = MenuScroll.Offset.X, viewport = MenuScroll.Viewport.Width;
-            var visible = MainMenu.Items.OfType<MenuItem>().Where(i =>
+            System.Collections.Generic.List<string> visible = MainMenu.Items.OfType<MenuItem>().Where(i =>
             {
                 double left = i.TranslatePoint(new Point(0, 0), MainMenu)?.X ?? 0;
                 return left >= offset - 0.5 && left + i.Bounds.Width <= offset + viewport + 0.5;

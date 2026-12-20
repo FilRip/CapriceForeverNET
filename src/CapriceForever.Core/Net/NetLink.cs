@@ -25,6 +25,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
@@ -48,12 +49,12 @@ public sealed class NetLink : INetPlay, IDisposable
     readonly NetworkStream _stream;
     readonly Thread _reader;
     readonly object _lock = new();
-    readonly Dictionary<long, byte[]> _localKeys = new();
-    readonly Dictionary<long, byte[]> _remoteKeys = new();
-    readonly Dictionary<long, ulong> _localHash = new();
-    readonly Dictionary<long, ulong> _remoteHash = new();
-    readonly Dictionary<long, List<byte[]>> _localEvents = new();
-    readonly Dictionary<long, List<byte[]>> _remoteEvents = new();
+    readonly Dictionary<long, byte[]> _localKeys = [];
+    readonly Dictionary<long, byte[]> _remoteKeys = [];
+    readonly Dictionary<long, ulong> _localHash = [];
+    readonly Dictionary<long, ulong> _remoteHash = [];
+    readonly Dictionary<long, List<byte[]>> _localEvents = [];
+    readonly Dictionary<long, List<byte[]>> _remoteEvents = [];
     byte[] _newState;               // guest: the host sent its machine again
     bool _waitReady;                // host: what the guest sends is of the old game until its "ready"
     long _frame;
@@ -117,16 +118,25 @@ public sealed class NetLink : INetPlay, IDisposable
         {
             using (cancel.Register(() => listener.Stop()))
             {
-                try { client = await listener.AcceptTcpClientAsync(cancel); }
-                catch (Exception) when (cancel.IsCancellationRequested) { throw new OperationCanceledException(cancel); }
+                try
+                {
+                    client = await listener.AcceptTcpClientAsync(cancel);
+                }
+                catch (Exception) when (cancel.IsCancellationRequested)
+                {
+                    throw new OperationCanceledException(cancel);
+                }
             }
         }
-        finally { listener.Stop(); }
+        finally
+        {
+            listener.Stop();
+        }
         try
         {
-            var link = new NetLink(client, true, delay);
-            var s = link._stream;
-            var hello = new byte[Magic.Length + 2];
+            NetLink link = new(client, true, delay);
+            NetworkStream s = link._stream;
+            byte[] hello = new byte[Magic.Length + 2];
             Magic.CopyTo(hello, 0);
             hello[Magic.Length] = Version;
             hello[Magic.Length + 1] = (byte)delay;
@@ -148,19 +158,22 @@ public sealed class NetLink : INetPlay, IDisposable
     /// <summary>Guest: connects to the host and receives the state of its machine.</summary>
     public static async Task<(NetLink Link, byte[] State)> JoinAsync(string host, int port, CancellationToken cancel)
     {
-        var client = new TcpClient { NoDelay = true };
+        TcpClient client = new() { NoDelay = true };
         try
         {
             await client.ConnectAsync(host, port, cancel);
-            var s = client.GetStream();
-            var hello = await ReadExactAsync(s, Magic.Length + 2, cancel);
-            if (!hello.AsSpan(0, Magic.Length).SequenceEqual(Magic)) throw new InvalidDataException(Lang.T("Net.NotAGame"));
-            if (hello[Magic.Length] != Version) throw new InvalidDataException(Lang.T("Net.OtherVersion"));
+            NetworkStream s = client.GetStream();
+            byte[] hello = await ReadExactAsync(s, Magic.Length + 2, cancel);
+            if (!hello.AsSpan(0, Magic.Length).SequenceEqual(Magic))
+                throw new InvalidDataException(Lang.T("Net.NotAGame"));
+            if (hello[Magic.Length] != Version)
+                throw new InvalidDataException(Lang.T("Net.OtherVersion"));
             int delay = hello[Magic.Length + 1];
             int size = BitConverter.ToInt32(await ReadExactAsync(s, 4, cancel));
-            if (size <= 0 || size > 64 * 1024 * 1024) throw new InvalidDataException(Lang.T("Net.NotAGame"));
+            if (size <= 0 || size > 64 * 1024 * 1024)
+                throw new InvalidDataException(Lang.T("Net.NotAGame"));
             byte[] state = await ReadExactAsync(s, size, cancel);
-            var link = new NetLink(client, false, delay);
+            NetLink link = new(client, false, delay);
             link._reader.Start();
             return (link, state);
         }
@@ -173,12 +186,13 @@ public sealed class NetLink : INetPlay, IDisposable
 
     static async Task<byte[]> ReadExactAsync(Stream s, int count, CancellationToken cancel)
     {
-        var buffer = new byte[count];
+        byte[] buffer = new byte[count];
         int done = 0;
         while (done < count)
         {
             int n = await s.ReadAsync(buffer.AsMemory(done, count - done), cancel);
-            if (n <= 0) throw new IOException(Lang.T("Net.ConnectionLost"));
+            if (n <= 0)
+                throw new IOException(Lang.T("Net.ConnectionLost"));
             done += n;
         }
         return buffer;
@@ -188,19 +202,33 @@ public sealed class NetLink : INetPlay, IDisposable
     /// <summary>On the emulation thread, at the start of each frame (CpcMachine.NetFrame).</summary>
     public NetFrameData Exchange(byte[] localKeys, List<byte[]> localEvents, Func<ulong> stateHash)
     {
-        if (_closed) return null;
+        if (_closed)
+            return null;
         // guest: the host restarted, its machine is there
         byte[] state;
         lock (_lock)
         {
             state = _newState;
             _newState = null;
-            if (state != null) { _frame = 0; _localKeys.Clear(); _localEvents.Clear(); _localHash.Clear(); }
+            if (state != null)
+            {
+                _frame = 0;
+                _localKeys.Clear();
+                _localEvents.Clear();
+                _localHash.Clear();
+            }
         }
         if (state != null)
         {
-            try { Send(new[] { MsgReady }); }
-            catch (Exception) { Close(Lang.T("Net.ConnectionLost"), false); return null; }
+            try
+            {
+                Send([MsgReady]);
+            }
+            catch (Exception)
+            {
+                Close(Lang.T("Net.ConnectionLost"), false);
+                return null;
+            }
             return new NetFrameData { NewState = state };
         }
 
@@ -211,10 +239,11 @@ public sealed class NetLink : INetPlay, IDisposable
             int at = (int)(n + Delay);
             if (localEvents is { Count: > 0 })
             {
-                lock (_lock) _localEvents[at] = localEvents;
-                foreach (var e in localEvents)
+                lock (_lock)
+                    _localEvents[at] = localEvents;
+                foreach (byte[] e in localEvents)
                 {
-                    var em = new byte[1 + 4 + 4 + e.Length];
+                    byte[] em = new byte[1 + 4 + 4 + e.Length];
                     em[0] = MsgEvent;
                     BitConverter.TryWriteBytes(em.AsSpan(1), at);
                     BitConverter.TryWriteBytes(em.AsSpan(5), e.Length);
@@ -222,8 +251,9 @@ public sealed class NetLink : INetPlay, IDisposable
                     Send(em);
                 }
             }
-            lock (_lock) _localKeys[at] = localKeys;
-            var msg = new byte[1 + 4 + 10];
+            lock (_lock)
+                _localKeys[at] = localKeys;
+            byte[] msg = new byte[1 + 4 + 10];
             msg[0] = MsgKeys;
             BitConverter.TryWriteBytes(msg.AsSpan(1), at);
             Array.Copy(localKeys, 0, msg, 5, 10);
@@ -231,15 +261,17 @@ public sealed class NetLink : INetPlay, IDisposable
             if (n % HashEvery == 0)
             {
                 ulong h = stateHash();
-                var hm = new byte[1 + 4 + 8];
+                byte[] hm = new byte[1 + 4 + 8];
                 hm[0] = MsgHash;
                 BitConverter.TryWriteBytes(hm.AsSpan(1), (int)n);
                 BitConverter.TryWriteBytes(hm.AsSpan(5), h);
                 Send(hm);
                 lock (_lock)
-                {
-                    if (_newState == null) { _localHash[n] = h; CompareHashes(); }
-                }
+                    if (_newState == null)
+                    {
+                        _localHash[n] = h;
+                        CompareHashes();
+                    }
             }
         }
         catch (Exception)
@@ -260,7 +292,11 @@ public sealed class NetLink : INetPlay, IDisposable
                 {
                     Waiting = true;
                     Monitor.Wait(_lock, 50);
-                    if (Environment.TickCount64 - Interlocked.Read(ref _lastReceived) > TimeoutMs) { timeout = true; break; }
+                    if (Environment.TickCount64 - Interlocked.Read(ref _lastReceived) > TimeoutMs)
+                    {
+                        timeout = true;
+                        break;
+                    }
                 }
                 Waiting = false;
                 restart = _newState != null;
@@ -271,19 +307,28 @@ public sealed class NetLink : INetPlay, IDisposable
                     _localKeys.Remove(n, out local);
                 }
             }
-            else restart = _newState != null;
+            else
+                restart = _newState != null;
             if (!restart)
             {
                 // the actions of the host for this frame (on this side or received)
-                if (_localEvents.Remove(n, out var mine)) events = mine;
-                if (_remoteEvents.Remove(n, out var theirs)) { events ??= new List<byte[]>(); events.AddRange(theirs); }
+                if (_localEvents.Remove(n, out List<byte[]> mine))
+                    events = mine;
+                if (_remoteEvents.Remove(n, out List<byte[]> theirs))
+                {
+                    events ??= [];
+                    events.AddRange(theirs);
+                }
             }
         }
-        if (timeout) Close(Lang.T("Net.NoAnswer"), false);
-        if (_closed) return null;
+        if (timeout)
+            Close(Lang.T("Net.NoAnswer"), false);
+        if (_closed)
+            return null;
         // the state of the host came while waiting: the frame is not run, the machine starts again from it
-        if (restart) return Exchange(localKeys, null, stateHash);
-        var matrix = new byte[10];
+        if (restart)
+            return Exchange(localKeys, null, stateHash);
+        byte[] matrix = new byte[10];
         for (int i = 0; i < 10; i++)
             matrix[i] = (byte)((local?[i] ?? 0xFF) & (remote?[i] ?? 0xFF));
         _frame = n + 1;
@@ -297,47 +342,66 @@ public sealed class NetLink : INetPlay, IDisposable
     /// </summary>
     public void Resync(byte[] state)
     {
-        if (!IsHost || _closed) return;
+        if (!IsHost || _closed)
+            return;
         lock (_lock)
         {
             _frame = 0;
-            _localKeys.Clear(); _remoteKeys.Clear();
-            _localHash.Clear(); _remoteHash.Clear();
-            _localEvents.Clear(); _remoteEvents.Clear();
+            _localKeys.Clear();
+            _remoteKeys.Clear();
+            _localHash.Clear();
+            _remoteHash.Clear();
+            _localEvents.Clear();
+            _remoteEvents.Clear();
             _waitReady = true;
             DesyncFrame = -1;
         }
-        var m = new byte[1 + 4 + state.Length];
+        byte[] m = new byte[1 + 4 + state.Length];
         m[0] = MsgState;
         BitConverter.TryWriteBytes(m.AsSpan(1), state.Length);
         state.CopyTo(m, 5);
-        try { Send(m); }
-        catch (Exception) { Close(Lang.T("Net.ConnectionLost"), false); }
+        try
+        {
+            Send(m);
+        }
+        catch (Exception)
+        {
+            Close(Lang.T("Net.ConnectionLost"), false);
+        }
     }
 
     /// <summary>Host: the speed of the emulation (in %) is that of the guest too.</summary>
     public void SendSpeed(int percent)
     {
-        if (!IsHost || _closed) return;
-        var m = new byte[5];
+        if (!IsHost || _closed)
+            return;
+        byte[] m = new byte[5];
         m[0] = MsgSpeed;
         BitConverter.TryWriteBytes(m.AsSpan(1), percent);
-        try { Send(m); }
-        catch (Exception) { Close(Lang.T("Net.ConnectionLost"), false); }
+        try
+        {
+            Send(m);
+        }
+        catch (Exception)
+        {
+            Close(Lang.T("Net.ConnectionLost"), false);
+        }
     }
 
     readonly object _writeLock = new();
 
     void Send(byte[] message)
     {
-        lock (_writeLock) _stream.Write(message);
+        lock (_writeLock)
+            _stream.Write(message);
     }
 
     void CompareHashes()
     {
-        foreach (var (frame, h) in _localHash)
+        foreach ((long frame, ulong h) in _localHash)
         {
-            if (!_remoteHash.TryGetValue(frame, out ulong other)) continue;
+            if (!_remoteHash.TryGetValue(frame, out ulong other))
+                continue;
             if (other != h && DesyncFrame < 0)
             {
                 DesyncFrame = frame;
@@ -346,16 +410,22 @@ public sealed class NetLink : INetPlay, IDisposable
             }
         }
         // what was compared is forgotten
-        var done = new List<long>();
-        foreach (var frame in _localHash.Keys) if (_remoteHash.ContainsKey(frame)) done.Add(frame);
-        foreach (var frame in done) { _localHash.Remove(frame); _remoteHash.Remove(frame); }
+        List<long> done = [];
+        foreach (long frame in _localHash.Keys)
+            if (_remoteHash.ContainsKey(frame))
+                done.Add(frame);
+        foreach (long frame in done)
+        {
+            _localHash.Remove(frame);
+            _remoteHash.Remove(frame);
+        }
     }
 
     void ReadLoop()
     {
         try
         {
-            var head = new byte[1];
+            byte[] head = new byte[1];
             while (!_closed)
             {
                 ReadExact(head, 1);
@@ -363,78 +433,89 @@ public sealed class NetLink : INetPlay, IDisposable
                 switch (head[0])
                 {
                     case MsgKeys:
-                    {
-                        var b = new byte[14];
-                        ReadExact(b, 14);
-                        int frame = BitConverter.ToInt32(b, 0);
-                        var keys = new byte[10];
-                        Array.Copy(b, 4, keys, 0, 10);
-                        lock (_lock)
                         {
-                            if (_waitReady) break;
-                            _remoteKeys[frame] = keys;
-                            Monitor.PulseAll(_lock);
+                            byte[] b = new byte[14];
+                            ReadExact(b, 14);
+                            int frame = BitConverter.ToInt32(b, 0);
+                            byte[] keys = new byte[10];
+                            Array.Copy(b, 4, keys, 0, 10);
+                            lock (_lock)
+                            {
+                                if (_waitReady)
+                                    break;
+                                _remoteKeys[frame] = keys;
+                                Monitor.PulseAll(_lock);
+                            }
+                            break;
                         }
-                        break;
-                    }
                     case MsgHash:
-                    {
-                        var b = new byte[12];
-                        ReadExact(b, 12);
-                        lock (_lock)
                         {
-                            if (_waitReady) break;
-                            _remoteHash[BitConverter.ToInt32(b, 0)] = BitConverter.ToUInt64(b, 4);
-                            CompareHashes();
+                            byte[] b = new byte[12];
+                            ReadExact(b, 12);
+                            lock (_lock)
+                            {
+                                if (_waitReady)
+                                    break;
+                                _remoteHash[BitConverter.ToInt32(b, 0)] = BitConverter.ToUInt64(b, 4);
+                                CompareHashes();
+                            }
+                            break;
                         }
-                        break;
-                    }
                     case MsgEvent:
-                    {
-                        var b = new byte[8];
-                        ReadExact(b, 8);
-                        int frame = BitConverter.ToInt32(b, 0), size = BitConverter.ToInt32(b, 4);
-                        if (size < 0 || size > 64 * 1024 * 1024) throw new InvalidDataException();
-                        var e = new byte[size];
-                        ReadExact(e, size);
-                        // only the host changes the machine
-                        if (IsHost) break;
-                        lock (_lock)
                         {
-                            if (!_remoteEvents.TryGetValue(frame, out var list)) _remoteEvents[frame] = list = new List<byte[]>();
-                            list.Add(e);
+                            byte[] b = new byte[8];
+                            ReadExact(b, 8);
+                            int frame = BitConverter.ToInt32(b, 0), size = BitConverter.ToInt32(b, 4);
+                            if (size < 0 || size > 64 * 1024 * 1024)
+                                throw new InvalidDataException();
+                            byte[] e = new byte[size];
+                            ReadExact(e, size);
+                            // only the host changes the machine
+                            if (IsHost)
+                                break;
+                            lock (_lock)
+                            {
+                                if (!_remoteEvents.TryGetValue(frame, out List<byte[]> list))
+                                    _remoteEvents[frame] = list = [];
+                                list.Add(e);
+                            }
+                            break;
                         }
-                        break;
-                    }
                     case MsgState:
-                    {
-                        var b = new byte[4];
-                        ReadExact(b, 4);
-                        int size = BitConverter.ToInt32(b, 0);
-                        if (IsHost || size <= 0 || size > 64 * 1024 * 1024) throw new InvalidDataException();
-                        var state = new byte[size];
-                        ReadExact(state, size);
-                        lock (_lock)
                         {
-                            // what came before is of the old game
-                            _remoteKeys.Clear(); _remoteHash.Clear(); _remoteEvents.Clear(); _localHash.Clear();
-                            DesyncFrame = -1;
-                            _newState = state;
-                            Monitor.PulseAll(_lock);
+                            byte[] b = new byte[4];
+                            ReadExact(b, 4);
+                            int size = BitConverter.ToInt32(b, 0);
+                            if (IsHost || size <= 0 || size > 64 * 1024 * 1024)
+                                throw new InvalidDataException();
+                            byte[] state = new byte[size];
+                            ReadExact(state, size);
+                            lock (_lock)
+                            {
+                                // what came before is of the old game
+                                _remoteKeys.Clear();
+                                _remoteHash.Clear();
+                                _remoteEvents.Clear();
+                                _localHash.Clear();
+                                DesyncFrame = -1;
+                                _newState = state;
+                                Monitor.PulseAll(_lock);
+                            }
+                            break;
                         }
-                        break;
-                    }
                     case MsgReady:
-                        lock (_lock) _waitReady = false;
+                        lock (_lock)
+                            _waitReady = false;
                         break;
                     case MsgSpeed:
-                    {
-                        var b = new byte[4];
-                        ReadExact(b, 4);
-                        int percent = BitConverter.ToInt32(b, 0);
-                        if (!IsHost) ThreadPool.QueueUserWorkItem(_ => SpeedChanged?.Invoke(percent));
-                        break;
-                    }
+                        {
+                            byte[] b = new byte[4];
+                            ReadExact(b, 4);
+                            int percent = BitConverter.ToInt32(b, 0);
+                            if (!IsHost)
+                                ThreadPool.QueueUserWorkItem(_ => SpeedChanged?.Invoke(percent));
+                            break;
+                        }
                     case MsgBye:
                         Close(Lang.T("Net.OtherLeft"), false);
                         return;
@@ -445,7 +526,8 @@ public sealed class NetLink : INetPlay, IDisposable
         }
         catch (Exception)
         {
-            if (!_closed) Close(Lang.T("Net.ConnectionLost"), false);
+            if (!_closed)
+                Close(Lang.T("Net.ConnectionLost"), false);
         }
     }
 
@@ -455,7 +537,8 @@ public sealed class NetLink : INetPlay, IDisposable
         while (done < count)
         {
             int n = _stream.Read(buffer, done, count - done);
-            if (n <= 0) throw new IOException();
+            if (n <= 0)
+                throw new IOException();
             done += n;
         }
     }
@@ -468,16 +551,27 @@ public sealed class NetLink : INetPlay, IDisposable
     {
         lock (_lock)
         {
-            if (_closed) return;
+            if (_closed)
+                return;
             _closed = true;
             _endReason = reason;
             Monitor.PulseAll(_lock);
         }
         if (tellOther)
+            try
+            {
+                Send([MsgBye]);
+            }
+            catch (Exception)
+            {
+            }
+        try
         {
-            try { Send(new[] { MsgBye }); } catch (Exception) { }
+            _client.Client.Shutdown(SocketShutdown.Both);
         }
-        try { _client.Client.Shutdown(SocketShutdown.Both); } catch (Exception) { }
+        catch (Exception)
+        {
+        }
         _client.Dispose();
         ThreadPool.QueueUserWorkItem(_ => Ended?.Invoke(reason));
     }
@@ -487,18 +581,23 @@ public sealed class NetLink : INetPlay, IDisposable
     /// <summary>The addresses of this computer on the local network (to give to the other player).</summary>
     public static List<string> LocalAddresses()
     {
-        var list = new List<string>();
+        List<string> list = [];
         try
         {
-            foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+            foreach (NetworkInterface ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
             {
-                if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
-                if (ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
-                foreach (var a in ni.GetIPProperties().UnicastAddresses)
-                    if (a.Address.AddressFamily == AddressFamily.InterNetwork) list.Add(a.Address.ToString());
+                if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up)
+                    continue;
+                if (ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback)
+                    continue;
+                foreach (UnicastIPAddressInformation a in ni.GetIPProperties().UnicastAddresses)
+                    if (a.Address.AddressFamily == AddressFamily.InterNetwork)
+                        list.Add(a.Address.ToString());
             }
         }
-        catch (Exception) { }
+        catch (Exception)
+        {
+        }
         return list;
     }
 }

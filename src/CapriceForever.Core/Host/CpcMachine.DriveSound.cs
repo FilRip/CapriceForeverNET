@@ -21,7 +21,7 @@ public unsafe partial class CpcMachine
     [ThreadStatic] static CpcMachine _running;
 
     static short[] _motorSound, _headSound, _relaySound;   // mono, at AudioFrequency
-    readonly List<int> _relayClicks = new();   // relay clicks being played: position in the relay sound
+    readonly List<int> _relayClicks = [];   // relay clicks being played: position in the relay sound
     bool _tapeRelayOn;
 
     /// <summary>After a piece of execution: the tape relay closes (motor started) -> its click.</summary>
@@ -36,16 +36,17 @@ public unsafe partial class CpcMachine
     const int MotorStartSamples = AudioFrequency * 300 / 1000;   // FDC_MOTOR_START_DELAY_MS
     const int MotorStopSamples = AudioFrequency * 150 / 1000;
 
-    readonly List<int> _headSteps = new();     // samples of the current buffer where the head stepped
-    readonly List<int> _headClicks = new();    // clicks being played: position in the head sound
+    readonly List<int> _headSteps = [];     // samples of the current buffer where the head stepped
+    readonly List<int> _headClicks = [];    // clicks being played: position in the head sound
     float _motorGain, _motorTarget;
     int _motorPos;
 
     /// <summary>Step of the FDC head by one track (hook in fdc_head_step): position of the "clac" in the sound.</summary>
     internal static void OnFdcHeadStep()
     {
-        var m = _running;
-        if (m == null || m.NativeCPC == null || m._headSteps.Count >= 64) return;
+        CpcMachine m = _running;
+        if (m == null || m.NativeCPC == null || m._headSteps.Count >= 64)
+            return;
         m._headSteps.Add((int)(m.NativeCPC->PSG->FilledBufferSize / 4));
     }
 
@@ -54,7 +55,8 @@ public unsafe partial class CpcMachine
 
     void UpdateDriveMotor()
     {
-        if (NativeCPC == null) return;
+        if (NativeCPC == null)
+            return;
         uint state = NativeCPC->FDC->motor_state;
         _motorTarget = state == Native.FDC_MOTOR_STARTING || state == Native.FDC_MOTOR_READY ? 1f : 0f;
     }
@@ -64,11 +66,19 @@ public unsafe partial class CpcMachine
     {
         get
         {
-            if (_mixVolume[(int)SoundSource.Drive] <= 0) { _headClicks.Clear(); _headSteps.Clear(); _motorGain = 0; _motorTarget = 0; }
-            if (_motorTarget == 0 && _motorGain == 0 && _headSteps.Count == 0 && _headClicks.Count == 0 && _relayClicks.Count == 0) return false;
+            if (_mixVolume[(int)SoundSource.Drive] <= 0)
+            {
+                _headClicks.Clear();
+                _headSteps.Clear();
+                _motorGain = 0;
+                _motorTarget = 0;
+            }
+            if (_motorTarget == 0 && _motorGain == 0 && _headSteps.Count == 0 && _headClicks.Count == 0 && _relayClicks.Count == 0)
+                return false;
             LoadDriveSounds();
             // the steps of this buffer: a click starting at their sample (negative position = not yet)
-            foreach (int p in _headSteps) _headClicks.Add(-p);
+            foreach (int p in _headSteps)
+                _headClicks.Add(-p);
             _headSteps.Clear();
             return true;
         }
@@ -88,20 +98,23 @@ public unsafe partial class CpcMachine
         if (_motorGain > 0)
         {
             s += _motorSound[_motorPos] * _motorGain;
-            if (++_motorPos >= _motorSound.Length) _motorPos = 0;
+            if (++_motorPos >= _motorSound.Length)
+                _motorPos = 0;
         }
         // head: the clicks being played (they may overlap with a fast step rate)
         for (int c = 0; c < _headClicks.Count; c++)
         {
             int idx = _headClicks[c] + i;
-            if (idx >= 0 && idx < _headSound.Length) s += _headSound[idx];
+            if (idx >= 0 && idx < _headSound.Length)
+                s += _headSound[idx];
         }
         s *= _mixVolume[(int)SoundSource.Drive];
         // tape relay
         for (int c = 0; c < _relayClicks.Count; c++)
         {
             int idx = _relayClicks[c] + i;
-            if (idx >= 0 && idx < _relaySound.Length) s += _relaySound[idx] * _mixVolume[(int)SoundSource.Tape];
+            if (idx >= 0 && idx < _relaySound.Length)
+                s += _relaySound[idx] * _mixVolume[(int)SoundSource.Tape];
         }
         return (int)s;
     }
@@ -112,20 +125,25 @@ public unsafe partial class CpcMachine
         for (int c = _relayClicks.Count - 1; c >= 0; c--)
         {
             int pos = _relayClicks[c] + frames;
-            if (pos >= _relaySound.Length) _relayClicks.RemoveAt(c);
-            else _relayClicks[c] = pos;
+            if (pos >= _relaySound.Length)
+                _relayClicks.RemoveAt(c);
+            else
+                _relayClicks[c] = pos;
         }
         for (int c = _headClicks.Count - 1; c >= 0; c--)
         {
             int pos = _headClicks[c] + frames;
-            if (pos >= _headSound.Length) _headClicks.RemoveAt(c);
-            else _headClicks[c] = pos;
+            if (pos >= _headSound.Length)
+                _headClicks.RemoveAt(c);
+            else
+                _headClicks[c] = pos;
         }
     }
 
     static void LoadDriveSounds()
     {
-        if (_motorSound != null) return;
+        if (_motorSound != null)
+            return;
         _headSound = LoadSound("Sounds.SOUND_FDC_HEAD_6128.wav");
         _motorSound = LoadSound("Sounds.SOUND_FDC_MOTOR_6128.wav");
         _relaySound = LoadSound("Sounds.SOUND_K7_RELAY_464.wav");
@@ -134,15 +152,15 @@ public unsafe partial class CpcMachine
     /// <summary>A PCM WAV of the resources, in mono at the speaker frequency (linear interpolation).</summary>
     static short[] LoadSound(string name)
     {
-        using var stream = typeof(CpcMachine).Assembly.GetManifestResourceStream(name)
+        using Stream stream = typeof(CpcMachine).Assembly.GetManifestResourceStream(name)
             ?? throw new FileNotFoundException(name);
-        using var r = new BinaryReader(stream);
+        using BinaryReader r = new(stream);
         r.ReadBytes(12);                                   // RIFF size WAVE
         int channels = 1, rate = AudioFrequency, bits = 16;
         short[] mono = null;
         while (stream.Position + 8 <= stream.Length)
         {
-            string id = new string(r.ReadChars(4));
+            string id = new(r.ReadChars(4));
             int size = r.ReadInt32();
             long next = stream.Position + size + (size & 1);
             if (id == "fmt ")
@@ -150,7 +168,8 @@ public unsafe partial class CpcMachine
                 r.ReadInt16();
                 channels = r.ReadInt16();
                 rate = r.ReadInt32();
-                r.ReadInt32(); r.ReadInt16();
+                r.ReadInt32();
+                r.ReadInt16();
                 bits = r.ReadInt16();
             }
             else if (id == "data")
@@ -168,10 +187,12 @@ public unsafe partial class CpcMachine
             }
             stream.Position = next;
         }
-        if (mono == null || mono.Length == 0) return new short[1];
-        if (rate == AudioFrequency) return mono;
+        if (mono == null || mono.Length == 0)
+            return new short[1];
+        if (rate == AudioFrequency)
+            return mono;
         int count = (int)((long)mono.Length * AudioFrequency / rate);
-        var res = new short[Math.Max(1, count)];
+        short[] res = new short[Math.Max(1, count)];
         for (int i = 0; i < res.Length; i++)
         {
             double pos = (double)i * rate / AudioFrequency;

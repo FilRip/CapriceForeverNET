@@ -23,10 +23,12 @@ public partial class MainWindow
     void UpdateDiskLed()
     {
         int led = _runner.Paused ? 0 : _runner.DiskLed;
-        if (led == _ledShown) return;
+        if (led == _ledShown)
+            return;
         _ledShown = led;
         DiskLedPanel.IsVisible = led != 0;
-        if (led == 0) return;
+        if (led == 0)
+            return;
         bool write = (led & 4) != 0;
         string drive = (led & 3) == 2 ? "B" : "A";
         DiskLedDrive.Text = drive;

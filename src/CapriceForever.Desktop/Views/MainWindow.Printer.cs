@@ -5,8 +5,6 @@
 using System;
 using System.IO;
 using System.Text;
-using System.Threading.Tasks;
-using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using CapriceForever.Core.Host;
@@ -36,17 +34,19 @@ public partial class MainWindow
     void ApplyPrinter(CpcMachine m)
     {
         bool on;
-        lock (_printerLock) on = _printerFile != null || _printerViewing;
+        lock (_printerLock)
+            on = _printerFile != null || _printerViewing;
         m.PrinterOutput = on ? WritePrinter : null;
         m.SetPrinterOnline(on);
     }
 
     async void OnPrinterRedirect(object sender, RoutedEventArgs e)
     {
-        if (_printerFile != null) StopPrinter();
+        if (_printerFile != null)
+            StopPrinter();
         else
         {
-            var file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
+            IStorageFile file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
             {
                 Title = Lang.T("Main.RedirectOutputPrinter"),
                 SuggestedFileName = "imprimante.txt",
@@ -55,7 +55,8 @@ public partial class MainWindow
                 ShowOverwritePrompt = true,
             });
             string path = file?.LocalPath();
-            if (path != null) StartPrinter(path);
+            if (path != null)
+                StartPrinter(path);
         }
         UpdatePrinterMenu();       // the check mark shows the real state (the click toggled it)
     }
@@ -65,7 +66,7 @@ public partial class MainWindow
     {
         try
         {
-            var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
+            FileStream fs = new(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
             lock (_printerLock)
             {
                 _printerFile?.Dispose();
@@ -103,16 +104,22 @@ public partial class MainWindow
     /// <summary>Opens Imprimante > Voir la sortie (or brings it to the front).</summary>
     public PrinterWindow OpenPrinterWindow()
     {
-        if (_printerWindow != null) { _printerWindow.Activate(); return _printerWindow; }
+        if (_printerWindow != null)
+        {
+            _printerWindow.Activate();
+            return _printerWindow;
+        }
         _printerWindow = new PrinterWindow(this);
         WindowPlacement.Attach(_printerWindow, "Imprimante", _settings);
         _printerWindow.Closed += (_, _) =>
         {
             _printerWindow = null;
-            lock (_printerLock) _printerViewing = false;
+            lock (_printerLock)
+                _printerViewing = false;
             _runner.Post(ApplyPrinter);
         };
-        lock (_printerLock) _printerViewing = true;
+        lock (_printerLock)
+            _printerViewing = true;
         _runner.Post(ApplyPrinter);
         _printerWindow.Show(this);
         return _printerWindow;
@@ -121,11 +128,12 @@ public partial class MainWindow
     /// <summary>The characters of the printer as text: CR LF and LF are new lines, the other control codes are left out.</summary>
     static string PrinterToText(byte[] data)
     {
-        var sb = new StringBuilder(data.Length);
+        StringBuilder sb = new(data.Length);
         foreach (byte b in data)
         {
             char c = (char)(b & 0x7F);
-            if (c == '\n' || c == '\t' || c >= ' ' && c < (char)0x7F) sb.Append(c);
+            if (c == '\n' || c == '\t' || c >= ' ' && c < (char)0x7F)
+                sb.Append(c);
         }
         return sb.ToString();
     }
@@ -138,12 +146,14 @@ public partial class MainWindow
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
                 _printed.Append(text);
-                if (_printed.Length > 4_000_000) _printed.Remove(0, _printed.Length - 3_000_000);   // a long session
+                if (_printed.Length > 4_000_000)
+                    _printed.Remove(0, _printed.Length - 3_000_000);   // a long session
                 PrinterText?.Invoke(text);
             });
         lock (_printerLock)
         {
-            if (_printerFile == null) return;
+            if (_printerFile == null)
+                return;
             try
             {
                 _printerFile.Write(data, 0, data.Length);
@@ -166,12 +176,20 @@ public partial class MainWindow
     void UpdatePrinterMenu()
     {
         bool on;
-        lock (_printerLock) on = _printerFile != null;
+        lock (_printerLock)
+            on = _printerFile != null;
         PrinterRedirectItem.IsChecked = on;
         PrinterFileItem.IsVisible = on;
         PrinterFileItem.Header = on ? $"→ {_printerPath}" : "";
     }
 
     /// <summary>For the tests.</summary>
-    public long PrinterBytesForTest { get { lock (_printerLock) return _printerBytes; } }
+    public long PrinterBytesForTest
+    {
+        get
+        {
+            lock (_printerLock)
+                return _printerBytes;
+        }
+    }
 }

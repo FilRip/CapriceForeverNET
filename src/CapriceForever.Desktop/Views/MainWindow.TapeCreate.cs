@@ -17,7 +17,7 @@ namespace CapriceForever.Desktop.Views;
 
 public partial class MainWindow
 {
-    static FilePickerFileType WavTapeFiles => new FilePickerFileType(Lang.T("Main.WAVTapeWav")) { Patterns = new[] { "*.wav", "*.WAV" } };
+    static FilePickerFileType WavTapeFiles => new(Lang.T("Main.WAVTapeWav")) { Patterns = new[] { "*.wav", "*.WAV" } };
 
     bool _tapeRecording;
     long _tapeSavedSamples;
@@ -29,16 +29,26 @@ public partial class MainWindow
     {
         path ??= await PickSaveFile(Lang.T("Main.CreateTape"), Lang.T("Main.NewTapeWav"), WavTapeFiles,
             _tapePath != null ? MediaArchive.Folder(_tapePath) : null);
-        if (path == null) return null;
-        if (!path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)) path += ".wav";
+        if (path == null)
+            return null;
+        if (!path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
+            path += ".wav";
         await FinishTapeRecording(reinsert: false);
         string name = Path.GetFileName(path);
         try
         {
-            await _runner.InvokeAsync(m => { m.StartTapeRecording(name); return 0; });
+            await _runner.InvokeAsync(m =>
+            {
+                m.StartTapeRecording(name);
+                return 0;
+            });
             await File.WriteAllBytesAsync(path, await _runner.InvokeAsync(m => m.GetRecordedTapeWav()));   // empty tape
         }
-        catch (Exception ex) { ShowMessage(Lang.T("Main.CreateTape"), ex.Message); return null; }
+        catch (Exception ex)
+        {
+            ShowMessage(Lang.T("Main.CreateTape"), ex.Message);
+            return null;
+        }
         _tapePath = path;
         _tapeRecording = true;
         _tapeSavedSamples = 0;
@@ -51,7 +61,11 @@ public partial class MainWindow
     async void OnTapeWindToEnd(object sender, RoutedEventArgs e)
     {
         await FinishTapeRecording(reinsert: true);
-        _runner.Post(m => { if (m.IsTapeInserted) m.WindTapeToEnd(); });
+        _runner.Post(m =>
+        {
+            if (m.IsTapeInserted)
+                m.WindTapeToEnd();
+        });
         UpdateStatus();
         Screen.Focus();
     }
@@ -62,7 +76,11 @@ public partial class MainWindow
     /// <summary>REC on the tape inserted: at its position, or after its last data (<paramref name="append"/>).</summary>
     public async Task<bool> RecordOnTape(bool append, string target = null)
     {
-        if (_tapeRecording) { ShowMessage(Lang.T("Main.Tape2"), Lang.T("Main.TapeAlreadyRecordingREC")); return false; }
+        if (_tapeRecording)
+        {
+            ShowMessage(Lang.T("Main.Tape2"), Lang.T("Main.TapeAlreadyRecordingREC"));
+            return false;
+        }
         if (_tapePath == null || !await _runner.InvokeAsync(m => m.IsTapeInserted))
         {
             ShowMessage(Lang.T("Main.Tape2"), Lang.T("Main.NoTapeInsertedInsertOneCreateBlank"));
@@ -74,8 +92,10 @@ public partial class MainWindow
         {
             target = await PickSaveFile(Lang.T("Main.RecordTapeWAVFile"),
                 Path.ChangeExtension(MediaArchive.DisplayName(path), ".wav"), WavTapeFiles, MediaArchive.Folder(path));
-            if (target == null) return false;
-            if (!target.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)) target += ".wav";
+            if (target == null)
+                return false;
+            if (!target.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
+                target += ".wav";
         }
         target ??= path;
         string name = Path.GetFileName(target);
@@ -83,19 +103,33 @@ public partial class MainWindow
         {
             try
             {
-                var samples = m.GetTapeSamples();
-                if (samples == null) return Lang.T("Main.ThisTapeCannotReadAgainRecord");
+                byte[] samples = m.GetTapeSamples();
+                if (samples == null)
+                    return Lang.T("Main.ThisTapeCannotReadAgainRecord");
                 long position = append ? CpcMachine.EndOfTapeData(samples) : m.TapePositionSamples;
                 m.StopTape();
                 m.StartTapeRecordingAt(samples, position, name);
                 return null;
             }
-            catch (Exception ex) { return ex.Message; }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
         });
-        if (error != null) { ShowMessage(Lang.T("Main.Tape2"), error); return false; }
-        var wav = await _runner.InvokeAsync(m => m.GetRecordedTapeWav());
-        try { await File.WriteAllBytesAsync(target, wav); }
-        catch (Exception ex) { ShowMessage(Lang.T("Main.Tape2"), Lang.F("Main.CannotWriteTapeN", ex.Message)); }
+        if (error != null)
+        {
+            ShowMessage(Lang.T("Main.Tape2"), error);
+            return false;
+        }
+        byte[] wav = await _runner.InvokeAsync(m => m.GetRecordedTapeWav());
+        try
+        {
+            await File.WriteAllBytesAsync(target, wav);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(Lang.T("Main.Tape2"), Lang.F("Main.CannotWriteTapeN", ex.Message));
+        }
         _tapePath = target;
         _tapeRecording = true;
         _tapeSavedSamples = await _runner.InvokeAsync(m => m.TapeRecordedSamples);
@@ -107,15 +141,24 @@ public partial class MainWindow
     /// <summary>Every half second: what the CPC recorded is written when the motor has stopped.</summary>
     async void SaveTapeRecordingIfIdle()
     {
-        if (!_tapeRecording || _tapePath == null) return;
+        if (!_tapeRecording || _tapePath == null)
+            return;
         string path = _tapePath;
-        var (recording, motor, samples) = await _runner.InvokeAsync(m => (m.IsTapeRecording, m.IsTapeMotorOn, m.TapeRecordedSamples));
-        if (!recording || motor || samples == _tapeSavedSamples) return;
+        (bool recording, bool motor, long samples) = await _runner.InvokeAsync(m => (m.IsTapeRecording, m.IsTapeMotorOn, m.TapeRecordedSamples));
+        if (!recording || motor || samples == _tapeSavedSamples)
+            return;
         _tapeSavedSamples = samples;
-        var wav = await _runner.InvokeAsync(m => m.IsTapeRecording ? m.GetRecordedTapeWav() : null);
-        if (wav == null) return;
-        try { await File.WriteAllBytesAsync(path, wav); }
-        catch (Exception ex) { ShowMessage(Lang.T("Main.Tape2"), Lang.F("Main.CannotWriteTapeN", ex.Message)); }
+        byte[] wav = await _runner.InvokeAsync(m => m.IsTapeRecording ? m.GetRecordedTapeWav() : null);
+        if (wav == null)
+            return;
+        try
+        {
+            await File.WriteAllBytesAsync(path, wav);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(Lang.T("Main.Tape2"), Lang.F("Main.CannotWriteTapeN", ex.Message));
+        }
     }
 
     /// <summary>
@@ -124,39 +167,66 @@ public partial class MainWindow
     /// </summary>
     async Task FinishTapeRecording(bool reinsert)
     {
-        if (!_tapeRecording) return;
+        if (!_tapeRecording)
+            return;
         _tapeRecording = false;
         string path = _tapePath;
-        var wav = await _runner.InvokeAsync(m => m.IsTapeRecording ? m.StopTapeRecording() : null);
+        byte[] wav = await _runner.InvokeAsync(m => m.IsTapeRecording ? m.StopTapeRecording() : null);
         if (wav != null && path != null)
         {
-            try { await File.WriteAllBytesAsync(path, wav); }
-            catch (Exception ex) { ShowMessage(Lang.T("Main.Tape2"), Lang.F("Main.CannotWriteTapeN", ex.Message)); }
+            try
+            {
+                await File.WriteAllBytesAsync(path, wav);
+            }
+            catch (Exception ex)
+            {
+                ShowMessage(Lang.T("Main.Tape2"), Lang.F("Main.CannotWriteTapeN", ex.Message));
+            }
         }
         if (reinsert && path != null && wav != null && wav.Length > 44)
         {
             string name = Path.GetFileName(path);
             string error = await _runner.InvokeAsync(m =>
             {
-                try { m.InsertTape(wav, name); return null; }
-                catch (Exception ex) { return ex.Message; }
+                try
+                {
+                    m.InsertTape(wav, name);
+                    return null;
+                }
+                catch (Exception ex)
+                {
+                    return ex.Message;
+                }
             });
-            if (error != null) { _tapePath = null; ShowMessage(Lang.T("Main.Tape2"), error); }      // nothing recorded yet
+            if (error != null)
+            {
+                _tapePath = null;
+                ShowMessage(Lang.T("Main.Tape2"), error);
+            }      // nothing recorded yet
         }
-        else _tapePath = null;
+        else
+            _tapePath = null;
         UpdateStatus();
     }
 
     /// <summary>The machine is replaced while a tape is recorded: what was recorded is written (emulation thread).</summary>
     void SaveTapeOnMachineClosing(CpcMachine m)
     {
-        if (!m.IsTapeRecording || _tapePath == null) return;
-        try { File.WriteAllBytes(_tapePath, m.GetRecordedTapeWav()); } catch (IOException) { }
+        if (!m.IsTapeRecording || _tapePath == null)
+            return;
+        try
+        {
+            File.WriteAllBytes(_tapePath, m.GetRecordedTapeWav());
+        }
+        catch (IOException)
+        {
+        }
         string path = _tapePath;
         Dispatcher.UIThread.Post(() =>
         {
             _tapeRecording = false;
-            if (_tapePath == path) _tapePath = null;
+            if (_tapePath == path)
+                _tapePath = null;
             UpdateStatus();
         });
     }

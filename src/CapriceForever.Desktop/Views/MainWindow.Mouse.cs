@@ -41,55 +41,61 @@ public partial class MainWindow
         _runner.MachineStarted += m => m.SetMouseDevice(_mouseDevice);
         Screen.PointerMoved += (_, e) =>
         {
-            if (_mouseDevice == CpcMouseDevice.None) return;
-            var (x, y) = ScreenPosition(e);
+            if (_mouseDevice == CpcMouseDevice.None)
+                return;
+            (double x, double y) = ScreenPosition(e);
             _runner.Post(m => m.MouseMove(x, y));
         };
         Screen.PointerPressed += (_, e) =>
         {
-            if (_mouseDevice == CpcMouseDevice.None) return;
-            var point = e.GetCurrentPoint(Screen);
-            var button = point.Properties.PointerUpdateKind switch
+            if (_mouseDevice == CpcMouseDevice.None)
+                return;
+            PointerPoint point = e.GetCurrentPoint(Screen);
+            CpcMouseButton button = point.Properties.PointerUpdateKind switch
             {
                 PointerUpdateKind.RightButtonPressed => CpcMouseButton.Right,
                 PointerUpdateKind.MiddleButtonPressed => CpcMouseButton.Middle,
                 _ => CpcMouseButton.Left,
             };
-            var (x, y) = ScreenPosition(e);
+            (double x, double y) = ScreenPosition(e);
             _runner.Post(m => m.MouseButtonChanged(button, true, x, y));
             e.Handled = true;
         };
         Screen.PointerReleased += (_, e) =>
         {
-            if (_mouseDevice == CpcMouseDevice.None) return;
-            var button = e.InitialPressMouseButton switch
+            if (_mouseDevice == CpcMouseDevice.None)
+                return;
+            CpcMouseButton button = e.InitialPressMouseButton switch
             {
                 Avalonia.Input.MouseButton.Right => CpcMouseButton.Right,
                 Avalonia.Input.MouseButton.Middle => CpcMouseButton.Middle,
                 _ => CpcMouseButton.Left,
             };
-            var (x, y) = ScreenPosition(e);
+            (double x, double y) = ScreenPosition(e);
             _runner.Post(m => m.MouseButtonChanged(button, false, x, y));
             e.Handled = true;
         };
         Screen.PointerExited += (_, _) =>
         {
-            if (_mouseDevice != CpcMouseDevice.None) _runner.Post(m => m.MouseLeave());
+            if (_mouseDevice != CpcMouseDevice.None)
+                _runner.Post(m => m.MouseLeave());
         };
     }
 
     /// <summary>Pointer position over the CPC image, from 0 to 1 (outside the image: kept at the edge).</summary>
     (double X, double Y) ScreenPosition(PointerEventArgs e)
     {
-        var p = e.GetPosition(Screen);
-        var r = Screen.ImageRect;
-        if (r.Width <= 0 || r.Height <= 0) return (0, 0);
+        Point p = e.GetPosition(Screen);
+        Rect r = Screen.ImageRect;
+        if (r.Width <= 0 || r.Height <= 0)
+            return (0, 0);
         return (System.Math.Clamp((p.X - r.X) / r.Width, 0, 0.9999), System.Math.Clamp((p.Y - r.Y) / r.Height, 0, 0.9999));
     }
 
     void OnMouseDevice(object sender, RoutedEventArgs e)
     {
-        if (sender is MenuItem { Tag: string tag } && System.Enum.TryParse(tag, out CpcMouseDevice d)) ToggleMouseDevice(d);
+        if (sender is MenuItem { Tag: string tag } && System.Enum.TryParse(tag, out CpcMouseDevice d))
+            ToggleMouseDevice(d);
     }
 
     /// <summary>Chooses a device; choosing the current one again gives back the ordinary mouse.</summary>

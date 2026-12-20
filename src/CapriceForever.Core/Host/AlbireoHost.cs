@@ -32,7 +32,13 @@ public sealed unsafe class AlbireoHost : IDisposable
     public AlbireoHost(string root)
     {
         Root = WithSeparator(Path.GetFullPath(root));
-        try { Directory.CreateDirectory(Root); } catch { }
+        try
+        {
+            Directory.CreateDirectory(Root);
+        }
+        catch
+        {
+        }
         _current = Root;
     }
 
@@ -53,11 +59,19 @@ public sealed unsafe class AlbireoHost : IDisposable
     string Inside(string path)
     {
         string full;
-        try { full = Path.GetFullPath(path); } catch { return Root; }
+        try
+        {
+            full = Path.GetFullPath(path);
+        }
+        catch
+        {
+            return Root;
+        }
         bool dir = path.EndsWith(Path.DirectorySeparatorChar) || path.EndsWith("..") || path.EndsWith(".");
         string withSep = WithSeparator(full);
-        var cmp = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-        if (!withSep.StartsWith(Root, cmp)) return Root;
+        StringComparison cmp = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        if (!withSep.StartsWith(Root, cmp))
+            return Root;
         return dir || Directory.Exists(full) ? withSep : full;
     }
 
@@ -67,7 +81,8 @@ public sealed unsafe class AlbireoHost : IDisposable
     {
         name = name.Trim();
         int dot = name.LastIndexOf('.');
-        if (dot <= 0) return name;
+        if (dot <= 0)
+            return name;
         string ext = name[(dot + 1)..].Trim();
         string body = name[..dot].Trim();
         return ext.Length > 0 ? body + "." + ext : body;
@@ -75,14 +90,16 @@ public sealed unsafe class AlbireoHost : IDisposable
 
     static string CString(byte* p, int max)
     {
-        var sb = new StringBuilder();
-        for (int i = 0; i < max && p[i] != 0; i++) sb.Append((char)p[i]);
+        StringBuilder sb = new();
+        for (int i = 0; i < max && p[i] != 0; i++)
+            sb.Append((char)p[i]);
         return sb.ToString();
     }
 
     static bool IsShortName(string name)
     {
-        if (name == "." || name == "..") return true;
+        if (name == "." || name == "..")
+            return true;
         int dot = name.LastIndexOf('.');
         string body = dot < 0 ? name : name[..dot], ext = dot < 0 ? "" : name[(dot + 1)..];
         return body.Length is >= 1 and <= 8 && ext.Length <= 3 && name.Count(c => c == '.') <= 1
@@ -92,38 +109,52 @@ public sealed unsafe class AlbireoHost : IDisposable
     /// <summary>The entries of a folder with the 8.3 name the CPC sees (upper case; "LONGNA~1.EXT" for a long name).</summary>
     List<(string Short, FileSystemInfo Info)> Entries(string folder)
     {
-        var list = new List<(string, FileSystemInfo)>();
+        List<(string, FileSystemInfo)> list = [];
         DirectoryInfo dir;
-        try { dir = new DirectoryInfo(folder); if (!dir.Exists) return list; }
-        catch { return list; }
+        try
+        {
+            dir = new DirectoryInfo(folder);
+            if (!dir.Exists)
+                return list;
+        }
+        catch
+        {
+            return list;
+        }
         if (!string.Equals(WithSeparator(dir.FullName), Root, StringComparison.Ordinal))
         {
             list.Add((".", dir));
             list.Add(("..", dir.Parent ?? dir));
         }
-        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var all = dir.EnumerateFileSystemInfos().Where(e => (e.Attributes & FileAttributes.System) == 0)
+        HashSet<string> used = new(StringComparer.OrdinalIgnoreCase);
+        List<FileSystemInfo> all = dir.EnumerateFileSystemInfos().Where(e => (e.Attributes & FileAttributes.System) == 0)
                      .OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        foreach (var e in all.Where(e => IsShortName(e.Name))) used.Add(e.Name.ToUpperInvariant());
-        foreach (var e in all)
+        foreach (FileSystemInfo e in all.Where(e => IsShortName(e.Name)))
+            used.Add(e.Name.ToUpperInvariant());
+        foreach (FileSystemInfo e in all)
         {
             string name;
-            if (IsShortName(e.Name)) name = e.Name.ToUpperInvariant();
+            if (IsShortName(e.Name))
+                name = e.Name.ToUpperInvariant();
             else
             {
-                string clean(string s) => new string(s.ToUpperInvariant().Where(c => c > ' ' && c < 127 && "\"*+,./:;<=>?[\\]|".IndexOf(c) < 0).ToArray());
+                string clean(string s) => new(s.ToUpperInvariant().Where(c => c > ' ' && c < 127 && "\"*+,./:;<=>?[\\]|".IndexOf(c) < 0).ToArray());
                 int dot = e.Name.LastIndexOf('.');
                 string body = clean(dot > 0 ? e.Name[..dot] : e.Name), ext = dot > 0 ? clean(e.Name[(dot + 1)..]) : "";
-                if (body.Length == 0) body = "FILE";
-                if (ext.Length > 3) ext = ext[..3];
+                if (body.Length == 0)
+                    body = "FILE";
+                if (ext.Length > 3)
+                    ext = ext[..3];
                 name = null;
                 for (int n = 1; n < 1000 && name == null; n++)
                 {
                     string tail = "~" + n;
                     string candidate = body[..Math.Min(body.Length, 8 - tail.Length)] + tail + (ext.Length > 0 ? "." + ext : "");
-                    if (used.Add(candidate)) name = candidate;
+                    if (used.Add(candidate))
+                        name = candidate;
                 }
-                if (name == null) continue;
+                if (name == null)
+                    continue;
             }
             list.Add((name, e));
         }
@@ -134,9 +165,11 @@ public sealed unsafe class AlbireoHost : IDisposable
     FileSystemInfo Find(string folder, string name)
     {
         string exact = Path.Combine(folder, name);
-        if (File.Exists(exact)) return new FileInfo(exact);
-        if (Directory.Exists(exact)) return new DirectoryInfo(exact);
-        foreach (var (s, info) in Entries(folder))
+        if (File.Exists(exact))
+            return new FileInfo(exact);
+        if (Directory.Exists(exact))
+            return new DirectoryInfo(exact);
+        foreach ((string s, FileSystemInfo info) in Entries(folder))
             if (s != "." && s != ".." && (string.Equals(s, name, StringComparison.OrdinalIgnoreCase)
                                           || string.Equals(info.Name, name, StringComparison.OrdinalIgnoreCase)))
                 return info;
@@ -146,11 +179,13 @@ public sealed unsafe class AlbireoHost : IDisposable
     /// <summary>"*.*", "*.BAS", "GAME?.DSK" on a 8.3 name.</summary>
     static bool Matches(string pattern, string name)
     {
-        if (pattern == "*" || pattern == "*.*") return true;
+        if (pattern == "*" || pattern == "*.*")
+            return true;
         int pd = pattern.LastIndexOf('.'), nd = name.LastIndexOf('.');
         string pb = pd < 0 ? pattern : pattern[..pd], pe = pd < 0 ? "" : pattern[(pd + 1)..];
         string nb = nd <= 0 ? name : name[..nd], ne = nd <= 0 ? "" : name[(nd + 1)..];
-        if (pd < 0 && pe.Length == 0) pe = ne.Length == 0 ? "" : "*";   // "GAME*" also finds GAME1.BAS
+        if (pd < 0 && pe.Length == 0)
+            pe = ne.Length == 0 ? "" : "*";   // "GAME*" also finds GAME1.BAS
         return Glob(pb, nb) && Glob(pe, ne);
     }
 
@@ -159,12 +194,26 @@ public sealed unsafe class AlbireoHost : IDisposable
         int i = 0, j = 0, star = -1, mark = 0;
         while (j < s.Length)
         {
-            if (i < p.Length && (p[i] == '?' || char.ToUpperInvariant(p[i]) == char.ToUpperInvariant(s[j]))) { i++; j++; }
-            else if (i < p.Length && p[i] == '*') { star = i++; mark = j; }
-            else if (star >= 0) { i = star + 1; j = ++mark; }
-            else return false;
+            if (i < p.Length && (p[i] == '?' || char.ToUpperInvariant(p[i]) == char.ToUpperInvariant(s[j])))
+            {
+                i++;
+                j++;
+            }
+            else if (i < p.Length && p[i] == '*')
+            {
+                star = i++;
+                mark = j;
+            }
+            else if (star >= 0)
+            {
+                i = star + 1;
+                j = ++mark;
+            }
+            else
+                return false;
         }
-        while (i < p.Length && p[i] == '*') i++;
+        while (i < p.Length && p[i] == '*')
+            i++;
         return i == p.Length;
     }
 
@@ -177,21 +226,39 @@ public sealed unsafe class AlbireoHost : IDisposable
         if (shortName != "." && shortName != "..")
         {
             int dot = shortName.LastIndexOf('.');
-            if (dot > 0) { body = shortName[..dot]; ext = shortName[(dot + 1)..]; }
+            if (dot > 0)
+            {
+                body = shortName[..dot];
+                ext = shortName[(dot + 1)..];
+            }
         }
-        for (int i = 0; i < Math.Min(8, body.Length); i++) d->DIR_Name[i] = (byte)body[i];
-        for (int i = 0; i < Math.Min(3, ext.Length); i++) d->DIR_Name[8 + i] = (byte)ext[i];
+        for (int i = 0; i < Math.Min(8, body.Length); i++)
+            d->DIR_Name[i] = (byte)body[i];
+        for (int i = 0; i < Math.Min(3, ext.Length); i++)
+            d->DIR_Name[8 + i] = (byte)ext[i];
 
         bool folder = info is DirectoryInfo;
         uint size = folder ? 0 : (uint)Math.Min(((FileInfo)info).Length, uint.MaxValue);
-        for (int i = 0; i < 4; i++) d->DIR_FileSize[i] = (byte)(size >> (8 * i));
-        if (folder) d->DIR_Attr |= (byte)Native.CH376_DIR_ATTR_DIRECTORY;
-        if ((info.Attributes & FileAttributes.ReadOnly) != 0) d->DIR_Attr |= (byte)Native.CH376_DIR_ATTR_READ_ONLY;
-        if ((info.Attributes & FileAttributes.Hidden) != 0) d->DIR_Attr |= (byte)Native.CH376_DIR_ATTR_HIDDEN;
+        for (int i = 0; i < 4; i++)
+            d->DIR_FileSize[i] = (byte)(size >> (8 * i));
+        if (folder)
+            d->DIR_Attr |= (byte)Native.CH376_DIR_ATTR_DIRECTORY;
+        if ((info.Attributes & FileAttributes.ReadOnly) != 0)
+            d->DIR_Attr |= (byte)Native.CH376_DIR_ATTR_READ_ONLY;
+        if ((info.Attributes & FileAttributes.Hidden) != 0)
+            d->DIR_Attr |= (byte)Native.CH376_DIR_ATTR_HIDDEN;
 
         DateTime t;
-        try { t = info.LastWriteTime; } catch { t = DateTime.Now; }
-        if (t.Year < 1980) t = new DateTime(1980, 1, 1);
+        try
+        {
+            t = info.LastWriteTime;
+        }
+        catch
+        {
+            t = DateTime.Now;
+        }
+        if (t.Year < 1980)
+            t = new DateTime(1980, 1, 1);
         ushort date = (ushort)(((t.Year - 1980) << 9) | (t.Month << 5) | t.Day);
         ushort time = (ushort)((t.Hour << 11) | (t.Minute << 5) | (t.Second / 2));
         d->DIR_CrtDate[0] = d->DIR_WrtDate[0] = (byte)date;
@@ -219,7 +286,9 @@ public sealed unsafe class AlbireoHost : IDisposable
         {
             switch (a->ch376_command)
             {
-                case (byte)Native.CH376_CMD_FILE_OPEN: status = FileOpen(a, out detail); break;
+                case (byte)Native.CH376_CMD_FILE_OPEN:
+                    status = FileOpen(a, out detail);
+                    break;
 
                 case (byte)Native.CH376_CMD_FILE_CLOSE:
                     if (_file != null)
@@ -229,138 +298,205 @@ public sealed unsafe class AlbireoHost : IDisposable
                         _file = null;
                         _current = Folder(_current);
                     }
-                    else status = (byte)Native.CH376_ERR_MISS_FILE;
+                    else
+                        status = (byte)Native.CH376_ERR_MISS_FILE;
                     break;
 
                 case (byte)Native.CH376_CMD_FILE_CREATE:
-                {
-                    string name = ConvertName(CString(a->ch376_cmd_data.CMD_FileName, 14));
-                    string folder = Folder(_current);
-                    var existing = Find(folder, name);
-                    _current = existing is FileInfo f ? f.FullName : Path.Combine(folder, name);
-                    _file?.Dispose();
-                    _file = null;
-                    try { _file = new FileStream(_current, FileMode.Create, FileAccess.ReadWrite, FileShare.ReadWrite); }
-                    catch { status = (byte)Native.CH376_ERR_MISS_FILE; }
-                    detail = Relative(_current);
-                    break;
-                }
+                    {
+                        string name = ConvertName(CString(a->ch376_cmd_data.CMD_FileName, 14));
+                        string folder = Folder(_current);
+                        FileSystemInfo existing = Find(folder, name);
+                        _current = existing is FileInfo f ? f.FullName : Path.Combine(folder, name);
+                        _file?.Dispose();
+                        _file = null;
+                        try
+                        {
+                            _file = new FileStream(_current, FileMode.Create, FileAccess.ReadWrite, FileShare.ReadWrite);
+                        }
+                        catch
+                        {
+                            status = (byte)Native.CH376_ERR_MISS_FILE;
+                        }
+                        detail = Relative(_current);
+                        break;
+                    }
 
                 case (byte)Native.CH376_CMD_BYTE_WR_GO:
-                {
-                    int n = a->ch376_nb_bytes_in_cmd_data;
-                    if (_file == null) { a->ch376_nb_bytes_in_cmd_data = 0; status = (byte)Native.CH376_CMD_RET_ABORT; break; }
-                    _file.Write(new ReadOnlySpan<byte>(a->ch376_cmd_data.CMD_IOBuffer, n));
-                    detail = Lang.F("AlbireoHost.Bytes", n);
-                    a->ch376_bytes_to_read_write -= (ushort)n;
-                    a->ch376_nb_bytes_in_cmd_data = 0;
-                    if (a->ch376_bytes_to_read_write > 0)
                     {
-                        a->ch376_nb_bytes_in_cmd_data = (byte)Math.Min((int)a->ch376_bytes_to_read_write, 255);
-                        status = (byte)Native.CH376_USB_INT_DISK_WRITE;
+                        int n = a->ch376_nb_bytes_in_cmd_data;
+                        if (_file == null)
+                        {
+                            a->ch376_nb_bytes_in_cmd_data = 0;
+                            status = (byte)Native.CH376_CMD_RET_ABORT;
+                            break;
+                        }
+                        _file.Write(new ReadOnlySpan<byte>(a->ch376_cmd_data.CMD_IOBuffer, n));
+                        detail = Lang.F("AlbireoHost.Bytes", n);
+                        a->ch376_bytes_to_read_write -= (ushort)n;
+                        a->ch376_nb_bytes_in_cmd_data = 0;
+                        if (a->ch376_bytes_to_read_write > 0)
+                        {
+                            a->ch376_nb_bytes_in_cmd_data = (byte)Math.Min((int)a->ch376_bytes_to_read_write, 255);
+                            status = (byte)Native.CH376_USB_INT_DISK_WRITE;
+                        }
+                        break;
                     }
-                    break;
-                }
 
                 case (byte)Native.CH376_CMD_BYTE_LOCATE:
-                {
-                    if (_file == null) { status = (byte)Native.CH376_CMD_RET_ABORT; break; }
-                    byte* seek = a->ch376_cmd_data.CMD_FileSeek;
-                    uint pos = (uint)(seek[0] | seek[1] << 8 | seek[2] << 16 | seek[3] << 24);
-                    long where = pos == 0xFFFFFFFF ? _file.Length : pos;
-                    _file.Position = where;
-                    uint now = (uint)Math.Min(_file.Position, uint.MaxValue);
-                    for (int i = 0; i < 4; i++) seek[i] = (byte)(now >> (8 * i));
-                    a->ch376_nb_bytes_in_cmd_data = 4;
-                    detail = Lang.F("AlbireoHost.Position", now);
-                    break;
-                }
+                    {
+                        if (_file == null)
+                        {
+                            status = (byte)Native.CH376_CMD_RET_ABORT;
+                            break;
+                        }
+                        byte* seek = a->ch376_cmd_data.CMD_FileSeek;
+                        uint pos = (uint)(seek[0] | seek[1] << 8 | seek[2] << 16 | seek[3] << 24);
+                        long where = pos == 0xFFFFFFFF ? _file.Length : pos;
+                        _file.Position = where;
+                        uint now = (uint)Math.Min(_file.Position, uint.MaxValue);
+                        for (int i = 0; i < 4; i++)
+                            seek[i] = (byte)(now >> (8 * i));
+                        a->ch376_nb_bytes_in_cmd_data = 4;
+                        detail = Lang.F("AlbireoHost.Position", now);
+                        break;
+                    }
 
                 case (byte)Native.CH376_CMD_BYTE_READ:
                 case (byte)Native.CH376_CMD_BYTE_RD_GO:
-                {
-                    if (_file == null) { a->ch376_nb_bytes_in_cmd_data = 0; status = (byte)Native.CH376_CMD_RET_ABORT; break; }
-                    int wanted = Math.Min((int)a->ch376_bytes_to_read_write, 255);
-                    int read = _file.Read(new Span<byte>(a->ch376_cmd_data.CMD_IOBuffer, wanted));
-                    a->ch376_bytes_to_read_write -= (ushort)read;
-                    a->ch376_nb_bytes_in_cmd_data = (byte)read;
-                    detail = Lang.F("AlbireoHost.Bytes", read);
-                    // the original returns an empty buffer with INT_SUCCESS (CH376 rev. 4 behaviour, expected by the routines)
-                    status = (byte)(wanted == 0 || read == 0 ? Native.CH376_USB_INT_SUCCESS : Native.CH376_USB_INT_DISK_READ);
-                    break;
-                }
+                    {
+                        if (_file == null)
+                        {
+                            a->ch376_nb_bytes_in_cmd_data = 0;
+                            status = (byte)Native.CH376_CMD_RET_ABORT;
+                            break;
+                        }
+                        int wanted = Math.Min((int)a->ch376_bytes_to_read_write, 255);
+                        int read = _file.Read(new Span<byte>(a->ch376_cmd_data.CMD_IOBuffer, wanted));
+                        a->ch376_bytes_to_read_write -= (ushort)read;
+                        a->ch376_nb_bytes_in_cmd_data = (byte)read;
+                        detail = Lang.F("AlbireoHost.Bytes", read);
+                        // the original returns an empty buffer with INT_SUCCESS (CH376 rev. 4 behaviour, expected by the routines)
+                        status = (byte)(wanted == 0 || read == 0 ? Native.CH376_USB_INT_SUCCESS : Native.CH376_USB_INT_DISK_READ);
+                        break;
+                    }
 
                 case (byte)Native.CH376_CMD_DISK_CAPACITY:
                 case (byte)Native.CH376_CMD_DISK_QUERY:
-                {
-                    long total = 0, free = 0;
-                    try { var drive = new DriveInfo(Root); total = drive.TotalSize / 512; free = drive.AvailableFreeSpace / 512; } catch { }
-                    uint t = (uint)Math.Min(total, uint.MaxValue), f = (uint)Math.Min(free, uint.MaxValue);
-                    tCH376_DiskQuery* q = &a->ch376_cmd_data.CMD_DiskQuery;
-                    for (int i = 0; i < 4; i++) { q->DISK_TotalSector[i] = (byte)(t >> (8 * i)); q->DISK_FreeSector[i] = (byte)(f >> (8 * i)); }
-                    q->DISK_DiskFat = 0x0C;          // FAT32
-                    a->ch376_nb_bytes_in_cmd_data = (byte)(a->ch376_command == Native.CH376_CMD_DISK_QUERY ? sizeof(tCH376_DiskQuery) : 4);
-                    break;
-                }
+                    {
+                        long total = 0, free = 0;
+                        try
+                        {
+                            DriveInfo drive = new(Root);
+                            total = drive.TotalSize / 512;
+                            free = drive.AvailableFreeSpace / 512;
+                        }
+                        catch
+                        {
+                        }
+                        uint t = (uint)Math.Min(total, uint.MaxValue), f = (uint)Math.Min(free, uint.MaxValue);
+                        tCH376_DiskQuery* q = &a->ch376_cmd_data.CMD_DiskQuery;
+                        for (int i = 0; i < 4; i++)
+                        {
+                            q->DISK_TotalSector[i] = (byte)(t >> (8 * i));
+                            q->DISK_FreeSector[i] = (byte)(f >> (8 * i));
+                        }
+                        q->DISK_DiskFat = 0x0C;          // FAT32
+                        a->ch376_nb_bytes_in_cmd_data = (byte)(a->ch376_command == Native.CH376_CMD_DISK_QUERY ? sizeof(tCH376_DiskQuery) : 4);
+                        break;
+                    }
 
                 case (byte)Native.CH376_CMD_FILE_ENUM_GO:
                     status = NextEntry(a, out detail);
                     break;
 
                 case (byte)Native.CH376_CMD_DIR_INFO_READ:
-                {
-                    if (a->ch376_catalog_index != 255) { status = (byte)Native.CH376_CMD_RET_ABORT; break; }
-                    string path = _current.TrimEnd(Path.DirectorySeparatorChar);
-                    FileSystemInfo info = Directory.Exists(path) ? new DirectoryInfo(path) : File.Exists(path) ? new FileInfo(path) : null;
-                    if (info == null) { status = (byte)Native.CH376_CMD_RET_ABORT; break; }
-                    string parent = info is DirectoryInfo d ? WithSeparator(d.Parent?.FullName ?? Root) : Folder(path);
-                    string shortName = Entries(parent).FirstOrDefault(e => e.Short != "." && e.Short != ".."
-                                                                          && e.Info.FullName == info.FullName).Short ?? info.Name.ToUpperInvariant();
-                    DirInfo(&a->ch376_cmd_data.CMD_FatDirInfo, shortName, info);
-                    a->ch376_nb_bytes_in_cmd_data = (byte)sizeof(tCH376_FatDirInfo);
-                    detail = Relative(_current);
-                    break;
-                }
+                    {
+                        if (a->ch376_catalog_index != 255)
+                        {
+                            status = (byte)Native.CH376_CMD_RET_ABORT;
+                            break;
+                        }
+                        string path = _current.TrimEnd(Path.DirectorySeparatorChar);
+                        FileSystemInfo info = Directory.Exists(path) ? new DirectoryInfo(path) : File.Exists(path) ? new FileInfo(path) : null;
+                        if (info == null)
+                        {
+                            status = (byte)Native.CH376_CMD_RET_ABORT;
+                            break;
+                        }
+                        string parent = info is DirectoryInfo d ? WithSeparator(d.Parent?.FullName ?? Root) : Folder(path);
+                        string shortName = Entries(parent).FirstOrDefault(e => e.Short != "." && e.Short != ".."
+                                                                              && e.Info.FullName == info.FullName).Short ?? info.Name.ToUpperInvariant();
+                        DirInfo(&a->ch376_cmd_data.CMD_FatDirInfo, shortName, info);
+                        a->ch376_nb_bytes_in_cmd_data = (byte)sizeof(tCH376_FatDirInfo);
+                        detail = Relative(_current);
+                        break;
+                    }
 
                 case (byte)Native.CH376_CMD_DIR_CREATE:
-                {
-                    string raw = CString(a->ch376_cmd_data.CMD_FileName, 14);
-                    string name = ConvertName(raw.TrimStart('/'));
-                    string folder = raw.StartsWith('/') ? Root : Folder(_current);
-                    string target = Inside(Path.Combine(folder, name) + Path.DirectorySeparatorChar);
-                    detail = Relative(target);
-                    if (Find(folder, name) != null) status = (byte)Native.CH376_ERR_FOUND_NAME;
-                    else
                     {
-                        try { Directory.CreateDirectory(target); }
-                        catch { status = (byte)Native.CH376_ERR_MISS_FILE; }
+                        string raw = CString(a->ch376_cmd_data.CMD_FileName, 14);
+                        string name = ConvertName(raw.TrimStart('/'));
+                        string folder = raw.StartsWith('/') ? Root : Folder(_current);
+                        string target = Inside(Path.Combine(folder, name) + Path.DirectorySeparatorChar);
+                        detail = Relative(target);
+                        if (Find(folder, name) != null)
+                            status = (byte)Native.CH376_ERR_FOUND_NAME;
+                        else
+                        {
+                            try
+                            {
+                                Directory.CreateDirectory(target);
+                            }
+                            catch
+                            {
+                                status = (byte)Native.CH376_ERR_MISS_FILE;
+                            }
+                        }
+                        break;
                     }
-                    break;
-                }
 
-                case (byte)Native.CH376_CMD_DIR_INFO_SAVE: status = SaveDirInfo(a, out detail); break;
+                case (byte)Native.CH376_CMD_DIR_INFO_SAVE:
+                    status = SaveDirInfo(a, out detail);
+                    break;
 
                 case (byte)Native.CH376_CMD_FILE_ERASE:
-                {
-                    string path = _current.TrimEnd(Path.DirectorySeparatorChar);
-                    detail = Relative(_current);
-                    if (Directory.Exists(path) && WithSeparator(path) != Root)
                     {
-                        try { Directory.Delete(path); _current = Folder(path); }
-                        catch { status = (byte)Native.CH376_CMD_RET_ABORT; }
+                        string path = _current.TrimEnd(Path.DirectorySeparatorChar);
+                        detail = Relative(_current);
+                        if (Directory.Exists(path) && WithSeparator(path) != Root)
+                        {
+                            try
+                            {
+                                Directory.Delete(path);
+                                _current = Folder(path);
+                            }
+                            catch
+                            {
+                                status = (byte)Native.CH376_CMD_RET_ABORT;
+                            }
+                        }
+                        else if (File.Exists(path))
+                        {
+                            _file?.Dispose();
+                            _file = null;
+                            try
+                            {
+                                File.Delete(path);
+                            }
+                            catch
+                            {
+                                status = (byte)Native.CH376_CMD_RET_ABORT;
+                            }
+                        }
+                        else
+                            status = (byte)Native.CH376_ERR_MISS_FILE;
+                        break;
                     }
-                    else if (File.Exists(path))
-                    {
-                        _file?.Dispose();
-                        _file = null;
-                        try { File.Delete(path); }
-                        catch { status = (byte)Native.CH376_CMD_RET_ABORT; }
-                    }
-                    else status = (byte)Native.CH376_ERR_MISS_FILE;
-                    break;
-                }
 
-                default: status = (byte)Native.CH376_CMD_RET_ABORT; break;
+                default:
+                    status = (byte)Native.CH376_CMD_RET_ABORT;
+                    break;
             }
         }
         catch (Exception ex)
@@ -368,24 +504,30 @@ public sealed unsafe class AlbireoHost : IDisposable
             status = (byte)Native.CH376_CMD_RET_ABORT;
             detail = ex.Message;
         }
-        if (Monitor) Log?.Invoke($"{CommandName(a->ch376_command),-16} {detail ?? ""}  -> {StatusName(status)}");
+        if (Monitor)
+            Log?.Invoke($"{CommandName(a->ch376_command),-16} {detail ?? ""}  -> {StatusName(status)}");
         Native.Engine_ch376_finish_operation(a, status);
     }
 
     byte FileOpen(tAlbireo* a, out string detail)
     {
         string name = CString(a->ch376_cmd_data.CMD_FileName, 14);
-        if (name.StartsWith('/')) { _current = Root; name = name[1..]; }
+        if (name.StartsWith('/'))
+        {
+            _current = Root;
+            name = name[1..];
+        }
         detail = name.Length == 0 ? "/" : name;
         // open the root folder
-        if (name.Length == 0) return (byte)Native.CH376_ERR_OPEN_DIR;
+        if (name.Length == 0)
+            return (byte)Native.CH376_ERR_OPEN_DIR;
         name = ConvertName(name);
         string folder = Folder(_current);
 
         // enumeration ("*.*", "*.BAS"...): first entry
         if (name.Contains('*') || name.Contains('?'))
         {
-            var matches = Entries(folder).Where(e => Matches(name, e.Short)).ToList();
+            List<(string Short, FileSystemInfo Info)> matches = Entries(folder).Where(e => Matches(name, e.Short)).ToList();
             _search = matches.Select(e => e.Info).ToList();
             _searchShort = matches.Select(e => e.Short).ToList();
             _searchIndex = -1;
@@ -399,7 +541,7 @@ public sealed unsafe class AlbireoHost : IDisposable
             detail = Relative(_current);
             return (byte)Native.CH376_ERR_OPEN_DIR;
         }
-        var info = Find(folder, name);
+        FileSystemInfo info = Find(folder, name);
         if (info is DirectoryInfo dir)
         {
             _current = Inside(WithSeparator(dir.FullName));
@@ -412,11 +554,20 @@ public sealed unsafe class AlbireoHost : IDisposable
             detail = Relative(_current);
             _file?.Dispose();
             _file = null;
-            try { _file = new FileStream(_current, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite); }
+            try
+            {
+                _file = new FileStream(_current, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+            }
             catch
             {
-                try { _file = new FileStream(_current, FileMode.Open, FileAccess.Read, FileShare.ReadWrite); }
-                catch { return (byte)Native.CH376_ERR_MISS_FILE; }
+                try
+                {
+                    _file = new FileStream(_current, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                }
+                catch
+                {
+                    return (byte)Native.CH376_ERR_MISS_FILE;
+                }
             }
             return (byte)Native.CH376_USB_INT_SUCCESS;
         }
@@ -428,7 +579,8 @@ public sealed unsafe class AlbireoHost : IDisposable
     byte NextEntry(tAlbireo* a, out string detail, string pattern = null)
     {
         detail = pattern;
-        if (_search == null || ++_searchIndex >= _search.Count) return (byte)Native.CH376_ERR_MISS_FILE;
+        if (_search == null || ++_searchIndex >= _search.Count)
+            return (byte)Native.CH376_ERR_MISS_FILE;
         DirInfo(&a->ch376_cmd_data.CMD_FatDirInfo, _searchShort[_searchIndex], _search[_searchIndex]);
         a->ch376_nb_bytes_in_cmd_data = (byte)sizeof(tCH376_FatDirInfo);
         detail = (pattern != null ? pattern + " : " : "") + _searchShort[_searchIndex];
@@ -441,7 +593,8 @@ public sealed unsafe class AlbireoHost : IDisposable
         tCH376_FatDirInfo* info = &a->ch376_cmd_data.CMD_DataWrite.WR_FatDirInfo;
         string newName = DirInfoName(info->DIR_Name);
         detail = Relative(_current) + " -> " + newName;
-        if (!File.Exists(_current)) return (byte)Native.CH376_USB_INT_SUCCESS;
+        if (!File.Exists(_current))
+            return (byte)Native.CH376_USB_INT_SUCCESS;
         string folder = Folder(_current);
         string current = Path.GetFileName(_current);
         bool sameName = string.Equals(current, newName, StringComparison.OrdinalIgnoreCase)
@@ -453,18 +606,29 @@ public sealed unsafe class AlbireoHost : IDisposable
             _file?.Dispose();
             _file = null;
             string target = Path.Combine(folder, newName);
-            try { File.Move(_current, target); _current = target; }
-            catch { return (byte)Native.CH376_CMD_RET_ABORT; }
+            try
+            {
+                File.Move(_current, target);
+                _current = target;
+            }
+            catch
+            {
+                return (byte)Native.CH376_CMD_RET_ABORT;
+            }
         }
         try
         {
-            var attributes = File.GetAttributes(_current);
-            var wanted = attributes;
-            if ((info->DIR_Attr & Native.CH376_DIR_ATTR_READ_ONLY) != 0) wanted |= FileAttributes.ReadOnly; else wanted &= ~FileAttributes.ReadOnly;
+            FileAttributes attributes = File.GetAttributes(_current);
+            FileAttributes wanted = attributes;
+            if ((info->DIR_Attr & Native.CH376_DIR_ATTR_READ_ONLY) != 0)
+                wanted |= FileAttributes.ReadOnly;
+            else
+                wanted &= ~FileAttributes.ReadOnly;
             if (OperatingSystem.IsWindows())
-            {
-                if ((info->DIR_Attr & Native.CH376_DIR_ATTR_HIDDEN) != 0) wanted |= FileAttributes.Hidden; else wanted &= ~FileAttributes.Hidden;
-            }
+                if ((info->DIR_Attr & Native.CH376_DIR_ATTR_HIDDEN) != 0)
+                    wanted |= FileAttributes.Hidden;
+                else
+                    wanted &= ~FileAttributes.Hidden;
             if (wanted != attributes)
             {
                 _file?.Dispose();
@@ -473,11 +637,14 @@ public sealed unsafe class AlbireoHost : IDisposable
             }
             if (reopen && _file == null)
             {
-                var access = (wanted & FileAttributes.ReadOnly) != 0 ? FileAccess.Read : FileAccess.ReadWrite;
+                FileAccess access = (wanted & FileAttributes.ReadOnly) != 0 ? FileAccess.Read : FileAccess.ReadWrite;
                 _file = new FileStream(_current, FileMode.Open, access, FileShare.ReadWrite) { Position = position };
             }
         }
-        catch { return (byte)Native.CH376_CMD_RET_ABORT; }
+        catch
+        {
+            return (byte)Native.CH376_CMD_RET_ABORT;
+        }
         return (byte)Native.CH376_USB_INT_SUCCESS;
     }
 
@@ -488,13 +655,15 @@ public sealed unsafe class AlbireoHost : IDisposable
     /// <summary>The signals of the engine since the last call (one exit EC_ALBIREO_EVENT): commands and data of the CPC.</summary>
     public void Signals(tAlbireo* a)
     {
-        if (!Monitor) return;
+        if (!Monitor)
+            return;
         if (!Verbose)
         {
             // the operations on the files are written by Execute; the mounting of the card here
             if (a->signal_write_command != 0 && a->ch376_command == Native.CH376_CMD_DISK_MOUNT && _lastCommand != a->ch376_command)
                 Log?.Invoke(Lang.T("AlbireoHost.DISKMOUNTCardMounted"));
-            if (a->signal_write_command != 0) _lastCommand = a->ch376_command;
+            if (a->signal_write_command != 0)
+                _lastCommand = a->ch376_command;
             return;
         }
         _statusReads += a->signal_read_status;
@@ -505,19 +674,25 @@ public sealed unsafe class AlbireoHost : IDisposable
             FlushCounts();
             byte c = a->ch376_command;
             // the operations given to the PC are written with their result (Execute)
-            if (!IsHostCommand(c) || c != _lastCommand) Log?.Invoke(Lang.F("AlbireoHost.Command", c, CommandName(c)));
+            if (!IsHostCommand(c) || c != _lastCommand)
+                Log?.Invoke(Lang.F("AlbireoHost.Command", c, CommandName(c)));
             _lastCommand = c;
         }
-        if (a->signal_finish_operation != 0) FlushCounts();
+        if (a->signal_finish_operation != 0)
+            FlushCounts();
     }
 
     void FlushCounts()
     {
-        var parts = new List<string>();
-        if (_dataWrites > 0) parts.Add(Lang.F("AlbireoHost.ByteWritten", _dataWrites, (_dataWrites > 1 ? "s" : ""), (_dataWrites > 1 ? "s" : "")));
-        if (_dataReads > 0) parts.Add(Lang.F("AlbireoHost.ByteRead", _dataReads, (_dataReads > 1 ? "s" : ""), (_dataReads > 1 ? "s" : "")));
-        if (_statusReads > 0) parts.Add(Lang.F("AlbireoHost.StateReadTimes", _statusReads));
-        if (parts.Count > 0) Log?.Invoke("    " + string.Join(", ", parts));
+        List<string> parts = [];
+        if (_dataWrites > 0)
+            parts.Add(Lang.F("AlbireoHost.ByteWritten", _dataWrites, (_dataWrites > 1 ? "s" : ""), (_dataWrites > 1 ? "s" : "")));
+        if (_dataReads > 0)
+            parts.Add(Lang.F("AlbireoHost.ByteRead", _dataReads, (_dataReads > 1 ? "s" : ""), (_dataReads > 1 ? "s" : "")));
+        if (_statusReads > 0)
+            parts.Add(Lang.F("AlbireoHost.StateReadTimes", _statusReads));
+        if (parts.Count > 0)
+            Log?.Invoke("    " + string.Join(", ", parts));
         _statusReads = _dataReads = _dataWrites = 0;
     }
 

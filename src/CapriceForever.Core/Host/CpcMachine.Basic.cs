@@ -15,9 +15,11 @@ public sealed unsafe partial class CpcMachine
     {
         get
         {
-            if (NativeCPC == null || NativeCPC->memmap_ROM == null) return false;
+            if (NativeCPC == null || NativeCPC->memmap_ROM == null)
+                return false;
             byte* rom = NativeCPC->memmap_ROM[0];
-            if (rom == null || rom[0] != 0x80) return _settings.CPCDevice is Native.CPC_MODEL_464_UK or Native.CPC_MODEL_464_FR or Native.CPC_MODEL_464_SP;
+            if (rom == null || rom[0] != 0x80)
+                return _settings.CPCDevice is Native.CPC_MODEL_464_UK or Native.CPC_MODEL_464_FR or Native.CPC_MODEL_464_SP;
             return rom[2] == 0;
         }
     }
@@ -42,34 +44,48 @@ public sealed unsafe partial class CpcMachine
     /// </summary>
     public string LoadBasicFromDisk(DiskDrive drive, string fileName)
     {
-        var fs = OpenFileSystem(drive);
-        if (fs == null) return Lang.T("Basic.NoAMSDOSDiskDrive");
+        AmsdosFileSystem fs = OpenFileSystem(drive);
+        if (fs == null)
+            return Lang.T("Basic.NoAMSDOSDiskDrive");
         AmsdosFile file = null;
-        foreach (var f in fs.Files)
-            if (string.Equals(f.FullName, fileName, StringComparison.OrdinalIgnoreCase)) { file = f; break; }
-        if (file == null) return Lang.F("Basic.FileNotFound", fileName);
-        var header = fs.ReadHeader(file);
+        foreach (AmsdosFile f in fs.Files)
+            if (string.Equals(f.FullName, fileName, StringComparison.OrdinalIgnoreCase))
+            {
+                file = f;
+                break;
+            }
+        if (file == null)
+            return Lang.F("Basic.FileNotFound", fileName);
+        AmsdosHeader header = fs.ReadHeader(file);
         byte[] data = fs.ReadFile(file, false);
         int load = header?.Load ?? 0x0170;
         int length = header?.Length ?? data.Length;
         bool protectedBasic = header != null && (header.Type & 0x0F) == 1;
-        if (protectedBasic) data = TapeToDisk.ProtectForDisk(data);    // the same XOR deciphers a protected program
+        if (protectedBasic)
+            data = TapeToDisk.ProtectForDisk(data);    // the same XOR deciphers a protected program
         length = Math.Min(length, data.Length);
-        if (load + length > 0xA600) return Lang.T("Basic.FileDoesNotFitMemory");
-        for (int i = 0; i < length; i++) Native.Engine_WriteBankedWrite(NativeCPC, (uint)(load + i), data[i]);
+        if (load + length > 0xA600)
+            return Lang.T("Basic.FileDoesNotFitMemory");
+        for (int i = 0; i < length; i++)
+            Native.Engine_WriteBankedWrite(NativeCPC, (uint)(load + i), data[i]);
         bool basicFile = header == null || (header.Type & 0x0E) == 0;
         if (basicFile && load == 0x0170)
         {
             // pointers of BASIC: end of the program, variables, arrays and free memory after it
             int end = load + length;
             bool b10 = IsBasic10;
-            void SetW(int a, int v) { Native.Engine_WriteBankedWrite(NativeCPC, (uint)a, (byte)v); Native.Engine_WriteBankedWrite(NativeCPC, (uint)a + 1, (byte)(v >> 8)); }
+            void SetW(int a, int v)
+            {
+                Native.Engine_WriteBankedWrite(NativeCPC, (uint)a, (byte)v);
+                Native.Engine_WriteBankedWrite(NativeCPC, (uint)a + 1, (byte)(v >> 8));
+            }
             SetW(b10 ? 0xAE83 : 0xAE66, end);
             SetW(b10 ? 0xAE85 : 0xAE68, end);
             SetW(b10 ? 0xAE87 : 0xAE6A, end);
             SetW(b10 ? 0xAE89 : 0xAE6C, end);
             // no variable left (heads of the lists: A to Z, DEF FN, the three kinds of arrays), as after NEW
-            for (int i = 0; i < 30 * 2; i++) Native.Engine_WriteBankedWrite(NativeCPC, (uint)((b10 ? 0xADD0 : 0xADB7) + i), 0);
+            for (int i = 0; i < 30 * 2; i++)
+                Native.Engine_WriteBankedWrite(NativeCPC, (uint)((b10 ? 0xADD0 : 0xADB7) + i), 0);
         }
         return null;
     }

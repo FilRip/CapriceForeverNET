@@ -3,7 +3,6 @@
 using System;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using CapriceForever.Core.Host;
 
 namespace CapriceForever.Desktop.Views;
 
@@ -25,11 +24,19 @@ public partial class MainWindow
         _runner.MachineStarted += m =>
         {
             m.AlbireoLog += line => AlbireoLine?.Invoke(line);
-            m.XMemSaved += error => { if (error != null) Dispatcher.UIThread.Post(() => Flash(error)); };
+            m.XMemSaved += error =>
+            {
+                if (error != null)
+                    Dispatcher.UIThread.Post(() => Flash(error));
+            };
             m.AlbireoMonitor = _albireoMonitor;
             m.AlbireoVerbose = _albireoVerbose;
             string folder = m.AlbireoFolder;
-            Dispatcher.UIThread.Post(() => { _albireoFolder = folder; _albireoWindow?.UpdateState(); });
+            Dispatcher.UIThread.Post(() =>
+            {
+                _albireoFolder = folder;
+                _albireoWindow?.UpdateState();
+            });
         };
     }
 
@@ -50,7 +57,11 @@ public partial class MainWindow
     /// <summary>Outils > Opérations Albireo (or brings it to the front).</summary>
     public AlbireoWindow OpenAlbireoWindow()
     {
-        if (_albireoWindow != null) { _albireoWindow.Activate(); return _albireoWindow; }
+        if (_albireoWindow != null)
+        {
+            _albireoWindow.Activate();
+            return _albireoWindow;
+        }
         _albireoWindow = new AlbireoWindow(this);
         WindowPlacement.Attach(_albireoWindow, "Albireo", _settings);
         _albireoWindow.Closed += (_, _) =>

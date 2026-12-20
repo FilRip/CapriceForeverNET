@@ -1,0 +1,71 @@
+using System.Runtime.InteropServices;
+
+namespace CapriceForever.Core;
+
+[StructLayout(LayoutKind.Explicit, Size = 336)]
+public unsafe partial struct tTape
+{
+    [FieldOffset(0)] public tTapeBlock* blocks;
+    [FieldOffset(8)] public byte* onebit_table;
+    [FieldOffset(16)] public ushort* pwTapePulseTable;
+    [FieldOffset(24)] public ushort* pwTapePulseTableEnd;
+    [FieldOffset(32)] public ushort* pwTapePulseTablePtr;
+    [FieldOffset(40)] public byte* pbTapeBlock;
+    [FieldOffset(48)] public byte* pbTapeBlockData;
+    [FieldOffset(56)] public byte* pbTapeImage;
+    [FieldOffset(64)] public byte* pbTapeImageEnd;
+    [FieldOffset(72)] public byte* pbMessagesStart;
+    [FieldOffset(80)] public byte* pbMessagesEnd;
+    [FieldOffset(88)] public delegate*<uint, void*> MemPtrNewPtr;
+    [FieldOffset(96)] public delegate*<void*, void> MemPtrDeletePtr;
+    [FieldOffset(104)] public byte* pbCSWBuffer;
+    [FieldOffset(112)] public byte* pbCSWData;
+    [FieldOffset(120)] public byte* pbCSWEnd;
+    [FieldOffset(128)] public byte* pbPPIBuffer;
+    [FieldOffset(136)] public byte* pbPPIData;
+    [FieldOffset(144)] public byte* pbPPIEnd;
+    [FieldOffset(152)] public byte* pbGenSymDef;
+    [FieldOffset(160)] public byte* pbGenStream;
+    [FieldOffset(168)] public byte* pbGenSymbolData;
+    [FieldOffset(176)] public long dwTapePulseCycles;
+    [FieldOffset(184)] public long iTapeCycleCount;
+    [FieldOffset(192)] public long dwTapeZeroPulseCycles;
+    [FieldOffset(200)] public long dwTapeOnePulseCycles;
+    [FieldOffset(208)] public long motor_change_counter;
+    [FieldOffset(216)] public long motor_change_counter_init;
+    [FieldOffset(224)] public uint dwTapeStage;
+    [FieldOffset(228)] public uint dwTapePulseCount;
+    [FieldOffset(232)] public uint dwTapeDataCount;
+    [FieldOffset(236)] public uint dwTapeBitsToShift;
+    [FieldOffset(240)] public uint dwTapeSpeedAdjust;
+    [FieldOffset(244)] public uint dwTapeActivationTimeAdjust;
+    [FieldOffset(248)] public uint dwTapeDeactivationTimeAdjust;
+    [FieldOffset(252)] public uint relay_activations;
+    [FieldOffset(256)] public uint timer_motor_activation;
+    [FieldOffset(260)] public uint timer_motor_deactivation;
+    [FieldOffset(264)] public uint csw_cycles_per_sample;
+    [FieldOffset(268)] public uint csw_nbsamples;
+    [FieldOffset(272)] public uint csw_sample_rate;
+    [FieldOffset(276)] public uint nb_blocks;
+    [FieldOffset(280)] public uint current_block;
+    [FieldOffset(284)] public uint counter000_ms;
+    [FieldOffset(288)] public uint timer_from_play_ms;
+    [FieldOffset(292)] public uint timer_play_ms;
+    [FieldOffset(296)] public uint total_duration_ms;
+    [FieldOffset(300)] public uint total_duration_s;
+    [FieldOffset(304)] public uint connected;
+    [FieldOffset(308)] public uint magic;
+    [FieldOffset(312)] public fixed ushort wCycleTable[2];
+    [FieldOffset(316)] public ushort wGenNbSymbols;
+    [FieldOffset(318)] public ushort wGenSymbolsRLECount;
+    [FieldOffset(320)] public ushort wGenSymbolPulsesCount;
+    [FieldOffset(322)] public byte tape_motor;
+    [FieldOffset(323)] public byte tape_play_button;
+    [FieldOffset(324)] public byte tape_rec_button;
+    [FieldOffset(325)] public byte bTapeData;
+    [FieldOffset(326)] public byte bTapeLevel;
+    [FieldOffset(327)] public byte bPPICommand;
+    [FieldOffset(328)] public byte GenSymbolId;
+    [FieldOffset(329)] public byte GenDataNbBits;
+    [FieldOffset(330)] public byte GenDataMask;
+}

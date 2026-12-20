@@ -17,7 +17,11 @@ public partial class MainWindow
 
     async void OnPasteClipboard(object sender, RoutedEventArgs e)
     {
-        if (_pasting) { StopPaste(); return; }
+        if (_pasting)
+        {
+            StopPaste();
+            return;
+        }
         await PasteClipboard();
     }
 
@@ -25,15 +29,20 @@ public partial class MainWindow
     public async Task<bool> PasteClipboard()
     {
         string text = null;
-        try { text = Clipboard != null ? await Clipboard.TryGetTextAsync() : null; }
-        catch (Exception) { }
+        try
+        {
+            text = Clipboard != null ? await Clipboard.TryGetTextAsync() : null;
+        }
+        catch (Exception)
+        {
+        }
         if (string.IsNullOrEmpty(text))
         {
             Flash(Lang.T("Main.ClipboardContainsNoText"));
             return false;
         }
         // converted for the keyboard of the running CPC (its language), on the emulation thread
-        var (keys, skipped) = await _runner.InvokeAsync(m => (m.TextForKeyboard(text, out int s), s));
+        (string keys, int skipped) = await _runner.InvokeAsync(m => (m.TextForKeyboard(text, out int s), s));
         int count = keys.Length - keys.Split(CpcMachine.AutoTypeShortPause).Length + 1;
         if (count == 0)
         {
@@ -67,7 +76,8 @@ public partial class MainWindow
     void EndPaste()
     {
         _pasting = false;
-        if (_pasteTurbo && _runner.Turbo) _runner.Turbo = false;
+        if (_pasteTurbo && _runner.Turbo)
+            _runner.Turbo = false;
         _pasteTurbo = false;
         PasteItem.Header = Lang.T("Main.TypeContentClipboard");
         TurboItem.IsChecked = _runner.Turbo;
@@ -76,10 +86,15 @@ public partial class MainWindow
     /// <summary>Status timer: end of the typing (turbo back to normal), characters left in the status bar.</summary>
     string PasteStatus()
     {
-        if (!_pasting) return "";
+        if (!_pasting)
+            return "";
         int left = _runner.AutoTypeRemaining;
         // (the typing starts on the emulation thread a little after the click)
-        if (!_runner.IsAutoTyping && DateTime.Now - _pasteStart > TimeSpan.FromSeconds(1)) { EndPaste(); return ""; }
+        if (!_runner.IsAutoTyping && DateTime.Now - _pasteStart > TimeSpan.FromSeconds(1))
+        {
+            EndPaste();
+            return "";
+        }
         return Lang.F("Main.TypingChar", left);
     }
 }

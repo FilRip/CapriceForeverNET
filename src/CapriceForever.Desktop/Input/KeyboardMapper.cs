@@ -13,7 +13,7 @@ using Avalonia.Input;
 
 namespace CapriceForever.Desktop.Input;
 
-public static class KeyboardMapper
+public static partial class KeyboardMapper
 {
     // CPC keyboard matrix code = (line << 4) | bit
     static byte M(int line, int bit) => (byte)((line << 4) | bit);
@@ -118,7 +118,7 @@ public static class KeyboardMapper
     static Dictionary<PhysicalKey, byte> _map = new(Default);
 
     /// <summary>Character shown by each physical key on this PC (seen when it is pressed), to name the keys.</summary>
-    static readonly Dictionary<PhysicalKey, string> _symbols = new();
+    static readonly Dictionary<PhysicalKey, string> _symbols = [];
 
     public static bool TryGetCpcKey(PhysicalKey key, out byte code) => _map.TryGetValue(key, out code);
 
@@ -139,39 +139,41 @@ public static class KeyboardMapper
     /// </summary>
     public static int Layout { get; set; } = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName switch
     {
-        "fr" => 1, "es" => 2, _ => 0,
+        "fr" => 1,
+        "es" => 2,
+        _ => 0,
     };
 
     /// <summary>Saves the choice of keyboard (the keys in use are kept).</summary>
     public static void SaveLayout() => Save();
-
-    internal sealed class FileData
-    {
-        public int? Layout { get; set; }
-        public Dictionary<string, string> Keys { get; set; } = new();
-        public Dictionary<string, string> Symbols { get; set; } = new();
-    }
 
     /// <summary>Loads keyboard.json (if any). Called once at start.</summary>
     public static void Load()
     {
         try
         {
-            if (!File.Exists(FilePath)) return;
-            var data = JsonSerializer.Deserialize(File.ReadAllText(FilePath), AppJson.Default.FileData);
-            if (data == null) return;
-            if (data.Layout is int layout && layout is >= 0 and <= 3) Layout = layout;
-            foreach (var (name, symbol) in data.Symbols)
-                if (Enum.TryParse(name, out PhysicalKey k)) _symbols[k] = symbol;
-            if (data.Keys.Count == 0) return;
-            var map = new Dictionary<PhysicalKey, byte>();
-            foreach (var (name, code) in data.Keys)
+            if (!File.Exists(FilePath))
+                return;
+            FileData data = JsonSerializer.Deserialize(File.ReadAllText(FilePath), AppJson.Default.FileData);
+            if (data == null)
+                return;
+            if (data.Layout is int layout && layout is >= 0 and <= 3)
+                Layout = layout;
+            foreach ((string name, string symbol) in data.Symbols)
+                if (Enum.TryParse(name, out PhysicalKey k))
+                    _symbols[k] = symbol;
+            if (data.Keys.Count == 0)
+                return;
+            Dictionary<PhysicalKey, byte> map = [];
+            foreach ((string name, string code) in data.Keys)
                 if (Enum.TryParse(name, out PhysicalKey k) && code.StartsWith("&") &&
                     byte.TryParse(code[1..], System.Globalization.NumberStyles.HexNumber, null, out byte c))
                     map[k] = c;
             _map = map;
         }
-        catch (Exception) { }
+        catch (Exception)
+        {
+        }
     }
 
     /// <summary>Puts a new mapping in use and saves it (the mapping of origin removes the file's keys).</summary>
@@ -185,23 +187,26 @@ public static class KeyboardMapper
     {
         try
         {
-            var data = new FileData
+            FileData data = new()
             {
                 Layout = Layout,
-                Keys = IsCustom ? _map.OrderBy(p => p.Value).ToDictionary(p => p.Key.ToString(), p => $"&{p.Value:X2}") : new(),
+                Keys = IsCustom ? _map.OrderBy(p => p.Value).ToDictionary(p => p.Key.ToString(), p => $"&{p.Value:X2}") : [],
                 Symbols = _symbols.ToDictionary(p => p.Key.ToString(), p => p.Value),
             };
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
             File.WriteAllText(FilePath, JsonSerializer.Serialize(data, AppJson.Default.FileData));
         }
-        catch (Exception) { }
+        catch (Exception)
+        {
+        }
     }
 
     // ------------------------------------------------------------------ names
     /// <summary>Notes the character of a physical key (KeyDown of the PC keyboard).</summary>
     public static void NoteSymbol(PhysicalKey key, string symbol)
     {
-        if (string.IsNullOrEmpty(symbol) || symbol.Length > 2 || char.IsControl(symbol[0]) || symbol == " ") return;
+        if (string.IsNullOrEmpty(symbol) || symbol.Length > 2 || char.IsControl(symbol[0]) || symbol == " ")
+            return;
         _symbols[key] = symbol.ToUpperInvariant();
     }
 
@@ -210,43 +215,90 @@ public static class KeyboardMapper
     {
         string fixedName = key switch
         {
-            PhysicalKey.ArrowUp => Lang.T("KeyboardMapper.UpArrow"), PhysicalKey.ArrowDown => Lang.T("KeyboardMapper.DownArrow"),
-            PhysicalKey.ArrowLeft => Lang.T("KeyboardMapper.LeftArrow"), PhysicalKey.ArrowRight => Lang.T("KeyboardMapper.RightArrow"),
-            PhysicalKey.ShiftLeft => Lang.T("KeyboardMapper.LeftShift"), PhysicalKey.ShiftRight => Lang.T("KeyboardMapper.RightShift"),
-            PhysicalKey.ControlLeft => Lang.T("KeyboardMapper.LeftCtrl"), PhysicalKey.ControlRight => Lang.T("KeyboardMapper.RightCtrl"),
-            PhysicalKey.AltLeft => "Alt", PhysicalKey.AltRight => "Alt Gr",
-            PhysicalKey.MetaLeft => "Windows", PhysicalKey.MetaRight => Lang.T("KeyboardMapper.RightWindows"),
-            PhysicalKey.Space => Lang.T("KeyboardMapper.Space"), PhysicalKey.Enter => Lang.T("KeyboardMapper.Enter"), PhysicalKey.NumPadEnter => Lang.T("KeyboardMapper.EnterKeypad"),
-            PhysicalKey.Backspace => Lang.T("KeyboardMapper.Backspace"), PhysicalKey.Escape => Lang.T("KeyboardMapper.Esc"), PhysicalKey.Tab => "Tab",
-            PhysicalKey.CapsLock => Lang.T("KeyboardMapper.CapsLock"), PhysicalKey.Delete => Lang.T("KeyboardMapper.Delete"), PhysicalKey.Insert => Lang.T("KeyboardMapper.Insert"),
-            PhysicalKey.Home => Lang.T("KeyboardMapper.Home"), PhysicalKey.End => Lang.T("KeyboardMapper.End"), PhysicalKey.PageUp => Lang.T("KeyboardMapper.PageUp"), PhysicalKey.PageDown => Lang.T("KeyboardMapper.PageDown"),
-            PhysicalKey.NumLock => Lang.T("KeyboardMapper.NumLock"), PhysicalKey.NumPadDecimal => Lang.T("KeyboardMapper.Keypad"), PhysicalKey.NumPadAdd => Lang.T("KeyboardMapper.Keypad2"),
-            PhysicalKey.NumPadSubtract => Lang.T("KeyboardMapper.Keypad3"), PhysicalKey.NumPadMultiply => Lang.T("KeyboardMapper.Keypad4"), PhysicalKey.NumPadDivide => Lang.T("KeyboardMapper.Keypad5"),
+            PhysicalKey.ArrowUp => Lang.T("KeyboardMapper.UpArrow"),
+            PhysicalKey.ArrowDown => Lang.T("KeyboardMapper.DownArrow"),
+            PhysicalKey.ArrowLeft => Lang.T("KeyboardMapper.LeftArrow"),
+            PhysicalKey.ArrowRight => Lang.T("KeyboardMapper.RightArrow"),
+            PhysicalKey.ShiftLeft => Lang.T("KeyboardMapper.LeftShift"),
+            PhysicalKey.ShiftRight => Lang.T("KeyboardMapper.RightShift"),
+            PhysicalKey.ControlLeft => Lang.T("KeyboardMapper.LeftCtrl"),
+            PhysicalKey.ControlRight => Lang.T("KeyboardMapper.RightCtrl"),
+            PhysicalKey.AltLeft => "Alt",
+            PhysicalKey.AltRight => "Alt Gr",
+            PhysicalKey.MetaLeft => "Windows",
+            PhysicalKey.MetaRight => Lang.T("KeyboardMapper.RightWindows"),
+            PhysicalKey.Space => Lang.T("KeyboardMapper.Space"),
+            PhysicalKey.Enter => Lang.T("KeyboardMapper.Enter"),
+            PhysicalKey.NumPadEnter => Lang.T("KeyboardMapper.EnterKeypad"),
+            PhysicalKey.Backspace => Lang.T("KeyboardMapper.Backspace"),
+            PhysicalKey.Escape => Lang.T("KeyboardMapper.Esc"),
+            PhysicalKey.Tab => "Tab",
+            PhysicalKey.CapsLock => Lang.T("KeyboardMapper.CapsLock"),
+            PhysicalKey.Delete => Lang.T("KeyboardMapper.Delete"),
+            PhysicalKey.Insert => Lang.T("KeyboardMapper.Insert"),
+            PhysicalKey.Home => Lang.T("KeyboardMapper.Home"),
+            PhysicalKey.End => Lang.T("KeyboardMapper.End"),
+            PhysicalKey.PageUp => Lang.T("KeyboardMapper.PageUp"),
+            PhysicalKey.PageDown => Lang.T("KeyboardMapper.PageDown"),
+            PhysicalKey.NumLock => Lang.T("KeyboardMapper.NumLock"),
+            PhysicalKey.NumPadDecimal => Lang.T("KeyboardMapper.Keypad"),
+            PhysicalKey.NumPadAdd => Lang.T("KeyboardMapper.Keypad2"),
+            PhysicalKey.NumPadSubtract => Lang.T("KeyboardMapper.Keypad3"),
+            PhysicalKey.NumPadMultiply => Lang.T("KeyboardMapper.Keypad4"),
+            PhysicalKey.NumPadDivide => Lang.T("KeyboardMapper.Keypad5"),
             PhysicalKey.ContextMenu => "Menu",
             _ when _symbols.ContainsKey(key) => null,
             // French AZERTY keyboard (PC): the keys that differ from QWERTY
-            PhysicalKey.Q when Layout == 1 => "A", PhysicalKey.W when Layout == 1 => "Z", PhysicalKey.A when Layout == 1 => "Q",
-            PhysicalKey.Z when Layout == 1 => "W", PhysicalKey.Semicolon when Layout == 1 => "M", PhysicalKey.M when Layout == 1 => ",",
-            PhysicalKey.Comma when Layout == 1 => ";", PhysicalKey.Period when Layout == 1 => ":", PhysicalKey.Slash when Layout == 1 => "!",
-            PhysicalKey.Quote when Layout == 1 => "Ù", PhysicalKey.BracketLeft when Layout == 1 => "^", PhysicalKey.BracketRight when Layout == 1 => "$",
-            PhysicalKey.Backslash when Layout == 1 => "*", PhysicalKey.Backquote when Layout == 1 => "²", PhysicalKey.Minus when Layout == 1 => ")",
+            PhysicalKey.Q when Layout == 1 => "A",
+            PhysicalKey.W when Layout == 1 => "Z",
+            PhysicalKey.A when Layout == 1 => "Q",
+            PhysicalKey.Z when Layout == 1 => "W",
+            PhysicalKey.Semicolon when Layout == 1 => "M",
+            PhysicalKey.M when Layout == 1 => ",",
+            PhysicalKey.Comma when Layout == 1 => ";",
+            PhysicalKey.Period when Layout == 1 => ":",
+            PhysicalKey.Slash when Layout == 1 => "!",
+            PhysicalKey.Quote when Layout == 1 => "Ù",
+            PhysicalKey.BracketLeft when Layout == 1 => "^",
+            PhysicalKey.BracketRight when Layout == 1 => "$",
+            PhysicalKey.Backslash when Layout == 1 => "*",
+            PhysicalKey.Backquote when Layout == 1 => "²",
+            PhysicalKey.Minus when Layout == 1 => ")",
             PhysicalKey.IntlBackslash when Layout == 1 => "<",
-            PhysicalKey.Digit1 when Layout == 1 => "&", PhysicalKey.Digit2 when Layout == 1 => "É", PhysicalKey.Digit3 when Layout == 1 => "\"",
-            PhysicalKey.Digit4 when Layout == 1 => "'", PhysicalKey.Digit5 when Layout == 1 => "(", PhysicalKey.Digit6 when Layout == 1 => "-",
-            PhysicalKey.Digit7 when Layout == 1 => "È", PhysicalKey.Digit8 when Layout == 1 => "_", PhysicalKey.Digit9 when Layout == 1 => "Ç",
+            PhysicalKey.Digit1 when Layout == 1 => "&",
+            PhysicalKey.Digit2 when Layout == 1 => "É",
+            PhysicalKey.Digit3 when Layout == 1 => "\"",
+            PhysicalKey.Digit4 when Layout == 1 => "'",
+            PhysicalKey.Digit5 when Layout == 1 => "(",
+            PhysicalKey.Digit6 when Layout == 1 => "-",
+            PhysicalKey.Digit7 when Layout == 1 => "È",
+            PhysicalKey.Digit8 when Layout == 1 => "_",
+            PhysicalKey.Digit9 when Layout == 1 => "Ç",
             PhysicalKey.Digit0 when Layout == 1 => "À",
             // not pressed yet on this PC: the character of a US keyboard at this place
-            PhysicalKey.Minus => "-", PhysicalKey.Equal => "=", PhysicalKey.BracketLeft => "[", PhysicalKey.BracketRight => "]",
-            PhysicalKey.Backslash => "\\", PhysicalKey.Semicolon => ";", PhysicalKey.Quote => "'", PhysicalKey.Comma => ",",
-            PhysicalKey.Period => ".", PhysicalKey.Slash => "/", PhysicalKey.Backquote => "`", PhysicalKey.IntlBackslash => "< >",
+            PhysicalKey.Minus => "-",
+            PhysicalKey.Equal => "=",
+            PhysicalKey.BracketLeft => "[",
+            PhysicalKey.BracketRight => "]",
+            PhysicalKey.Backslash => "\\",
+            PhysicalKey.Semicolon => ";",
+            PhysicalKey.Quote => "'",
+            PhysicalKey.Comma => ",",
+            PhysicalKey.Period => ".",
+            PhysicalKey.Slash => "/",
+            PhysicalKey.Backquote => "`",
+            PhysicalKey.IntlBackslash => "< >",
             >= PhysicalKey.NumPad0 and <= PhysicalKey.NumPad9 => Lang.F("KeyboardMapper.Keypad6", key - PhysicalKey.NumPad0),
             >= PhysicalKey.F1 and <= PhysicalKey.F24 => $"F{key - PhysicalKey.F1 + 1}",
             _ => null,
         };
-        if (fixedName != null) return fixedName;
-        if (_symbols.TryGetValue(key, out string symbol)) return symbol;
+        if (fixedName != null)
+            return fixedName;
+        if (_symbols.TryGetValue(key, out string symbol))
+            return symbol;
         string name = key.ToString();
-        if (name.StartsWith("Digit")) return name[5..];
+        if (name.StartsWith("Digit"))
+            return name[5..];
         return name;
     }
 }

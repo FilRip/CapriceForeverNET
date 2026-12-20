@@ -29,7 +29,7 @@ public sealed class AlbireoWindow : Window
     readonly CheckBox _verbose = new() { Content = Lang.T("Albireo.ShowEverythingCommandsBytes"), VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock _state = new() { VerticalAlignment = VerticalAlignment.Center, Opacity = 0.8 };
     readonly LinkedList<string> _lines = new();
-    readonly List<string> _pending = new();
+    readonly List<string> _pending = [];
     readonly DispatcherTimer _timer;
 
     public AlbireoWindow(MainWindow main)
@@ -40,8 +40,12 @@ public sealed class AlbireoWindow : Window
         Height = 420;
         Icon = main.Icon;
 
-        var clear = new Button { Content = Lang.T("Albireo.Clear") };
-        clear.Click += (_, _) => { _lines.Clear(); _log.Text = ""; };
+        Button clear = new() { Content = Lang.T("Albireo.Clear") };
+        clear.Click += (_, _) =>
+        {
+            _lines.Clear();
+            _log.Text = "";
+        };
         _verbose.IsCheckedChanged += (_, _) => _main.SetAlbireoVerbose(_verbose.IsChecked == true);
         _monitor.IsCheckedChanged += (_, _) =>
         {
@@ -80,7 +84,11 @@ public sealed class AlbireoWindow : Window
         UpdateState();
     }
 
-    static Control Dock(Control c, Avalonia.Controls.Dock d) { DockPanel.SetDock(c, d); return c; }
+    static Control Dock(Control c, Avalonia.Controls.Dock d)
+    {
+        DockPanel.SetDock(c, d);
+        return c;
+    }
 
     public bool Monitoring => _monitor.IsChecked == true;
 
@@ -95,7 +103,8 @@ public sealed class AlbireoWindow : Window
 
     void OnLine(string line)
     {
-        lock (_pending) _pending.Add(line);
+        lock (_pending)
+            _pending.Add(line);
     }
 
     void Flush()
@@ -103,18 +112,21 @@ public sealed class AlbireoWindow : Window
         List<string> lines;
         lock (_pending)
         {
-            if (_pending.Count == 0) return;
+            if (_pending.Count == 0)
+                return;
             lines = new List<string>(_pending);
             _pending.Clear();
         }
         string time = DateTime.Now.ToString("HH:mm:ss");
-        foreach (var l in lines)
+        foreach (string l in lines)
         {
             _lines.AddLast($"{time}  {l}");
-            if (_lines.Count > MaxLines) _lines.RemoveFirst();
+            if (_lines.Count > MaxLines)
+                _lines.RemoveFirst();
         }
-        var sb = new StringBuilder();
-        foreach (var l in _lines) sb.Append(l).Append('\n');
+        StringBuilder sb = new();
+        foreach (string l in _lines)
+            sb.Append(l).Append('\n');
         _log.Text = sb.ToString();
         _log.CaretIndex = _log.Text.Length;
     }

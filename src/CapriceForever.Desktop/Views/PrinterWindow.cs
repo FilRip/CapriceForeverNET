@@ -19,9 +19,13 @@ public sealed class PrinterWindow : Window
     readonly MainWindow _main;
     readonly TextBox _text = new()
     {
-        FontFamily = Mono, FontSize = FontSize14, IsReadOnly = true, AcceptsReturn = true,
+        FontFamily = Mono,
+        FontSize = FontSize14,
+        IsReadOnly = true,
+        AcceptsReturn = true,
         TextWrapping = TextWrapping.NoWrap,
-        Background = Brushes.White, Foreground = Brushes.Black,       // paper
+        Background = Brushes.White,
+        Foreground = Brushes.Black,       // paper
     };
     readonly TextBlock _status = new() { Opacity = 0.75, VerticalAlignment = VerticalAlignment.Center };
 
@@ -37,32 +41,41 @@ public sealed class PrinterWindow : Window
         ScrollViewer.SetVerticalScrollBarVisibility(_text, ScrollBarVisibility.Auto);
         ScrollViewer.SetAllowAutoHide(_text, false);          // the scroll bars stay visible
         // paper in every state: the theme gives a dark background under the mouse and with the focus
-        foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused",
+        foreach (string key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused",
                                     "TextControlBackgroundDisabled" })
             _text.Resources[key] = Brushes.White;
-        foreach (var key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused",
+        foreach (string key in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused",
                                     "TextControlForegroundDisabled" })
             _text.Resources[key] = Brushes.Black;
 
         // size of 80 characters by 10 lines (plus the margins of the text box and of the window)
-        var probe = new FormattedText(new string('M', 80), CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+        FormattedText probe = new(new string('M', 80), CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                                       new Typeface(Mono), FontSize14, Brushes.Black);
         double lineHeight = probe.Height;
         Width = Math.Ceiling(probe.Width) + 24 + 20 + 24;
         Height = Math.Ceiling(lineHeight * 10) + 16 + 20 + 24 + 44;
 
-        var clear = new Button { Content = Lang.T("Albireo.Clear") };
-        clear.Click += (_, _) => { _main.ClearPrinted(); _text.Text = ""; ShowStatus(); };
-        var copy = new Button { Content = Lang.T("Printer.CopyAll") };
-        copy.Click += async (_, _) => { if (Clipboard != null) await Clipboard.SetTextAsync(_text.Text ?? ""); };
+        Button clear = new() { Content = Lang.T("Albireo.Clear") };
+        clear.Click += (_, _) =>
+        {
+            _main.ClearPrinted();
+            _text.Text = "";
+            ShowStatus();
+        };
+        Button copy = new() { Content = Lang.T("Printer.CopyAll") };
+        copy.Click += async (_, _) =>
+        {
+            if (Clipboard != null)
+                await Clipboard.SetTextAsync(_text.Text ?? "");
+        };
 
-        var bottom = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { copy, clear } };
+        DockPanel bottom = new() { Margin = new Thickness(0, 8, 0, 0) };
+        StackPanel buttons = new() { Orientation = Orientation.Horizontal, Spacing = 8, Children = { copy, clear } };
         DockPanel.SetDock(buttons, Dock.Right);
         bottom.Children.Add(buttons);
         bottom.Children.Add(_status);
 
-        var root = new DockPanel { Margin = new Thickness(12) };
+        DockPanel root = new() { Margin = new Thickness(12) };
         DockPanel.SetDock(bottom, Dock.Bottom);
         root.Children.Add(bottom);
         root.Children.Add(_text);           // takes all the rest: grows with the window
@@ -71,7 +84,11 @@ public sealed class PrinterWindow : Window
         _text.Text = _main.PrintedText;
         _main.PrinterText += OnText;
         Closed += (_, _) => _main.PrinterText -= OnText;
-        Opened += (_, _) => { _text.CaretIndex = _text.Text?.Length ?? 0; ShowStatus(); };
+        Opened += (_, _) =>
+        {
+            _text.CaretIndex = _text.Text?.Length ?? 0;
+            ShowStatus();
+        };
     }
 
     public string TextForTest => _text.Text;
@@ -82,7 +99,8 @@ public sealed class PrinterWindow : Window
         int length = _text.Text?.Length ?? 0;
         bool atEnd = _text.CaretIndex >= length;
         _text.Text += text;
-        if (atEnd) _text.CaretIndex = _text.Text.Length;       // follows what is printed
+        if (atEnd)
+            _text.CaretIndex = _text.Text.Length;       // follows what is printed
         ShowStatus();
     }
 

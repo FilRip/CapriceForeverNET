@@ -18,7 +18,7 @@ public static class Cartridge
     public const string BuiltInUK = "Default CPC+ UK";
     public const string BuiltInFR = "Default CPC+ FR";
     public const string BuiltInSP = "Default CPC+ SP";
-    public static readonly string[] BuiltInNames = { BuiltInFR, BuiltInUK, BuiltInSP };
+    public static readonly string[] BuiltInNames = [BuiltInFR, BuiltInUK, BuiltInSP];
 
     /// <summary>Name of a built-in cartridge, as shown ("Système CPC+ français (intégrée)").</summary>
     public static string BuiltInLabel(string name) => BuiltInResource(name) switch
@@ -35,9 +35,12 @@ public static class Cartridge
     static string BuiltInResource(string name)
     {
         name = name?.Trim();
-        if (string.Equals(name, BuiltInUK, StringComparison.OrdinalIgnoreCase)) return "CPC_PLUS_UK";
-        if (string.Equals(name, BuiltInFR, StringComparison.OrdinalIgnoreCase)) return "CPC_PLUS_FR";
-        if (string.Equals(name, BuiltInSP, StringComparison.OrdinalIgnoreCase)) return "CPC_PLUS_SP";
+        if (string.Equals(name, BuiltInUK, StringComparison.OrdinalIgnoreCase))
+            return "CPC_PLUS_UK";
+        if (string.Equals(name, BuiltInFR, StringComparison.OrdinalIgnoreCase))
+            return "CPC_PLUS_FR";
+        if (string.Equals(name, BuiltInSP, StringComparison.OrdinalIgnoreCase))
+            return "CPC_PLUS_SP";
         return null;
     }
 
@@ -45,9 +48,9 @@ public static class Cartridge
     public static byte[] ReadBuiltIn(string name)
     {
         string resource = BuiltInResource(name) ?? throw new ArgumentException(Lang.T("Cartridge.UnknownInternalCartridge") + name);
-        using var st = typeof(Cartridge).Assembly.GetManifestResourceStream("Roms." + resource + ".cpr")
+        using Stream st = typeof(Cartridge).Assembly.GetManifestResourceStream("Roms." + resource + ".cpr")
             ?? throw new FileNotFoundException(Lang.T("Cartridge.InternalCartridgeMissing") + resource);
-        var data = new byte[st.Length];
+        byte[] data = new byte[st.Length];
         st.ReadExactly(data);
         return data;
     }
@@ -72,8 +75,9 @@ public static class Cartridge
     /// </summary>
     public static byte[][] Read(byte[] data)
     {
-        if (data == null || data.Length < CPR_HEADER_SIZE) throw new InvalidDataException(Lang.T("Cartridge.InvalidCartridge"));
-        var pages = new List<byte[]>();
+        if (data == null || data.Length < CPR_HEADER_SIZE)
+            throw new InvalidDataException(Lang.T("Cartridge.InvalidCartridge"));
+        List<byte[]> pages = [];
         if (data.AsSpan(0, 4).SequenceEqual("RIFF"u8) && data.AsSpan(8, 4).SequenceEqual("AMS!"u8))
         {
             long total = Math.Min(ChunkSize(data, 0), data.Length);
@@ -86,10 +90,13 @@ public static class Cartridge
                 if (data[chunk] == 'c' && data[chunk + 1] == 'b')
                 {
                     int index = (data[chunk + 2] - '0') * 10 + (data[chunk + 3] - '0');
-                    if (index < 0 || index > 99) continue;
-                    while (pages.Count < index + 1) pages.Add(new byte[Native.ROM_SIZE]);
+                    if (index < 0 || index > 99)
+                        continue;
+                    while (pages.Count < index + 1)
+                        pages.Add(new byte[Native.ROM_SIZE]);
                     int count = (int)Math.Min(Math.Min(size, Native.ROM_SIZE), data.Length - chunk - CPR_CHUNK_HEADER_SIZE);
-                    if (count > 0) Array.Copy(data, chunk + CPR_CHUNK_HEADER_SIZE, pages[index], 0, count);
+                    if (count > 0)
+                        Array.Copy(data, chunk + CPR_CHUNK_HEADER_SIZE, pages[index], 0, count);
                 }
             }
         }
@@ -97,12 +104,13 @@ public static class Cartridge
         {
             for (int offset = 0; offset < data.Length; offset += Native.ROM_SIZE)
             {
-                var page = new byte[Native.ROM_SIZE];
+                byte[] page = new byte[Native.ROM_SIZE];
                 Array.Copy(data, offset, page, 0, Math.Min(Native.ROM_SIZE, data.Length - offset));
                 pages.Add(page);
             }
         }
-        if (pages.Count == 0) throw new InvalidDataException(Lang.T("Cartridge.EmptyCartridge"));
+        if (pages.Count == 0)
+            throw new InvalidDataException(Lang.T("Cartridge.EmptyCartridge"));
         return pages.ToArray();
     }
 
@@ -115,25 +123,32 @@ public static class Cartridge
     /// </summary>
     public static string Find(string name, string romsDirectory)
     {
-        if (string.IsNullOrWhiteSpace(name) || name.Equals("None", StringComparison.OrdinalIgnoreCase)) return null;
-        if (MediaArchive.IsInArchive(name)) return MediaArchive.Exists(name) ? name : null;
+        if (string.IsNullOrWhiteSpace(name) || name.Equals("None", StringComparison.OrdinalIgnoreCase))
+            return null;
+        if (MediaArchive.IsInArchive(name))
+            return MediaArchive.Exists(name) ? name : null;
         name = PathCase.Normalize(name);
-        if (Path.IsPathRooted(name) && !PathCase.IsWindowsRooted(name)) return PathCase.FindFile(null, name);
-        if (PathCase.IsWindowsRooted(name)) name = Path.GetFileName(name.Replace('\\', '/'));   // C:\... (Windows) on Linux: the file alone
-        var dirs = new List<string>();
+        if (Path.IsPathRooted(name) && !PathCase.IsWindowsRooted(name))
+            return PathCase.FindFile(null, name);
+        if (PathCase.IsWindowsRooted(name))
+            name = Path.GetFileName(name.Replace('\\', '/'));   // C:\... (Windows) on Linux: the file alone
+        List<string> dirs = [];
         if (!string.IsNullOrEmpty(romsDirectory))
         {
-            var parent = Directory.GetParent(Path.TrimEndingDirectorySeparator(romsDirectory));
-            if (parent != null) dirs.Add(parent.FullName);
+            DirectoryInfo parent = Directory.GetParent(Path.TrimEndingDirectorySeparator(romsDirectory));
+            if (parent != null)
+                dirs.Add(parent.FullName);
             dirs.Add(romsDirectory);
-            if (parent != null) dirs.Add(Path.Combine(parent.FullName, "Cartridges"));
+            if (parent != null)
+                dirs.Add(Path.Combine(parent.FullName, "Cartridges"));
         }
         dirs.Add(AppContext.BaseDirectory);
-        foreach (var dir in dirs)
+        foreach (string dir in dirs)
         {
             // case-insensitive search (Linux)
             string found = PathCase.FindFile(dir, name) ?? PathCase.FindFile(dir, Path.GetFileName(name));
-            if (found != null) return found;
+            if (found != null)
+                return found;
         }
         return null;
     }

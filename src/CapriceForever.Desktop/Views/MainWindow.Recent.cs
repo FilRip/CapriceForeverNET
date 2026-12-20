@@ -7,23 +7,29 @@ using System.IO;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using CapriceForever.Core.Host;
-using CapriceForever.Core.Localization;
 
 namespace CapriceForever.Desktop.Views;
 
 public partial class MainWindow
 {
-    enum RecentList { DiskA, DiskB, Tapes, Cartridges, Snapshots }
+    enum RecentList
+    {
+        DiskA,
+        DiskB,
+        Tapes,
+        Cartridges,
+        Snapshots
+    }
 
     const int RecentCount = 10;
 
     List<string> RecentOf(RecentList list) => list switch
     {
-        RecentList.DiskA => _settings.RecentDiskA ??= new(),
-        RecentList.DiskB => _settings.RecentDiskB ??= new(),
-        RecentList.Tapes => _settings.RecentTapes ??= new(),
-        RecentList.Cartridges => _settings.RecentCartridges ??= new(),
-        _ => _settings.RecentSnapshots ??= new(),
+        RecentList.DiskA => _settings.RecentDiskA ??= [],
+        RecentList.DiskB => _settings.RecentDiskB ??= [],
+        RecentList.Tapes => _settings.RecentTapes ??= [],
+        RecentList.Cartridges => _settings.RecentCartridges ??= [],
+        _ => _settings.RecentSnapshots ??= [],
     };
 
     MenuItem RecentMenuOf(RecentList list) => list switch
@@ -38,11 +44,13 @@ public partial class MainWindow
     /// <summary>Puts a file at the top of a list (once only) and keeps the settings.</summary>
     void AddRecent(RecentList list, string path)
     {
-        if (string.IsNullOrEmpty(path)) return;
-        var files = RecentOf(list);
+        if (string.IsNullOrEmpty(path))
+            return;
+        List<string> files = RecentOf(list);
         files.RemoveAll(f => SamePath(f, path));
         files.Insert(0, path);
-        if (files.Count > RecentCount) files.RemoveRange(RecentCount, files.Count - RecentCount);
+        if (files.Count > RecentCount)
+            files.RemoveRange(RecentCount, files.Count - RecentCount);
         _settings.Save();
         BuildRecentMenu(list);
     }
@@ -52,13 +60,14 @@ public partial class MainWindow
 
     void BuildRecentMenus()
     {
-        foreach (RecentList list in Enum.GetValues<RecentList>()) BuildRecentMenu(list);
+        foreach (RecentList list in Enum.GetValues<RecentList>())
+            BuildRecentMenu(list);
     }
 
     void BuildRecentMenu(RecentList list)
     {
-        var menu = RecentMenuOf(list);
-        var files = RecentOf(list);
+        MenuItem menu = RecentMenuOf(list);
+        List<string> files = RecentOf(list);
         menu.Items.Clear();
         if (files.Count == 0)
         {
@@ -70,14 +79,19 @@ public partial class MainWindow
             string path = files[i];
             // 1 to 9 then 0 as the key of the menu; "_" of the name doubled so that it is shown
             string number = i < 9 ? (i + 1).ToString() : "0";
-            var item = new MenuItem { Header = "_" + number + "  " + MediaArchive.DisplayName(path).Replace("_", "__") };
+            MenuItem item = new() { Header = "_" + number + "  " + MediaArchive.DisplayName(path).Replace("_", "__") };
             ToolTip.SetTip(item, path);
             item.Click += async (_, _) => await OpenRecent(list, path);
             menu.Items.Add(item);
         }
         menu.Items.Add(new Separator());
-        var clear = new MenuItem { Header = Lang.T("Menu.ClearRecent") };
-        clear.Click += (_, _) => { files.Clear(); _settings.Save(); BuildRecentMenu(list); };
+        MenuItem clear = new() { Header = Lang.T("Menu.ClearRecent") };
+        clear.Click += (_, _) =>
+        {
+            files.Clear();
+            _settings.Save();
+            BuildRecentMenu(list);
+        };
         menu.Items.Add(clear);
     }
 
@@ -95,11 +109,21 @@ public partial class MainWindow
         }
         switch (list)
         {
-            case RecentList.DiskA: await InsertDisk(DiskDrive.A, path, run: false); break;
-            case RecentList.DiskB: await InsertDisk(DiskDrive.B, path, run: false); break;
-            case RecentList.Tapes: await InsertTape(path, run: false); break;
-            case RecentList.Cartridges: await InsertCartridge(path); break;
-            default: await LoadSnapshot(path); break;
+            case RecentList.DiskA:
+                await InsertDisk(DiskDrive.A, path, run: false);
+                break;
+            case RecentList.DiskB:
+                await InsertDisk(DiskDrive.B, path, run: false);
+                break;
+            case RecentList.Tapes:
+                await InsertTape(path, run: false);
+                break;
+            case RecentList.Cartridges:
+                await InsertCartridge(path);
+                break;
+            default:
+                await LoadSnapshot(path);
+                break;
         }
         Screen.Focus();
     }
@@ -109,7 +133,7 @@ public partial class MainWindow
     public IReadOnlyList<string> RecentForTest(int list) => RecentOf((RecentList)list);
     public IEnumerable<string> RecentMenuForTest(int list)
     {
-        foreach (var x in RecentMenuOf((RecentList)list).Items)
+        foreach (object x in RecentMenuOf((RecentList)list).Items)
             yield return x is MenuItem mi ? mi.Header + (mi.IsEnabled ? "" : " [inactif]") : "----";
     }
 }

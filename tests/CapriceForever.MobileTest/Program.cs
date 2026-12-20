@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using CapriceForever.Desktop;
@@ -24,13 +25,13 @@ AppBuilder.Configure<App>()
 bool quit = false;
 MobileWindow.ExitApplication = () => quit = true;
 
-var view = new MainWindow();
-var phone = new Avalonia.Controls.Window { Width = 412, Height = 880, Content = view };
+MainWindow view = new();
+Avalonia.Controls.Window phone = new() { Width = 412, Height = 880, Content = view };
 phone.Show();
 
 void Pump(int ms)
 {
-    var sw = Stopwatch.StartNew();
+    Stopwatch sw = Stopwatch.StartNew();
     while (sw.ElapsedMilliseconds < ms)
     {
         Dispatcher.UIThread.RunJobs();
@@ -47,24 +48,29 @@ void Shot(string name)
 }
 
 Pump(3000);
-if (Environment.GetEnvironmentVariable("MOBILE_KEYBOARD") is string kb) view.ShowVirtualKeyboard(kb == "1");
+if (Environment.GetEnvironmentVariable("MOBILE_KEYBOARD") is string kb)
+    view.ShowVirtualKeyboard(kb == "1");
 Shot("1_demarrage");
 
 // a click (a finger) on a control of the view, at its centre
 void Tap(Avalonia.Controls.Control c)
 {
-    var p = c.TranslatePoint(new Point(c.Bounds.Width / 2, c.Bounds.Height / 2), phone);
-    if (p is not Point pt) { Console.WriteLine("  (pas affiché)"); return; }
+    Point? p = c.TranslatePoint(new Point(c.Bounds.Width / 2, c.Bounds.Height / 2), phone);
+    if (p is not Point pt)
+    {
+        Console.WriteLine("  (pas affiché)");
+        return;
+    }
     phone.MouseDown(pt, Avalonia.Input.MouseButton.Left);
     phone.MouseUp(pt, Avalonia.Input.MouseButton.Left);
     Pump(800);
 }
 // ▶ over the screen: shows the menu and the keyboard; ◀ of the keyboard: hides them
-var show = view.ShowChromeButtonForTest;
+Control show = view.ShowChromeButtonForTest;
 Console.WriteLine($"▶ : {(show.IsVisible ? $"{show.Bounds.Width:0}x{show.Bounds.Height:0}, opacité {show.Opacity:0.00}" : "caché")}");
 Tap(show);
 Shot("1b_fleche_droite");
-var hideKey = view.VirtualKeyboardForTest.HideKeyForTest;
+Control hideKey = view.VirtualKeyboardForTest.HideKeyForTest;
 Console.WriteLine($"◀ : {(hideKey != null && hideKey.IsEffectivelyVisible ? $"{hideKey.Bounds.Width:0}x{hideKey.Bounds.Height:0}" : "absent")}, ▶ {(show.IsVisible ? "visible" : "caché")}");
 Tap(hideKey);
 Console.WriteLine($"après ◀ : {view.MobileStateForTest}, ▶ {(show.IsVisible ? "visible" : "caché")}");
@@ -87,7 +93,8 @@ view.OpenDebugger();                      // a window: in a tab
 Pump(1000);
 Shot("3_debogueur");
 
-phone.Width = 880; phone.Height = 412;    // landscape
+phone.Width = 880;
+phone.Height = 412;    // landscape
 Pump(800);
 Shot("4_paysage_debogueur");
 
@@ -108,7 +115,8 @@ Pump(1200);
 Shot("8_sans_aspect_plein_ecran");
 view.ToggleKeepAspectForTest();
 
-phone.Width = 412; phone.Height = 880;
+phone.Width = 412;
+phone.Height = 880;
 Pump(500);
 view.OnBackPressed();                     // shows
 Pump(1200);

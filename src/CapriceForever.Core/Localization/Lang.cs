@@ -47,9 +47,11 @@ public sealed class Lang : INotifyPropertyChanged
     /// <summary>The text of <paramref name="key"/> in the language in use.</summary>
     public static string T(string key)
     {
-        if (key == null) return "";
-        if (s_texts.TryGetValue(key, out var text)) return text;
-        s_reference ??= Read(Reference) ?? new Dictionary<string, string>();
+        if (key == null)
+            return "";
+        if (s_texts.TryGetValue(key, out string text))
+            return text;
+        s_reference ??= Read(Reference) ?? [];
         return s_reference.TryGetValue(key, out text) ? text : key;
     }
 
@@ -57,28 +59,38 @@ public sealed class Lang : INotifyPropertyChanged
     public static string F(string key, params object[] args)
     {
         string format = T(key);
-        try { return string.Format(CultureInfo.CurrentCulture, format, args); }
-        catch (FormatException) { return format; }
+        try
+        {
+            return string.Format(CultureInfo.CurrentCulture, format, args);
+        }
+        catch (FormatException)
+        {
+            return format;
+        }
     }
 
     /// <summary>The languages found: folder and built-in ones, by code, with their name.</summary>
     public static IReadOnlyList<(string Code, string Name)> Available()
     {
-        var codes = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        SortedSet<string> codes = new(StringComparer.OrdinalIgnoreCase);
         try
         {
             if (Directory.Exists(Folder))
-                foreach (var f in Directory.GetFiles(Folder, "*.ini")) codes.Add(Path.GetFileNameWithoutExtension(f).ToLowerInvariant());
+                foreach (string f in Directory.GetFiles(Folder, "*.ini"))
+                    codes.Add(Path.GetFileNameWithoutExtension(f).ToLowerInvariant());
         }
-        catch (Exception) { }
-        foreach (var r in typeof(Lang).Assembly.GetManifestResourceNames())
+        catch (Exception)
+        {
+        }
+        foreach (string r in typeof(Lang).Assembly.GetManifestResourceNames())
             if (r.StartsWith("Languages.", StringComparison.Ordinal) && r.EndsWith(".ini", StringComparison.Ordinal))
                 codes.Add(r["Languages.".Length..^".ini".Length].ToLowerInvariant());
-        var list = new List<(string, string)>();
-        foreach (var c in codes)
+        List<(string, string)> list = [];
+        foreach (string c in codes)
         {
             string text = ReadText(c);
-            if (text == null) continue;
+            if (text == null)
+                continue;
             list.Add((c, NameOf(text) ?? c));
         }
         return list.OrderBy(l => l.Item2, StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -87,9 +99,10 @@ public sealed class Lang : INotifyPropertyChanged
     /// <summary>Language of the system if there is a file for it, else English (else French).</summary>
     public static string Default()
     {
-        var codes = Available().Select(a => a.Code).ToList();
+        List<string> codes = Available().Select(a => a.Code).ToList();
         string system = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant();
-        if (codes.Contains(system)) return system;
+        if (codes.Contains(system))
+            return system;
         return codes.Contains("en") ? "en" : Reference;
     }
 
@@ -97,8 +110,12 @@ public sealed class Lang : INotifyPropertyChanged
     public static void Load(string code)
     {
         code = string.IsNullOrWhiteSpace(code) ? Default() : code.Trim().ToLowerInvariant();
-        var texts = Read(code);
-        if (texts == null) { code = Reference; texts = Read(Reference) ?? new Dictionary<string, string>(); }
+        Dictionary<string, string> texts = Read(code);
+        if (texts == null)
+        {
+            code = Reference;
+            texts = Read(Reference) ?? [];
+        }
         s_texts = texts;
         Code = code;
         Instance.PropertyChanged?.Invoke(Instance, new PropertyChangedEventArgs("Item[]"));
@@ -113,14 +130,18 @@ public sealed class Lang : INotifyPropertyChanged
         try
         {
             string path = Path.Combine(Folder, code + ".ini");
-            if (File.Exists(path)) return File.ReadAllText(path, Encoding.UTF8);
+            if (File.Exists(path))
+                return File.ReadAllText(path, Encoding.UTF8);
         }
-        catch (Exception) { }
-        var asm = typeof(Lang).Assembly;
+        catch (Exception)
+        {
+        }
+        Assembly asm = typeof(Lang).Assembly;
         string name = asm.GetManifestResourceNames().FirstOrDefault(r => string.Equals(r, "Languages." + code + ".ini", StringComparison.OrdinalIgnoreCase));
-        if (name == null) return null;
-        using var stream = asm.GetManifestResourceStream(name);
-        using var reader = new StreamReader(stream, Encoding.UTF8);
+        if (name == null)
+            return null;
+        using Stream stream = asm.GetManifestResourceStream(name);
+        using StreamReader reader = new(stream, Encoding.UTF8);
         return reader.ReadToEnd();
     }
 
@@ -133,11 +154,16 @@ public sealed class Lang : INotifyPropertyChanged
     static string NameOf(string text)
     {
         bool inLanguage = false;
-        foreach (var raw in text.Split('\n'))
+        foreach (string raw in text.Split('\n'))
         {
             string line = raw.TrimEnd('\r').Trim();
-            if (line.StartsWith('[')) { inLanguage = line.Equals("[Language]", StringComparison.OrdinalIgnoreCase); continue; }
-            if (inLanguage && line.StartsWith("Name=", StringComparison.OrdinalIgnoreCase)) return line[5..].Trim();
+            if (line.StartsWith('['))
+            {
+                inLanguage = line.Equals("[Language]", StringComparison.OrdinalIgnoreCase);
+                continue;
+            }
+            if (inLanguage && line.StartsWith("Name=", StringComparison.OrdinalIgnoreCase))
+                return line[5..].Trim();
         }
         return null;
     }
@@ -145,17 +171,24 @@ public sealed class Lang : INotifyPropertyChanged
     /// <summary>The key=text lines of the [Texts] section.</summary>
     public static Dictionary<string, string> Parse(string text)
     {
-        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        Dictionary<string, string> result = new(StringComparer.Ordinal);
         bool inTexts = false;
-        foreach (var raw in text.Split('\n'))
+        foreach (string raw in text.Split('\n'))
         {
             string line = raw.TrimEnd('\r');
             string trimmed = line.TrimStart();
-            if (trimmed.Length == 0 || trimmed[0] == ';' || trimmed[0] == '#') continue;
-            if (trimmed[0] == '[') { inTexts = trimmed.TrimEnd().Equals("[Texts]", StringComparison.OrdinalIgnoreCase); continue; }
-            if (!inTexts) continue;
+            if (trimmed.Length == 0 || trimmed[0] == ';' || trimmed[0] == '#')
+                continue;
+            if (trimmed[0] == '[')
+            {
+                inTexts = trimmed.TrimEnd().Equals("[Texts]", StringComparison.OrdinalIgnoreCase);
+                continue;
+            }
+            if (!inTexts)
+                continue;
             int eq = line.IndexOf('=');
-            if (eq <= 0) continue;
+            if (eq <= 0)
+                continue;
             string key = line[..eq].Trim();
             result[key] = Unescape(line[(eq + 1)..]);
         }
@@ -164,17 +197,25 @@ public sealed class Lang : INotifyPropertyChanged
 
     public static string Unescape(string s)
     {
-        if (s.IndexOf('\\') < 0) return s;
-        var sb = new StringBuilder(s.Length);
+        if (s.IndexOf('\\') < 0)
+            return s;
+        StringBuilder sb = new(s.Length);
         for (int i = 0; i < s.Length; i++)
         {
             char c = s[i];
             if (c == '\\' && i + 1 < s.Length)
             {
                 char n = s[++i];
-                sb.Append(n switch { 'n' => '\n', 't' => '\t', 'r' => '\r', _ => n });
+                sb.Append(n switch
+                {
+                    'n' => '\n',
+                    't' => '\t',
+                    'r' => '\r',
+                    _ => n
+                });
             }
-            else sb.Append(c);
+            else
+                sb.Append(c);
         }
         return sb.ToString();
     }

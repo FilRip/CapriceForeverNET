@@ -40,27 +40,32 @@ public partial class MainWindow
     void RememberToolWindows()
     {
         // started with /HideAll: the windows of the last session were not opened, their list stays for the next start
-        if (_hideAll) return;
-        var openers = ToolWindowOpeners();
+        if (_hideAll)
+            return;
+        Dictionary<string, Action> openers = ToolWindowOpeners();
         _settings.OpenWindows = WindowPlacement.OpenKeys.Where(k => IsRestorable(k, openers)).ToList();
     }
 
     /// <summary>First start of the machine: the windows of the last session opened again (unless /HideAll).</summary>
     void RestoreToolWindows()
     {
-        if (_toolWindowsRestored) return;
+        if (_toolWindowsRestored)
+            return;
         _toolWindowsRestored = true;
-        if (_hideAll || _settings.OpenWindows == null || _settings.OpenWindows.Count == 0) return;
-        var openers = ToolWindowOpeners();
+        if (_hideAll || _settings.OpenWindows == null || _settings.OpenWindows.Count == 0)
+            return;
+        Dictionary<string, Action> openers = ToolWindowOpeners();
 #if MOBILE
         _quietTabs = true;            // Android: the CPC stays in full screen at the start (the tabs come with Back)
 #endif
-        foreach (var key in _settings.OpenWindows.ToList())
+        foreach (string key in _settings.OpenWindows.ToList())
         {
             try
             {
-                if (openers.TryGetValue(key, out var open)) open();
-                else if (key.StartsWith("Composant.") && Enum.TryParse<HardwareComponent>(key["Composant.".Length..], out var c)) OpenHardware(c);
+                if (openers.TryGetValue(key, out Action open))
+                    open();
+                else if (key.StartsWith("Composant.") && Enum.TryParse<HardwareComponent>(key["Composant.".Length..], out HardwareComponent c))
+                    OpenHardware(c);
             }
             catch (Exception) { /* a window that can not open now: the others still come */ }
         }
@@ -68,6 +73,10 @@ public partial class MainWindow
         _quietTabs = false;
 #endif
         // the main window keeps the keyboard (the CPC)
-        Dispatcher.UIThread.Post(() => { Activate(); Screen.Focus(); }, DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(() =>
+        {
+            Activate();
+            Screen.Focus();
+        }, DispatcherPriority.Background);
     }
 }

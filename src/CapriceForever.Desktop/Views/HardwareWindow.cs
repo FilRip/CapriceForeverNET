@@ -38,7 +38,7 @@ public sealed class HardwareWindow : Window
     readonly HardwareComponent _component;
     readonly StackPanel _content = new() { Margin = new Thickness(12), Spacing = 2 };
     readonly DispatcherTimer _timer;
-    readonly List<(TextBlock Value, TextBlock Detail, Border Swatch)> _cells = new();
+    readonly List<(TextBlock Value, TextBlock Detail, Border Swatch)> _cells = [];
     // PSG voices or ASIC DMA channels muted while the window is open, vu-meters refreshed 25 times a second
     readonly bool[] _muted = new bool[3];
     // ASIC: sprites hidden on the screen while the window is open, images of the 16 sprites
@@ -75,7 +75,11 @@ public sealed class HardwareWindow : Window
         };
         Content = new ScrollViewer { Content = _content, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Background, async (_, _) => await RefreshAsync());
-        Opened += async (_, _) => { await RefreshAsync(); _timer.Start(); };
+        Opened += async (_, _) =>
+        {
+            await RefreshAsync();
+            _timer.Start();
+        };
         Closed += (_, _) => _timer.Stop();
         if (component is HardwareComponent.Psg or HardwareComponent.Asic)
         {
@@ -90,11 +94,15 @@ public sealed class HardwareWindow : Window
                 {
                     for (int c = 0; c < 3; c++)
                     {
-                        if (_component == HardwareComponent.Psg) m.SetPsgChannelMuted(c, false);
-                        else m.SetDmaMuted(c, false);
+                        if (_component == HardwareComponent.Psg)
+                            m.SetPsgChannelMuted(c, false);
+                        else
+                            m.SetDmaMuted(c, false);
                     }
                     if (_component == HardwareComponent.Asic)
-                        for (int sp = 0; sp < 16; sp++) if (m.IsSpriteHidden(sp)) m.SetSpriteHidden(sp, false);
+                        for (int sp = 0; sp < 16; sp++)
+                            if (m.IsSpriteHidden(sp))
+                                m.SetSpriteHidden(sp, false);
                 });
             };
             _runner.MachineStarted += ReapplyMutes;
@@ -103,15 +111,18 @@ public sealed class HardwareWindow : Window
 
     public async Task RefreshAsync()
     {
-        if (_busy) return;
+        if (_busy)
+            return;
         _busy = true;
         try
         {
             bool asic = _component == HardwareComponent.Asic;
-            var (info, sprites) = await _runner.InvokeAsync(m => (m.GetHardwareInfo(_component), asic ? m.GetSprites() : default));
-            if (info == null) return;
+            (List<HardwareSection> info, (byte[] Pixels, int[] Colours) sprites) = await _runner.InvokeAsync(m => (m.GetHardwareInfo(_component), asic ? m.GetSprites() : default));
+            if (info == null)
+                return;
             Show(info);
-            if (sprites.Pixels != null) ShowSprites(sprites.Pixels, sprites.Colours);
+            if (sprites.Pixels != null)
+                ShowSprites(sprites.Pixels, sprites.Colours);
         }
         finally
         {
@@ -129,17 +140,20 @@ public sealed class HardwareWindow : Window
             _last = info;
             return;
         }
-        var rows = info.SelectMany(s => s.Rows).ToList();
-        var old = _last.SelectMany(s => s.Rows).ToList();
-        if (rows.SequenceEqual(old)) return;            // nothing new: the colours of the last change stay
+        List<HardwareRow> rows = info.SelectMany(s => s.Rows).ToList();
+        List<HardwareRow> old = _last.SelectMany(s => s.Rows).ToList();
+        if (rows.SequenceEqual(old))
+            return;            // nothing new: the colours of the last change stay
         for (int i = 0; i < rows.Count; i++)
         {
-            var (value, detail, swatch) = _cells[i];
+            (TextBlock value, TextBlock detail, Border swatch) = _cells[i];
             bool changed = rows[i] != old[i];
             value.Text = rows[i].Value;
             detail.Text = rows[i].Detail;
-            if (changed) value.Foreground = Changed;
-            else value.ClearValue(TextBlock.ForegroundProperty);
+            if (changed)
+                value.Foreground = Changed;
+            else
+                value.ClearValue(TextBlock.ForegroundProperty);
             SetSwatch(swatch, rows[i].Color);
         }
         _last = info;
@@ -150,7 +164,7 @@ public sealed class HardwareWindow : Window
         // one grid for all the sections: the columns are aligned in the whole window
         _content.Children.Clear();
         _cells.Clear();
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto,*,Auto") };
+        Grid grid = new() { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto,*,Auto") };
         int row = 0;
         void Add(Control c, int column)
         {
@@ -158,12 +172,14 @@ public sealed class HardwareWindow : Window
             Grid.SetColumn(c, column);
             grid.Children.Add(c);
         }
-        foreach (var section in info)
+        foreach (HardwareSection section in info)
         {
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var title = new TextBlock
+            TextBlock title = new()
             {
-                Text = section.Title, FontWeight = FontWeight.SemiBold, FontSize = 14,
+                Text = section.Title,
+                FontWeight = FontWeight.SemiBold,
+                FontSize = 14,
                 Margin = new Thickness(0, row == 0 ? 0 : 12, 0, 4),
             };
             Control titleCell = title;
@@ -172,7 +188,7 @@ public sealed class HardwareWindow : Window
                 // all the sprites shown or hidden in one click
                 Button All(string text, bool hide)
                 {
-                    var b = new Button { Content = text, FontSize = 12, Padding = new Thickness(10, 1), MinHeight = 0, Height = 22, VerticalContentAlignment = VerticalAlignment.Center };
+                    Button b = new() { Content = text, FontSize = 12, Padding = new Thickness(10, 1), MinHeight = 0, Height = 22, VerticalContentAlignment = VerticalAlignment.Center };
                     ToolTip.SetTip(b, hide ? Lang.T("Hardware.Hide16SpritesGameScreen") : Lang.T("Hardware.Show16SpritesGameScreen"));
                     b.Click += (_, _) => SetAllSpritesHidden(hide);
                     return b;
@@ -180,7 +196,9 @@ public sealed class HardwareWindow : Window
                 title.VerticalAlignment = VerticalAlignment.Center;
                 titleCell = new StackPanel
                 {
-                    Orientation = Orientation.Horizontal, Spacing = 8, Margin = title.Margin,
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8,
+                    Margin = title.Margin,
                     Children = { title, All(Lang.T("Hardware.ShowAll"), false), All(Lang.T("Hardware.HideAll"), true) },
                 };
                 title.Margin = new Thickness(0, 0, 8, 0);
@@ -189,12 +207,12 @@ public sealed class HardwareWindow : Window
             Add(titleCell, 0);
             row++;
             int firstRow = row;
-            foreach (var r in section.Rows)
+            foreach (HardwareRow r in section.Rows)
             {
                 grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-                var name = new TextBlock { Text = r.Name, FontFamily = Mono, FontSize = 13, Margin = new Thickness(0, 1, 16, 1), Opacity = 0.85 };
-                var swatch = new Border { Width = 16, Height = 14, Margin = new Thickness(0, 1, 6, 1), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
-                var value = new TextBlock { Text = r.Value, FontFamily = Mono, FontSize = 13, Margin = new Thickness(0, 1, 16, 1), VerticalAlignment = VerticalAlignment.Center };
+                TextBlock name = new() { Text = r.Name, FontFamily = Mono, FontSize = 13, Margin = new Thickness(0, 1, 16, 1), Opacity = 0.85 };
+                Border swatch = new() { Width = 16, Height = 14, Margin = new Thickness(0, 1, 6, 1), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
+                TextBlock value = new() { Text = r.Value, FontFamily = Mono, FontSize = 13, Margin = new Thickness(0, 1, 16, 1), VerticalAlignment = VerticalAlignment.Center };
                 Control valueCell = value;
                 bool sectionAdjustable = section.Rows.Any(x => x.Adjust.HasValue);
                 if (sectionAdjustable)
@@ -205,16 +223,21 @@ public sealed class HardwareWindow : Window
                     value.MinWidth = 190;
                     valueCell = new StackPanel
                     {
-                        Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 16, 0),
+                        Orientation = Orientation.Horizontal,
+                        Margin = new Thickness(0, 0, 16, 0),
                         Children = { StepButton("−", register, -1), value, StepButton("+", register, +1) },
                     };
                     if (register < 0)
                     {
                         // read-only register (R16, R17): same place for the value, no buttons
-                        foreach (var button in ((StackPanel)valueCell).Children.OfType<Button>()) { button.Opacity = 0; button.IsEnabled = false; }
+                        foreach (Button button in ((StackPanel)valueCell).Children.OfType<Button>())
+                        {
+                            button.Opacity = 0;
+                            button.IsEnabled = false;
+                        }
                     }
                 }
-                var detail = new TextBlock { Text = r.Detail, FontSize = 12, Opacity = 0.7, Margin = new Thickness(0, 1, 0, 1), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+                TextBlock detail = new() { Text = r.Detail, FontSize = 12, Opacity = 0.7, Margin = new Thickness(0, 1, 0, 1), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
                 SetSwatch(swatch, r.Color);
                 if (r.Ink is int pen)
                 {
@@ -224,8 +247,16 @@ public sealed class HardwareWindow : Window
                     value.Cursor = swatch.Cursor;
                     value.Background = Brushes.Transparent;
                     ToolTip.SetTip(swatch, Lang.T("Hardware.ClickChooseColour"));
-                    swatch.PointerPressed += (_, e) => { e.Handled = true; ShowInkPicker(swatch, pen); };
-                    value.PointerPressed += (_, e) => { e.Handled = true; ShowInkPicker(swatch, pen); };
+                    swatch.PointerPressed += (_, e) =>
+                    {
+                        e.Handled = true;
+                        ShowInkPicker(swatch, pen);
+                    };
+                    value.PointerPressed += (_, e) =>
+                    {
+                        e.Handled = true;
+                        ShowInkPicker(swatch, pen);
+                    };
                 }
                 Control nameCell = name, detailCell = detail;
                 if (r.AsicColour is int asicColour)
@@ -236,22 +267,30 @@ public sealed class HardwareWindow : Window
                     value.Cursor = swatch.Cursor;
                     value.Background = Brushes.Transparent;
                     ToolTip.SetTip(swatch, Lang.T("Hardware.ClickChangeColour"));
-                    swatch.PointerPressed += (_, e) => { e.Handled = true; ShowRgbPicker(swatch, asicColour); };
-                    value.PointerPressed += (_, e) => { e.Handled = true; ShowRgbPicker(swatch, asicColour); };
+                    swatch.PointerPressed += (_, e) =>
+                    {
+                        e.Handled = true;
+                        ShowRgbPicker(swatch, asicColour);
+                    };
+                    value.PointerPressed += (_, e) =>
+                    {
+                        e.Handled = true;
+                        ShowRgbPicker(swatch, asicColour);
+                    };
                 }
                 int? meterChannel = r.Channel ?? r.Dma;
                 if (meterChannel is int channel)
                 {
                     string what = r.Channel.HasValue ? Lang.F("Hardware.Channel", (char)('A' + channel)) : Lang.F("Hardware.DMAChannel", channel);
-                    var toggle = MakeToggle(!_muted[channel], Lang.T("Hardware.On"), Lang.T("Hardware.Off"),
+                    ToggleButton toggle = MakeToggle(!_muted[channel], Lang.T("Hardware.On"), Lang.T("Hardware.Off"),
                         r.Channel.HasValue ? Lang.F("Hardware.TurnOffOnlySoundEmulator", what)
                                            : Lang.F("Hardware.TurnOffVolumeWritesPSGAreSet0", what),
                         on => SetMuted(channel, !on));
                     _muteButtons[channel] = toggle;
                     name.VerticalAlignment = VerticalAlignment.Center;
                     nameCell = new StackPanel { Orientation = Orientation.Horizontal, Children = { toggle, name } };
-                    var cell = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-                    var meter = BuildVuMeter(channel, Lang.F("Hardware.Level", what));
+                    Grid cell = new() { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+                    Border meter = BuildVuMeter(channel, Lang.F("Hardware.Level", what));
                     Grid.SetColumn(meter, 1);
                     cell.Children.Add(detail);
                     cell.Children.Add(meter);
@@ -259,7 +298,7 @@ public sealed class HardwareWindow : Window
                 }
                 if (r.Sprite is int sprite)
                 {
-                    var toggle = MakeToggle(!_hidden[sprite], Lang.T("Hardware.Visible"), Lang.T("Hardware.Hidden"), Lang.F("Hardware.HideShowSpriteGameScreen", sprite),
+                    ToggleButton toggle = MakeToggle(!_hidden[sprite], Lang.T("Hardware.Visible"), Lang.T("Hardware.Hidden"), Lang.F("Hardware.HideShowSpriteGameScreen", sprite),
                         on => SetSpriteHidden(sprite, !on));
                     _spriteButtons[sprite] = toggle;
                     name.VerticalAlignment = VerticalAlignment.Center;
@@ -274,7 +313,7 @@ public sealed class HardwareWindow : Window
             }
             if (section.ShowSprites)
             {
-                var sprites = BuildSpriteGrid();
+                Control sprites = BuildSpriteGrid();
                 Grid.SetRow(sprites, firstRow);
                 Grid.SetRowSpan(sprites, Math.Max(1, row - firstRow));
                 Grid.SetColumn(sprites, 4);
@@ -286,14 +325,25 @@ public sealed class HardwareWindow : Window
 
     static ToggleButton MakeToggle(bool on, string onText, string offText, string tip, Action<bool> changed)
     {
-        var toggle = new ToggleButton
+        ToggleButton toggle = new()
         {
-            IsChecked = on, Width = 74, Height = 22, MinHeight = 0, Padding = new Thickness(0), Tag = (onText, offText),
-            FontSize = 12, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
+            IsChecked = on,
+            Width = 74,
+            Height = 22,
+            MinHeight = 0,
+            Padding = new Thickness(0),
+            Tag = (onText, offText),
+            FontSize = 12,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 1, 8, 1),
         };
         UpdateToggle(toggle);
-        toggle.IsCheckedChanged += (_, _) => { UpdateToggle(toggle); changed(toggle.IsChecked == true); };
+        toggle.IsCheckedChanged += (_, _) =>
+        {
+            UpdateToggle(toggle);
+            changed(toggle.IsChecked == true);
+        };
         ToolTip.SetTip(toggle, tip);
         return toggle;
     }
@@ -301,18 +351,22 @@ public sealed class HardwareWindow : Window
     static void UpdateToggle(ToggleButton toggle)
     {
         bool on = toggle.IsChecked == true;
-        var (onText, offText) = ((string, string))toggle.Tag;
+        (string onText, string offText) = ((string, string))toggle.Tag;
         toggle.Content = on ? onText : offText;
-        if (on) toggle.ClearValue(ForegroundProperty);
-        else toggle.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x60, 0x50));
+        if (on)
+            toggle.ClearValue(ForegroundProperty);
+        else
+            toggle.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x60, 0x50));
     }
 
     Border BuildVuMeter(int channel, string tip)
     {
         // gradient white -> yellow -> red, the part above the level is hidden
-        var gradient = new Border
+        Border gradient = new()
         {
-            Width = VuWidth, Height = 12, CornerRadius = new CornerRadius(2),
+            Width = VuWidth,
+            Height = 12,
+            CornerRadius = new CornerRadius(2),
             Background = new LinearGradientBrush
             {
                 StartPoint = new RelativePoint(0, 0.5, RelativeUnit.Relative),
@@ -325,16 +379,22 @@ public sealed class HardwareWindow : Window
                 },
             },
         };
-        var mask = new Border
+        Border mask = new()
         {
-            Width = VuWidth, Height = 12, HorizontalAlignment = HorizontalAlignment.Right,
-            Background = new SolidColorBrush(Color.FromRgb(0x30, 0x30, 0x30)), CornerRadius = new CornerRadius(0, 2, 2, 0),
+            Width = VuWidth,
+            Height = 12,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Background = new SolidColorBrush(Color.FromRgb(0x30, 0x30, 0x30)),
+            CornerRadius = new CornerRadius(0, 2, 2, 0),
         };
         _vuMasks[channel] = mask;
-        var meter = new Border
+        Border meter = new()
         {
-            BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3),
-            Margin = new Thickness(12, 1, 0, 1), VerticalAlignment = VerticalAlignment.Center,
+            BorderBrush = Brushes.Gray,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(3),
+            Margin = new Thickness(12, 1, 0, 1),
+            VerticalAlignment = VerticalAlignment.Center,
             Child = new Grid { Width = VuWidth, Children = { gradient, mask } },
         };
         ToolTip.SetTip(meter, tip);
@@ -344,38 +404,48 @@ public sealed class HardwareWindow : Window
     void SetMuted(int channel, bool muted)
     {
         _muted[channel] = muted;
-        if (_component == HardwareComponent.Psg) _runner.Post(m => m.SetPsgChannelMuted(channel, muted));
-        else _runner.Post(m => m.SetDmaMuted(channel, muted));
+        if (_component == HardwareComponent.Psg)
+            _runner.Post(m => m.SetPsgChannelMuted(channel, muted));
+        else
+            _runner.Post(m => m.SetDmaMuted(channel, muted));
     }
 
     void SetSpriteHidden(int sprite, bool hidden)
     {
         _hidden[sprite] = hidden;
-        if (_spriteTiles[sprite] is { } tile) tile.Opacity = hidden ? 0.3 : 1;
+        if (_spriteTiles[sprite] is { } tile)
+            tile.Opacity = hidden ? 0.3 : 1;
         _runner.Post(m => m.SetSpriteHidden(sprite, hidden));
     }
 
     /// <summary>For the tests: mutes a PSG voice or a DMA channel as the button does.</summary>
     public void SetMutedForTest(int channel, bool muted)
     {
-        if (_muteButtons[channel] is { } toggle) toggle.IsChecked = !muted;
-        else SetMuted(channel, muted);
+        if (_muteButtons[channel] is { } toggle)
+            toggle.IsChecked = !muted;
+        else
+            SetMuted(channel, muted);
     }
 
     /// <summary>Click on a sprite image: hidden &lt;-&gt; visible (its button follows).</summary>
     void ToggleSprite(int sprite)
     {
-        if (_spriteButtons[sprite] is { } toggle) toggle.IsChecked = _hidden[sprite];
-        else SetSpriteHidden(sprite, !_hidden[sprite]);
+        if (_spriteButtons[sprite] is { } toggle)
+            toggle.IsChecked = _hidden[sprite];
+        else
+            SetSpriteHidden(sprite, !_hidden[sprite]);
     }
 
     void SetAllSpritesHidden(bool hidden)
     {
         for (int sp = 0; sp < 16; sp++)
         {
-            if (_hidden[sp] == hidden) continue;
-            if (_spriteButtons[sp] is { } toggle) toggle.IsChecked = !hidden;
-            else SetSpriteHidden(sp, hidden);
+            if (_hidden[sp] == hidden)
+                continue;
+            if (_spriteButtons[sp] is { } toggle)
+                toggle.IsChecked = !hidden;
+            else
+                SetSpriteHidden(sp, hidden);
         }
     }
 
@@ -386,36 +456,47 @@ public sealed class HardwareWindow : Window
     /// <summary>For the tests: hides a sprite as the button does.</summary>
     public void SetSpriteHiddenForTest(int sprite, bool hidden)
     {
-        if (_spriteButtons[sprite] is { } toggle) toggle.IsChecked = !hidden;
-        else SetSpriteHidden(sprite, hidden);
+        if (_spriteButtons[sprite] is { } toggle)
+            toggle.IsChecked = !hidden;
+        else
+            SetSpriteHidden(sprite, hidden);
     }
 
     void ReapplyMutes(CpcMachine m)
     {
         for (int c = 0; c < 3; c++)
         {
-            if (!_muted[c]) continue;
-            if (_component == HardwareComponent.Psg) m.SetPsgChannelMuted(c, true);
-            else m.SetDmaMuted(c, true);
+            if (!_muted[c])
+                continue;
+            if (_component == HardwareComponent.Psg)
+                m.SetPsgChannelMuted(c, true);
+            else
+                m.SetDmaMuted(c, true);
         }
         if (_component == HardwareComponent.Asic)
-            for (int sp = 0; sp < 16; sp++) if (_hidden[sp]) m.SetSpriteHidden(sp, true);
+            for (int sp = 0; sp < 16; sp++)
+                if (_hidden[sp])
+                    m.SetSpriteHidden(sp, true);
     }
 
     // ------------------------------------------------------------------ sprites (ASIC)
     Control BuildSpriteGrid()
     {
-        var grid = new UniformGrid { Columns = 4, Rows = 4 };
+        UniformGrid grid = new() { Columns = 4, Rows = 4 };
         for (int sp = 0; sp < 16; sp++)
         {
             _spriteBitmaps[sp] = new WriteableBitmap(new PixelSize(16, 16), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
-            var image = new Image { Source = _spriteBitmaps[sp], Width = 64, Height = 64, Stretch = Stretch.Fill };
+            Image image = new() { Source = _spriteBitmaps[sp], Width = 64, Height = 64, Stretch = Stretch.Fill };
             RenderOptions.SetBitmapInterpolationMode(image, BitmapInterpolationMode.None);
             _spriteImages[sp] = image;
-            var tile = new Border
+            Border tile = new()
             {
-                Margin = new Thickness(3), Padding = new Thickness(2), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1),
-                Background = new SolidColorBrush(Color.FromRgb(0x18, 0x18, 0x18)), Opacity = _hidden[sp] ? 0.3 : 1,
+                Margin = new Thickness(3),
+                Padding = new Thickness(2),
+                BorderBrush = Brushes.Gray,
+                BorderThickness = new Thickness(1),
+                Background = new SolidColorBrush(Color.FromRgb(0x18, 0x18, 0x18)),
+                Opacity = _hidden[sp] ? 0.3 : 1,
                 Child = new Grid
                 {
                     Children =
@@ -432,25 +513,32 @@ public sealed class HardwareWindow : Window
             ToolTip.SetTip(tile, Lang.F("Hardware.SpriteClickHideShowGameScreen", sp));
             int sprite = sp;
             tile.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
-            tile.PointerPressed += (_, e) => { e.Handled = true; ToggleSprite(sprite); };
+            tile.PointerPressed += (_, e) =>
+            {
+                e.Handled = true;
+                ToggleSprite(sprite);
+            };
             _spriteTiles[sp] = tile;
             grid.Children.Add(tile);
         }
         _lastSpritePixels = null;
         return new StackPanel
         {
-            Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(16, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Top,
             Children = { grid, new TextBlock { Text = Lang.T("Hardware.SpriteImages16X16ColoursSprite"), FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, MaxWidth = 290, Margin = new Thickness(3, 4, 0, 0) } },
         };
     }
 
     void ShowSprites(byte[] pixels, int[] colours)
     {
-        if (_spriteBitmaps[0] == null) return;
-        if (_lastSpritePixels != null && pixels.AsSpan().SequenceEqual(_lastSpritePixels) && colours.AsSpan().SequenceEqual(_lastSpriteColours)) return;
+        if (_spriteBitmaps[0] == null)
+            return;
+        if (_lastSpritePixels != null && pixels.AsSpan().SequenceEqual(_lastSpritePixels) && colours.AsSpan().SequenceEqual(_lastSpriteColours))
+            return;
         _lastSpritePixels = pixels;
         _lastSpriteColours = colours;
-        var argb = new int[256];
+        int[] argb = new int[256];
         for (int sp = 0; sp < 16; sp++)
         {
             for (int i = 0; i < 256; i++)
@@ -458,10 +546,9 @@ public sealed class HardwareWindow : Window
                 int c = pixels[sp * 256 + i];
                 argb[i] = c == 0 ? 0 : unchecked((int)0xFF000000) | colours[c];      // colour 0: transparent
             }
-            using (var fb = _spriteBitmaps[sp].Lock())
-            {
-                for (int y = 0; y < 16; y++) Marshal.Copy(argb, y * 16, fb.Address + y * fb.RowBytes, 16);
-            }
+            using (ILockedFramebuffer fb = _spriteBitmaps[sp].Lock())
+                for (int y = 0; y < 16; y++)
+                    Marshal.Copy(argb, y * 16, fb.Address + y * fb.RowBytes, 16);
             _spriteImages[sp].InvalidateVisual();
         }
     }
@@ -469,42 +556,57 @@ public sealed class HardwareWindow : Window
     /// <summary>Red, green and blue bars (0-15) to change a colour of the ASIC palette; OK applies, Annuler closes.</summary>
     void ShowRgbPicker(Control target, int index)
     {
-        var row = _last?.SelectMany(x => x.Rows).FirstOrDefault(x => x.AsicColour == index);
+        HardwareRow row = _last?.SelectMany(x => x.Rows).FirstOrDefault(x => x.AsicColour == index);
         int start = row?.Color ?? 0;
-        var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
-        var preview = new Border { Width = 64, Height = 64, BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 12, 0) };
-        var code = new TextBlock { FontFamily = Mono, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 12, 0) };
-        var bars = new (string Name, Slider Slider, TextBlock Value)[3];
-        string[] names = { Lang.T("Hardware.Red"), Lang.T("Hardware.Green"), Lang.T("Hardware.Blue") };
-        int[] initial = { ((start >> 16) & 255) / 17, ((start >> 8) & 255) / 17, (start & 255) / 17 };
+        Flyout flyout = new() { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        Border preview = new() { Width = 64, Height = 64, BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 12, 0) };
+        TextBlock code = new() { FontFamily = Mono, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 12, 0) };
+        (string Name, Slider Slider, TextBlock Value)[] bars = new (string Name, Slider Slider, TextBlock Value)[3];
+        string[] names = [Lang.T("Hardware.Red"), Lang.T("Hardware.Green"), Lang.T("Hardware.Blue")];
+        int[] initial = [((start >> 16) & 255) / 17, ((start >> 8) & 255) / 17, (start & 255) / 17];
         void Update()
         {
             int r = (int)bars[0].Slider.Value, g = (int)bars[1].Slider.Value, b = (int)bars[2].Slider.Value;
             preview.Background = new SolidColorBrush(Color.FromRgb((byte)(r * 17), (byte)(g * 17), (byte)(b * 17)));
             code.Text = $"&{g << 8 | r << 4 | b:X3}";
-            foreach (var bar in bars) bar.Value.Text = ((int)bar.Slider.Value).ToString();
+            foreach ((string Name, Slider Slider, TextBlock Value) bar in bars)
+                bar.Value.Text = ((int)bar.Slider.Value).ToString();
         }
-        var sliders = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,220,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto") };
+        Grid sliders = new() { ColumnDefinitions = new ColumnDefinitions("Auto,220,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto") };
         for (int i = 0; i < 3; i++)
         {
-            var label = new TextBlock { Text = names[i], VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
-            var slider = new Slider
+            TextBlock label = new() { Text = names[i], VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+            Slider slider = new()
             {
-                Minimum = 0, Maximum = 15, TickFrequency = 1, IsSnapToTickEnabled = true, TickPlacement = TickPlacement.BottomRight,
-                SmallChange = 1, LargeChange = 1, Value = initial[i], VerticalAlignment = VerticalAlignment.Center,
+                Minimum = 0,
+                Maximum = 15,
+                TickFrequency = 1,
+                IsSnapToTickEnabled = true,
+                TickPlacement = TickPlacement.BottomRight,
+                SmallChange = 1,
+                LargeChange = 1,
+                Value = initial[i],
+                VerticalAlignment = VerticalAlignment.Center,
             };
-            var value = new TextBlock { FontFamily = Mono, Width = 24, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-            slider.PropertyChanged += (_, e) => { if (e.Property == RangeBase.ValueProperty) Update(); };
+            TextBlock value = new() { FontFamily = Mono, Width = 24, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            slider.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == RangeBase.ValueProperty)
+                    Update();
+            };
             bars[i] = (names[i], slider, value);
-            Grid.SetRow(label, i); Grid.SetRow(slider, i); Grid.SetRow(value, i);
-            Grid.SetColumn(slider, 1); Grid.SetColumn(value, 2);
+            Grid.SetRow(label, i);
+            Grid.SetRow(slider, i);
+            Grid.SetRow(value, i);
+            Grid.SetColumn(slider, 1);
+            Grid.SetColumn(value, 2);
             sliders.Children.Add(label);
             sliders.Children.Add(slider);
             sliders.Children.Add(value);
         }
         Update();
-        var ok = new Button { Content = "OK", Width = 90, HorizontalContentAlignment = HorizontalAlignment.Center, IsDefault = true };
-        var cancel = new Button { Content = Lang.T("Main.Cancel"), Width = 90, HorizontalContentAlignment = HorizontalAlignment.Center, IsCancel = true };
+        Button ok = new() { Content = "OK", Width = 90, HorizontalContentAlignment = HorizontalAlignment.Center, IsDefault = true };
+        Button cancel = new() { Content = Lang.T("Main.Cancel"), Width = 90, HorizontalContentAlignment = HorizontalAlignment.Center, IsCancel = true };
         ok.Click += async (_, _) =>
         {
             flyout.Hide();
@@ -514,7 +616,8 @@ public sealed class HardwareWindow : Window
         string title = index < 16 ? Lang.F("Hardware.Pen", index) : index == 16 ? Lang.T("Hardware.Border") : Lang.F("Hardware.SpriteColour", index - 16);
         flyout.Content = new StackPanel
         {
-            Margin = new Thickness(4), Spacing = 8,
+            Margin = new Thickness(4),
+            Spacing = 8,
             Children =
             {
                 new TextBlock { Text = Lang.F("Hardware.ChooseColour", title), FontWeight = FontWeight.SemiBold },
@@ -528,15 +631,20 @@ public sealed class HardwareWindow : Window
     /// <summary>For the tests: opens the red/green/blue bars of a colour of the ASIC palette.</summary>
     public void ShowRgbPickerForTest(int index)
     {
-        var swatch = this.GetVisualDescendants().OfType<Border>().Where(b => b.Width == 22).ElementAt(index);
+        Border swatch = this.GetVisualDescendants().OfType<Border>().Where(b => b.Width == 22).ElementAt(index);
         ShowRgbPicker(swatch, index);
     }
 
     /// <summary>Changes a colour of the ASIC palette and shows the new state at once.</summary>
     public async Task SetAsicColourAsync(int index, int r, int g, int b)
     {
-        await _runner.InvokeAsync(m => { m.SetAsicColour(index, r, g, b); return 0; });
-        while (_busy) await Task.Delay(10);
+        await _runner.InvokeAsync(m =>
+        {
+            m.SetAsicColour(index, r, g, b);
+            return 0;
+        });
+        while (_busy)
+            await Task.Delay(10);
         await RefreshAsync();
     }
 
@@ -544,19 +652,22 @@ public sealed class HardwareWindow : Window
 
     async Task UpdateVuMeters()
     {
-        if (_vuBusy) return;
+        if (_vuBusy)
+            return;
         _vuBusy = true;
         try
         {
             bool psg = _component == HardwareComponent.Psg;
-            var levels = await _runner.InvokeAsync(m => psg ? m.ReadPsgLevels() : m.ReadDmaLevels());
-            if (levels == null) return;
+            float[] levels = await _runner.InvokeAsync(m => psg ? m.ReadPsgLevels() : m.ReadDmaLevels());
+            if (levels == null)
+                return;
             for (int c = 0; c < 3; c++)
             {
                 // fast rise, slow fall: the eye follows the average level, not each sample
                 double target = levels[c];
                 _vuLevels[c] = target > _vuLevels[c] ? _vuLevels[c] + (target - _vuLevels[c]) * 0.6 : Math.Max(target, _vuLevels[c] - 0.05);
-                if (_vuMasks[c] is { } mask) mask.Width = VuWidth * (1 - Math.Clamp(_vuLevels[c], 0, 1));
+                if (_vuMasks[c] is { } mask)
+                    mask.Width = VuWidth * (1 - Math.Clamp(_vuLevels[c], 0, 1));
             }
         }
         finally
@@ -572,26 +683,34 @@ public sealed class HardwareWindow : Window
     void ShowInkPicker(Control target, int pen)
     {
         int current = -1;
-        var row = _last?.SelectMany(s => s.Rows).FirstOrDefault(r => r.Ink == pen);
-        if (row != null && row.Value.Length == 3) current = Convert.ToInt32(row.Value[1..], 16);
-        var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
-        var grid = new UniformGrid { Columns = 9, Margin = new Thickness(4) };
+        HardwareRow row = _last?.SelectMany(s => s.Rows).FirstOrDefault(r => r.Ink == pen);
+        if (row != null && row.Value.Length == 3)
+            current = Convert.ToInt32(row.Value[1..], 16);
+        Flyout flyout = new() { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        UniformGrid grid = new() { Columns = 9, Margin = new Thickness(4) };
         for (int fw = 0; fw < 27; fw++)
         {
             int hw = CpcMachine.FirmwareToHardware[fw];
             int c = CpcMachine.HardwareColors[hw];
-            var color = Color.FromRgb((byte)(c >> 16), (byte)(c >> 8), (byte)c);
+            Color color = Color.FromRgb((byte)(c >> 16), (byte)(c >> 8), (byte)c);
             bool light = (color.R * 299 + color.G * 587 + color.B * 114) / 1000 > 128;
             bool selected = CpcMachine.HardwareToFirmware[current & 31] == fw && current >= 0;
-            var b = new Button
+            Button b = new()
             {
-                Width = 40, Height = 34, Margin = new Thickness(2), Padding = new Thickness(0),
+                Width = 40,
+                Height = 34,
+                Margin = new Thickness(2),
+                Padding = new Thickness(0),
                 Background = new SolidColorBrush(color),
-                BorderBrush = selected ? Changed : Brushes.Gray, BorderThickness = new Thickness(selected ? 3 : 1),
+                BorderBrush = selected ? Changed : Brushes.Gray,
+                BorderThickness = new Thickness(selected ? 3 : 1),
                 Content = new TextBlock
                 {
-                    Text = fw.ToString(), FontSize = 11, Foreground = light ? Brushes.Black : Brushes.White,
-                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                    Text = fw.ToString(),
+                    FontSize = 11,
+                    Foreground = light ? Brushes.Black : Brushes.White,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
                 },
             };
             ToolTip.SetTip(b, Lang.F("Hardware.INKHardwareColour", fw, hw));
@@ -616,24 +735,35 @@ public sealed class HardwareWindow : Window
     /// <summary>For the tests: opens the colour choice of a pen.</summary>
     public void ShowInkPickerForTest(int pen)
     {
-        var swatch = this.GetVisualDescendants().OfType<Border>().Where(b => b.Width == 22).ElementAt(pen);
+        Border swatch = this.GetVisualDescendants().OfType<Border>().Where(b => b.Width == 22).ElementAt(pen);
         ShowInkPicker(swatch, pen);
     }
 
     /// <summary>Gives a hardware colour to a pen of the Gate Array and shows the new state at once.</summary>
     public async Task SetInkAsync(int pen, int hardwareColor)
     {
-        await _runner.InvokeAsync(m => { m.SetInk(pen, hardwareColor); return 0; });
-        while (_busy) await Task.Delay(10);
+        await _runner.InvokeAsync(m =>
+        {
+            m.SetInk(pen, hardwareColor);
+            return 0;
+        });
+        while (_busy)
+            await Task.Delay(10);
         await RefreshAsync();
     }
 
     Button StepButton(string text, int register, int delta)
     {
-        var b = new Button
+        Button b = new()
         {
-            Content = text, FontFamily = Mono, FontSize = 12, Padding = new Thickness(7, 0), MinHeight = 0, Height = 20,
-            VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
+            Content = text,
+            FontFamily = Mono,
+            FontSize = 12,
+            Padding = new Thickness(7, 0),
+            MinHeight = 0,
+            Height = 20,
+            VerticalAlignment = VerticalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
         };
         ToolTip.SetTip(b, $"R{register} {(delta < 0 ? "- 1" : "+ 1")}");
         b.Click += async (_, _) => await AdjustAsync(register, delta);
@@ -643,15 +773,18 @@ public sealed class HardwareWindow : Window
     /// <summary>Changes a register by one step and shows the new state at once.</summary>
     public async Task AdjustAsync(int register, int delta)
     {
-        if (_component != HardwareComponent.Crtc) return;
+        if (_component != HardwareComponent.Crtc)
+            return;
         await _runner.InvokeAsync(m => m.AdjustCrtcRegister(register, delta));
-        while (_busy) await Task.Delay(10);
+        while (_busy)
+            await Task.Delay(10);
         await RefreshAsync();
     }
 
     static void SetSwatch(Border swatch, int? color)
     {
         swatch.IsVisible = color.HasValue;
-        if (color is int c) swatch.Background = new SolidColorBrush(Color.FromRgb((byte)(c >> 16), (byte)(c >> 8), (byte)c));
+        if (color is int c)
+            swatch.Background = new SolidColorBrush(Color.FromRgb((byte)(c >> 16), (byte)(c >> 8), (byte)c));
     }
 }

@@ -29,9 +29,10 @@ public partial class MainWindow
     /// <summary>The command line, once (the first start of the machine); null when empty.</summary>
     CommandLine TakeCommandLine()
     {
-        if (_commandLineTaken) return null;
+        if (_commandLineTaken)
+            return null;
         _commandLineTaken = true;
-        var c = CommandLine.FromProcess(Program.Args);
+        CommandLine c = CommandLine.FromProcess(Program.Args);
         return c.Any || c.Unknown.Count > 0 ? c : null;
     }
 
@@ -39,20 +40,29 @@ public partial class MainWindow
     void ApplyEarlyOptions(CommandLine c)
     {
         _quiet = c.Quiet;
-        if (c.NoSettingsUpdate) AppSettings.ReadOnly = true;
-        if (c.Settings == null) return;
+        if (c.NoSettingsUpdate)
+            AppSettings.ReadOnly = true;
+        if (c.Settings == null)
+            return;
         // the settings of the original (.ini: the machine) or of this emulator (.json): not saved at the exit
         AppSettings.ReadOnly = true;
         try
         {
             if (Path.GetExtension(c.Settings).Equals(".json", StringComparison.OrdinalIgnoreCase))
             {
-                var other = System.Text.Json.JsonSerializer.Deserialize(File.ReadAllText(c.Settings), AppJson.Default.AppSettings);
-                if (other?.Profile != null) _settings.Profile = other.Profile;
-                else if (other?.Model != null) { _settings.Model = other.Model; _settings.Profile = null; }
-                if (!string.IsNullOrEmpty(other?.RomsDirectory)) _settings.RomsDirectory = other.RomsDirectory;
+                AppSettings other = System.Text.Json.JsonSerializer.Deserialize(File.ReadAllText(c.Settings), AppJson.Default.AppSettings);
+                if (other?.Profile != null)
+                    _settings.Profile = other.Profile;
+                else if (other?.Model != null)
+                {
+                    _settings.Model = other.Model;
+                    _settings.Profile = null;
+                }
+                if (!string.IsNullOrEmpty(other?.RomsDirectory))
+                    _settings.RomsDirectory = other.RomsDirectory;
             }
-            else _settings.Profile = MachineProfile.Load(c.Settings);
+            else
+                _settings.Profile = MachineProfile.Load(c.Settings);
             Flash(Lang.T("Main.SettingsReplaced") + Path.GetFileName(c.Settings) + Lang.T("Main.TheyWillNotSavedWhenClosing"));
         }
         catch (Exception ex)
@@ -67,17 +77,24 @@ public partial class MainWindow
     /// </summary>
     Action<CpcMachine> StartupAction(CommandLine c)
     {
-        if (c == null) return RestoreMedia();
+        if (c == null)
+            return RestoreMedia();
         // one file only: a new machine, then the file (not started, except a program or a folder)
-        if (c.SingleFile) return m => Avalonia.Threading.Dispatcher.UIThread.Post(async () => await OpenStartupFile(c.Files[0]));
+        if (c.SingleFile)
+            return m => Avalonia.Threading.Dispatcher.UIThread.Post(async () => await OpenStartupFile(c.Files[0]));
         // the media of the last session that the command line does not replace
         string a = _settings.DiskA, b = _settings.DiskB, t = _settings.Tape;
         bool files = c.Files.Count > 0;
-        if (c.DriveA != null || c.NewDiskData || files) _settings.DiskA = null;
-        if (c.DriveB != null || files) _settings.DiskB = null;
-        if (c.Tape != null || files) _settings.Tape = null;
-        var restore = RestoreMedia();
-        _settings.DiskA = a; _settings.DiskB = b; _settings.Tape = t;
+        if (c.DriveA != null || c.NewDiskData || files)
+            _settings.DiskA = null;
+        if (c.DriveB != null || files)
+            _settings.DiskB = null;
+        if (c.Tape != null || files)
+            _settings.Tape = null;
+        Action<CpcMachine> restore = RestoreMedia();
+        _settings.DiskA = a;
+        _settings.DiskB = b;
+        _settings.Tape = t;
         return m =>
         {
             restore?.Invoke(m);
@@ -89,10 +106,14 @@ public partial class MainWindow
     public async Task ApplyCommandLine(CommandLine c)
     {
         bool autoRun = c.Command == null;            // a BASIC command given: it is the one typed
-        if (c.Cartridge != null) await InsertCartridge(c.Cartridge);
-        if (c.NewDiskData) await MakeDisk("NEWDISK", Array.Empty<(string, string, byte[])>(), null, Lang.T("Main.NewDisk"), start: false);
-        else if (c.DriveA != null) await InsertDisk(Core.Host.DiskDrive.A, c.DriveA, run: autoRun);
-        if (c.DriveB != null) await InsertDisk(Core.Host.DiskDrive.B, c.DriveB, run: false);
+        if (c.Cartridge != null)
+            await InsertCartridge(c.Cartridge);
+        if (c.NewDiskData)
+            await MakeDisk("NEWDISK", Array.Empty<(string, string, byte[])>(), null, Lang.T("Main.NewDisk"), start: false);
+        else if (c.DriveA != null)
+            await InsertDisk(Core.Host.DiskDrive.A, c.DriveA, run: autoRun);
+        if (c.DriveB != null)
+            await InsertDisk(Core.Host.DiskDrive.B, c.DriveB, run: false);
         // files given without a parameter: the first disk in A, the second in B, a tape, a snapshot, a program...
         bool diskInA = c.DriveA != null || c.NewDiskData;
         foreach (string f in c.Files)
@@ -102,24 +123,36 @@ public partial class MainWindow
                 await InsertDisk(diskInA ? Core.Host.DiskDrive.B : Core.Host.DiskDrive.A, f, run: !diskInA && autoRun);
                 diskInA = true;
             }
-            else if (KindOf(f) == MediaKind.Tape) await InsertTape(f, run: autoRun);
-            else await OpenStartupFile(f);
+            else if (KindOf(f) == MediaKind.Tape)
+                await InsertTape(f, run: autoRun);
+            else
+                await OpenStartupFile(f);
         }
-        if (c.ImportFile != null) await ImportFile(c.ImportFile, c.ImportKeepHeader);
-        if (c.Tape != null) await InsertTape(c.Tape, run: autoRun);
-        if (c.Snapshot != null) await LoadSnapshot(c.Snapshot);
+        if (c.ImportFile != null)
+            await ImportFile(c.ImportFile, c.ImportKeepHeader);
+        if (c.Tape != null)
+            await InsertTape(c.Tape, run: autoRun);
+        if (c.Snapshot != null)
+            await LoadSnapshot(c.Snapshot);
         if (c.Command != null)
         {
             string command = c.Command;
             _runner.Post(m => m.AutoType(m.AutoTypeStartBasic + command + "\n", 100));
         }
-        if (c.Script != null) await StartScriptFile(c.Script);
-        if (c.KeyboardAsJoystick && !_settings.KeyboardJoystick) OnKeyboardJoystick(null, null);
-        if (c.Turbo && !_runner.Turbo) OnTurbo(null, null);
-        if (c.Minimized) WindowState = Avalonia.Controls.WindowState.Minimized;
-        else if (c.Fullscreen && WindowState != Avalonia.Controls.WindowState.FullScreen) OnFullScreen(null, null);
-        else if (c.Windowed && WindowState == Avalonia.Controls.WindowState.FullScreen) OnFullScreen(null, null);
-        if (c.Unknown.Count > 0) ShowMessage(Lang.T("Main.CommandLine"), Lang.T("Main.UnknownParameters") + string.Join(" ", c.Unknown));
+        if (c.Script != null)
+            await StartScriptFile(c.Script);
+        if (c.KeyboardAsJoystick && !_settings.KeyboardJoystick)
+            OnKeyboardJoystick(null, null);
+        if (c.Turbo && !_runner.Turbo)
+            OnTurbo(null, null);
+        if (c.Minimized)
+            WindowState = Avalonia.Controls.WindowState.Minimized;
+        else if (c.Fullscreen && WindowState != Avalonia.Controls.WindowState.FullScreen)
+            OnFullScreen(null, null);
+        else if (c.Windowed && WindowState == Avalonia.Controls.WindowState.FullScreen)
+            OnFullScreen(null, null);
+        if (c.Unknown.Count > 0)
+            ShowMessage(Lang.T("Main.CommandLine"), Lang.T("Main.UnknownParameters") + string.Join(" ", c.Unknown));
         UpdateStatus();
         Screen.Focus();
     }
@@ -128,9 +161,20 @@ public partial class MainWindow
     async Task StartScriptFile(string path)
     {
         string text;
-        try { text = await File.ReadAllTextAsync(path); }
-        catch (Exception ex) { ShowMessage(Lang.T("Main.Script"), $"{path} :\n{ex.Message}"); return; }
-        RunScript(text, Path.GetDirectoryName(Path.GetFullPath(path)), msg => { if (!string.IsNullOrEmpty(msg)) Flash(msg); });
+        try
+        {
+            text = await File.ReadAllTextAsync(path);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(Lang.T("Main.Script"), $"{path} :\n{ex.Message}");
+            return;
+        }
+        RunScript(text, Path.GetDirectoryName(Path.GetFullPath(path)), msg =>
+        {
+            if (!string.IsNullOrEmpty(msg))
+                Flash(msg);
+        });
     }
 
     /// <summary>
@@ -140,23 +184,34 @@ public partial class MainWindow
     async Task ImportFile(string path, bool keepHeader)
     {
         byte[] data;
-        try { data = await File.ReadAllBytesAsync(path); }
-        catch (Exception ex) { ShowMessage(Lang.T("Main.ImportFile"), $"{path} :\n{ex.Message}"); return; }
+        try
+        {
+            data = await File.ReadAllBytesAsync(path);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(Lang.T("Main.ImportFile"), $"{path} :\n{ex.Message}");
+            return;
+        }
         string name = AmsdosName(Path.GetFileNameWithoutExtension(path));
         string ext = AmsdosName(Path.GetExtension(path), 3, "");
         if (AmsdosHeader.Read(data) != null)
         {
-            if (keepHeader) AmsdosHeader.Rename(data, name, ext, 0);
-            else data = data.AsSpan(128).ToArray();
+            if (keepHeader)
+                AmsdosHeader.Rename(data, name, ext, 0);
+            else
+                data = data.AsSpan(128).ToArray();
         }
         string tempDisk = _diskPaths[(int)Core.Host.DiskDrive.A] is string p && p.StartsWith(TempDisksFolder, StringComparison.OrdinalIgnoreCase) ? p : null;
         string error = await _runner.InvokeAsync(m =>
         {
             try
             {
-                var fs = m.OpenFileSystem(Core.Host.DiskDrive.A);
-                if (fs == null) return Lang.T("Main.NoAMSDOSDiskDriveDriveANewDiskData");
-                if (fs.Find(0, name, ext) is AmsdosFile old) fs.Delete(old);
+                AmsdosFileSystem fs = m.OpenFileSystem(Core.Host.DiskDrive.A);
+                if (fs == null)
+                    return Lang.T("Main.NoAMSDOSDiskDriveDriveANewDiskData");
+                if (fs.Find(0, name, ext) is AmsdosFile old)
+                    fs.Delete(old);
                 fs.Write(0, name, ext, data);
                 if (tempDisk != null)
                 {
@@ -167,10 +222,15 @@ public partial class MainWindow
                 }
                 return null;
             }
-            catch (Exception ex) { return ex.Message; }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
         });
-        if (error != null) ShowMessage(Lang.T("Main.ImportFile"), error);
-        else Flash(Lang.F("Main.ImportedDisk", Path.GetFileName(path), (ext.Length > 0 ? $"{name}.{ext}" : name)));
+        if (error != null)
+            ShowMessage(Lang.T("Main.ImportFile"), error);
+        else
+            Flash(Lang.F("Main.ImportedDisk", Path.GetFileName(path), (ext.Length > 0 ? $"{name}.{ext}" : name)));
     }
 
     static string TempDisksFolder => Path.Combine(Path.GetTempPath(), "CapriceForever");
@@ -185,7 +245,7 @@ public partial class MainWindow
     };
 
     // ------------------------------------------------------------------ files opened by the system (macOS)
-    readonly List<string> _systemFiles = new();
+    readonly List<string> _systemFiles = [];
     bool _machineStarted;
 
     /// <summary>The machine started for the first time: the files given by the system meanwhile are opened.</summary>
@@ -196,7 +256,7 @@ public partial class MainWindow
         {
             _machineStarted = true;
             RestoreToolWindows();
-            var files = _systemFiles.ToList();
+            List<string> files = _systemFiles.ToList();
             _systemFiles.Clear();
             OpenFromSystem(files);
         });
@@ -208,33 +268,62 @@ public partial class MainWindow
     /// </summary>
     public void OpenFromSystem(IReadOnlyList<string> paths)
     {
-        if (paths == null || paths.Count == 0) return;
-        if (!_machineStarted) { _systemFiles.AddRange(paths); return; }
+        if (paths == null || paths.Count == 0)
+            return;
+        if (!_machineStarted)
+        {
+            _systemFiles.AddRange(paths);
+            return;
+        }
         Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
         {
-            foreach (var p in paths) await OpenStartupFile(p);
+            foreach (string p in paths)
+                await OpenStartupFile(p);
         });
     }
 
     /// <summary>Loads the file (or the folder) of the command line into the machine just started.</summary>
     public async Task OpenStartupFile(string path)
     {
-        try { path = Path.GetFullPath(path.TrimEnd('\\', '/')); } catch { }
-        if (Directory.Exists(path)) { await RunFolder(path); return; }
+        try
+        {
+            path = Path.GetFullPath(path.TrimEnd('\\', '/'));
+        }
+        catch
+        {
+        }
+        if (Directory.Exists(path))
+        {
+            await RunFolder(path);
+            return;
+        }
         if (!File.Exists(path) && !MediaArchive.Exists(path))
         {
             ShowMessage(Lang.T("Main.CommandLine"), Lang.F("Main.FileNotFoundN", path));
             return;
         }
-        if (ProgramExtension(path) is string ext) { await RunBinary(path, ext); return; }
+        if (ProgramExtension(path) is string ext)
+        {
+            await RunBinary(path, ext);
+            return;
+        }
         path = await ResolveArchive(path, MediaKind.Disk, MediaKind.Tape, MediaKind.Snapshot, MediaKind.Cartridge);
-        if (path == null) return;
+        if (path == null)
+            return;
         switch (KindOf(path))
         {
-            case MediaKind.Disk: await InsertDisk(Core.Host.DiskDrive.A, path, run: false); break;
-            case MediaKind.Tape: await InsertTape(path, run: false); break;
-            case MediaKind.Snapshot: await LoadSnapshot(path); break;
-            case MediaKind.Cartridge: await InsertCartridge(path); break;
+            case MediaKind.Disk:
+                await InsertDisk(Core.Host.DiskDrive.A, path, run: false);
+                break;
+            case MediaKind.Tape:
+                await InsertTape(path, run: false);
+                break;
+            case MediaKind.Snapshot:
+                await LoadSnapshot(path);
+                break;
+            case MediaKind.Cartridge:
+                await InsertCartridge(path);
+                break;
             default:
                 ShowMessage(Lang.T("Main.CommandLine"), Lang.F("Main.UnknownFormatN", Path.GetFileName(path))
                     + Lang.T("Main.SupportedFormatsDskIpfRawCdtTzxCsw")
@@ -249,9 +338,10 @@ public partial class MainWindow
     static string AmsdosName(string name, int max = 8, string empty = "PROGRAM")
     {
         // letters and digits only: they are typed by the auto-type whatever the keyboard of the CPC
-        var sb = new StringBuilder();
+        StringBuilder sb = new();
         foreach (char c in name.ToUpperInvariant())
-            if (c is >= 'A' and <= 'Z' or >= '0' and <= '9' && sb.Length < max) sb.Append(c);
+            if (c is >= 'A' and <= 'Z' or >= '0' and <= '9' && sb.Length < max)
+                sb.Append(c);
         return sb.Length > 0 ? sb.ToString() : empty;
     }
 
@@ -259,7 +349,8 @@ public partial class MainWindow
     static (string Name, string Ext, byte[] Data, bool Header) DiskFile(string name, string ext, byte[] data)
     {
         bool header = AmsdosHeader.Read(data) != null;
-        if (header) AmsdosHeader.Rename(data, name, ext, 0);
+        if (header)
+            AmsdosHeader.Rename(data, name, ext, 0);
         return (name, ext, data, header);
     }
 
@@ -267,7 +358,7 @@ public partial class MainWindow
     static (int KB, int Entries) DiskSpace(IEnumerable<byte[]> files)
     {
         int kb = 0, entries = 0;
-        foreach (var d in files)
+        foreach (byte[] d in files)
         {
             int blocks = Math.Max(1, (d.Length + 1023) / 1024);
             kb += blocks;
@@ -283,10 +374,17 @@ public partial class MainWindow
     public async Task RunBinary(string path, string ext = "BIN")
     {
         byte[] data;
-        try { data = await File.ReadAllBytesAsync(path); }
-        catch (Exception ex) { ShowMessage(Lang.T("Main.CannotRead"), ex.Message); return; }
+        try
+        {
+            data = await File.ReadAllBytesAsync(path);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(Lang.T("Main.CannotRead"), ex.Message);
+            return;
+        }
         string name = AmsdosName(Path.GetFileNameWithoutExtension(path));
-        var file = DiskFile(name, ext, data);
+        (string Name, string Ext, byte[] Data, bool Header) file = DiskFile(name, ext, data);
         if (DiskSpace(new[] { data }).KB > DataDiskKB)
         {
             ShowMessage(Path.GetFileName(path), Lang.F("Main.FileDoesNotFitDiskKBMost", DataDiskKB));
@@ -304,15 +402,29 @@ public partial class MainWindow
     public async Task RunFolder(string folder)
     {
         string[] paths;
-        try { paths = Directory.GetFiles(folder).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToArray(); }
-        catch (Exception ex) { ShowMessage(Lang.T("Main.CannotRead"), ex.Message); return; }
-        var files = new List<(string Name, string Ext, byte[] Data)>();
-        var names = new HashSet<string>();
+        try
+        {
+            paths = Directory.GetFiles(folder).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToArray();
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(Lang.T("Main.CannotRead"), ex.Message);
+            return;
+        }
+        List<(string Name, string Ext, byte[] Data)> files = [];
+        HashSet<string> names = [];
         foreach (string p in paths)
         {
             byte[] data;
-            try { data = await File.ReadAllBytesAsync(p); }
-            catch (Exception ex) { ShowMessage(Lang.T("Main.CannotRead"), $"{Path.GetFileName(p)} : {ex.Message}"); return; }
+            try
+            {
+                data = await File.ReadAllBytesAsync(p);
+            }
+            catch (Exception ex)
+            {
+                ShowMessage(Lang.T("Main.CannotRead"), $"{Path.GetFileName(p)} : {ex.Message}");
+                return;
+            }
             string name = AmsdosName(Path.GetFileNameWithoutExtension(p));
             string ext = AmsdosName(Path.GetExtension(p), 3, "");
             // two files of the PC can give the same AMSDOS name: a number at the end of the second one
@@ -321,12 +433,16 @@ public partial class MainWindow
                 string suffix = n.ToString();
                 name = AmsdosName(Path.GetFileNameWithoutExtension(p), 8 - suffix.Length) + suffix;
             }
-            var f = DiskFile(name, ext, data);
+            (string Name, string Ext, byte[] Data, bool Header) f = DiskFile(name, ext, data);
             files.Add((f.Name, f.Ext, f.Data));
         }
         string folderName = Path.GetFileName(folder);
-        if (files.Count == 0) { ShowMessage(folderName, Lang.T("Main.FolderContainsNoFile")); return; }
-        var (kb, entries) = DiskSpace(files.Select(f => f.Data));
+        if (files.Count == 0)
+        {
+            ShowMessage(folderName, Lang.T("Main.FolderContainsNoFile"));
+            return;
+        }
+        (int kb, int entries) = DiskSpace(files.Select(f => f.Data));
         if (kb > DataDiskKB || entries > DataDiskEntries)
         {
             ShowMessage(folderName, Lang.F("Main.FilesFolderDoNotFitDiskKBEntries", kb, entries)
@@ -347,33 +463,45 @@ public partial class MainWindow
             ShowMessage(what, Lang.T("Main.MachineHasNoDiskDriveCPC464Without"));
             return false;
         }
-        if (!await ConfirmSaveDisk(Core.Host.DiskDrive.A)) return false;
+        if (!await ConfirmSaveDisk(Core.Host.DiskDrive.A))
+            return false;
         string diskPath = Path.Combine(TempDisksFolder, diskName + ".dsk");
-        var list = files.ToList();
+        List<(string Name, string Ext, byte[] Data)> list = files.ToList();
         string error = await _runner.InvokeAsync(m =>
         {
             try
             {
                 // the disk is made in the drive, then inserted again from its image (not "modified")
                 m.InsertDisk(Core.Host.DiskDrive.A, BlankDisk.Create(BlankDiskFormat.Data), diskName + ".dsk", false);
-                var fs = m.OpenFileSystem(Core.Host.DiskDrive.A, AmsdosFormat.Data);
-                foreach (var f in list) fs.Write(0, f.Name, f.Ext, f.Data);
+                AmsdosFileSystem fs = m.OpenFileSystem(Core.Host.DiskDrive.A, AmsdosFormat.Data);
+                foreach ((string Name, string Ext, byte[] Data) f in list)
+                    fs.Write(0, f.Name, f.Ext, f.Data);
                 byte[] image = m.GetDiskImage(Core.Host.DiskDrive.A);
                 Directory.CreateDirectory(Path.GetDirectoryName(diskPath));
                 File.WriteAllBytes(diskPath, image);
                 m.InsertDisk(Core.Host.DiskDrive.A, image, diskName + ".dsk", false);
-                if (!start) { }
+                if (!start)
+                {
+                }
                 else if (run != null)
                 {
                     m.Reset();
                     m.AutoType(m.AutoTypeStartBasic + $"run\"{run}\n", 100);
                 }
-                else m.RunDisk();
+                else
+                    m.RunDisk();
                 return null;
             }
-            catch (Exception ex) { return ex.Message; }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
         });
-        if (error != null) { ShowMessage(what, error); return false; }
+        if (error != null)
+        {
+            ShowMessage(what, error);
+            return false;
+        }
         _diskPaths[(int)Core.Host.DiskDrive.A] = diskPath;
         WriteProtectAItem.IsChecked = false;
         UpdateStatus();

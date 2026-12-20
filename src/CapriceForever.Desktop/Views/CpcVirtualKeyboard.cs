@@ -22,7 +22,13 @@ public sealed class CpcVirtualKeyboard : UserControl
     static int C(int line, int bit) => line * 8 + bit;
     const int Shift = 2 * 8 + 5, Control = 2 * 8 + 7;
 
-    enum Block { Main, Pad, Cursor, Hide }
+    enum Block
+    {
+        Main,
+        Pad,
+        Cursor,
+        Hide
+    }
 
     sealed record KeyDef(int Code, Block Block, double X, double Y, double W = 1, double H = 1, string Label = null);
 
@@ -30,8 +36,15 @@ public sealed class CpcVirtualKeyboard : UserControl
 
     static List<KeyDef> BuildKeys()
     {
-        var k = new List<KeyDef>();
-        void Row(double y, double x, params int[] codes) { foreach (int c in codes) { k.Add(new KeyDef(c, Block.Main, x, y)); x += 1; } }
+        List<KeyDef> k = [];
+        void Row(double y, double x, params int[] codes)
+        {
+            foreach (int c in codes)
+            {
+                k.Add(new KeyDef(c, Block.Main, x, y));
+                x += 1;
+            }
+        }
         // main block (15 units wide, 5 rows)
         Row(0, 0, C(8, 2), C(8, 0), C(8, 1), C(7, 1), C(7, 0), C(6, 1), C(6, 0), C(5, 1), C(5, 0), C(4, 1), C(4, 0), C(3, 1), C(3, 0), C(2, 0), C(9, 7));
         k.Add(new KeyDef(C(8, 4), Block.Main, 0, 1, 1.5));                                  // TAB
@@ -48,10 +61,17 @@ public sealed class CpcVirtualKeyboard : UserControl
         k.Add(new KeyDef(C(0, 6), Block.Main, 11.5, 4, 2));                                 // ENTER
         // numeric pad (3 x 4)
         void Pad(double x, double y, int code) => k.Add(new KeyDef(code, Block.Pad, x, y));
-        Pad(0, 0, C(1, 2)); Pad(1, 0, C(1, 3)); Pad(2, 0, C(0, 3));                         // f7 f8 f9
-        Pad(0, 1, C(2, 4)); Pad(1, 1, C(1, 4)); Pad(2, 1, C(0, 4));                         // f4 f5 f6
-        Pad(0, 2, C(1, 5)); Pad(1, 2, C(1, 6)); Pad(2, 2, C(0, 5));                         // f1 f2 f3
-        Pad(0, 3, C(1, 7)); Pad(1, 3, C(0, 7));                                             // f0 .
+        Pad(0, 0, C(1, 2));
+        Pad(1, 0, C(1, 3));
+        Pad(2, 0, C(0, 3));                         // f7 f8 f9
+        Pad(0, 1, C(2, 4));
+        Pad(1, 1, C(1, 4));
+        Pad(2, 1, C(0, 4));                         // f4 f5 f6
+        Pad(0, 2, C(1, 5));
+        Pad(1, 2, C(1, 6));
+        Pad(2, 2, C(0, 5));                         // f1 f2 f3
+        Pad(0, 3, C(1, 7));
+        Pad(1, 3, C(0, 7));                                             // f0 .
         k.Add(new KeyDef(C(0, 6), Block.Pad, 2, 3));                                        // small ENTER
         // cursor keys
         k.Add(new KeyDef(C(0, 0), Block.Cursor, 1, 3, Label: "↑"));
@@ -68,8 +88,8 @@ public sealed class CpcVirtualKeyboard : UserControl
 
     readonly Canvas _canvas = new();
     readonly Viewbox _viewbox;
-    readonly List<(KeyDef Def, Border Box, TextBlock Text)> _keys = new();
-    readonly Dictionary<long, (KeyDef Def, Border Box)> _held = new();
+    readonly List<(KeyDef Def, Border Box, TextBlock Text)> _keys = [];
+    readonly Dictionary<long, (KeyDef Def, Border Box)> _held = [];
     bool _shiftLatched, _controlLatched;
     int _layout = -1;
     bool _stacked;
@@ -85,7 +105,14 @@ public sealed class CpcVirtualKeyboard : UserControl
     public bool ShowHideKey
     {
         get => _showHideKey;
-        set { if (value != _showHideKey) { _showHideKey = value; Build(); } }
+        set
+        {
+            if (value != _showHideKey)
+            {
+                _showHideKey = value;
+                Build();
+            }
+        }
     }
 
     /// <summary>Size of a key on the screen, in pixels (for the ◀ button over the screen of the CPC); 0 before the
@@ -96,14 +123,28 @@ public sealed class CpcVirtualKeyboard : UserControl
     public int Layout
     {
         get => _layout;
-        set { if (value != _layout) { _layout = value; UpdateLabels(); } }
+        set
+        {
+            if (value != _layout)
+            {
+                _layout = value;
+                UpdateLabels();
+            }
+        }
     }
 
     /// <summary>Pad and cursors under the main block (at the right of the screen) instead of beside it.</summary>
     public bool Stacked
     {
         get => _stacked;
-        set { if (value != _stacked) { _stacked = value; Build(); } }
+        set
+        {
+            if (value != _stacked)
+            {
+                _stacked = value;
+                Build();
+            }
+        }
     }
 
     /// <summary>Width / height of the keyboard (to size its place).</summary>
@@ -134,28 +175,41 @@ public sealed class CpcVirtualKeyboard : UserControl
         double width = _stacked ? 15 : 21.9, height = _stacked ? 9.7 : 5;
         _canvas.Width = width * Unit;
         _canvas.Height = height * Unit;
-        foreach (var def in Keys)
+        foreach (KeyDef def in Keys)
         {
-            if (def.Block == Block.Hide && !_showHideKey) continue;
-            (double ox, double oy) = def.Block switch { Block.Pad => pad, Block.Cursor => cursor, Block.Hide => hide, _ => (0, 0) };
-            var text = new TextBlock
+            if (def.Block == Block.Hide && !_showHideKey)
+                continue;
+            (double ox, double oy) = def.Block switch
             {
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                Foreground = Brushes.White, FontSize = 13, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.NoWrap,
+                Block.Pad => pad,
+                Block.Cursor => cursor,
+                Block.Hide => hide,
+                _ => (0, 0)
             };
-            var box = new Border
+            TextBlock text = new()
             {
-                Width = def.W * Unit - 3, Height = def.H * Unit - 3,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = Brushes.White,
+                FontSize = 13,
+                TextAlignment = TextAlignment.Center,
+                TextWrapping = TextWrapping.NoWrap,
+            };
+            Border box = new()
+            {
+                Width = def.W * Unit - 3,
+                Height = def.H * Unit - 3,
                 CornerRadius = new CornerRadius(4),
                 Background = KeyBrush(def),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0x10, 0x10, 0x10)), BorderThickness = new Thickness(1),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(0x10, 0x10, 0x10)),
+                BorderThickness = new Thickness(1),
                 Child = def.Block == Block.Hide ? Arrow(left: false, Unit * 0.5) : text,
                 Focusable = false,
                 Cursor = new Cursor(StandardCursorType.Hand),
             };
             Canvas.SetLeft(box, (ox + def.X) * Unit);
             Canvas.SetTop(box, (oy + def.Y) * Unit);
-            var entry = (def, box, text);
+            (KeyDef def, Border box, TextBlock text) entry = (def, box, text);
             box.PointerPressed += (_, e) => Press(entry.def, entry.box, e);
             box.PointerReleased += (_, e) => Release(e.Pointer.Id, e);
             box.PointerCaptureLost += (_, e) => Release(e.Pointer.Id, null);
@@ -171,13 +225,15 @@ public sealed class CpcVirtualKeyboard : UserControl
         Data = Geometry.Parse(left ? "M 1,0 L 0,1 L 1,2 Z" : "M 0,0 L 1,1 L 0,2 Z"),
         Fill = Brushes.White,
         Stretch = Stretch.Uniform,
-        Width = size, Height = size * 2,
-        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        Width = size,
+        Height = size * 2,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
     };
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        var size = base.ArrangeOverride(finalSize);
+        Size size = base.ArrangeOverride(finalSize);
         if (_canvas.Width > 0 && _viewbox.Bounds.Width > 0)
             KeyPixelSize = Unit * Math.Min(_viewbox.Bounds.Width / _canvas.Width, _viewbox.Bounds.Height / _canvas.Height);
         return size;
@@ -185,9 +241,12 @@ public sealed class CpcVirtualKeyboard : UserControl
 
     static IBrush KeyBrush(KeyDef def)
     {
-        if (def.Block == Block.Pad) return new SolidColorBrush(Color.FromRgb(0x2E, 0x4C, 0x7A));
-        if (def.Block is Block.Cursor or Block.Hide) return new SolidColorBrush(Color.FromRgb(0x50, 0x50, 0x58));
-        if (def.Code is Return or 6) return new SolidColorBrush(Color.FromRgb(0x2E, 0x4C, 0x7A));   // RETURN, ENTER
+        if (def.Block == Block.Pad)
+            return new SolidColorBrush(Color.FromRgb(0x2E, 0x4C, 0x7A));
+        if (def.Block is Block.Cursor or Block.Hide)
+            return new SolidColorBrush(Color.FromRgb(0x50, 0x50, 0x58));
+        if (def.Code is Return or 6)
+            return new SolidColorBrush(Color.FromRgb(0x2E, 0x4C, 0x7A));   // RETURN, ENTER
         return new SolidColorBrush(Color.FromRgb(0x3A, 0x3A, 0x3E));
     }
     const int Return = 2 * 8 + 2;
@@ -197,23 +256,38 @@ public sealed class CpcVirtualKeyboard : UserControl
 
     void UpdateLabels()
     {
-        string[] normal = _layout switch { 1 => CpcKeyboardLayouts.FR, 2 => CpcKeyboardLayouts.SP, _ => CpcKeyboardLayouts.UK };
-        string[] shifted = _layout switch { 1 => CpcKeyboardLayouts.FRShift, 2 => CpcKeyboardLayouts.SPShift, _ => CpcKeyboardLayouts.UKShift };
-        foreach (var (def, box, text) in _keys)
+        string[] normal = _layout switch
+        {
+            1 => CpcKeyboardLayouts.FR,
+            2 => CpcKeyboardLayouts.SP,
+            _ => CpcKeyboardLayouts.UK
+        };
+        string[] shifted = _layout switch
+        {
+            1 => CpcKeyboardLayouts.FRShift,
+            2 => CpcKeyboardLayouts.SPShift,
+            _ => CpcKeyboardLayouts.UKShift
+        };
+        foreach ((KeyDef def, Border box, TextBlock text) in _keys)
         {
             string label = def.Label ?? (_shiftLatched ? shifted : normal)[def.Code];
-            if (def.Code == C(9, 7) && string.IsNullOrEmpty(label)) label = "DEL";
-            if (label == "CONTROL") label = "CTRL";
+            if (def.Code == C(9, 7) && string.IsNullOrEmpty(label))
+                label = "DEL";
+            if (label == "CONTROL")
+                label = "CTRL";
             text.Text = label;
             text.FontSize = label.Length > 4 ? 10 : label.Length > 1 ? 12 : 16;
             bool lit = (def.Code == Shift && _shiftLatched) || (def.Code == Control && _controlLatched);
-            if (!IsHeld(box)) box.Background = lit ? Lit : KeyBrush(def);
+            if (!IsHeld(box))
+                box.Background = lit ? Lit : KeyBrush(def);
         }
     }
 
     bool IsHeld(Border box)
     {
-        foreach (var h in _held.Values) if (h.Box == box) return true;
+        foreach ((KeyDef Def, Border Box) h in _held.Values)
+            if (h.Box == box)
+                return true;
         return false;
     }
 
@@ -222,17 +296,36 @@ public sealed class CpcVirtualKeyboard : UserControl
     void Press(KeyDef def, Border box, PointerPressedEventArgs e)
     {
         e.Handled = true;
-        if (def.Block == Block.Hide) { HideRequested?.Invoke(); return; }
+        if (def.Block == Block.Hide)
+        {
+            HideRequested?.Invoke();
+            return;
+        }
         e.Pointer.Capture(box);
         if (def.Code == Shift || def.Code == Control)
         {
             // latched by a tap, released by a second one
-            if (def.Code == Shift) { _shiftLatched = !_shiftLatched; if (_shiftLatched) CpcKeyDown?.Invoke(Matrix(Shift)); else CpcKeyUp?.Invoke(Matrix(Shift)); }
-            else { _controlLatched = !_controlLatched; if (_controlLatched) CpcKeyDown?.Invoke(Matrix(Control)); else CpcKeyUp?.Invoke(Matrix(Control)); }
+            if (def.Code == Shift)
+            {
+                _shiftLatched = !_shiftLatched;
+                if (_shiftLatched)
+                    CpcKeyDown?.Invoke(Matrix(Shift));
+                else
+                    CpcKeyUp?.Invoke(Matrix(Shift));
+            }
+            else
+            {
+                _controlLatched = !_controlLatched;
+                if (_controlLatched)
+                    CpcKeyDown?.Invoke(Matrix(Control));
+                else
+                    CpcKeyUp?.Invoke(Matrix(Control));
+            }
             UpdateLabels();
             return;
         }
-        if (_held.ContainsKey(e.Pointer.Id)) return;
+        if (_held.ContainsKey(e.Pointer.Id))
+            return;
         _held[e.Pointer.Id] = (def, box);
         box.Background = Pressed;
         CpcKeyDown?.Invoke(Matrix(def.Code));
@@ -240,12 +333,22 @@ public sealed class CpcVirtualKeyboard : UserControl
 
     void Release(long pointer, PointerReleasedEventArgs e)
     {
-        if (e != null) e.Handled = true;
-        if (!_held.Remove(pointer, out var held)) return;
+        if (e != null)
+            e.Handled = true;
+        if (!_held.Remove(pointer, out (KeyDef Def, Border Box) held))
+            return;
         CpcKeyUp?.Invoke(Matrix(held.Def.Code));
         // the latched SHIFT / CONTROL go with the key they were for
-        if (_shiftLatched) { _shiftLatched = false; CpcKeyUp?.Invoke(Matrix(Shift)); }
-        if (_controlLatched) { _controlLatched = false; CpcKeyUp?.Invoke(Matrix(Control)); }
+        if (_shiftLatched)
+        {
+            _shiftLatched = false;
+            CpcKeyUp?.Invoke(Matrix(Shift));
+        }
+        if (_controlLatched)
+        {
+            _controlLatched = false;
+            CpcKeyUp?.Invoke(Matrix(Control));
+        }
         held.Box.Background = KeyBrush(held.Def);
         UpdateLabels();
     }
@@ -253,10 +356,16 @@ public sealed class CpcVirtualKeyboard : UserControl
     /// <summary>All the keys released (hidden, machine restarted).</summary>
     public void ReleaseAll()
     {
-        foreach (var (def, box) in _held.Values) { CpcKeyUp?.Invoke(Matrix(def.Code)); box.Background = KeyBrush(def); }
+        foreach ((KeyDef def, Border box) in _held.Values)
+        {
+            CpcKeyUp?.Invoke(Matrix(def.Code));
+            box.Background = KeyBrush(def);
+        }
         _held.Clear();
-        if (_shiftLatched) CpcKeyUp?.Invoke(Matrix(Shift));
-        if (_controlLatched) CpcKeyUp?.Invoke(Matrix(Control));
+        if (_shiftLatched)
+            CpcKeyUp?.Invoke(Matrix(Shift));
+        if (_controlLatched)
+            CpcKeyUp?.Invoke(Matrix(Control));
         _shiftLatched = _controlLatched = false;
     }
 
@@ -264,13 +373,24 @@ public sealed class CpcVirtualKeyboard : UserControl
     /// <summary>Presses then releases the key with this label (tests).</summary>
     public bool TapForTest(string label, Action<ushort> onDown = null)
     {
-        foreach (var (def, box, text) in _keys)
+        foreach ((KeyDef def, Border box, TextBlock text) in _keys)
         {
-            if (text.Text != label) continue;
+            if (text.Text != label)
+                continue;
             if (def.Code == Shift || def.Code == Control)
             {
-                if (def.Code == Shift) { _shiftLatched = !_shiftLatched; if (_shiftLatched) CpcKeyDown?.Invoke(Matrix(Shift)); }
-                else { _controlLatched = !_controlLatched; if (_controlLatched) CpcKeyDown?.Invoke(Matrix(Control)); }
+                if (def.Code == Shift)
+                {
+                    _shiftLatched = !_shiftLatched;
+                    if (_shiftLatched)
+                        CpcKeyDown?.Invoke(Matrix(Shift));
+                }
+                else
+                {
+                    _controlLatched = !_controlLatched;
+                    if (_controlLatched)
+                        CpcKeyDown?.Invoke(Matrix(Control));
+                }
                 UpdateLabels();
                 return true;
             }
@@ -287,6 +407,12 @@ public sealed class CpcVirtualKeyboard : UserControl
     /// <summary>The ▶ key (tests), null when not shown.</summary>
     public Control HideKeyForTest
     {
-        get { foreach (var (def, box, _) in _keys) if (def.Block == Block.Hide) return box; return null; }
+        get
+        {
+            foreach ((KeyDef def, Border box, TextBlock _) in _keys)
+                if (def.Block == Block.Hide)
+                    return box;
+            return null;
+        }
     }
 }

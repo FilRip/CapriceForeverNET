@@ -19,16 +19,28 @@ public unsafe partial class CpcMachine
         tPSG* p = NativeCPC->PSG;
         if (_levelAL == null)
         {
-            _levelAL = p->Level_AL; _levelAR = p->Level_AR;
-            _levelBL = p->Level_BL; _levelBR = p->Level_BR;
-            _levelCL = p->Level_CL; _levelCR = p->Level_CR;
+            _levelAL = p->Level_AL;
+            _levelAR = p->Level_AR;
+            _levelBL = p->Level_BL;
+            _levelBR = p->Level_BR;
+            _levelCL = p->Level_CL;
+            _levelCR = p->Level_CR;
         }
         _psgMuted[channel] = muted;
         switch (channel)
         {
-            case 0: p->Level_AL = muted ? SilentLevels : _levelAL; p->Level_AR = muted ? SilentLevels : _levelAR; break;
-            case 1: p->Level_BL = muted ? SilentLevels : _levelBL; p->Level_BR = muted ? SilentLevels : _levelBR; break;
-            case 2: p->Level_CL = muted ? SilentLevels : _levelCL; p->Level_CR = muted ? SilentLevels : _levelCR; break;
+            case 0:
+                p->Level_AL = muted ? SilentLevels : _levelAL;
+                p->Level_AR = muted ? SilentLevels : _levelAR;
+                break;
+            case 1:
+                p->Level_BL = muted ? SilentLevels : _levelBL;
+                p->Level_BR = muted ? SilentLevels : _levelBR;
+                break;
+            case 2:
+                p->Level_CL = muted ? SilentLevels : _levelCL;
+                p->Level_CR = muted ? SilentLevels : _levelCR;
+                break;
         }
     }
 
@@ -50,7 +62,8 @@ public unsafe partial class CpcMachine
         {
             byte volume = p->RegisterAY.Index[8 + ch];
             int amplitude = (volume & 0x10) != 0 ? p->AmplitudeEnv : (volume & 15) * 2 + 1;   // 0-31
-            if ((volume & 0x1F) == 0) amplitude = 0;
+            if ((volume & 0x1F) == 0)
+                amplitude = 0;
             bool tone = (mixer & (1 << ch)) == 0, noise = (mixer & (8 << ch)) == 0;
             float level;
             if (tone || noise)
@@ -59,19 +72,23 @@ public unsafe partial class CpcMachine
                 // a tone above the hearing (period 0 to 4: 15 kHz and more) is heard as nothing
                 level = tone && !noise && period < 5 ? 0 : amplitude / 31f;
             }
-            else level = Math.Abs(amplitude - _psgLastAmplitude[ch]) / 31f * 2;
+            else
+                level = Math.Abs(amplitude - _psgLastAmplitude[ch]) / 31f * 2;
             _psgLastAmplitude[ch] = amplitude;
             level = Math.Min(1f, level);
-            if (level > _voicePeak[ch]) _voicePeak[ch] = level;      // level before the mute of this window (DMA meters)
-            if (_psgMuted[ch]) level = 0;
-            if (level > _psgPeak[ch]) _psgPeak[ch] = Math.Min(1f, level);
+            if (level > _voicePeak[ch])
+                _voicePeak[ch] = level;      // level before the mute of this window (DMA meters)
+            if (_psgMuted[ch])
+                level = 0;
+            if (level > _psgPeak[ch])
+                _psgPeak[ch] = Math.Min(1f, level);
         }
     }
 
     /// <summary>Highest level (0 to 1) of each channel since the previous call.</summary>
     public float[] ReadPsgLevels()
     {
-        var levels = (float[])_psgPeak.Clone();
+        float[] levels = (float[])_psgPeak.Clone();
         Array.Clear(_psgPeak);
         return levels;
     }

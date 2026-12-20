@@ -1,5 +1,6 @@
 // Machine settings (port of the "Emulator" and "ROMs" parts of TFormEmulatorSettings).
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -42,7 +43,11 @@ public sealed class SettingsWindow : Window
     // rewind (CpcMachine.Rewind.cs): seconds kept, keys
     readonly NumericUpDown _rewindSeconds = new()
     {
-        Minimum = 0, Maximum = MachineProfile.MaxRewindSeconds, Increment = 30, FormatString = "0", Width = 150,
+        Minimum = 0,
+        Maximum = MachineProfile.MaxRewindSeconds,
+        Increment = 30,
+        FormatString = "0",
+        Width = 150,
         VerticalAlignment = VerticalAlignment.Center,
     };
     readonly KeyPickerButton _rewindKey = new(), _forwardKey = new(), _pauseKey = new();
@@ -105,10 +110,15 @@ public sealed class SettingsWindow : Window
         _speechSsa1.IsChecked = _p.Speech == SpeechSynthesizer.Ssa1;
         _speechDk.IsCheckedChanged += (_, _) =>
         {
-            if (_speechDk.IsChecked == true) _speechSsa1.IsChecked = false;
+            if (_speechDk.IsChecked == true)
+                _speechSsa1.IsChecked = false;
             UpdateDkSpeechRom(_speechDk.IsChecked == true);
         };
-        _speechSsa1.IsCheckedChanged += (_, _) => { if (_speechSsa1.IsChecked == true) _speechDk.IsChecked = false; };
+        _speechSsa1.IsCheckedChanged += (_, _) =>
+        {
+            if (_speechSsa1.IsChecked == true)
+                _speechDk.IsChecked = false;
+        };
         _xmem.IsChecked = _p.XMem;
         _xmemFile.Text = _p.XMemFile;
         _xmemSST.IsChecked = _p.XMemSST;
@@ -117,7 +127,15 @@ public sealed class SettingsWindow : Window
         _xmass.IsChecked = _p.XMass;
         _xmassFile.Text = _p.XMassFile;
         bool big = true;
-        try { var path = _p.XMassPath; if (File.Exists(path)) big = new FileInfo(path).Length > XMassImage.Size128; } catch { }
+        try
+        {
+            string path = _p.XMassPath;
+            if (File.Exists(path))
+                big = new FileInfo(path).Length > XMassImage.Size128;
+        }
+        catch
+        {
+        }
         _xmass512.IsChecked = big;
         _xmass128.IsChecked = !big;
         _albireo.IsChecked = _p.Albireo;
@@ -125,12 +143,12 @@ public sealed class SettingsWindow : Window
         _lower.Text = _p.LowerROM;
         _cartridge.Text = _p.CartridgeFilename;
 
-        var machine = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto"), Margin = new Thickness(0, 4, 0, 0) };
+        Grid machine = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto"), Margin = new Thickness(0, 4, 0, 0) };
         AddRow(machine, 0, Lang.T("Settings.Model"), _device);
         AddRow(machine, 1, Lang.T("Settings.BrandStartupScreen"), _brand);
         AddRow(machine, 2, Lang.T("Settings.CRTCType"), _crtc);
 
-        var cart = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto,Auto") };
+        Grid cart = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto,Auto") };
         AddRomRow(cart, 0, Lang.T("Main.Cartridge"), _cartridge, Cartridge.BuiltInUK, cartridge: true,
             defaultFor: () => Cartridge.BuiltInFor(Math.Max(0, _device.SelectedIndex)));
         // another model: its built-in system cartridge (when one was chosen, not a game)
@@ -140,14 +158,14 @@ public sealed class SettingsWindow : Window
                 _cartridge.Text = Cartridge.BuiltInFor(_device.SelectedIndex);
         };
 
-        var mf2 = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto") };
+        Grid mf2 = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto") };
         AddRomRow(mf2, 0, Lang.T("Settings.Multiface2ROM"), _mf2Rom, MachineProfile.DefaultMultiface2);
 
         // Le Hacker: a ROM of the user (none built in)
-        var hacker = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto") };
+        Grid hacker = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto") };
         AddRomRow(hacker, 0, Lang.T("Settings.HackerROM"), _hackerRom, null);
 
-        var roms = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto,Auto") };
+        Grid roms = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto,Auto") };
         AddRomRow(roms, 0, Lang.T("Settings.LowerROMSystem"), _lower, MachineProfile.DefaultOS);
         for (int i = 0; i < _upper.Length; i++)
         {
@@ -156,8 +174,8 @@ public sealed class SettingsWindow : Window
             AddRomRow(roms, i + 1, Lang.F("Settings.UpperROM", i), _upper[i], def, builtIns: MachineProfile.BuiltInUpperRoms);
         }
 
-        var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
-        var cancel = new Button { Content = Lang.T("Main.Cancel"), IsCancel = true, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
+        Button ok = new() { Content = "OK", IsDefault = true, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
+        Button cancel = new() { Content = Lang.T("Main.Cancel"), IsCancel = true, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
         ok.Click += (_, _) => Accept();
         cancel.Click += (_, _) => Close();
 
@@ -212,16 +230,24 @@ public sealed class SettingsWindow : Window
     // ------------------------------------------------------------------ rewind
     Control RewindPanel()
     {
-        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto"), RowSpacing = 6, Margin = new Thickness(28, 0, 0, 0) };
+        Grid g = new() { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto"), RowSpacing = 6, Margin = new Thickness(28, 0, 0, 0) };
         void Row(int row, string label, Control c, Control extra = null)
         {
-            var t = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-            Grid.SetRow(t, row); Grid.SetRow(c, row);
+            TextBlock t = new() { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+            Grid.SetRow(t, row);
+            Grid.SetRow(c, row);
             Grid.SetColumn(c, 1);
-            g.Children.Add(t); g.Children.Add(c);
-            if (extra != null) { Grid.SetRow(extra, row); Grid.SetColumn(extra, 2); extra.Margin = new Thickness(12, 0, 0, 0); g.Children.Add(extra); }
+            g.Children.Add(t);
+            g.Children.Add(c);
+            if (extra != null)
+            {
+                Grid.SetRow(extra, row);
+                Grid.SetColumn(extra, 2);
+                extra.Margin = new Thickness(12, 0, 0, 0);
+                g.Children.Add(extra);
+            }
         }
-        var memory = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontSize = 12, Opacity = 0.8 };
+        TextBlock memory = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 12, Opacity = 0.8 };
         void ShowMemory()
         {
             int sec = (int)(_rewindSeconds.Value ?? 0);
@@ -242,8 +268,8 @@ public sealed class SettingsWindow : Window
     /// <summary>A line "label [file] [...] [Créer]" under a check box, enabled with it.</summary>
     Control FileRow(string label, TextBox box, params Button[] buttons)
     {
-        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*" + string.Concat(Enumerable.Repeat(",Auto", buttons.Length))), Margin = new Thickness(28, 0, 0, 0) };
-        var t = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
+        Grid g = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*" + string.Concat(Enumerable.Repeat(",Auto", buttons.Length))), Margin = new Thickness(28, 0, 0, 0) };
+        TextBlock t = new() { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
         box.Margin = new Thickness(0, 2);
         Grid.SetColumn(box, 1);
         g.Children.Add(t);
@@ -259,24 +285,26 @@ public sealed class SettingsWindow : Window
 
     static Control Radios(string label, params RadioButton[] radios)
     {
-        var p = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Margin = new Thickness(28, 0, 0, 0) };
+        StackPanel p = new() { Orientation = Orientation.Horizontal, Spacing = 16, Margin = new Thickness(28, 0, 0, 0) };
         p.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
-        foreach (var r in radios) p.Children.Add(r);
+        foreach (RadioButton r in radios)
+            p.Children.Add(r);
         return p;
     }
 
     Control ExpansionsPanel()
     {
         // X-Mem
-        var xmemBrowse = new Button { Content = "..." };
-        var xmemCreate = new Button { Content = Lang.T("Settings.Create") };
+        Button xmemBrowse = new() { Content = "..." };
+        Button xmemCreate = new() { Content = Lang.T("Settings.Create") };
         xmemBrowse.Click += async (_, _) =>
         {
-            var path = await PickDataFile(Lang.T("Settings.XMemFile"), "X-Mem", new FilePickerFileType("X-Mem (*.xmem)") { Patterns = new[] { "*.xmem", "*.XMEM" } });
-            if (path != null) _xmemFile.Text = ShortData(path, "X-Mem");
+            string path = await PickDataFile(Lang.T("Settings.XMemFile"), "X-Mem", new FilePickerFileType("X-Mem (*.xmem)") { Patterns = new[] { "*.xmem", "*.XMEM" } });
+            if (path != null)
+                _xmemFile.Text = ShortData(path, "X-Mem");
         };
         xmemCreate.Click += async (_, _) => await CreateXMem();
-        var xmemPanel = new StackPanel
+        StackPanel xmemPanel = new()
         {
             Spacing = 2,
             Children =
@@ -291,15 +319,16 @@ public sealed class SettingsWindow : Window
         };
 
         // X-Mass
-        var xmassBrowse = new Button { Content = "..." };
-        var xmassCreate = new Button { Content = Lang.T("Settings.Create") };
+        Button xmassBrowse = new() { Content = "..." };
+        Button xmassCreate = new() { Content = Lang.T("Settings.Create") };
         xmassBrowse.Click += async (_, _) =>
         {
-            var path = await PickDataFile(Lang.T("Settings.XMassImage"), "X-Mass", new FilePickerFileType("X-Mass (*.xmass, *.img)") { Patterns = new[] { "*.xmass", "*.XMASS", "*.img", "*.IMG" } });
-            if (path != null) _xmassFile.Text = ShortData(path, "X-Mass");
+            string path = await PickDataFile(Lang.T("Settings.XMassImage"), "X-Mass", new FilePickerFileType("X-Mass (*.xmass, *.img)") { Patterns = new[] { "*.xmass", "*.XMASS", "*.img", "*.IMG" } });
+            if (path != null)
+                _xmassFile.Text = ShortData(path, "X-Mass");
         };
         xmassCreate.Click += async (_, _) => await CreateXMass();
-        var xmassPanel = new StackPanel
+        StackPanel xmassPanel = new()
         {
             Spacing = 2,
             Children =
@@ -312,15 +341,16 @@ public sealed class SettingsWindow : Window
         };
 
         // Albireo
-        var sharedBrowse = new Button { Content = "..." };
+        Button sharedBrowse = new() { Content = "..." };
         sharedBrowse.Click += async (_, _) =>
         {
-            var start = await StorageProvider.TryGetFolderFromPathAsync(MachineProfile.DataFolder);
-            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = Lang.T("Settings.FolderSharedWithAlbireo"), SuggestedStartLocation = start });
-            var path = folders.FirstOrDefault()?.LocalPath();
-            if (path != null) _sharedFolder.Text = ShortData(path, "");
+            IStorageFolder start = await StorageProvider.TryGetFolderFromPathAsync(MachineProfile.DataFolder);
+            IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = Lang.T("Settings.FolderSharedWithAlbireo"), SuggestedStartLocation = start });
+            string path = folders.FirstOrDefault()?.LocalPath();
+            if (path != null)
+                _sharedFolder.Text = ShortData(path, "");
         };
-        var albireoPanel = new StackPanel
+        StackPanel albireoPanel = new()
         {
             Spacing = 2,
             Children =
@@ -355,9 +385,15 @@ public sealed class SettingsWindow : Window
     async Task<string> PickDataFile(string title, string subFolder, FilePickerFileType type)
     {
         string folder = Path.Combine(MachineProfile.DataFolder, subFolder);
-        try { Directory.CreateDirectory(folder); } catch { }
-        var start = await StorageProvider.TryGetFolderFromPathAsync(folder);
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        try
+        {
+            Directory.CreateDirectory(folder);
+        }
+        catch
+        {
+        }
+        IStorageFolder start = await StorageProvider.TryGetFolderFromPathAsync(folder);
+        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = title,
             AllowMultiple = false,
@@ -372,9 +408,15 @@ public sealed class SettingsWindow : Window
     {
         string full = MachineProfile.ResolveData(current, subFolder) ?? Path.Combine(MachineProfile.DataFolder, subFolder, "New" + extension);
         string folder = Path.GetDirectoryName(full);
-        try { Directory.CreateDirectory(folder); } catch { }
-        var start = await StorageProvider.TryGetFolderFromPathAsync(folder);
-        var file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
+        try
+        {
+            Directory.CreateDirectory(folder);
+        }
+        catch
+        {
+        }
+        IStorageFolder start = await StorageProvider.TryGetFolderFromPathAsync(folder);
+        IStorageFile file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
         {
             Title = title,
             SuggestedStartLocation = start,
@@ -395,26 +437,31 @@ public sealed class SettingsWindow : Window
     /// <summary>TEmulator::CreateNewXMEMROM: a blank flash (512 Ko at &FF).</summary>
     async Task CreateXMem()
     {
-        var path = await PickNewDataFile(Lang.T("Settings.CreateXMemFile"), "X-Mem", _xmemFile.Text, ".xmem", "X-Mem (*.xmem)");
-        if (path == null) return;
+        string path = await PickNewDataFile(Lang.T("Settings.CreateXMemFile"), "X-Mem", _xmemFile.Text, ".xmem", "X-Mem (*.xmem)");
+        if (path == null)
+            return;
         try
         {
-            var data = new byte[CapriceForever.Core.Native.XMEM_ROM_SIZE];
+            byte[] data = new byte[CapriceForever.Core.Native.XMEM_ROM_SIZE];
             Array.Fill(data, (byte)0xFF);
             await File.WriteAllBytesAsync(path, data);
             _xmemFile.Text = ShortData(path, "X-Mem");
             _xmem.IsChecked = true;
             ShowExpansionMessage(Lang.F("Settings.BlankXMemCreated", path));
         }
-        catch (Exception ex) { ShowExpansionMessage(Lang.F("Settings.CannotCreate", path, ex.Message)); }
+        catch (Exception ex)
+        {
+            ShowExpansionMessage(Lang.F("Settings.CannotCreate", path, ex.Message));
+        }
     }
 
     /// <summary>A new disk image for the X-Mass, 128 or 512 Mo, formatted FAT32.</summary>
     async Task CreateXMass()
     {
         bool big = _xmass512.IsChecked == true;
-        var path = await PickNewDataFile(Lang.F("Settings.CreateXMassImageMB", (big ? "512" : "128")), "X-Mass", _xmassFile.Text, ".xmass", "X-Mass (*.xmass)");
-        if (path == null) return;
+        string path = await PickNewDataFile(Lang.F("Settings.CreateXMassImageMB", (big ? "512" : "128")), "X-Mass", _xmassFile.Text, ".xmass", "X-Mass (*.xmass)");
+        if (path == null)
+            return;
         try
         {
             ShowExpansionMessage(Lang.T("Settings.CreatingImage"));
@@ -423,16 +470,23 @@ public sealed class SettingsWindow : Window
             _xmass.IsChecked = true;
             ShowExpansionMessage(Lang.F("Settings.MBImageCreatedFAT32", (big ? "512" : "128"), path));
         }
-        catch (Exception ex) { ShowExpansionMessage(Lang.F("Settings.CannotCreate", path, ex.Message)); }
+        catch (Exception ex)
+        {
+            ShowExpansionMessage(Lang.F("Settings.CannotCreate", path, ex.Message));
+        }
     }
 
-    static Control Dock(Control c, Avalonia.Controls.Dock d) { DockPanel.SetDock(c, d); return c; }
+    static Control Dock(Control c, Avalonia.Controls.Dock d)
+    {
+        DockPanel.SetDock(c, d);
+        return c;
+    }
 
     static TextBlock Section(string text) => new() { Text = text, FontWeight = FontWeight.SemiBold, FontSize = 15, Margin = new Thickness(0, 10, 0, 2) };
 
     static void AddRow(Grid g, int row, string label, Control c)
     {
-        var t = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
+        TextBlock t = new() { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
         Grid.SetRow(t, row);
         Grid.SetRow(c, row);
         Grid.SetColumn(c, 1);
@@ -445,37 +499,50 @@ public sealed class SettingsWindow : Window
         (string Name, string Label)[] builtIns = null)
     {
         g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        var t = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
-        var browse = new Button { Content = "...", Margin = new Thickness(4, 2, 0, 2) };
-        var empty = new Button { Content = Lang.T("Settings.Empty"), Margin = new Thickness(4, 2, 0, 2) };
-        var def = new Button { Content = Lang.T("Preferences.Default"), Margin = new Thickness(4, 2, 0, 2), IsVisible = defaultName != null };
+        TextBlock t = new() { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
+        Button browse = new() { Content = "...", Margin = new Thickness(4, 2, 0, 2) };
+        Button empty = new() { Content = Lang.T("Settings.Empty"), Margin = new Thickness(4, 2, 0, 2) };
+        Button def = new() { Content = Lang.T("Preferences.Default"), Margin = new Thickness(4, 2, 0, 2), IsVisible = defaultName != null };
         browse.Click += async (_, _) =>
         {
-            var name = await PickRom(cartridge);
-            if (name != null) box.Text = name;
+            string name = await PickRom(cartridge);
+            if (name != null)
+                box.Text = name;
         };
         empty.Click += (_, _) => box.Text = cartridge ? "None" : MachineProfile.EmptyRom;
         def.Click += (_, _) => box.Text = defaultFor?.Invoke() ?? defaultName;
-        if (cartridge) builtIns = Cartridge.BuiltInNames.Select(n => (n, Cartridge.BuiltInLabel(n))).ToArray();
+        if (cartridge)
+            builtIns = Cartridge.BuiltInNames.Select(n => (n, Cartridge.BuiltInLabel(n))).ToArray();
         if (builtIns != null)
         {
             // the system cartridges or the ROMs built into the emulator
-            var flyout = new MenuFlyout();
-            foreach (var (name, itemLabel) in builtIns)
+            MenuFlyout flyout = new();
+            foreach ((string name, string itemLabel) in builtIns)
             {
-                var item = new MenuItem { Header = $"{itemLabel}  —  {name}" };
+                MenuItem item = new() { Header = $"{itemLabel}  —  {name}" };
                 item.Click += (_, _) => box.Text = name;
                 flyout.Items.Add(item);
             }
-            var builtIn = new Button { Content = Lang.T("Settings.Built"), Margin = new Thickness(4, 2, 0, 2), Flyout = flyout };
+            Button builtIn = new() { Content = Lang.T("Settings.Built"), Margin = new Thickness(4, 2, 0, 2), Flyout = flyout };
             Grid.SetRow(builtIn, row);
             Grid.SetColumn(builtIn, 5);
             g.Children.Add(builtIn);
         }
         box.Margin = new Thickness(0, 2);
-        Grid.SetRow(t, row); Grid.SetRow(box, row); Grid.SetRow(browse, row); Grid.SetRow(empty, row); Grid.SetRow(def, row);
-        Grid.SetColumn(box, 1); Grid.SetColumn(browse, 2); Grid.SetColumn(empty, 3); Grid.SetColumn(def, 4);
-        g.Children.Add(t); g.Children.Add(box); g.Children.Add(browse); g.Children.Add(empty); g.Children.Add(def);
+        Grid.SetRow(t, row);
+        Grid.SetRow(box, row);
+        Grid.SetRow(browse, row);
+        Grid.SetRow(empty, row);
+        Grid.SetRow(def, row);
+        Grid.SetColumn(box, 1);
+        Grid.SetColumn(browse, 2);
+        Grid.SetColumn(empty, 3);
+        Grid.SetColumn(def, 4);
+        g.Children.Add(t);
+        g.Children.Add(box);
+        g.Children.Add(browse);
+        g.Children.Add(empty);
+        g.Children.Add(def);
     }
 
     /// <summary>
@@ -489,10 +556,12 @@ public sealed class SettingsWindow : Window
                 || Path.GetFileNameWithoutExtension(text.Trim()).StartsWith("DKSPEECH", StringComparison.OrdinalIgnoreCase));
         if (plugged)
         {
-            if (_upper.Any(b => IsDkRom(b?.Text))) return;
+            if (_upper.Any(b => IsDkRom(b?.Text)))
+                return;
             for (int i = 1; i < _upper.Length; i++)
             {
-                if (i == 7 || _upper[i] == null) continue;
+                if (i == 7 || _upper[i] == null)
+                    continue;
                 string t = _upper[i].Text?.Trim();
                 if (string.IsNullOrEmpty(t) || t.Equals(MachineProfile.EmptyRom, StringComparison.OrdinalIgnoreCase))
                 {
@@ -502,14 +571,15 @@ public sealed class SettingsWindow : Window
             }
         }
         else
-            foreach (var b in _upper)
-                if (b != null && IsDkRom(b.Text)) b.Text = MachineProfile.EmptyRom;
+            foreach (TextBox b in _upper)
+                if (b != null && IsDkRom(b.Text))
+                    b.Text = MachineProfile.EmptyRom;
     }
 
     async Task<string> PickRom(bool cartridge)
     {
-        var start = _romsDir != null ? await StorageProvider.TryGetFolderFromPathAsync(_romsDir) : null;
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        IStorageFolder start = _romsDir != null ? await StorageProvider.TryGetFolderFromPathAsync(_romsDir) : null;
+        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = cartridge ? Lang.T("Settings.ChooseCartridge") : Lang.T("Settings.ChooseROM"),
             SuggestedStartLocation = start,
@@ -517,13 +587,15 @@ public sealed class SettingsWindow : Window
                 ? new[] { new FilePickerFileType(Lang.T("Settings.CartridgesCpr")) { Patterns = new[] { "*.cpr", "*.CPR" } }, FilePickerFileTypes.All }
                 : new[] { new FilePickerFileType("ROMs (*.rom, *.bin)") { Patterns = new[] { "*.rom", "*.ROM", "*.bin", "*.BIN" } }, FilePickerFileTypes.All },
         });
-        var path = files.FirstOrDefault()?.LocalPath();
-        if (path == null) return null;
+        string path = files.FirstOrDefault()?.LocalPath();
+        if (path == null)
+            return null;
         // name relative to the ROMs folder when possible (like the original .ini files)
         if (_romsDir != null)
         {
             string rel = Path.GetRelativePath(_romsDir, path);
-            if (!rel.StartsWith("..") && !Path.IsPathRooted(rel)) return rel;
+            if (!rel.StartsWith("..") && !Path.IsPathRooted(rel))
+                return rel;
         }
         return path;
     }
@@ -564,15 +636,18 @@ public sealed class SettingsWindow : Window
         _p.SharedFolder = Clean(_sharedFolder.Text, MachineProfile.DefaultSharedFolder);
         _p.LowerROM = Clean(_lower.Text, MachineProfile.DefaultOS);
         _p.CartridgeFilename = Clean(_cartridge.Text, "None");
-        if (_p.IsPlus && _p.CartridgeFilename == "None") _p.CartridgeFilename = Cartridge.BuiltInFor(_p.Device);
+        if (_p.IsPlus && _p.CartridgeFilename == "None")
+            _p.CartridgeFilename = Cartridge.BuiltInFor(_p.Device);
         if (_p.UpperROMs == null || _p.UpperROMs.Length < _upper.Length)
         {
-            var all = Enumerable.Repeat(MachineProfile.EmptyRom, _upper.Length).ToArray();
+            string[] all = Enumerable.Repeat(MachineProfile.EmptyRom, _upper.Length).ToArray();
             _p.UpperROMs?.CopyTo(all, 0);
             _p.UpperROMs = all;
         }
-        for (int i = 0; i < _upper.Length; i++) _p.UpperROMs[i] = Clean(_upper[i].Text, MachineProfile.EmptyRom);
-        if (!_p.Name.EndsWith("*") && _p.FilePath == null) _p.Name += " *";
+        for (int i = 0; i < _upper.Length; i++)
+            _p.UpperROMs[i] = Clean(_upper[i].Text, MachineProfile.EmptyRom);
+        if (!_p.Name.EndsWith("*") && _p.FilePath == null)
+            _p.Name += " *";
         Result = _p;
         Close();
     }

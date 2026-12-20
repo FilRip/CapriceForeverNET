@@ -31,7 +31,8 @@ public static class TapeAudio
                 channels = BitConverter.ToUInt16(wav, pos + 10);
                 rate = BitConverter.ToUInt32(wav, pos + 12);
                 bits = BitConverter.ToUInt16(wav, pos + 22);
-                if (format == 0xFFFE && len >= 26) format = BitConverter.ToUInt16(wav, pos + 32); // WAVE_FORMAT_EXTENSIBLE
+                if (format == 0xFFFE && len >= 26)
+                    format = BitConverter.ToUInt16(wav, pos + 32); // WAVE_FORMAT_EXTENSIBLE
             }
             else if (id == "data")
             {
@@ -45,7 +46,7 @@ public static class TapeAudio
             throw new InvalidDataException(Lang.T("TapeAudio.WAVFormatNotSupportedPCMFloat"));
         int frame = channels * bits / 8;
         int count = dataLen / frame;
-        var pulses = new List<uint>(count / 8);
+        List<uint> pulses = new(count / 8);
         bool first = true, last = false, startHigh = false;
         uint run = 1;
         for (int i = 0; i < count; i++)
@@ -62,11 +63,24 @@ public static class TapeAudio
                 _ => throw new InvalidDataException(Lang.F("TapeAudio.WAVFormatNotSupportedBits", bits)),
             };
             bool level = s > 0;
-            if (first) { startHigh = level; last = level; first = false; continue; }
-            if (level == last) run++;
-            else { pulses.Add(run); run = 1; last = level; }
+            if (first)
+            {
+                startHigh = level;
+                last = level;
+                first = false;
+                continue;
+            }
+            if (level == last)
+                run++;
+            else
+            {
+                pulses.Add(run);
+                run = 1;
+                last = level;
+            }
         }
-        if (run != 0) pulses.Add(run);
+        if (run != 0)
+            pulses.Add(run);
         return (pulses, rate, startHigh);
     }
 
@@ -96,19 +110,21 @@ public static class TapeAudio
         byte[] data;
         if (compression == 2)
         {
-            using var z = new ZLibStream(new MemoryStream(f, dataStart, f.Length - dataStart), CompressionMode.Decompress);
-            using var ms = new MemoryStream();
+            using ZLibStream z = new(new MemoryStream(f, dataStart, f.Length - dataStart), CompressionMode.Decompress);
+            using MemoryStream ms = new();
             z.CopyTo(ms);
             data = ms.ToArray();
         }
-        else data = f.AsSpan(dataStart).ToArray();
-        var pulses = new List<uint>();
+        else
+            data = f.AsSpan(dataStart).ToArray();
+        List<uint> pulses = [];
         for (int i = 0; i < data.Length;)
         {
             uint n = data[i++];
             if (n == 0)
             {
-                if (i + 4 > data.Length) break;
+                if (i + 4 > data.Length)
+                    break;
                 n = BitConverter.ToUInt32(data, i);
                 i += 4;
             }
@@ -120,14 +136,18 @@ public static class TapeAudio
     /// <summary>CSW RLE encoding of pulse lengths (as built by ConvertWAVToCSW).</summary>
     public static byte[] EncodeCswRle(List<uint> pulses)
     {
-        var ms = new MemoryStream(pulses.Count + 16);
-        foreach (var n in pulses)
+        MemoryStream ms = new(pulses.Count + 16);
+        foreach (uint n in pulses)
         {
-            if (n > 0 && n < 256) ms.WriteByte((byte)n);
+            if (n > 0 && n < 256)
+                ms.WriteByte((byte)n);
             else
             {
                 ms.WriteByte(0);
-                ms.WriteByte((byte)n); ms.WriteByte((byte)(n >> 8)); ms.WriteByte((byte)(n >> 16)); ms.WriteByte((byte)(n >> 24));
+                ms.WriteByte((byte)n);
+                ms.WriteByte((byte)(n >> 8));
+                ms.WriteByte((byte)(n >> 16));
+                ms.WriteByte((byte)(n >> 24));
             }
         }
         return ms.ToArray();

@@ -13,7 +13,7 @@ namespace CapriceForever.Desktop.Views;
 
 public partial class MainWindow
 {
-    static readonly int[] SpeedPresets = { 50, 100, 150, 200 };
+    static readonly int[] SpeedPresets = [50, 100, 150, 200];
 
     void InitSpeed() => SetSpeed(_settings.SpeedPercent);
 
@@ -23,36 +23,48 @@ public partial class MainWindow
         percent = Math.Clamp(percent, (int)(Emulation.EmulatorRunner.MinSpeed * 100), (int)(Emulation.EmulatorRunner.MaxSpeed * 100));
         _settings.SpeedPercent = percent;
         _runner.SpeedFactor = percent / 100.0;
-        if (_net?.IsHost == true) _net.SendSpeed(percent);
+        if (_net?.IsHost == true)
+            _net.SendSpeed(percent);
         bool preset = SpeedPresets.Contains(percent);
-        foreach (var item in SpeedMenu.Items.OfType<MenuItem>())
-            if (item.Tag is string tag) item.IsChecked = tag == percent.ToString();
+        foreach (MenuItem item in SpeedMenu.Items.OfType<MenuItem>())
+            if (item.Tag is string tag)
+                item.IsChecked = tag == percent.ToString();
         SpeedCustomItem.IsChecked = !preset;
         SpeedCustomItem.Header = preset ? Lang.T("Main.ChooseSpeed") : Lang.F("Main.ChooseSpeed2", percent);
-        if (IsVisible) UpdateStatus();
+        if (IsVisible)
+            UpdateStatus();
     }
 
     /// <summary>A click on the speed in the status bar: the items of Machine > Vitesse in a menu just above.</summary>
     void OnStatusSpeedPressed(object sender, PointerPressedEventArgs e)
     {
         e.Handled = true;
-        var menu = new ContextMenu
+        ContextMenu menu = new()
         {
             Placement = Avalonia.Controls.PlacementMode.TopEdgeAlignedRight,
             PlacementTarget = StatusSpeed,
         };
-        foreach (var x in SpeedMenu.Items)
+        foreach (object x in SpeedMenu.Items)
         {
-            if (x is not MenuItem item) { menu.Items.Add(new Separator()); continue; }
-            var copy = new MenuItem
+            if (x is not MenuItem item)
             {
-                Header = item.Header, ToggleType = MenuItemToggleType.Radio, GroupName = "StatusSpeed", IsChecked = item.IsChecked,
+                menu.Items.Add(new Separator());
+                continue;
+            }
+            MenuItem copy = new()
+            {
+                Header = item.Header,
+                ToggleType = MenuItemToggleType.Radio,
+                GroupName = "StatusSpeed",
+                IsChecked = item.IsChecked,
             };
             // the item of the menu Machine > Vitesse does it (its Tag: the speed; none: Choisir la vitesse...)
             copy.Click += (_, a) =>
             {
-                if (item.Tag != null) OnSpeed(item, a);
-                else OnSpeedCustom(item, a);
+                if (item.Tag != null)
+                    OnSpeed(item, a);
+                else
+                    OnSpeedCustom(item, a);
             };
             menu.Items.Add(copy);
         }
@@ -66,24 +78,37 @@ public partial class MainWindow
 
     void OnSpeed(object sender, RoutedEventArgs e)
     {
-        if (NetRefuses()) { SetSpeed(_settings.SpeedPercent); return; }
-        if (sender is MenuItem { Tag: string tag } && int.TryParse(tag, out int percent)) SetSpeed(percent);
+        if (NetRefuses())
+        {
+            SetSpeed(_settings.SpeedPercent);
+            return;
+        }
+        if (sender is MenuItem { Tag: string tag } && int.TryParse(tag, out int percent))
+            SetSpeed(percent);
         Screen.Focus();
     }
 
     async void OnSpeedCustom(object sender, RoutedEventArgs e)
     {
-        if (NetRefuses()) { SetSpeed(_settings.SpeedPercent); return; }
+        if (NetRefuses())
+        {
+            SetSpeed(_settings.SpeedPercent);
+            return;
+        }
         // the radio mark stays on the speed in use until a value is validated
         SetSpeed(_settings.SpeedPercent);
-        var input = new NumericUpDown
+        NumericUpDown input = new()
         {
-            Minimum = (decimal)(Emulation.EmulatorRunner.MinSpeed * 100), Maximum = (decimal)(Emulation.EmulatorRunner.MaxSpeed * 100),
-            Increment = 10, Value = _settings.SpeedPercent, FormatString = "0", Width = 140,
+            Minimum = (decimal)(Emulation.EmulatorRunner.MinSpeed * 100),
+            Maximum = (decimal)(Emulation.EmulatorRunner.MaxSpeed * 100),
+            Increment = 10,
+            Value = _settings.SpeedPercent,
+            FormatString = "0",
+            Width = 140,
         };
-        var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 90 };
-        var cancel = new Button { Content = Lang.T("Main.Cancel"), IsCancel = true, MinWidth = 90 };
-        var dlg = new Window
+        Button ok = new() { Content = "OK", IsDefault = true, MinWidth = 90 };
+        Button cancel = new() { Content = Lang.T("Main.Cancel"), IsCancel = true, MinWidth = 90 };
+        Window dlg = new()
         {
             Icon = Icon,
             Title = Lang.T("Main.Speed2"),
@@ -108,12 +133,20 @@ public partial class MainWindow
             },
         };
         bool accepted = false;
-        ok.Click += (_, _) => { accepted = true; dlg.Close(); };
+        ok.Click += (_, _) =>
+        {
+            accepted = true;
+            dlg.Close();
+        };
         cancel.Click += (_, _) => dlg.Close();
-        dlg.Opened += (_, _) => { input.Focus(); };
+        dlg.Opened += (_, _) =>
+        {
+            input.Focus();
+        };
         WindowPlacement.Attach(dlg, "Vitesse", _settings);
         await dlg.ShowDialog(this);
-        if (accepted && input.Value is decimal v) SetSpeed((int)Math.Round(v));
+        if (accepted && input.Value is decimal v)
+            SetSpeed((int)Math.Round(v));
         Screen.Focus();
     }
 }

@@ -19,102 +19,6 @@ using System.Text;
 
 namespace CapriceForever.Core.Disk;
 
-public enum AmsdosFormat { Data, System }
-
-/// <summary>Sectors of a disk, by track and ID (side 0).</summary>
-public interface ISectorDisk
-{
-    int Tracks { get; }
-    bool WriteProtected { get; }
-    byte[] Read(int track, byte id);
-    bool Write(int track, byte id, byte[] data);
-}
-
-/// <summary>Kind of a sector in the map of the disk.</summary>
-public enum SectorUse : byte { Free, Directory, Reserved, File, Missing }
-
-/// <summary>A file of the catalogue (all its extents).</summary>
-public sealed class AmsdosFile
-{
-    public int User { get; init; }
-    public string Name { get; init; }           // without spaces
-    public string Extension { get; init; }
-    public bool ReadOnly { get; init; }
-    public bool Hidden { get; init; }
-    /// <summary>Size in records of 128 bytes (sum of the extents).</summary>
-    public int Records { get; init; }
-    public IReadOnlyList<int> Blocks { get; init; }
-    internal List<int> Entries { get; init; }
-
-    public string FullName => Extension.Length > 0 ? $"{Name}.{Extension}" : Name;
-    /// <summary>Size as AMSDOS shows it (blocks of 1 KB).</summary>
-    public int SizeKB => Blocks.Count;
-    public string Key => $"{User}:{FullName}";
-}
-
-/// <summary>AMSDOS header of a file (first 128 bytes), when its checksum is right.</summary>
-public sealed record AmsdosHeader(string Name, byte Type, int Load, int Length, int Entry)
-{
-    public string TypeName => (Type & 0x0E) switch
-    {
-        0 => "BASIC",
-        2 => Lang.T("CdtViewer.Binary"),
-        4 => Lang.T("AmsdosFileSystem.Screen"),
-        6 => "ASCII",
-        _ => Lang.F("CdtViewer.Type2", Type),
-    } + ((Type & 1) != 0 ? Lang.T("AmsdosFileSystem.Protected") : "");
-
-    /// <summary>The header of <paramref name="data"/>, or null (no header: checksum wrong).</summary>
-    public static AmsdosHeader Read(byte[] data)
-    {
-        if (data == null || data.Length < 128) return null;
-        int sum = 0;
-        for (int i = 0; i < 67; i++) sum += data[i];
-        if ((sum & 0xFFFF) != (data[67] | data[68] << 8)) return null;
-        if (sum == 0) return null;                       // 128 zeros: not a header
-        string name = Encoding.ASCII.GetString(data, 1, 8).TrimEnd() + "." + Encoding.ASCII.GetString(data, 9, 3).TrimEnd();
-        int length = data[64] | data[65] << 8 | data[66] << 16;
-        return new AmsdosHeader(name.TrimEnd('.'), data[18], data[21] | data[22] << 8, length, data[26] | data[27] << 8);
-    }
-
-    /// <summary>A binary header (type 2) for <paramref name="length"/> bytes.</summary>
-    public static byte[] CreateBinary(string name, string ext, int length, int load, int entry, int user = 0) =>
-        Create(name, ext, 2, length, load, entry, user);
-
-    /// <summary>A header of any type (that of a tape header: 0 BASIC, 1 protected, 2 binary...) for <paramref name="length"/> bytes.</summary>
-    public static byte[] Create(string name, string ext, byte type, int length, int load, int entry, int user = 0)
-    {
-        var h = new byte[128];
-        h[0] = (byte)user;
-        Encoding.ASCII.GetBytes(name.PadRight(8)[..8]).CopyTo(h, 1);
-        Encoding.ASCII.GetBytes(ext.PadRight(3)[..3]).CopyTo(h, 9);
-        h[18] = type;
-        h[21] = (byte)load; h[22] = (byte)(load >> 8);
-        h[23] = 0xFF;                                    // first block
-        h[24] = (byte)length; h[25] = (byte)(length >> 8);
-        h[26] = (byte)entry; h[27] = (byte)(entry >> 8);
-        h[64] = (byte)length; h[65] = (byte)(length >> 8); h[66] = (byte)(length >> 16);
-        SetChecksum(h);
-        return h;
-    }
-
-    /// <summary>Puts another name into a header (then its checksum again).</summary>
-    public static void Rename(byte[] data, string name, string ext, int user)
-    {
-        data[0] = (byte)user;
-        Encoding.ASCII.GetBytes(name.PadRight(8)[..8]).CopyTo(data, 1);
-        Encoding.ASCII.GetBytes(ext.PadRight(3)[..3]).CopyTo(data, 9);
-        SetChecksum(data);
-    }
-
-    static void SetChecksum(byte[] h)
-    {
-        int sum = 0;
-        for (int i = 0; i < 67; i++) sum += h[i];
-        h[67] = (byte)sum; h[68] = (byte)(sum >> 8);
-    }
-}
-
 public sealed class AmsdosFileSystem
 {
     const int SectorSize = 512, SectorsPerTrack = 9, BlockSize = 1024, DirEntries = 64, DirBlocks = 2;
@@ -144,9 +48,12 @@ public sealed class AmsdosFileSystem
     /// <summary>Format of the disk from the IDs of its first track, null when it is not an AMSDOS one.</summary>
     public static AmsdosFormat? Detect(ISectorDisk disk)
     {
-        if (disk.Tracks == 0) return null;
-        if (disk.Read(0, 0xC1) != null) return AmsdosFormat.Data;
-        if (disk.Read(0, 0x41) != null) return AmsdosFormat.System;
+        if (disk.Tracks == 0)
+            return null;
+        if (disk.Read(0, 0xC1) != null)
+            return AmsdosFormat.Data;
+        if (disk.Read(0, 0x41) != null)
+            return AmsdosFormat.System;
         return null;
     }
 
@@ -160,10 +67,12 @@ public sealed class AmsdosFileSystem
     public static AmsdosFileSystem Open(ISectorDisk disk, AmsdosFormat? format = null, int? directoryTrack = null)
     {
         format ??= Detect(disk);
-        if (format == null) return null;
+        if (format == null)
+            return null;
         int track = directoryTrack ?? DefaultDirectoryTrack(format.Value);
-        if (track < 0 || track >= disk.Tracks) return null;
-        var fs = new AmsdosFileSystem(disk, format.Value, track);
+        if (track < 0 || track >= disk.Tracks)
+            return null;
+        AmsdosFileSystem fs = new(disk, format.Value, track);
         return fs._directory == null ? null : fs;
     }
 
@@ -176,34 +85,47 @@ public sealed class AmsdosFileSystem
         Tracks = Math.Min(disk.Tracks, 255);
         BlockCount = Math.Max(0, (Tracks - ReservedTracks) * SectorsPerTrack * SectorSize / BlockSize);
         // catalogue
-        var dir = new byte[DirEntries * 32];
+        byte[] dir = new byte[DirEntries * 32];
         for (int s = 0; s < DirBlocks * 2; s++)
         {
-            var (t, id) = Sector(s);
-            var data = disk.Read(t, id);
-            if (data == null || data.Length < SectorSize) { _directory = null; Files = Array.Empty<AmsdosFile>(); Map = Array.Empty<SectorUse>(); Owner = Array.Empty<int>(); return; }
+            (int t, byte id) = Sector(s);
+            byte[] data = disk.Read(t, id);
+            if (data == null || data.Length < SectorSize)
+            {
+                _directory = null;
+                Files = Array.Empty<AmsdosFile>();
+                Map = Array.Empty<SectorUse>();
+                Owner = Array.Empty<int>();
+                return;
+            }
             Array.Copy(data, 0, dir, s * SectorSize, SectorSize);
         }
         _directory = dir;
         // files: entries grouped by user and name, extents in order
-        var groups = new Dictionary<string, List<int>>();
+        Dictionary<string, List<int>> groups = [];
         int freeEntries = 0;
         for (int e = 0; e < DirEntries; e++)
         {
             int u = dir[e * 32];
-            if (u > 15) { freeEntries++; continue; }
+            if (u > 15)
+            {
+                freeEntries++;
+                continue;
+            }
             string key = u + ":" + EntryName(e);
-            if (!groups.TryGetValue(key, out var list)) groups[key] = list = new List<int>();
+            if (!groups.TryGetValue(key, out List<int> list))
+                groups[key] = list = [];
             list.Add(e);
         }
         FreeEntries = freeEntries;
-        var used = new bool[BlockCount];
-        for (int b = 0; b < DirBlocks && b < BlockCount; b++) used[b] = true;
-        var files = new List<AmsdosFile>();
-        foreach (var (key, entries) in groups)
+        bool[] used = new bool[BlockCount];
+        for (int b = 0; b < DirBlocks && b < BlockCount; b++)
+            used[b] = true;
+        List<AmsdosFile> files = [];
+        foreach ((string key, List<int> entries) in groups)
         {
             entries.Sort((a, b) => (dir[a * 32 + 12] + 32 * dir[a * 32 + 14]).CompareTo(dir[b * 32 + 12] + 32 * dir[b * 32 + 14]));
-            var blocks = new List<int>();
+            List<int> blocks = [];
             int records = 0;
             foreach (int e in entries)
             {
@@ -211,7 +133,11 @@ public sealed class AmsdosFileSystem
                 for (int i = 0; i < 16; i++)
                 {
                     int b = dir[e * 32 + 16 + i];
-                    if (b >= DirBlocks && b < BlockCount) { blocks.Add(b); used[b] = true; }
+                    if (b >= DirBlocks && b < BlockCount)
+                    {
+                        blocks.Add(b);
+                        used[b] = true;
+                    }
                 }
             }
             int first = entries[0] * 32;
@@ -240,18 +166,21 @@ public sealed class AmsdosFileSystem
             for (int s = 0; s < SectorsPerTrack; s++)
                 Map[t * SectorsPerTrack + s] = disk.Read(t, (byte)(FirstSectorId + s)) == null ? SectorUse.Missing
                     : t < ReservedTracks ? SectorUse.Reserved : SectorUse.Free;
-        for (int b = 0; b < DirBlocks; b++) MarkBlock(b, SectorUse.Directory, -1);
+        for (int b = 0; b < DirBlocks; b++)
+            MarkBlock(b, SectorUse.Directory, -1);
         for (int f = 0; f < files.Count; f++)
-            foreach (int b in files[f].Blocks) MarkBlock(b, SectorUse.File, f);
+            foreach (int b in files[f].Blocks)
+                MarkBlock(b, SectorUse.File, f);
     }
 
     void MarkBlock(int block, SectorUse use, int owner)
     {
         for (int k = 0; k < 2; k++)
         {
-            var (t, id) = Sector(block * 2 + k);
+            (int t, byte id) = Sector(block * 2 + k);
             int i = t * SectorsPerTrack + (id - FirstSectorId);
-            if (i < 0 || i >= Map.Length || Map[i] == SectorUse.Missing) continue;
+            if (i < 0 || i >= Map.Length || Map[i] == SectorUse.Missing)
+                continue;
             Map[i] = use;
             Owner[i] = owner;
         }
@@ -262,12 +191,18 @@ public sealed class AmsdosFileSystem
 
     string EntryName(int e)
     {
-        var sb = new StringBuilder();
-        static char Char(byte b) { b &= 0x7F; return b < 32 || b == 127 ? '?' : (char)b; }
-        for (int i = 1; i <= 8; i++) sb.Append(Char(_directory[e * 32 + i]));
+        StringBuilder sb = new();
+        static char Char(byte b)
+        {
+            b &= 0x7F;
+            return b < 32 || b == 127 ? '?' : (char)b;
+        }
+        for (int i = 1; i <= 8; i++)
+            sb.Append(Char(_directory[e * 32 + i]));
         string name = sb.ToString().TrimEnd();
         sb.Clear();
-        for (int i = 9; i <= 11; i++) sb.Append(Char(_directory[e * 32 + i]));
+        for (int i = 9; i <= 11; i++)
+            sb.Append(Char(_directory[e * 32 + i]));
         string ext = sb.ToString().TrimEnd();
         return ext.Length > 0 ? name + "." + ext : name;
     }
@@ -276,14 +211,14 @@ public sealed class AmsdosFileSystem
     /// <summary>All the records of the file (multiple of 128 bytes), as on the disk.</summary>
     public byte[] ReadRecords(AmsdosFile file)
     {
-        var result = new byte[file.Records * 128];
+        byte[] result = new byte[file.Records * 128];
         int pos = 0;
         foreach (int b in file.Blocks)
         {
             for (int k = 0; k < 2 && pos < result.Length; k++)
             {
-                var (t, id) = Sector(b * 2 + k);
-                var data = _disk.Read(t, id) ?? new byte[SectorSize];
+                (int t, byte id) = Sector(b * 2 + k);
+                byte[] data = _disk.Read(t, id) ?? new byte[SectorSize];
                 int n = Math.Min(SectorSize, result.Length - pos);
                 Array.Copy(data, 0, result, pos, Math.Min(n, data.Length));
                 pos += n;
@@ -298,8 +233,8 @@ public sealed class AmsdosFileSystem
     /// </summary>
     public byte[] ReadFile(AmsdosFile file, bool keepHeader)
     {
-        var raw = ReadRecords(file);
-        var header = AmsdosHeader.Read(raw);
+        byte[] raw = ReadRecords(file);
+        AmsdosHeader header = AmsdosHeader.Read(raw);
         if (header != null)
         {
             int length = Math.Min(header.Length, raw.Length - 128);
@@ -308,14 +243,19 @@ public sealed class AmsdosFileSystem
         // ASCII: up to the &1A of the last record
         int end = raw.Length;
         for (int i = Math.Max(0, raw.Length - 128); i < raw.Length; i++)
-            if (raw[i] == 0x1A) { end = i; break; }
+            if (raw[i] == 0x1A)
+            {
+                end = i;
+                break;
+            }
         return raw[..end];
     }
 
     public AmsdosHeader ReadHeader(AmsdosFile file)
     {
-        if (file.Records == 0 || file.Blocks.Count == 0) return null;
-        var (t, id) = Sector(file.Blocks[0] * 2);
+        if (file.Records == 0 || file.Blocks.Count == 0)
+            return null;
+        (int t, byte id) = Sector(file.Blocks[0] * 2);
         return AmsdosHeader.Read(_disk.Read(t, id));
     }
 
@@ -323,9 +263,12 @@ public sealed class AmsdosFileSystem
     /// <summary>Checks a name for AMSDOS: 1 to 8 characters, extension 0 to 3. Returns the error, or null.</summary>
     public static string CheckName(string name, string ext)
     {
-        if (string.IsNullOrEmpty(name)) return Lang.T("AmsdosFileSystem.NameEmpty");
-        if (name.Length > 8) return Lang.T("AmsdosFileSystem.NameLongerThan8Characters");
-        if (ext != null && ext.Length > 3) return Lang.T("AmsdosFileSystem.ExtensionLongerThan3Characters");
+        if (string.IsNullOrEmpty(name))
+            return Lang.T("AmsdosFileSystem.NameEmpty");
+        if (name.Length > 8)
+            return Lang.T("AmsdosFileSystem.NameLongerThan8Characters");
+        if (ext != null && ext.Length > 3)
+            return Lang.T("AmsdosFileSystem.ExtensionLongerThan3Characters");
         foreach (char c in name + ext)
             if (c <= ' ' || c > '~' || "<>.,;:=?*[]\"|/\\".IndexOf(c) >= 0)
                 return Lang.F("AmsdosFileSystem.CharacterNotAllowedAMSDOSName", c);
@@ -338,8 +281,10 @@ public sealed class AmsdosFileSystem
     /// <summary>Deletes a file (its entries get the user &E5, as ERA does).</summary>
     public void Delete(AmsdosFile file)
     {
-        if (_disk.WriteProtected) throw new IOException(Lang.T("AmsdosFileSystem.DiskWriteProtected"));
-        foreach (int e in file.Entries) _directory[e * 32] = 0xE5;
+        if (_disk.WriteProtected)
+            throw new IOException(Lang.T("AmsdosFileSystem.DiskWriteProtected"));
+        foreach (int e in file.Entries)
+            _directory[e * 32] = 0xE5;
         WriteDirectory();
     }
 
@@ -351,53 +296,67 @@ public sealed class AmsdosFileSystem
     {
         ext ??= "";
         string error = CheckName(name, ext);
-        if (error != null) throw new ArgumentException(error);
-        if (_disk.WriteProtected) throw new IOException(Lang.T("AmsdosFileSystem.DiskWriteProtected"));
+        if (error != null)
+            throw new ArgumentException(error);
+        if (_disk.WriteProtected)
+            throw new IOException(Lang.T("AmsdosFileSystem.DiskWriteProtected"));
         // the blocks and entries of the file replaced are free again
-        var old = Find(user, name, ext);
-        var freeBlocks = new bool[BlockCount];
-        for (int b = DirBlocks; b < BlockCount; b++) freeBlocks[b] = true;
-        foreach (var f in Files)
-            if (f != old) foreach (int b in f.Blocks) freeBlocks[b] = false;
-        var freeEntries = new List<int>();
+        AmsdosFile old = Find(user, name, ext);
+        bool[] freeBlocks = new bool[BlockCount];
+        for (int b = DirBlocks; b < BlockCount; b++)
+            freeBlocks[b] = true;
+        foreach (AmsdosFile f in Files)
+            if (f != old)
+                foreach (int b in f.Blocks)
+                    freeBlocks[b] = false;
+        List<int> freeEntries = [];
         for (int e = 0; e < DirEntries; e++)
-            if (_directory[e * 32] > 15 || (old != null && old.Entries.Contains(e))) freeEntries.Add(e);
+            if (_directory[e * 32] > 15 || (old != null && old.Entries.Contains(e)))
+                freeEntries.Add(e);
 
         int records = Math.Max(1, (data.Length + 127) / 128);
         int blocks = (records * 128 + BlockSize - 1) / BlockSize;
         int extents = (blocks + 15) / 16;
-        var blockList = Enumerable.Range(0, BlockCount).Where(b => freeBlocks[b]).Take(blocks).ToList();
+        List<int> blockList = Enumerable.Range(0, BlockCount).Where(b => freeBlocks[b]).Take(blocks).ToList();
         if (blockList.Count < blocks)
             throw new IOException(Lang.F("AmsdosFileSystem.DiskFullKBNeededLeft", blocks, freeBlocks.Count(x => x)));
-        if (freeEntries.Count < extents) throw new IOException(Lang.T("AmsdosFileSystem.CatalogueFull64Entries"));
+        if (freeEntries.Count < extents)
+            throw new IOException(Lang.T("AmsdosFileSystem.CatalogueFull64Entries"));
 
         // data, block by block (the end of the last record is filled with &1A)
-        var padded = new byte[blocks * BlockSize];
+        byte[] padded = new byte[blocks * BlockSize];
         padded.AsSpan().Fill(0x1A);
         data.CopyTo(padded, 0);
         for (int i = 0; i < blockList.Count; i++)
             for (int k = 0; k < 2; k++)
             {
-                var (t, id) = Sector(blockList[i] * 2 + k);
+                (int t, byte id) = Sector(blockList[i] * 2 + k);
                 if (!_disk.Write(t, id, padded.AsSpan((i * 2 + k) * SectorSize, SectorSize).ToArray()))
                     throw new IOException(Lang.F("AmsdosFileSystem.SectorTrackNotFound", id, t));
             }
         // entries
-        if (old != null) foreach (int e in old.Entries) _directory[e * 32] = 0xE5;
+        if (old != null)
+            foreach (int e in old.Entries)
+                _directory[e * 32] = 0xE5;
         string n = name.PadRight(8), x = ext.PadRight(3);
         for (int k = 0; k < extents; k++)
         {
             int e = freeEntries[k] * 32;
             Array.Clear(_directory, e, 32);
             _directory[e] = (byte)user;
-            for (int i = 0; i < 8; i++) _directory[e + 1 + i] = (byte)n[i];
-            for (int i = 0; i < 3; i++) _directory[e + 9 + i] = (byte)x[i];
-            if (readOnly) _directory[e + 9] |= 0x80;
-            if (hidden) _directory[e + 10] |= 0x80;
+            for (int i = 0; i < 8; i++)
+                _directory[e + 1 + i] = (byte)n[i];
+            for (int i = 0; i < 3; i++)
+                _directory[e + 9 + i] = (byte)x[i];
+            if (readOnly)
+                _directory[e + 9] |= 0x80;
+            if (hidden)
+                _directory[e + 10] |= 0x80;
             _directory[e + 12] = (byte)(k & 0x1F);
             _directory[e + 14] = (byte)(k >> 5);
             _directory[e + 15] = (byte)Math.Min(0x80, records - k * 0x80);
-            for (int i = 0; i < 16 && k * 16 + i < blockList.Count; i++) _directory[e + 16 + i] = (byte)blockList[k * 16 + i];
+            for (int i = 0; i < 16 && k * 16 + i < blockList.Count; i++)
+                _directory[e + 16 + i] = (byte)blockList[k * 16 + i];
         }
         WriteDirectory();
     }
@@ -406,8 +365,8 @@ public sealed class AmsdosFileSystem
     {
         for (int s = 0; s < DirBlocks * 2; s++)
         {
-            var (t, id) = Sector(s);
-            var data = _disk.Read(t, id);
+            (int t, byte id) = Sector(s);
+            byte[] data = _disk.Read(t, id);
             Array.Copy(_directory, s * SectorSize, data, 0, SectorSize);
             _disk.Write(t, id, data);
         }

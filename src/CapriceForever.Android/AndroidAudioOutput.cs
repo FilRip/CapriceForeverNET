@@ -3,7 +3,6 @@
 using System;
 using System.Collections.Generic;
 using Android.Media;
-using Android.OS;
 
 namespace CapriceForever.Desktop.Audio;
 
@@ -19,7 +18,10 @@ public sealed class AndroidAudioOutput : IDisposable
 
     public const int BufferCount = 8;
 
-    AndroidAudioOutput(AudioTrack track) { _track = track; }
+    AndroidAudioOutput(AudioTrack track)
+    {
+        _track = track;
+    }
 
     public static AndroidAudioOutput TryCreate(int frequency, string deviceName = null)
     {
@@ -30,7 +32,7 @@ public sealed class AndroidAudioOutput : IDisposable
             // only once its buffer is full (with a bigger one, it would wait for ever: no sound, the emulation
             // at 30 %, waiting for the sound card)
             int bytes = Math.Max(min, frequency * 4 / 50 * 4);
-            var builder = new AudioTrack.Builder()
+            AudioTrack.Builder builder = new AudioTrack.Builder()
                 .SetAudioAttributes(new AudioAttributes.Builder()
                     .SetUsage(AudioUsageKind.Game)
                     .SetContentType(AudioContentType.Music)
@@ -43,8 +45,12 @@ public sealed class AndroidAudioOutput : IDisposable
                 .SetBufferSizeInBytes(bytes)
                 .SetTransferMode(AudioTrackMode.Stream);
             // (no "low latency" mode: the system can then give a buffer smaller than one frame of the CPC)
-            var track = builder.Build();
-            if (track.State != AudioTrackState.Initialized) { track.Release(); return null; }
+            AudioTrack track = builder.Build();
+            if (track.State != AudioTrackState.Initialized)
+            {
+                track.Release();
+                return null;
+            }
             return new AndroidAudioOutput(track) { DeviceName = "Android" };
         }
         catch (Exception)
@@ -56,7 +62,7 @@ public sealed class AndroidAudioOutput : IDisposable
     public string DeviceName { get; private set; }
 
     /// <summary>No choice of the output on Android (Son > Mixage): the system chooses.</summary>
-    public static (List<string> Devices, string Default) ListDevices() => (new List<string>(), null);
+    public static (List<string> Devices, string Default) ListDevices() => ([], null);
 
     long Head => _headBase + (_track.PlaybackHeadPosition & 0xFFFFFFFFL);
 
@@ -67,9 +73,11 @@ public sealed class AndroidAudioOutput : IDisposable
         {
             lock (_lock)
             {
-                if (_disposed) return 0;
+                if (_disposed)
+                    return 0;
                 long waiting = _written - Head;
-                if (waiting <= 0) return 0;
+                if (waiting <= 0)
+                    return 0;
                 return (int)((waiting + _blockFrames - 1) / _blockFrames);
             }
         }
@@ -78,7 +86,11 @@ public sealed class AndroidAudioOutput : IDisposable
     public float Volume
     {
         get => _volume;
-        set { _volume = Math.Clamp(value, 0f, 1f); _track.SetVolume(_volume); }
+        set
+        {
+            _volume = Math.Clamp(value, 0f, 1f);
+            _track.SetVolume(_volume);
+        }
     }
 
     public bool IsPlaying => !_disposed && _track.PlayState == PlayState.Playing;
@@ -88,14 +100,17 @@ public sealed class AndroidAudioOutput : IDisposable
     {
         lock (_lock)
         {
-            if (_disposed || samples.Length < 2) return false;
-            var data = samples.ToArray();
-            if (_track.PlayState != PlayState.Playing) Start(data.Length / 2);
+            if (_disposed || samples.Length < 2)
+                return false;
+            short[] data = samples.ToArray();
+            if (_track.PlayState != PlayState.Playing)
+                Start(data.Length / 2);
             int done = 0;
             while (done < data.Length)
             {
                 int n = _track.Write(data, done, data.Length - done, WriteMode.Blocking);
-                if (n <= 0) break;
+                if (n <= 0)
+                    break;
                 done += n;
             }
             _blockFrames = Math.Max(1, data.Length / 2);
@@ -113,9 +128,10 @@ public sealed class AndroidAudioOutput : IDisposable
         int pad = _track.BufferSizeInFrames - firstBlockFrames;
         if (pad > 0)
         {
-            var silence = new short[pad * 2];
+            short[] silence = new short[pad * 2];
             int n = _track.Write(silence, 0, silence.Length, WriteMode.NonBlocking);
-            if (n > 0) _written += n / 2;
+            if (n > 0)
+                _written += n / 2;
         }
         _track.Play();
     }
@@ -125,7 +141,8 @@ public sealed class AndroidAudioOutput : IDisposable
     {
         lock (_lock)
         {
-            if (_disposed) return;
+            if (_disposed)
+                return;
             _track.Pause();
             _track.Flush();
             // after Flush, the position of the track goes back to 0 (if not, Queued says 0: more is sent)
@@ -137,9 +154,16 @@ public sealed class AndroidAudioOutput : IDisposable
     {
         lock (_lock)
         {
-            if (_disposed) return;
+            if (_disposed)
+                return;
             _disposed = true;
-            try { _track.Stop(); } catch (Exception) { }
+            try
+            {
+                _track.Stop();
+            }
+            catch (Exception)
+            {
+            }
             _track.Release();
         }
     }

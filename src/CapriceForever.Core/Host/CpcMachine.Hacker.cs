@@ -5,7 +5,6 @@
 // Its BASIC command selects ROM 1: no ROM there, the BASIC of the CPC answers (pbROMhi).
 // Here: the red button (End key) switches the Hacker on and resets the CPC with its RAM; a reset of the user
 // (F5...) switches it off, BASIC is back. The ROM is a file of the user, not built into the emulator.
-using System;
 using System.Runtime.InteropServices;
 
 namespace CapriceForever.Core.Host;
@@ -29,7 +28,8 @@ public sealed unsafe partial class CpcMachine
     {
         RewindClear();       // its buffers change: the states kept no longer fit
         tNativeCPC* cpc = NativeCPC;
-        if (cpc == null) return 0;
+        if (cpc == null)
+            return 0;
         if (_hackerRom == null)
         {
             _hackerRom = (byte*)NativeMemory.AllocZeroed((nuint)Native.ROM_SIZE);
@@ -43,7 +43,7 @@ public sealed unsafe partial class CpcMachine
         }
         // the reset of the engine clears the RAM: what it held is put back
         int size = (int)cpc->ram_size * 1024;
-        var ram = new byte[size];
+        byte[] ram = new byte[size];
         Marshal.Copy((nint)cpc->pbRAM, ram, 0, size);
         uint err = ResetMachine();
         Marshal.Copy(ram, 0, (nint)cpc->pbRAM, size);
@@ -55,15 +55,21 @@ public sealed unsafe partial class CpcMachine
     void HackerOff()
     {
         RewindClear();       // its buffers change: the states kept no longer fit
-        if (!_hackerOn) return;
+        if (!_hackerOn)
+            return;
         _hackerOn = false;
         tNativeCPC* cpc = NativeCPC;
-        if (cpc != null && cpc->memmap_ROM[0] == _hackerRom) cpc->memmap_ROM[0] = _rom0BeforeHacker;
+        if (cpc != null && cpc->memmap_ROM[0] == _hackerRom)
+            cpc->memmap_ROM[0] = _rom0BeforeHacker;
     }
 
     void FreeHacker()
     {
         HackerOff();
-        if (_hackerRom != null) { NativeMemory.Free(_hackerRom); _hackerRom = null; }
+        if (_hackerRom != null)
+        {
+            NativeMemory.Free(_hackerRom);
+            _hackerRom = null;
+        }
     }
 }

@@ -34,7 +34,7 @@ public sealed class TapeToDiskWindow : Window
     readonly StackPanel _rows = new() { Spacing = 1 };
     readonly TextBlock _listMessage = new() { FontFamily = Mono, FontSize = 12, Margin = new Thickness(6, 4), TextWrapping = TextWrapping.Wrap };
     readonly TextBlock _selection = new() { VerticalAlignment = VerticalAlignment.Center, Foreground = Dim, FontSize = 12 };
-    readonly List<CheckBox> _checks = new();
+    readonly List<CheckBox> _checks = [];
     readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, MaxWidth = 660 };
     readonly Button _convert = new() { Content = Lang.T("ConvertTape.Convert"), MinWidth = 110, HorizontalContentAlignment = HorizontalAlignment.Center };
     List<TapeFile> _files;
@@ -52,32 +52,38 @@ public sealed class TapeToDiskWindow : Window
         SizeToContent = SizeToContent.WidthAndHeight;
         CanResize = false;
 
-        var browseSource = new Button { Content = "..." };
+        Button browseSource = new() { Content = "..." };
         browseSource.Click += async (_, _) => await PickSource();
-        var browseDestination = new Button { Content = "..." };
+        Button browseDestination = new() { Content = "..." };
         browseDestination.Click += async (_, _) => await PickDestination();
         _source.LostFocus += async (_, _) => await ReadTape();
-        _source.KeyDown += async (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) await ReadTape(); };
+        _source.KeyDown += async (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Enter)
+                await ReadTape();
+        };
         _insert.IsCheckedChanged += (_, _) => _run.IsEnabled = _insert.IsChecked == true;
         _convert.Click += async (_, _) => await Convert();
 
         Control Row(string label, params Control[] c)
         {
-            var p = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            StackPanel p = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
             p.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Width = 150 });
-            foreach (var x in c) p.Children.Add(x);
+            foreach (Control x in c)
+                p.Children.Add(x);
             return p;
         }
-        var checkAll = new Button { Content = Lang.T("TapeToDisk.CheckAll") };
+        Button checkAll = new() { Content = Lang.T("TapeToDisk.CheckAll") };
         checkAll.Click += (_, _) => SetAll(true);
-        var checkNone = new Button { Content = Lang.T("TapeToDisk.UncheckAll") };
+        Button checkNone = new() { Content = Lang.T("TapeToDisk.UncheckAll") };
         checkNone.Click += (_, _) => SetAll(false);
-        var close = new Button { Content = Lang.T("Mixer.Close"), MinWidth = 110, HorizontalContentAlignment = HorizontalAlignment.Center };
+        Button close = new() { Content = Lang.T("Mixer.Close"), MinWidth = 110, HorizontalContentAlignment = HorizontalAlignment.Center };
         close.Click += (_, _) => Close();
 
         Content = new StackPanel
         {
-            Margin = new Thickness(16), Spacing = 10,
+            Margin = new Thickness(16),
+            Spacing = 10,
             Children =
             {
                 Row(Lang.T("TapeToDisk.Tape"), _source, browseSource),
@@ -113,7 +119,8 @@ public sealed class TapeToDiskWindow : Window
             },
         };
 
-        if (tapePath != null && File.Exists(tapePath) && IsTape(tapePath)) _source.Text = tapePath;
+        if (tapePath != null && File.Exists(tapePath) && IsTape(tapePath))
+            _source.Text = tapePath;
         Opened += async (_, _) => await ReadTape();
     }
 
@@ -122,8 +129,13 @@ public sealed class TapeToDiskWindow : Window
     // ------------------------------------------------------------------ test helpers
     public void SetForTest(string source, string destination, bool system, bool insert, bool run)
     {
-        _source.Text = source; _destination.Text = destination; _confirmedDestination = destination;
-        _system.IsChecked = system; _data.IsChecked = !system; _insert.IsChecked = insert; _run.IsChecked = run;
+        _source.Text = source;
+        _destination.Text = destination;
+        _confirmedDestination = destination;
+        _system.IsChecked = system;
+        _data.IsChecked = !system;
+        _insert.IsChecked = insert;
+        _run.IsChecked = run;
     }
     public Task ReadForTest() => ReadTape();
     public Task ConvertForTest() => Convert();
@@ -136,20 +148,21 @@ public sealed class TapeToDiskWindow : Window
 
     async Task PickSource()
     {
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = Lang.T("ConvertTape.TapeConvert2"),
             FileTypeFilter = new[] { new FilePickerFileType(Lang.T("ConvertTape.TapesCDTTZXWAVCSW")) { Patterns = new[] { "*.cdt", "*.tzx", "*.wav", "*.csw", "*.CDT", "*.TZX", "*.WAV", "*.CSW" } } },
         });
         string path = files.Count > 0 ? files[0].LocalPath() : null;
-        if (path == null) return;
+        if (path == null)
+            return;
         _source.Text = path;
         await ReadTape();
     }
 
     async Task PickDestination()
     {
-        var file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
+        IStorageFile file = await StorageProvider.SaveFileAsync(new FilePickerSaveOptions
         {
             Title = Lang.T("TapeToDisk.DiskCreate2"),
             SuggestedFileName = Path.GetFileName(string.IsNullOrWhiteSpace(_destination.Text) ? "cassette.dsk" : _destination.Text),
@@ -158,7 +171,8 @@ public sealed class TapeToDiskWindow : Window
             ShowOverwritePrompt = true,
         });
         string path = file?.LocalPath();
-        if (path == null) return;
+        if (path == null)
+            return;
         _destination.Text = path;
         _confirmedDestination = path;
     }
@@ -179,19 +193,22 @@ public sealed class TapeToDiskWindow : Window
         string src = _source.Text?.Trim();
         if (string.IsNullOrEmpty(src) || !File.Exists(src))
         {
-            _files = null; _filesSource = null;
+            _files = null;
+            _filesSource = null;
             ShowList(null, null, string.IsNullOrEmpty(src) ? "" : Lang.T("TapeToDisk.FileNotFound"));
             return;
         }
-        if (src == _filesSource && _files != null) return;
+        if (src == _filesSource && _files != null)
+            return;
         int version = ++_readVersion;
         UpdateDestination(src);
         ShowList(null, null, Lang.T("TapeToDisk.ReadingTape"));
         _convert.IsEnabled = false;
         try
         {
-            var (files, note) = await Read(src);
-            if (version != _readVersion) return;
+            (List<TapeFile> files, string note) = await Read(src);
+            if (version != _readVersion)
+                return;
             TapeToDisk.AssignNames(files);
             _files = files;
             _filesSource = src;
@@ -201,12 +218,18 @@ public sealed class TapeToDiskWindow : Window
         }
         catch (Exception ex)
         {
-            if (version != _readVersion) return;
-            _files = null; _filesSource = null;
+            if (version != _readVersion)
+                return;
+            _files = null;
+            _filesSource = null;
             ShowList(null, null, "");
             _status.Text = Lang.T("BasicDebugger.CannotRead") + ex.Message;
         }
-        finally { if (version == _readVersion) _convert.IsEnabled = true; }
+        finally
+        {
+            if (version == _readVersion)
+                _convert.IsEnabled = true;
+        }
     }
 
     /// <summary>The files of a tape: CDT / TZX blocks read directly; WAV, CSW (and CDT of recorded sound) decoded first.</summary>
@@ -216,44 +239,57 @@ public sealed class TapeToDiskWindow : Window
         string ext = Path.GetExtension(src).ToLowerInvariant();
         TapePulses pulses = null;
         string note = null;
-        if (ext is ".wav") pulses = await Task.Run(() => TapeConverter.FromWav(image));
-        else if (ext is ".csw") pulses = await Task.Run(() => TapeConverter.FromCsw(image));
+        if (ext is ".wav")
+            pulses = await Task.Run(() => TapeConverter.FromWav(image));
+        else if (ext is ".csw")
+            pulses = await Task.Run(() => TapeConverter.FromCsw(image));
         else
         {
-            var blocks = TapeToDisk.CdtDataBlocks(image, out int others);
-            var files = TapeToDisk.ReadFiles(blocks);
-            if (files.Count > 0 || others == 0) return (files, null);
+            List<byte[]> blocks = TapeToDisk.CdtDataBlocks(image, out int others);
+            List<TapeFile> files = TapeToDisk.ReadFiles(blocks);
+            if (files.Count > 0 || others == 0)
+                return (files, null);
             // sound recorded in the CDT (&15, &18, &19): played by the engine, then decoded
             pulses = await _runner.InvokeAsync(m => m.CdtToPulses(image));
-            if (pulses == null) return (files, null);
+            if (pulses == null)
+                return (files, null);
             note = Lang.T("TapeToDisk.DirectRecordingTapeDecodedFromSound");
         }
-        var cdt = await Task.Run(() => TapeConverter.ToCdt(pulses, CdtMethod.DataBlocks));
-        var decoded = TapeToDisk.ReadFiles(TapeToDisk.CdtDataBlocks(cdt.File, out _));
+        CdtConversion cdt = await Task.Run(() => TapeConverter.ToCdt(pulses, CdtMethod.DataBlocks));
+        List<TapeFile> decoded = TapeToDisk.ReadFiles(TapeToDisk.CdtDataBlocks(cdt.File, out _));
         return (decoded, note);
     }
 
-    static readonly int[] ColumnWidths = { 175, 120, 70, 60, 65, 120 };
+    static readonly int[] ColumnWidths = [175, 120, 70, 60, 65, 120];
 
     static Grid Line(IEnumerable<Control> cells, bool header)
     {
-        var g = new Grid { Margin = new Thickness(6, header ? 4 : 0, 6, header ? 3 : 0) };
-        foreach (int w in ColumnWidths) g.ColumnDefinitions.Add(new ColumnDefinition(w, GridUnitType.Pixel));
+        Grid g = new() { Margin = new Thickness(6, header ? 4 : 0, 6, header ? 3 : 0) };
+        foreach (int w in ColumnWidths)
+            g.ColumnDefinitions.Add(new ColumnDefinition(w, GridUnitType.Pixel));
         g.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
         int c = 0;
-        foreach (var cell in cells) { Grid.SetColumn(cell, c++); g.Children.Add(cell); }
+        foreach (Control cell in cells)
+        {
+            Grid.SetColumn(cell, c++);
+            g.Children.Add(cell);
+        }
         return g;
     }
 
     static TextBlock Cell(string text, bool right = false, IBrush brush = null)
     {
-        var t = new TextBlock
+        TextBlock t = new()
         {
-            Text = text, FontFamily = Mono, FontSize = 12, VerticalAlignment = VerticalAlignment.Center,
+            Text = text,
+            FontFamily = Mono,
+            FontSize = 12,
+            VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = right ? HorizontalAlignment.Right : HorizontalAlignment.Left,
             Margin = new Thickness(0, 0, right ? 12 : 4, 0),
         };
-        if (brush != null) t.Foreground = brush;
+        if (brush != null)
+            t.Foreground = brush;
         return t;
     }
 
@@ -269,17 +305,24 @@ public sealed class TapeToDiskWindow : Window
                 Cell(Lang.T("TapeToDisk.NameTape"), brush: Dim), Cell(Lang.T("BasicDebugger.Type"), brush: Dim), Cell(Lang.T("TapeToDisk.Address"), brush: Dim), Cell(Lang.T("TapeToDisk.Exec"), brush: Dim),
                 Cell(Lang.T("TapeToDisk.Size"), true, Dim), Cell(Lang.T("TapeToDisk.Disk"), brush: Dim), Cell(Lang.T("Disk.State"), brush: Dim),
             }, true));
-            foreach (var f in files)
+            foreach (TapeFile f in files)
             {
                 bool readable = f.Data != null;
                 string name = string.IsNullOrEmpty(f.TapeName) ? Lang.T("Disk.NoName") : f.TapeName;
-                var check = new CheckBox
+                CheckBox check = new()
                 {
                     Content = new TextBlock { Text = name, FontFamily = Mono, FontSize = 12 },
-                    IsChecked = readable && f.Selected, IsEnabled = readable, MinHeight = 24, Padding = new Thickness(4, 0, 0, 0),
+                    IsChecked = readable && f.Selected,
+                    IsEnabled = readable,
+                    MinHeight = 24,
+                    Padding = new Thickness(4, 0, 0, 0),
                 };
-                var file = f;
-                check.IsCheckedChanged += (_, _) => { file.Selected = check.IsChecked == true; UpdateSelection(); };
+                TapeFile file = f;
+                check.IsCheckedChanged += (_, _) =>
+                {
+                    file.Selected = check.IsChecked == true;
+                    UpdateSelection();
+                };
                 _checks.Add(check);
                 string state = !readable ? f.Problem
                     : result != null ? (f.Written ? Lang.T("TapeToDisk.Written") : f.Selected ? f.Problem : Lang.T("TapeToDisk.NotCopied"))
@@ -298,36 +341,62 @@ public sealed class TapeToDiskWindow : Window
 
     void SetAll(bool check)
     {
-        foreach (var c in _checks) if (c.IsEnabled) c.IsChecked = check;
+        foreach (CheckBox c in _checks)
+            if (c.IsEnabled)
+                c.IsChecked = check;
     }
 
     void UpdateSelection()
     {
-        if (_files == null || _checks.Count == 0) { _selection.Text = ""; return; }
-        var chosen = _files.Where(f => f.Selected && f.Data != null).ToList();
+        if (_files == null || _checks.Count == 0)
+        {
+            _selection.Text = "";
+            return;
+        }
+        List<TapeFile> chosen = _files.Where(f => f.Selected && f.Data != null).ToList();
         _selection.Text = Lang.F("TapeToDisk.FileSCheckedKB", chosen.Count, chosen.Sum(f => (f.Length + (f.IsAscii ? 0 : 128) + 1023) / 1024));
     }
 
     async Task Convert()
     {
         string src = _source.Text?.Trim(), dst = _destination.Text?.Trim();
-        if (string.IsNullOrEmpty(src) || !File.Exists(src)) { _status.Text = Lang.T("ConvertTape.ChooseTapeConvert"); return; }
-        if (string.IsNullOrEmpty(dst)) { _status.Text = Lang.T("TapeToDisk.ChooseDiskCreate"); return; }
-        if (!dst.EndsWith(".dsk", StringComparison.OrdinalIgnoreCase)) dst += ".dsk";
-        if (_files == null || _filesSource != src) await ReadTape();
-        if (_files == null) return;
-        if (!_files.Any(f => f.Data != null)) { _status.Text = Lang.T("TapeToDisk.NoReadableFileCopyDisk"); return; }
-        if (!_files.Any(f => f.Data != null && f.Selected)) { _status.Text = Lang.T("TapeToDisk.CheckLeastOneFileCopyDisk"); return; }
+        if (string.IsNullOrEmpty(src) || !File.Exists(src))
+        {
+            _status.Text = Lang.T("ConvertTape.ChooseTapeConvert");
+            return;
+        }
+        if (string.IsNullOrEmpty(dst))
+        {
+            _status.Text = Lang.T("TapeToDisk.ChooseDiskCreate");
+            return;
+        }
+        if (!dst.EndsWith(".dsk", StringComparison.OrdinalIgnoreCase))
+            dst += ".dsk";
+        if (_files == null || _filesSource != src)
+            await ReadTape();
+        if (_files == null)
+            return;
+        if (!_files.Any(f => f.Data != null))
+        {
+            _status.Text = Lang.T("TapeToDisk.NoReadableFileCopyDisk");
+            return;
+        }
+        if (!_files.Any(f => f.Data != null && f.Selected))
+        {
+            _status.Text = Lang.T("TapeToDisk.CheckLeastOneFileCopyDisk");
+            return;
+        }
         if (File.Exists(dst) && !string.Equals(dst, _confirmedDestination, StringComparison.Ordinal))
         {
             int answer = await _main.AskForTool(Lang.T("Main.ConvertDisk"), Lang.F("TapeToDisk.AlreadyExistsNReplace", Path.GetFileName(dst)), Lang.T("TapeToDisk.Replace"), Lang.T("Main.Cancel"));
-            if (answer != 0) return;
+            if (answer != 0)
+                return;
         }
         _convert.IsEnabled = false;
         try
         {
-            var format = _system.IsChecked == true ? BlankDiskFormat.System : BlankDiskFormat.Data;
-            var result = await Task.Run(() => TapeToDisk.Convert(_files, format));
+            BlankDiskFormat format = _system.IsChecked == true ? BlankDiskFormat.System : BlankDiskFormat.Data;
+            TapeToDiskResult result = await Task.Run(() => TapeToDisk.Convert(_files, format));
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(dst)));
             await File.WriteAllBytesAsync(dst, result.Disk);
             _destination.Text = dst;
@@ -339,7 +408,13 @@ public sealed class TapeToDiskWindow : Window
             if (_insert.IsChecked == true && result.Written > 0)
                 await _main.InsertConvertedDisk(dst, _run.IsChecked == true);
         }
-        catch (Exception ex) { _status.Text = Lang.T("ConvertTape.CannotConvert") + ex.Message; }
-        finally { _convert.IsEnabled = true; }
+        catch (Exception ex)
+        {
+            _status.Text = Lang.T("ConvertTape.CannotConvert") + ex.Message;
+        }
+        finally
+        {
+            _convert.IsEnabled = true;
+        }
     }
 }

@@ -21,7 +21,8 @@ public partial class MainWindow
         _rewindTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, (_, _) =>
         {
             UpdateStatus();
-            if (_runner.RewindDirection == 0) _rewindTimer.Stop();
+            if (_runner.RewindDirection == 0)
+                _rewindTimer.Stop();
         });
         // the buttons of the status bar: held (mouse, finger)
         HoldButton(RewindBackButton, -1);
@@ -34,7 +35,11 @@ public partial class MainWindow
 
     void HoldButton(Button b, int direction)
     {
-        b.AddHandler(PointerPressedEvent, (_, e) => { StartRewind(direction); e.Handled = true; }, RoutingStrategies.Tunnel);
+        b.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            StartRewind(direction);
+            e.Handled = true;
+        }, RoutingStrategies.Tunnel);
         b.AddHandler(PointerReleasedEvent, (_, _) => StopRewind(), RoutingStrategies.Tunnel);
         b.PointerCaptureLost += (_, _) => StopRewind();
     }
@@ -49,12 +54,12 @@ public partial class MainWindow
     /// <summary>The keys shown in the menu and the tips (after a change of the machine settings).</summary>
     void UpdateRewindKeys()
     {
-        var pause = PauseKey;
-        var key = pause.ToQwertyKey();
+        PhysicalKey pause = PauseKey;
+        Key key = pause.ToQwertyKey();
         PauseItem.InputGesture = pause != PhysicalKey.None && key != Key.None ? new KeyGesture(key) : null;
-        foreach (var b in new[] { RewindBackButton, KbRewindBackButton })
+        foreach (Button b in new[] { RewindBackButton, KbRewindBackButton })
             ToolTip.SetTip(b, Lang.F("Main.RewindBackTip", KeyName(RewindBackKey)));
-        foreach (var b in new[] { RewindForwardButton, KbRewindForwardButton })
+        foreach (Button b in new[] { RewindForwardButton, KbRewindForwardButton })
             ToolTip.SetTip(b, Lang.F("Main.RewindForwardTip", KeyName(RewindForwardKey)));
     }
 
@@ -65,46 +70,88 @@ public partial class MainWindow
 
     bool RewindKeyDown(KeyEventArgs e)
     {
-        var k = e.PhysicalKey;
-        if (k == PhysicalKey.None) return false;
-        if (k == PauseKey) { OnPause(null, null); e.Handled = true; return true; }
-        if (k == RewindBackKey) { StartRewind(-1); e.Handled = true; return true; }
-        if (k == RewindForwardKey) { StartRewind(1); e.Handled = true; return true; }
+        PhysicalKey k = e.PhysicalKey;
+        if (k == PhysicalKey.None)
+            return false;
+        if (k == PauseKey)
+        {
+            OnPause(null, null);
+            e.Handled = true;
+            return true;
+        }
+        if (k == RewindBackKey)
+        {
+            StartRewind(-1);
+            e.Handled = true;
+            return true;
+        }
+        if (k == RewindForwardKey)
+        {
+            StartRewind(1);
+            e.Handled = true;
+            return true;
+        }
         return false;
     }
 
     bool RewindKeyUp(KeyEventArgs e)
     {
-        var k = e.PhysicalKey;
-        if (k == PhysicalKey.None) return false;
-        if (k == PauseKey) { e.Handled = true; return true; }
-        if (k == RewindBackKey || k == RewindForwardKey) { StopRewind(); e.Handled = true; return true; }
+        PhysicalKey k = e.PhysicalKey;
+        if (k == PhysicalKey.None)
+            return false;
+        if (k == PauseKey)
+        {
+            e.Handled = true;
+            return true;
+        }
+        if (k == RewindBackKey || k == RewindForwardKey)
+        {
+            StopRewind();
+            e.Handled = true;
+            return true;
+        }
         return false;
     }
 
     /// <summary>Why the machine cannot go back now (null: it can).</summary>
     string RewindBlockReason()
     {
-        if (InNetGame) return Lang.T("Main.RewindNotNet");
-        if (_snrState != SnrState.None) return Lang.T("Main.RewindNotSnr");
-        if (_runner.Video != null) return Lang.T("Main.RewindNotVideo");
-        if (_runner.Recorder != null) return Lang.T("Main.RewindNotSound");
-        if (_runner.TapeRecording) return Lang.T("Main.RewindNotTape");
+        if (InNetGame)
+            return Lang.T("Main.RewindNotNet");
+        if (_snrState != SnrState.None)
+            return Lang.T("Main.RewindNotSnr");
+        if (_runner.Video != null)
+            return Lang.T("Main.RewindNotVideo");
+        if (_runner.Recorder != null)
+            return Lang.T("Main.RewindNotSound");
+        if (_runner.TapeRecording)
+            return Lang.T("Main.RewindNotTape");
         return null;
     }
 
     /// <summary>Back (-1) or forward (1), as long as the key (or the button) is held.</summary>
     public void StartRewind(int direction)
     {
-        if (_runner.RewindDirection == direction) return;      // repetition of the key held
-        if (RewindBlockReason() is string reason) { Flash(reason); return; }
-        if ((_profile?.RewindSeconds ?? 0) == 0) { Flash(Lang.T("Main.RewindOff")); return; }
+        if (_runner.RewindDirection == direction)
+            return;      // repetition of the key held
+        if (RewindBlockReason() is string reason)
+        {
+            Flash(reason);
+            return;
+        }
+        if ((_profile?.RewindSeconds ?? 0) == 0)
+        {
+            Flash(Lang.T("Main.RewindOff"));
+            return;
+        }
         if (direction < 0)
         {
             // going back pauses the machine (the pause key starts it again from there)
-            if (!_runner.Paused) SetPaused(true);
+            if (!_runner.Paused)
+                SetPaused(true);
         }
-        else if (!_runner.Paused) return;                      // forward again: only after going back
+        else if (!_runner.Paused)
+            return;                      // forward again: only after going back
         _runner.RewindDirection = direction;
         _rewindTimer.Start();
         UpdateStatus();
@@ -112,7 +159,8 @@ public partial class MainWindow
 
     public void StopRewind()
     {
-        if (_runner.RewindDirection == 0) return;
+        if (_runner.RewindDirection == 0)
+            return;
         _runner.RewindDirection = 0;
         UpdateStatus();
         Screen.Focus();
@@ -124,8 +172,10 @@ public partial class MainWindow
         int forward = _runner.RewindFramesForward;
         double speed = _runner.RewindSpeed;
         int dir = _runner.RewindDirection;
-        if (dir == 0) speed = 0;                               // key released: stopped there
-        if (forward == 0 && speed == 0) return Lang.T("Debugger.Pause");
+        if (dir == 0)
+            speed = 0;                               // key released: stopped there
+        if (forward == 0 && speed == 0)
+            return Lang.T("Debugger.Pause");
         string arrows = dir > 0 ? "▶▶" : "◀◀";
         string text = Lang.F("Main.RewindPosition", forward / 50.0);
         return speed > 0 ? $"{arrows} {text}  ×{speed:0.#}" : $"{Lang.T("Debugger.Pause")}  {text}";

@@ -2,13 +2,9 @@
 // what an IN or an OUT does on the CPC. The circuits are chosen by the address lines which are at 0 (A15-A14:
 // Gate Array, A14: CRTC, A13: upper ROM, A12: printer, A11: PPI, A10+A7: FDC...); the explanation uses the
 // current state of the circuits (pen selected by the Gate Array, register of the CRTC, of the PSG...).
-using System;
 using System.Collections.Generic;
 
 namespace CapriceForever.Core.Host;
-
-/// <summary>IN or OUT instruction at PC: its port and its value (written, or read now from the port).</summary>
-public readonly record struct IoInstruction(ushort PC, bool IsIo, bool Output, ushort Port, byte Value, string Text);
 
 public sealed unsafe partial class CpcMachine
 {
@@ -28,7 +24,8 @@ public sealed unsafe partial class CpcMachine
     /// </summary>
     public byte? ReadPort(ushort port)
     {
-        if ((port & 0x0581) == 0x0101) return null;          // FDC data (A10 = 0, A7 = 0, A8 = 1, A0 = 1)
+        if ((port & 0x0581) == 0x0101)
+            return null;          // FDC data (A10 = 0, A7 = 0, A8 = 1, A0 = 1)
         tLittleEndianRegister r = default;
         r.UShort.l = port;
         return Native.Engine_Z80_IN_Handler(NativeCPC, r);
@@ -37,45 +34,70 @@ public sealed unsafe partial class CpcMachine
     /// <summary>The instruction at PC if it is an IN or an OUT (PanelButtonPeekPCClick).</summary>
     public IoInstruction IoAtPc()
     {
-        var z = GetZ80State();
+        Z80State z = GetZ80State();
         ushort pc = z.PC;
         byte a = (byte)(z.AF >> 8);
         byte op = PeekZ80(pc);
         byte n = PeekZ80((ushort)(pc + 1));
         switch (op)
         {
-            case 0xD3: return new(pc, true, true, (ushort)(a << 8 | n), a, $"out (#{n:X2}),a");
+            case 0xD3:
+                return new(pc, true, true, (ushort)(a << 8 | n), a, $"out (#{n:X2}),a");
             case 0xDB:
-            {
-                ushort port = (ushort)(a << 8 | n);
-                return new(pc, true, false, port, ReadPort(port) ?? 0, $"in a,(#{n:X2})");
-            }
+                {
+                    ushort port = (ushort)(a << 8 | n);
+                    return new(pc, true, false, port, ReadPort(port) ?? 0, $"in a,(#{n:X2})");
+                }
             case 0xED:
-            {
-                ushort bc = z.BC;
-                byte hl = PeekZ80(z.HL);
-                string[] regs = { "b", "c", "d", "e", "h", "l", "f", "a" };
-                if ((n & 0xC7) == 0x40)                               // IN r,(C)
-                    return new(pc, true, false, bc, ReadPort(bc) ?? 0, $"in {regs[(n >> 3) & 7]},(c)");
-                if ((n & 0xC7) == 0x41)                               // OUT (C),r
                 {
-                    int r = (n >> 3) & 7;
-                    byte v = r switch
+                    ushort bc = z.BC;
+                    byte hl = PeekZ80(z.HL);
+                    string[] regs = ["b", "c", "d", "e", "h", "l", "f", "a"];
+                    if ((n & 0xC7) == 0x40)                               // IN r,(C)
+                        return new(pc, true, false, bc, ReadPort(bc) ?? 0, $"in {regs[(n >> 3) & 7]},(c)");
+                    if ((n & 0xC7) == 0x41)                               // OUT (C),r
                     {
-                        0 => (byte)(z.BC >> 8), 1 => (byte)z.BC, 2 => (byte)(z.DE >> 8), 3 => (byte)z.DE,
-                        4 => (byte)(z.HL >> 8), 5 => (byte)z.HL, 6 => 0, _ => a,
-                    };
-                    return new(pc, true, true, bc, v, r == 6 ? "out (c),0" : $"out (c),{regs[r]}");
+                        int r = (n >> 3) & 7;
+                        byte v = r switch
+                        {
+                            0 => (byte)(z.BC >> 8),
+                            1 => (byte)z.BC,
+                            2 => (byte)(z.DE >> 8),
+                            3 => (byte)z.DE,
+                            4 => (byte)(z.HL >> 8),
+                            5 => (byte)z.HL,
+                            6 => 0,
+                            _ => a,
+                        };
+                        return new(pc, true, true, bc, v, r == 6 ? "out (c),0" : $"out (c),{regs[r]}");
+                    }
+                    switch (n)
+                    {
+                        case 0xA2:
+                        case 0xAA:
+                        case 0xB2:
+                        case 0xBA:
+                            return new(pc, true, false, bc, ReadPort(bc) ?? 0, n switch
+                            {
+                                0xA2 => "ini",
+                                0xAA => "ind",
+                                0xB2 => "inir",
+                                _ => "indr"
+                            });
+                        case 0xA3:
+                        case 0xAB:
+                        case 0xB3:
+                        case 0xBB:
+                            return new(pc, true, true, bc, hl, n switch
+                            {
+                                0xA3 => "outi",
+                                0xAB => "outd",
+                                0xB3 => "otir",
+                                _ => "otdr"
+                            });
+                    }
+                    break;
                 }
-                switch (n)
-                {
-                    case 0xA2: case 0xAA: case 0xB2: case 0xBA:
-                        return new(pc, true, false, bc, ReadPort(bc) ?? 0, n switch { 0xA2 => "ini", 0xAA => "ind", 0xB2 => "inir", _ => "indr" });
-                    case 0xA3: case 0xAB: case 0xB3: case 0xBB:
-                        return new(pc, true, true, bc, hl, n switch { 0xA3 => "outi", 0xAB => "outd", 0xB3 => "otir", _ => "otdr" });
-                }
-                break;
-            }
         }
         return new(pc, false, true, 0xFFFF, 0xFF, Disassemble(pc).Text);
     }
@@ -83,16 +105,22 @@ public sealed unsafe partial class CpcMachine
     /// <summary>What an OUT (or an IN) of <paramref name="value"/> on <paramref name="port"/> does (UpdateOperations).</summary>
     public List<string> DecodeIo(ushort port, byte value, bool output)
     {
-        var lines = new List<string>();
+        List<string> lines = [];
         tNativeCPC* cpc = NativeCPC;
-        void Block(params string[] l) { lines.AddRange(l); lines.Add(""); }
+        void Block(params string[] l)
+        {
+            lines.AddRange(l);
+            lines.Add("");
+        }
 
         // A15 = 0, A14 = 1: Gate Array (written only)
         if ((port & 0xC000) == 0x4000 && output)
         {
             switch ((value >> 6) & 3)
             {
-                case 0: Block(Lang.F("IoDecoder.GateArrayPenSelected", ((value & 0x10) != 0 ? Lang.T("IoDecoder.16Border") : $"{value & 0x0F}"))); break;
+                case 0:
+                    Block(Lang.F("IoDecoder.GateArrayPenSelected", ((value & 0x10) != 0 ? Lang.T("IoDecoder.16Border") : $"{value & 0x0F}")));
+                    break;
                 case 1:
                     Block(Lang.F("IoDecoder.GateArrayPenHardwareColourINK", cpc->GateArray->pen, value & 0x1F, HardwareToFirmware[value & 0x1F]));
                     break;
@@ -138,10 +166,12 @@ public sealed unsafe partial class CpcMachine
             Block(output ? Lang.F("IoDecoder.PrinterDataStrobe", value & 0x7F, ((value & 0x80) != 0 ? Lang.T("IoDecoder.Active") : Lang.T("Hardware.Inactive"))) : Lang.T("IoDecoder.PrinterReadWithoutEffect"));
 
         // A11 = 0: PPI 8255
-        if ((port & 0x0800) == 0) DecodePpi(lines, port, value, output);
+        if ((port & 0x0800) == 0)
+            DecodePpi(lines, port, value, output);
 
         // A10 = 0 and A7 = 0: floppy disc controller
-        if ((port & 0x0480) == 0) DecodeFdc(lines, port, value, output);
+        if ((port & 0x0480) == 0)
+            DecodeFdc(lines, port, value, output);
 
         // 4 MB extension: bank of 512 KB
         if (cpc->Use4MMemoryExtension != 0 && ((port >> 8) & 0xF8) == 0x78 && (value & 0xC0) == 0xC0 && output)
@@ -151,7 +181,10 @@ public sealed unsafe partial class CpcMachine
         {
             string reg = (port & 7) switch
             {
-                0 => Lang.T("IoDecoder.Data"), 1 => output ? Lang.T("IoDecoder.Functions") : Lang.T("IoDecoder.Error"), 7 => output ? Lang.T("Hardware.Command2") : Lang.T("IoDecoder.State"), int r => Lang.F("IoDecoder.Register", r),
+                0 => Lang.T("IoDecoder.Data"),
+                1 => output ? Lang.T("IoDecoder.Functions") : Lang.T("IoDecoder.Error"),
+                7 => output ? Lang.T("Hardware.Command2") : Lang.T("IoDecoder.State"),
+                int r => Lang.F("IoDecoder.Register", r),
             };
             Block(Lang.F("IoDecoder.XMass", (output ? Lang.T("Hardware.Write") : Lang.T("Hardware.Read")), reg, value));
         }
@@ -160,11 +193,15 @@ public sealed unsafe partial class CpcMachine
                 ? Lang.F("IoDecoder.AlbireoData", (output ? Lang.T("Hardware.Write") : Lang.T("Hardware.Read")), value)
                 : output ? Lang.F("IoDecoder.AlbireoCommand", value) : Lang.F("IoDecoder.AlbireoStatusRead", value));
 
-        if (port == 0xFEE8) Block(Lang.T("IoDecoder.Multiface2ROMRAMPresentPage"));
-        else if (port == 0xFEEA) Block(Lang.T("IoDecoder.Multiface2ROMRAMHiddenPageOUT"));
+        if (port == 0xFEE8)
+            Block(Lang.T("IoDecoder.Multiface2ROMRAMPresentPage"));
+        else if (port == 0xFEEA)
+            Block(Lang.T("IoDecoder.Multiface2ROMRAMHiddenPageOUT"));
 
-        if (lines.Count == 0) lines.Add(Lang.T("IoDecoder.NoChipSelectedThisPort"));
-        else lines.RemoveAt(lines.Count - 1);
+        if (lines.Count == 0)
+            lines.Add(Lang.T("IoDecoder.NoChipSelectedThisPort"));
+        else
+            lines.RemoveAt(lines.Count - 1);
         return lines;
     }
 
@@ -183,18 +220,28 @@ public sealed unsafe partial class CpcMachine
                         lines.Add((psg->control & 0xC0) == 0xC0
                             ? Lang.F("IoDecoder.PSGRegisterSelected", value)
                             : Lang.F("IoDecoder.PSGRegisterIfFunctionPSGWrite", psg->reg_select, value, value));
-                    else lines.Add(Lang.T("IoDecoder.PPIPortInput"));
+                    else
+                        lines.Add(Lang.T("IoDecoder.PPIPortInput"));
                     break;
-                case 1: lines.Add(Lang.T("IoDecoder.PPIPortBShouldInput")); break;
+                case 1:
+                    lines.Add(Lang.T("IoDecoder.PPIPortBShouldInput"));
+                    break;
                 case 2:
                     lines.Add((ppi->control & 1) == 0 ? Lang.F("IoDecoder.PPIKeyboardLine", value & 0x0F) : Lang.T("IoDecoder.PPILowerHalfPortCAsInput"));
                     if ((ppi->control & 0x08) == 0)
                     {
                         lines.Add(Lang.F("IoDecoder.PPITapeMotor", ((value & 0x10) != 0 ? 1 : 0)));
                         lines.Add(Lang.F("IoDecoder.PPITapeOutput", ((value & 0x20) != 0 ? 1 : 0)));
-                        lines.Add(Lang.T("IoDecoder.PPIFunctionPSG") + ((value >> 6) & 3) switch { 0 => Lang.T("Hardware.Inactive"), 1 => Lang.T("Hardware.Read"), 2 => Lang.T("Hardware.Write"), _ => Lang.T("Hardware.RegisterSelect") });
+                        lines.Add(Lang.T("IoDecoder.PPIFunctionPSG") + ((value >> 6) & 3) switch
+                        {
+                            0 => Lang.T("Hardware.Inactive"),
+                            1 => Lang.T("Hardware.Read"),
+                            2 => Lang.T("Hardware.Write"),
+                            _ => Lang.T("Hardware.RegisterSelect")
+                        });
                     }
-                    else lines.Add(Lang.T("IoDecoder.PPIUpperHalfPortCAsInput"));
+                    else
+                        lines.Add(Lang.T("IoDecoder.PPIUpperHalfPortCAsInput"));
                     break;
                 case 3:
                     if ((value & 0x80) != 0)
@@ -205,7 +252,8 @@ public sealed unsafe partial class CpcMachine
                         lines.Add(Lang.F("IoDecoder.PPIPortCHighAs", ((value & 0x08) != 0 ? Lang.T("Hardware.Input2") : Lang.T("Hardware.Output"))));
                         lines.Add(Lang.F("IoDecoder.PPIPortCLowAs", ((value & 0x01) != 0 ? Lang.T("Hardware.Input2") : Lang.T("Hardware.Output"))));
                     }
-                    else lines.Add(Lang.F("IoDecoder.PPIBitPortC", (value >> 1) & 7, value & 1));
+                    else
+                        lines.Add(Lang.F("IoDecoder.PPIBitPortC", (value >> 1) & 7, value & 1));
                     break;
             }
         }
@@ -226,13 +274,17 @@ public sealed unsafe partial class CpcMachine
                         lines.Add(Lang.F("IoDecoder.PPITapePrinterBusyEXP", (value >> 7) & 1, (value >> 6) & 1, (value >> 5) & 1));
                         lines.Add(Lang.F("IoDecoder.PPI50HzBrandVSYNC", (value >> 4) & 1, (value >> 1) & 7, value & 1));
                     }
-                    else lines.Add(Lang.T("IoDecoder.PPIPortBShouldInput2"));
+                    else
+                        lines.Add(Lang.T("IoDecoder.PPIPortBShouldInput2"));
                     break;
                 case 2:
                     lines.Add(Lang.F("IoDecoder.PPIPortC", value));
-                    if ((ppi->control & 9) != 0) lines.Add(Lang.T("IoDecoder.PPIPortCShouldOutput"));
+                    if ((ppi->control & 9) != 0)
+                        lines.Add(Lang.T("IoDecoder.PPIPortCShouldOutput"));
                     break;
-                default: lines.Add(Lang.T("IoDecoder.PPIReadForbiddenControlRegister")); break;
+                default:
+                    lines.Add(Lang.T("IoDecoder.PPIReadForbiddenControlRegister"));
+                    break;
             }
         }
         lines.Add("");

@@ -5,6 +5,7 @@
 // left out. With few results: a breakpoint on the writes at the address (debugger), its memory, or a poke
 // (added: a new value written at once).
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
@@ -53,8 +54,8 @@ public sealed class ActionReplayWindow : Window
         MinWidth = 480;
         MinHeight = 480;
 
-        var banks = new WrapPanel();
-        string[] names = { "&0000-&3FFF", "&4000-&7FFF", "&8000-&BFFF", "&C000-&FFFF" };
+        WrapPanel banks = new();
+        string[] names = ["&0000-&3FFF", "&4000-&7FFF", "&8000-&BFFF", "&C000-&FFFF"];
         for (int b = 0; b < 4; b++)
         {
             int bank = b;
@@ -73,12 +74,12 @@ public sealed class ActionReplayWindow : Window
 
         Button Filter(string text, ActionReplayFilter f, string tip)
         {
-            var b = new Button { Content = text, MinWidth = 84, HorizontalContentAlignment = HorizontalAlignment.Center };
+            Button b = new() { Content = text, MinWidth = 84, HorizontalContentAlignment = HorizontalAlignment.Center };
             b.Click += async (_, _) => await ApplyFilter(f);
             ToolTip.SetTip(b, tip);
             return b;
         }
-        var reset = new Button { Content = Lang.T("ActionReplay.NewSearch"), HorizontalContentAlignment = HorizontalAlignment.Center };
+        Button reset = new() { Content = Lang.T("ActionReplay.NewSearch"), HorizontalContentAlignment = HorizontalAlignment.Center };
         reset.Click += async (_, _) => await Reset();
         ToolTip.SetTip(reset, Lang.T("ActionReplay.SnapshotMemoryAllAddressesChecked"));
 
@@ -89,17 +90,19 @@ public sealed class ActionReplayWindow : Window
         _list.DoubleTapped += async (_, _) => await ShowMemory();
         ToolTip.SetTip(_breakpoint, Lang.T("ActionReplay.DebuggerStopsWhenProgramWritesThis"));
         ToolTip.SetTip(_poke, Lang.T("ActionReplay.WritesThisValueChosenAddressLike"));
-        _resultControls = new Control[] { _list, _breakpoint, _memory, _pokeValue, _poke };
+        _resultControls = [_list, _breakpoint, _memory, _pokeValue, _poke];
 
-        var help = new TextBlock
+        TextBlock help = new()
         {
             Text = Lang.T("ActionReplay.1NewSearchStartGame2LoseLifeThen")
                  + Lang.T("ActionReplay.3WithoutLosingLifeEqualRepeatUntil"),
-            TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Dim,
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 12,
+            Foreground = Dim,
         };
 
-        var root = new DockPanel { Margin = new Thickness(14) };
-        var top = new StackPanel
+        DockPanel root = new() { Margin = new Thickness(14) };
+        StackPanel top = new()
         {
             Spacing = 8,
             Children =
@@ -124,18 +127,21 @@ public sealed class ActionReplayWindow : Window
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Margin = new Thickness(0, 6, 0, 0), Children = { _count, _show } },
             },
         };
-        foreach (var c in ((WrapPanel)top.Children[5]).Children) c.Margin = new Thickness(0, 0, 8, 6);
+        foreach (Control c in ((WrapPanel)top.Children[5]).Children)
+            c.Margin = new Thickness(0, 0, 8, 6);
         _count.VerticalAlignment = VerticalAlignment.Center;
-        var bottom = new StackPanel
+        StackPanel bottom = new()
         {
-            Spacing = 8, Margin = new Thickness(0, 8, 0, 0),
+            Spacing = 8,
+            Margin = new Thickness(0, 8, 0, 0),
             Children =
             {
                 new WrapPanel { Children = { _breakpoint, _memory, _pokeValue, _poke } },
                 _status,
             },
         };
-        foreach (var c in ((WrapPanel)bottom.Children[0]).Children) c.Margin = new Thickness(0, 0, 8, 4);
+        foreach (Control c in ((WrapPanel)bottom.Children[0]).Children)
+            c.Margin = new Thickness(0, 0, 8, 4);
         DockPanel.SetDock(top, Dock.Top);
         DockPanel.SetDock(bottom, Dock.Bottom);
         root.Children.Add(top);
@@ -155,64 +161,97 @@ public sealed class ActionReplayWindow : Window
     public Task ResetForTest() => Reset();
     public Task FilterForTest(ActionReplayFilter f, int? value = null)
     {
-        if (value is int v) { _value.Text = $"&{v:X2}"; _fixed.IsChecked = true; } else _previous.IsChecked = true;
+        if (value is int v)
+        {
+            _value.Text = $"&{v:X2}";
+            _fixed.IsChecked = true;
+        }
+        else
+            _previous.IsChecked = true;
         return ApplyFilter(f);
     }
     public int CountForTest => _search.Count;
     public string[] ShownForTest => _list.ItemsSource is System.Collections.IEnumerable e ? e.Cast<object>().Select(o => o.ToString()).ToArray() : Array.Empty<string>();
     public void SelectForTest(int i) => _list.SelectedIndex = i;
     public Task<bool> BreakpointForTest() => AddBreakpoint();
-    public Task PokeForTest(int value) { _pokeValue.Text = value.ToString(); return Poke(); }
+    public Task PokeForTest(int value)
+    {
+        _pokeValue.Text = value.ToString();
+        return Poke();
+    }
     public string StatusForTest => _status.Text;
 
     // ------------------------------------------------------------------ search
     Task<byte[]> ReadMemory() => _runner.InvokeAsync(m =>
     {
-        var bytes = new byte[ActionReplaySearch.MemorySize];
-        for (int i = 0; i < bytes.Length; i++) bytes[i] = m.ReadGraphics(GraphicsMemory.Z80Write, i);
+        byte[] bytes = new byte[ActionReplaySearch.MemorySize];
+        for (int i = 0; i < bytes.Length; i++)
+            bytes[i] = m.ReadGraphics(GraphicsMemory.Z80Write, i);
         return bytes;
     });
 
     async Task Reset()
     {
-        if (_busy) return;
+        if (_busy)
+            return;
         _busy = true;
         try
         {
-            var memory = await ReadMemory();
-            if (memory == null) { _status.Text = Lang.T("ActionReplay.NoMachineRunning"); return; }
+            byte[] memory = await ReadMemory();
+            if (memory == null)
+            {
+                _status.Text = Lang.T("ActionReplay.NoMachineRunning");
+                return;
+            }
             _search.Reset(memory);
             _status.Text = Lang.T("ActionReplay.NewSearchPlayGameLittleThenFilter");
             ShowCount();
         }
-        finally { _busy = false; }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     async Task ApplyFilter(ActionReplayFilter filter)
     {
-        if (_busy) return;
+        if (_busy)
+            return;
         byte? value = null;
         if (_fixed.IsChecked == true)
         {
-            if (!PokeWindow.TryParseNumber(_value.Text, out int v) || v < 0 || v > 255) { _status.Text = Lang.T("ActionReplay.InvalidValue0255"); return; }
+            if (!PokeWindow.TryParseNumber(_value.Text, out int v) || v < 0 || v > 255)
+            {
+                _status.Text = Lang.T("ActionReplay.InvalidValue0255");
+                return;
+            }
             value = (byte)v;
         }
         _busy = true;
         try
         {
-            var memory = await ReadMemory();
-            if (memory == null) { _status.Text = Lang.T("ActionReplay.NoMachineRunning"); return; }
+            byte[] memory = await ReadMemory();
+            if (memory == null)
+            {
+                _status.Text = Lang.T("ActionReplay.NoMachineRunning");
+                return;
+            }
             int before = _search.Count;
             _search.Filter(memory, filter, value);
             string what = filter switch
             {
-                ActionReplayFilter.Equal => Lang.T("ActionReplay.Equal2"), ActionReplayFilter.Different => Lang.T("ActionReplay.Different2"),
-                ActionReplayFilter.Lower => Lang.T("ActionReplay.Smaller2"), _ => Lang.T("ActionReplay.Greater2"),
+                ActionReplayFilter.Equal => Lang.T("ActionReplay.Equal2"),
+                ActionReplayFilter.Different => Lang.T("ActionReplay.Different2"),
+                ActionReplayFilter.Lower => Lang.T("ActionReplay.Smaller2"),
+                _ => Lang.T("ActionReplay.Greater2"),
             };
             _status.Text = Lang.F("ActionReplay.Bytes", what, (value is byte b ? $"&{b:X2}" : Lang.T("ActionReplay.TheirPreviousValue")), before, _search.Count);
             ShowCount();
         }
-        finally { _busy = false; }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     /// <summary>The number of results; the list is shown at once when it is short (UpdateMatchingResult).</summary>
@@ -221,23 +260,28 @@ public sealed class ActionReplayWindow : Window
         int n = _search.Count;
         _count.Text = n == 0 ? Lang.T("ActionReplay.NoResult") : n == 1 ? Lang.T("ActionReplay.1Result") : Lang.F("ActionReplay.Results", n);
         HideResults();
-        if (n > 0 && n <= AutoShow) ShowResults();
+        if (n > 0 && n <= AutoShow)
+            ShowResults();
         _show.IsEnabled = n > 0 && n > AutoShow;
     }
 
     void HideResults()
     {
         _list.ItemsSource = null;
-        foreach (var c in _resultControls) c.IsEnabled = false;
+        foreach (Control c in _resultControls)
+            c.IsEnabled = false;
     }
 
     void ShowResults()
     {
-        var results = _search.Results(MaxShown);
+        List<ActionReplayMatch> results = _search.Results(MaxShown);
         _list.ItemsSource = results.Select(r => new ResultItem(r)).ToList();
-        foreach (var c in _resultControls) c.IsEnabled = results.Count > 0;
-        if (_search.Count > MaxShown) _status.Text = Lang.F("ActionReplay.FirstResultsAreShown", MaxShown);
-        if (results.Count > 0) _list.SelectedIndex = 0;
+        foreach (Control c in _resultControls)
+            c.IsEnabled = results.Count > 0;
+        if (_search.Count > MaxShown)
+            _status.Text = Lang.F("ActionReplay.FirstResultsAreShown", MaxShown);
+        if (results.Count > 0)
+            _list.SelectedIndex = 0;
     }
 
     sealed record ResultItem(ActionReplayMatch Match)
@@ -252,8 +296,9 @@ public sealed class ActionReplayWindow : Window
     // ------------------------------------------------------------------ actions
     async Task<bool> AddBreakpoint()
     {
-        if (Selected is not int a) return false;
-        var debugger = _main.OpenDebugger();
+        if (Selected is not int a)
+            return false;
+        DebuggerWindow debugger = _main.OpenDebugger();
         bool added = await debugger.ToggleWriteBreakpoint((ushort)a);
         _status.Text = added ? Lang.F("ActionReplay.WriteBreakpointAddedDebugger", a) : Lang.F("ActionReplay.WriteBreakpointRemoved", a);
         return added;
@@ -261,15 +306,26 @@ public sealed class ActionReplayWindow : Window
 
     async Task ShowMemory()
     {
-        if (Selected is not int a) return;
+        if (Selected is not int a)
+            return;
         await _main.OpenDebugger().ShowMemory((ushort)a, Lang.T("ActionReplay.ActionReplay2"));
     }
 
     async Task Poke()
     {
-        if (Selected is not int a) return;
-        if (!PokeWindow.TryParseNumber(_pokeValue.Text, out int v) || v < 0 || v > 255) { _status.Text = Lang.T("ActionReplay.InvalidValue0255"); return; }
-        int before = await _runner.InvokeAsync(m => { byte old = m.PeekZ80((ushort)a); m.PokeZ80((ushort)a, (byte)v); return (int)old; });
+        if (Selected is not int a)
+            return;
+        if (!PokeWindow.TryParseNumber(_pokeValue.Text, out int v) || v < 0 || v > 255)
+        {
+            _status.Text = Lang.T("ActionReplay.InvalidValue0255");
+            return;
+        }
+        int before = await _runner.InvokeAsync(m =>
+        {
+            byte old = m.PeekZ80((ushort)a);
+            m.PokeZ80((ushort)a, (byte)v);
+            return (int)old;
+        });
         _status.Text = $"&{a:X4} : &{before:X2} → &{v:X2}";
     }
 }

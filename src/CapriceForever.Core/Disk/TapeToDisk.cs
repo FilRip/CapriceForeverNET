@@ -19,44 +19,6 @@ using System.Text;
 
 namespace CapriceForever.Core.Disk;
 
-/// <summary>A file of the tape (Data: null when it could not be read whole).</summary>
-public sealed class TapeFile
-{
-    public string TapeName { get; init; }
-    public byte Type { get; init; }
-    public int Load { get; init; }
-    public int Entry { get; init; }
-    public int Blocks { get; set; }
-    public byte[] Data { get; set; }
-    /// <summary>Why it is not written (null: fine).</summary>
-    public string Problem { get; set; }
-    /// <summary>Name and extension on the disk (set by Convert).</summary>
-    public string DiskName { get; set; }
-    public string DiskExt { get; set; }
-    /// <summary>To be copied on the disk (the files not chosen are left out).</summary>
-    public bool Selected { get; set; } = true;
-    /// <summary>Written on the disk.</summary>
-    public bool Written { get; set; }
-
-    public int Length => Data?.Length ?? 0;
-    public bool IsAscii => (Type & 0x0E) == 6;
-    public string DiskFullName => string.IsNullOrEmpty(DiskExt) ? DiskName : $"{DiskName}.{DiskExt}";
-    public string TypeName => ((Type & 0x0E) switch
-    {
-        0 => "BASIC",
-        2 => Lang.T("CdtViewer.Binary"),
-        4 => Lang.T("AmsdosFileSystem.Screen"),
-        6 => "ASCII",
-        _ => Lang.F("CdtViewer.Type2", Type),
-    }) + ((Type & 1) != 0 ? Lang.T("AmsdosFileSystem.Protected") : "");
-}
-
-/// <summary>Result of a conversion: the disk image and the files (written or not).</summary>
-public sealed record TapeToDiskResult(byte[] Disk, List<TapeFile> Files, int FreeKB)
-{
-    public int Written => Files.Count(f => f.Written);
-}
-
 public static class TapeToDisk
 {
     const byte HeaderSync = 0x2C, DataSync = 0x16;
@@ -69,8 +31,9 @@ public static class TapeToDisk
     public static List<byte[]> CdtDataBlocks(byte[] cdt, out int others)
     {
         others = 0;
-        var list = new List<byte[]>();
-        if (cdt == null || cdt.Length < 10 || Encoding.ASCII.GetString(cdt, 0, 7) != "ZXTape!") throw new InvalidDataException(Lang.T("TapeToDisk.ThisNotCDTTZXFile"));
+        List<byte[]> list = [];
+        if (cdt == null || cdt.Length < 10 || Encoding.ASCII.GetString(cdt, 0, 7) != "ZXTape!")
+            throw new InvalidDataException(Lang.T("TapeToDisk.ThisNotCDTTZXFile"));
         int p = 10;
         int U16(int o) => cdt[o] | cdt[o + 1] << 8;
         int U24(int o) => cdt[o] | cdt[o + 1] << 8 | cdt[o + 2] << 16;
@@ -83,30 +46,88 @@ public static class TapeToDisk
             {
                 switch (id)
                 {
-                    case 0x10: length = U16(p + 2); start = p + 4; size = 4 + length; break;
-                    case 0x11: length = U24(p + 0x0F); start = p + 0x12; size = 0x12 + length; break;
-                    case 0x12: size = 4; break;
-                    case 0x13: size = 1 + cdt[p] * 2; break;
-                    case 0x14: length = U24(p + 7); start = p + 0x0A; size = 0x0A + length; break;
-                    case 0x15: size = 8 + U24(p + 5); others++; break;
-                    case 0x18: case 0x19: size = 4 + U32(p); others++; break;
-                    case 0x20: case 0x23: case 0x24: size = 2; break;
-                    case 0x21: case 0x30: size = 1 + cdt[p]; break;
-                    case 0x22: case 0x25: case 0x27: size = 0; break;
-                    case 0x26: size = 2 + U16(p) * 2; break;
-                    case 0x28: case 0x32: size = 2 + U16(p); break;
-                    case 0x2A: size = 4 + U32(p); break;
-                    case 0x2B: size = 5; break;
-                    case 0x31: size = 2 + cdt[p + 1]; break;
-                    case 0x33: size = 1 + cdt[p] * 3; break;
-                    case 0x35: size = 0x14 + U32(p + 0x10); break;
-                    case 0x5A: size = 9; break;
-                    default: size = 4 + U32(p); break;        // TZX: unknown blocks start with their length
+                    case 0x10:
+                        length = U16(p + 2);
+                        start = p + 4;
+                        size = 4 + length;
+                        break;
+                    case 0x11:
+                        length = U24(p + 0x0F);
+                        start = p + 0x12;
+                        size = 0x12 + length;
+                        break;
+                    case 0x12:
+                        size = 4;
+                        break;
+                    case 0x13:
+                        size = 1 + cdt[p] * 2;
+                        break;
+                    case 0x14:
+                        length = U24(p + 7);
+                        start = p + 0x0A;
+                        size = 0x0A + length;
+                        break;
+                    case 0x15:
+                        size = 8 + U24(p + 5);
+                        others++;
+                        break;
+                    case 0x18:
+                    case 0x19:
+                        size = 4 + U32(p);
+                        others++;
+                        break;
+                    case 0x20:
+                    case 0x23:
+                    case 0x24:
+                        size = 2;
+                        break;
+                    case 0x21:
+                    case 0x30:
+                        size = 1 + cdt[p];
+                        break;
+                    case 0x22:
+                    case 0x25:
+                    case 0x27:
+                        size = 0;
+                        break;
+                    case 0x26:
+                        size = 2 + U16(p) * 2;
+                        break;
+                    case 0x28:
+                    case 0x32:
+                        size = 2 + U16(p);
+                        break;
+                    case 0x2A:
+                        size = 4 + U32(p);
+                        break;
+                    case 0x2B:
+                        size = 5;
+                        break;
+                    case 0x31:
+                        size = 2 + cdt[p + 1];
+                        break;
+                    case 0x33:
+                        size = 1 + cdt[p] * 3;
+                        break;
+                    case 0x35:
+                        size = 0x14 + U32(p + 0x10);
+                        break;
+                    case 0x5A:
+                        size = 9;
+                        break;
+                    default:
+                        size = 4 + U32(p);
+                        break;        // TZX: unknown blocks start with their length
                 }
             }
-            catch (IndexOutOfRangeException) { break; }
-            if (start >= 0 && length > 0 && start + length <= cdt.Length) list.Add(cdt.AsSpan(start, length).ToArray());
-            if (size < 0) break;
+            catch (IndexOutOfRangeException)
+            {
+                break;
+            }
+            if (start >= 0 && length > 0 && start + length <= cdt.Length)
+                list.Add(cdt.AsSpan(start, length).ToArray());
+            if (size < 0)
+                break;
             p += size;
         }
         return list;
@@ -119,7 +140,8 @@ public static class TapeToDisk
         for (int i = 0; i < length; i++)
         {
             crc ^= d[offset + i] << 8;
-            for (int b = 0; b < 8; b++) crc = (crc & 0x8000) != 0 ? (crc << 1) ^ 0x1021 : crc << 1;
+            for (int b = 0; b < 8; b++)
+                crc = (crc & 0x8000) != 0 ? (crc << 1) ^ 0x1021 : crc << 1;
         }
         return (ushort)(~crc & 0xFFFF);
     }
@@ -127,12 +149,14 @@ public static class TapeToDisk
     /// <summary>The <paramref name="count"/> segments of a record (null when one is missing or its CRC is wrong).</summary>
     static byte[] Segments(byte[] record, int count)
     {
-        if (record.Length < 1 + count * 258) return null;
-        var data = new byte[count * 256];
+        if (record.Length < 1 + count * 258)
+            return null;
+        byte[] data = new byte[count * 256];
         for (int s = 0; s < count; s++)
         {
             int o = 1 + s * 258;
-            if (Crc(record, o, 256) != (record[o + 256] << 8 | record[o + 257])) return null;
+            if (Crc(record, o, 256) != (record[o + 256] << 8 | record[o + 257]))
+                return null;
             Array.Copy(record, o, data, s * 256, 256);
         }
         return data;
@@ -141,16 +165,19 @@ public static class TapeToDisk
     /// <summary>The files of the records of a tape (the data blocks, in their order).</summary>
     public static List<TapeFile> ReadFiles(IReadOnlyList<byte[]> records)
     {
-        var files = new List<TapeFile>();
+        List<TapeFile> files = [];
         TapeFile current = null;
         MemoryStream content = null;
         int expected = 0;
 
         void Finish(string problem)
         {
-            if (current == null) return;
-            if (problem != null) current.Problem = problem;
-            else current.Data = content.ToArray();
+            if (current == null)
+                return;
+            if (problem != null)
+                current.Problem = problem;
+            else
+                current.Data = content.ToArray();
             current = null;
             content = null;
         }
@@ -158,9 +185,11 @@ public static class TapeToDisk
         for (int i = 0; i < records.Count; i++)
         {
             byte[] r = records[i];
-            if (r.Length == 0 || r[0] != HeaderSync) continue;
+            if (r.Length == 0 || r[0] != HeaderSync)
+                continue;
             byte[] h = Segments(r, 1);
-            if (h == null) continue;                        // not a header (or unreadable: the next copy is taken)
+            if (h == null)
+                continue;                        // not a header (or unreadable: the next copy is taken)
             string name = TapeName(h);
             int number = h[16], length = h[19] | h[20] << 8;
             bool first = h[23] != 0, last = h[17] != 0;
@@ -172,28 +201,40 @@ public static class TapeToDisk
                 dataFound = true;
                 i++;
                 if (length > 0)
-                {
                     data = Segments(records[i], (length + 255) / 256);
-                }
-                else data = Array.Empty<byte>();
+                else
+                    data = Array.Empty<byte>();
             }
-            else if (length == 0) { data = Array.Empty<byte>(); dataFound = true; }
+            else if (length == 0)
+            {
+                data = Array.Empty<byte>();
+                dataFound = true;
+            }
 
             if (first || current == null || current.TapeName != name || number != expected)
             {
                 if (current != null)
                 {
                     // the same block again (a tape with each block twice): skipped
-                    if (current.TapeName == name && number == expected - 1 && !first) continue;
+                    if (current.TapeName == name && number == expected - 1 && !first)
+                        continue;
                     Finish(Lang.T("TapeToDisk.IncompleteBlocksAreMissing"));
                 }
                 if (!first && number != 1)
                 {
                     // a file whose beginning is missing
-                    files.Add(new TapeFile { TapeName = name, Type = h[18], Load = h[21] | h[22] << 8, Entry = h[26] | h[27] << 8,
-                        Blocks = 1, Problem = Lang.T("TapeToDisk.IncompleteStartMissing") });
+                    files.Add(new TapeFile
+                    {
+                        TapeName = name,
+                        Type = h[18],
+                        Load = h[21] | h[22] << 8,
+                        Entry = h[26] | h[27] << 8,
+                        Blocks = 1,
+                        Problem = Lang.T("TapeToDisk.IncompleteStartMissing")
+                    });
                     // its other blocks are skipped
-                    while (i + 1 < records.Count && !(records[i + 1].Length > 0 && records[i + 1][0] == HeaderSync && IsFirst(records[i + 1]))) i++;
+                    while (i + 1 < records.Count && !(records[i + 1].Length > 0 && records[i + 1][0] == HeaderSync && IsFirst(records[i + 1])))
+                        i++;
                     continue;
                 }
                 current = new TapeFile { TapeName = name, Type = h[18], Load = h[21] | h[22] << 8, Entry = h[26] | h[27] << 8 };
@@ -209,7 +250,8 @@ public static class TapeToDisk
                 continue;
             }
             content.Write(data, 0, length);
-            if (last) Finish(null);
+            if (last)
+                Finish(null);
         }
         Finish(Lang.T("TapeToDisk.IncompleteLastBlockMissing"));
         return files;
@@ -223,8 +265,9 @@ public static class TapeToDisk
 
     static string TapeName(byte[] h)
     {
-        var sb = new StringBuilder();
-        for (int i = 0; i < 16 && h[i] != 0; i++) sb.Append(h[i] >= 32 && h[i] < 127 ? (char)h[i] : '?');
+        StringBuilder sb = new();
+        for (int i = 0; i < 16 && h[i] != 0; i++)
+            sb.Append(h[i] >= 32 && h[i] < 127 ? (char)h[i] : '?');
         return sb.ToString().TrimEnd();
     }
 
@@ -235,33 +278,41 @@ public static class TapeToDisk
         string full = f.TapeName ?? "";
         string ext = "";
         int dot = full.LastIndexOf('.');
-        if (dot > 0) { ext = Clean(full[(dot + 1)..], 3); full = full[..dot]; }
+        if (dot > 0)
+        {
+            ext = Clean(full[(dot + 1)..], 3);
+            full = full[..dot];
+        }
         string name = Clean(full, 8);
-        if (name.Length == 0) name = "SANSNOM";
-        if (ext.Length == 0) ext = (f.Type & 0x0E) is 0 or 6 ? Lang.T("Main.DOWN") : "BIN";
+        if (name.Length == 0)
+            name = "SANSNOM";
+        if (ext.Length == 0)
+            ext = (f.Type & 0x0E) is 0 or 6 ? Lang.T("Main.DOWN") : "BIN";
         return (name, ext);
     }
 
     static string Clean(string s, int max)
     {
-        var sb = new StringBuilder();
+        StringBuilder sb = new();
         foreach (char ch in s.ToUpperInvariant())
         {
-            if (sb.Length == max) break;
-            if (ch is >= 'A' and <= 'Z' or >= '0' and <= '9' or '-' or '_' or '!' or '#' or '$' or '&' or '@') sb.Append(ch);
+            if (sb.Length == max)
+                break;
+            if (ch is >= 'A' and <= 'Z' or >= '0' and <= '9' or '-' or '_' or '!' or '#' or '$' or '&' or '@')
+                sb.Append(ch);
         }
         return sb.ToString();
     }
 
     // BASIC keeps a protected program on a disk encrypted (not on a tape): each record of 128 bytes is XORed with
     // two tables of 13 and 11 bytes, both restarted at each record.
-    static readonly byte[] ProtectKey1 = { 0xE2, 0x9D, 0xDB, 0x1A, 0x42, 0x29, 0x39, 0xC6, 0xB3, 0xC6, 0x90, 0x45, 0x8A };
-    static readonly byte[] ProtectKey2 = { 0x49, 0xB1, 0x36, 0xF0, 0x2E, 0x1E, 0x06, 0x2A, 0x28, 0x19, 0xEA };
+    static readonly byte[] ProtectKey1 = [0xE2, 0x9D, 0xDB, 0x1A, 0x42, 0x29, 0x39, 0xC6, 0xB3, 0xC6, 0x90, 0x45, 0x8A];
+    static readonly byte[] ProtectKey2 = [0x49, 0xB1, 0x36, 0xF0, 0x2E, 0x1E, 0x06, 0x2A, 0x28, 0x19, 0xEA];
 
     /// <summary>A protected BASIC program of a tape as BASIC writes it on a disk (encrypted).</summary>
     public static byte[] ProtectForDisk(byte[] program)
     {
-        var d = (byte[])program.Clone();
+        byte[] d = (byte[])program.Clone();
         for (int i = 0; i < d.Length; i++)
         {
             int k = i % 128;
@@ -273,10 +324,10 @@ public static class TapeToDisk
     /// <summary>Names on the disk of the files (DiskName, DiskExt): those of the tape, a number added to the same ones.</summary>
     public static void AssignNames(List<TapeFile> files)
     {
-        var used = new HashSet<string>();
-        foreach (var f in files)
+        HashSet<string> used = [];
+        foreach (TapeFile f in files)
         {
-            var (name, ext) = DiskNameOf(f);
+            (string name, string ext) = DiskNameOf(f);
             string unique = name;
             for (int n = 1; used.Contains($"{unique}.{ext}"); n++)
             {
@@ -295,13 +346,14 @@ public static class TapeToDisk
     /// </summary>
     public static TapeToDiskResult Convert(List<TapeFile> files, BlankDiskFormat format)
     {
-        var disk = new DskImage(BlankDisk.Create(format));
-        var fs = AmsdosFileSystem.Open(disk, format == BlankDiskFormat.System ? AmsdosFormat.System : AmsdosFormat.Data);
+        DskImage disk = new(BlankDisk.Create(format));
+        AmsdosFileSystem fs = AmsdosFileSystem.Open(disk, format == BlankDiskFormat.System ? AmsdosFormat.System : AmsdosFormat.Data);
         AssignNames(files);
-        foreach (var f in files)
+        foreach (TapeFile f in files)
         {
             f.Written = false;
-            if (f.Data == null || !f.Selected) continue;
+            if (f.Data == null || !f.Selected)
+                continue;
             byte[] data = (f.Type & 0x0F) == 1 ? ProtectForDisk(f.Data) : f.Data;
             byte[] content = f.IsAscii
                 ? data
@@ -313,7 +365,10 @@ public static class TapeToDisk
                 f.Written = true;
                 f.Problem = null;
             }
-            catch (IOException ex) { f.Problem = ex.Message; }
+            catch (IOException ex)
+            {
+                f.Problem = ex.Message;
+            }
         }
         return new TapeToDiskResult(disk.Image, files, fs.FreeKB);
     }

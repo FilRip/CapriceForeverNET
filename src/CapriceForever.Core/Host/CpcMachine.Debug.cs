@@ -9,27 +9,6 @@ using System.Text;
 
 namespace CapriceForever.Core.Host;
 
-public enum BreakpointKind { Execute, Read, Write }
-
-/// <summary>Breakpoint of the debugger. For the ROM areas it is tied to the ROM mapped when it was created.</summary>
-public sealed record DebugBreakpoint(BreakpointKind Kind, ushort Address, bool LowerRom, bool UpperRom, int UpperRomIndex)
-{
-    public string Description => Kind switch
-    {
-        BreakpointKind.Execute => Lang.F("Debug.Execution", Address),
-        BreakpointKind.Read => Lang.F("Debug.Read", Address),
-        _ => Lang.F("Debug.Write", Address),
-    } + (LowerRom && Address < 0x4000 ? Lang.T("Debug.LowerROM") : UpperRom && Address >= 0xC000 ? $" (ROM {UpperRomIndex})" : "");
-}
-
-/// <summary>Z80 registers (copy).</summary>
-public struct Z80State
-{
-    public ushort AF, BC, DE, HL, IX, IY, SP, PC, AF2, BC2, DE2, HL2;
-    public byte I, R, IM;
-    public bool IFF1, IFF2, Halt;
-}
-
 public sealed unsafe partial class CpcMachine
 {
     // ------------------------------------------------------------------ memory
@@ -46,7 +25,8 @@ public sealed unsafe partial class CpcMachine
     /// </summary>
     public byte PeekBlock(int block, ushort address)
     {
-        if (block <= 0) return PeekZ80(address);
+        if (block <= 0)
+            return PeekZ80(address);
         long a = (long)block * 0x10000 + address;
         return a < (long)NativeCPC->ram_size * 1024 ? NativeCPC->pbRAM[a] : (byte)0xFF;
     }
@@ -54,24 +34,32 @@ public sealed unsafe partial class CpcMachine
     /// <summary>Writes in the memory shown by the debugger (block 0: where the Z80 would write, as <see cref="PokeZ80"/>).</summary>
     public void PokeBlock(int block, ushort address, byte value)
     {
-        if (block <= 0) { PokeZ80(address, value); return; }
+        if (block <= 0)
+        {
+            PokeZ80(address, value);
+            return;
+        }
         long a = (long)block * 0x10000 + address;
-        if (a < (long)NativeCPC->ram_size * 1024) NativeCPC->pbRAM[a] = value;
+        if (a < (long)NativeCPC->ram_size * 1024)
+            NativeCPC->pbRAM[a] = value;
     }
 
     /// <summary>Writes a byte where the Z80 would write it (RAM under the ROMs).</summary>
     void PokeZ80Core(ushort address, byte value)
     {
         byte* bank = (&NativeCPC->membank_write_0)[address >> 14];
-        if (bank != null) bank[address & 0x3FFF] = value;
+        if (bank != null)
+            bank[address & 0x3FFF] = value;
     }
 
     /// <summary>Description of the memory mapped at an address (RAM, lower ROM, upper ROM n).</summary>
     public string MappingAt(ushort address)
     {
         tGateArray* ga = NativeCPC->GateArray;
-        if (address < 0x4000 && (ga->ROM_config & 0x04) == 0) return Lang.T("Hardware.LowerROM");
-        if (address >= 0xC000 && (ga->ROM_config & 0x08) == 0) return $"ROM {ga->upper_ROM}";
+        if (address < 0x4000 && (ga->ROM_config & 0x04) == 0)
+            return Lang.T("Hardware.LowerROM");
+        if (address >= 0xC000 && (ga->ROM_config & 0x08) == 0)
+            return $"ROM {ga->upper_ROM}";
         return "RAM";
     }
 
@@ -81,11 +69,24 @@ public sealed unsafe partial class CpcMachine
         tZ80Regs* r = &NativeCPC->Z80->Regs;
         return new Z80State
         {
-            AF = r->AF.UShort.l, BC = r->BC.UShort.l, DE = r->DE.UShort.l, HL = r->HL.UShort.l,
-            IX = r->IX.UShort.l, IY = r->IY.UShort.l, SP = r->SP.UShort.l, PC = r->PC.UShort.l,
-            AF2 = r->AFx.UShort.l, BC2 = r->BCx.UShort.l, DE2 = r->DEx.UShort.l, HL2 = r->HLx.UShort.l,
-            I = r->I, R = (byte)((r->R & 0x7F) | (r->Rb7 & 0x80)), IM = r->IM,
-            IFF1 = r->IFF1 != 0, IFF2 = r->IFF2 != 0, Halt = r->HALT != 0,
+            AF = r->AF.UShort.l,
+            BC = r->BC.UShort.l,
+            DE = r->DE.UShort.l,
+            HL = r->HL.UShort.l,
+            IX = r->IX.UShort.l,
+            IY = r->IY.UShort.l,
+            SP = r->SP.UShort.l,
+            PC = r->PC.UShort.l,
+            AF2 = r->AFx.UShort.l,
+            BC2 = r->BCx.UShort.l,
+            DE2 = r->DEx.UShort.l,
+            HL2 = r->HLx.UShort.l,
+            I = r->I,
+            R = (byte)((r->R & 0x7F) | (r->Rb7 & 0x80)),
+            IM = r->IM,
+            IFF1 = r->IFF1 != 0,
+            IFF2 = r->IFF2 != 0,
+            Halt = r->HALT != 0,
         };
     }
 
@@ -95,14 +96,25 @@ public sealed unsafe partial class CpcMachine
         tZ80Regs* r = &NativeCPC->Z80->Regs;
         tLittleEndianRegister* reg = name.ToUpperInvariant() switch
         {
-            "AF" => &r->AF, "BC" => &r->BC, "DE" => &r->DE, "HL" => &r->HL,
-            "IX" => &r->IX, "IY" => &r->IY, "SP" => &r->SP, "PC" => &r->PC,
-            "AF'" => &r->AFx, "BC'" => &r->BCx, "DE'" => &r->DEx, "HL'" => &r->HLx,
+            "AF" => &r->AF,
+            "BC" => &r->BC,
+            "DE" => &r->DE,
+            "HL" => &r->HL,
+            "IX" => &r->IX,
+            "IY" => &r->IY,
+            "SP" => &r->SP,
+            "PC" => &r->PC,
+            "AF'" => &r->AFx,
+            "BC'" => &r->BCx,
+            "DE'" => &r->DEx,
+            "HL'" => &r->HLx,
             _ => null,
         };
-        if (reg == null) return false;
+        if (reg == null)
+            return false;
         reg->UShort.l = value;
-        if (reg == &r->PC) NativeCPC->LastBreakpointPC = Native.BREAKPOINT_INACTIVE;
+        if (reg == &r->PC)
+            NativeCPC->LastBreakpointPC = Native.BREAKPOINT_INACTIVE;
         return true;
     }
 
@@ -122,8 +134,6 @@ public sealed unsafe partial class CpcMachine
         return bank == null ? (byte)0xFF : bank[address & 0x3FFF];
     }
 
-    public readonly record struct DasmLine(ushort Address, int Length, string Bytes, string Text);
-
     /// <summary>Z80dasmDecodeInstruction of the original (mnemonics in lower case, numbers with "#").</summary>
     public DasmLine Disassemble(ushort address)
     {
@@ -134,7 +144,8 @@ public sealed unsafe partial class CpcMachine
         p.DummyZ80 = 1;
         uint next = Native.Z80dasmDecodeInstruction(address, &p);
         int length = (int)((next - address) & 0xFFFF);
-        if (length <= 0 || length > 4) length = 1;
+        if (length <= 0 || length > 4)
+            length = 1;
         return new DasmLine(address, length,
             Marshal.PtrToStringAnsi((nint)p.MachineCode)?.Trim() ?? "",
             Marshal.PtrToStringAnsi((nint)p.Instruction)?.Trim() ?? "");
@@ -144,31 +155,49 @@ public sealed unsafe partial class CpcMachine
     public List<DasmLine> Disassemble(ushort address, int count, int block)
     {
         t_dasmBlock = block;
-        try { return Disassemble(address, count); }
-        finally { t_dasmBlock = 0; }
+        try
+        {
+            return Disassemble(address, count);
+        }
+        finally
+        {
+            t_dasmBlock = 0;
+        }
     }
 
     public ushort DisassemblyStartBefore(ushort target, int lines, int block)
     {
         t_dasmBlock = block;
-        try { return DisassemblyStartBefore(target, lines); }
-        finally { t_dasmBlock = 0; }
+        try
+        {
+            return DisassemblyStartBefore(target, lines);
+        }
+        finally
+        {
+            t_dasmBlock = 0;
+        }
     }
 
     public DasmLine DisassembleLine(ushort address, int block)
     {
         t_dasmBlock = block;
-        try { return Disassemble(address); }
-        finally { t_dasmBlock = 0; }
+        try
+        {
+            return Disassemble(address);
+        }
+        finally
+        {
+            t_dasmBlock = 0;
+        }
     }
 
     /// <summary>Disassembles <paramref name="count"/> instructions from an address.</summary>
     public List<DasmLine> Disassemble(ushort address, int count)
     {
-        var lines = new List<DasmLine>(count);
+        List<DasmLine> lines = new(count);
         for (int i = 0; i < count; i++)
         {
-            var line = Disassemble(address);
+            DasmLine line = Disassemble(address);
             lines.Add(line);
             address = (ushort)(address + line.Length);
         }
@@ -198,7 +227,8 @@ public sealed unsafe partial class CpcMachine
             {
                 // keep exactly "lines" instructions before the target
                 ushort s = start;
-                for (int k = 0; k < count - lines; k++) s = (ushort)(s + Disassemble(s).Length);
+                for (int k = 0; k < count - lines; k++)
+                    s = (ushort)(s + Disassemble(s).Length);
                 return s;
             }
         }
@@ -206,7 +236,7 @@ public sealed unsafe partial class CpcMachine
     }
 
     // ------------------------------------------------------------------ breakpoints
-    readonly List<DebugBreakpoint> _breakpoints = new();
+    readonly List<DebugBreakpoint> _breakpoints = [];
     tBreakpoint* _nativeBreakpoints;
     int _nativeCapacity;
     ushort? _tempBreakpoint;
@@ -224,7 +254,8 @@ public sealed unsafe partial class CpcMachine
 
     public void AddBreakpoint(DebugBreakpoint bp)
     {
-        if (!_breakpoints.Contains(bp)) _breakpoints.Add(bp);
+        if (!_breakpoints.Contains(bp))
+            _breakpoints.Add(bp);
         ApplyBreakpoints();
     }
 
@@ -238,8 +269,10 @@ public sealed unsafe partial class CpcMachine
     public void ToggleBreakpoint(ushort address)
     {
         int i = _breakpoints.FindIndex(b => b.Kind == BreakpointKind.Execute && b.Address == address);
-        if (i >= 0) _breakpoints.RemoveAt(i);
-        else _breakpoints.Add(CreateBreakpoint(BreakpointKind.Execute, address));
+        if (i >= 0)
+            _breakpoints.RemoveAt(i);
+        else
+            _breakpoints.Add(CreateBreakpoint(BreakpointKind.Execute, address));
         ApplyBreakpoints();
     }
 
@@ -255,20 +288,27 @@ public sealed unsafe partial class CpcMachine
         int count = _breakpoints.Count + (_tempBreakpoint.HasValue ? 1 : 0);
         if (count > _nativeCapacity)
         {
-            if (_nativeBreakpoints != null) NativeMemory.Free(_nativeBreakpoints);
+            if (_nativeBreakpoints != null)
+                NativeMemory.Free(_nativeBreakpoints);
             _nativeCapacity = Math.Max(16, count * 2);
             _nativeBreakpoints = (tBreakpoint*)NativeMemory.AllocZeroed((nuint)(_nativeCapacity * sizeof(tBreakpoint)));
         }
         int n = 0;
-        foreach (var bp in _breakpoints)
+        foreach (DebugBreakpoint bp in _breakpoints)
         {
             tBreakpoint* b = &_nativeBreakpoints[n++];
             b->pc = b->mem_read = b->mem_write = Native.BREAKPOINT_INACTIVE;
             switch (bp.Kind)
             {
-                case BreakpointKind.Execute: b->pc = bp.Address; break;
-                case BreakpointKind.Read: b->mem_read = bp.Address; break;
-                default: b->mem_write = bp.Address; break;
+                case BreakpointKind.Execute:
+                    b->pc = bp.Address;
+                    break;
+                case BreakpointKind.Read:
+                    b->mem_read = bp.Address;
+                    break;
+                default:
+                    b->mem_write = bp.Address;
+                    break;
             }
             // lower ROM: always the same; RAM breakpoints are seen whatever the ROM state
             b->lowerROM = (uint)(bp.LowerRom || bp.Address < 0x4000 ? 1 : 0);
@@ -290,7 +330,8 @@ public sealed unsafe partial class CpcMachine
 
     void FreeBreakpoints()
     {
-        if (_nativeBreakpoints != null) NativeMemory.Free(_nativeBreakpoints);
+        if (_nativeBreakpoints != null)
+            NativeMemory.Free(_nativeBreakpoints);
         _nativeBreakpoints = null;
         _nativeCapacity = 0;
     }
@@ -325,11 +366,15 @@ public sealed unsafe partial class CpcMachine
                 uint code = Native.Engine_CPCExecute(cpc);
                 SpeechAfterExecute(code);
                 ServiceExpansions();
-                if ((code & Native.EC_SOUND_BUFFER) != 0) FlushAudio();
-                if ((code & Native.EC_FRAME_COMPLETE) != 0) FrameCount++;
-                if ((code & (Native.EC_END_INSTRUCTION | Native.EC_ERROR_MASK)) != 0) break;
+                if ((code & Native.EC_SOUND_BUFFER) != 0)
+                    FlushAudio();
+                if ((code & Native.EC_FRAME_COMPLETE) != 0)
+                    FrameCount++;
+                if ((code & (Native.EC_END_INSTRUCTION | Native.EC_ERROR_MASK)) != 0)
+                    break;
                 // a breakpoint on the current instruction: the engine stops before it, go on
-                if ((code & Native.EC_BREAKPOINT) != 0 && cpc->Z80->Regs.PC.UShort.l != pc) break;
+                if ((code & Native.EC_BREAKPOINT) != 0 && cpc->Z80->Regs.PC.UShort.l != pc)
+                    break;
             }
         }
         finally
@@ -351,7 +396,8 @@ public sealed unsafe partial class CpcMachine
         byte op2 = PeekZ80((ushort)(pc + 1));
         bool over = op == 0xCD || (op & 0xC7) == 0xC4 || (op & 0xC7) == 0xC7 || op == 0x10
                     || (op == 0xED && (op2 & 0xF4) == 0xB0);
-        if (!over) return false;
+        if (!over)
+            return false;
         _tempBreakpoint = (ushort)(pc + Disassemble(pc).Length);
         ApplyBreakpoints();
         NativeCPC->LastBreakpointPC = pc;
@@ -366,9 +412,6 @@ public sealed unsafe partial class CpcMachine
         NativeCPC->LastBreakpointPC = NativeCPC->Z80->Regs.PC.UShort.l;
     }
 
-    /// <summary>Result of <see cref="RunToVsync"/>.</summary>
-    public enum VsyncResult { Reached, Breakpoint, NoVsync }
-
     /// <summary>
     /// Runs instruction by instruction up to the start of the next vertical synchronisation of the CRTC
     /// (the VBL: bit 0 of PPI port B goes to 1, the signal tested by the programs and by CALL &amp;BD19).
@@ -378,7 +421,7 @@ public sealed unsafe partial class CpcMachine
     public VsyncResult RunToVsync()
     {
         tNativeCPC* cpc = NativeCPC;
-        var executeBreakpoints = _breakpoints.Where(b => b.Kind == BreakpointKind.Execute).Select(b => b.Address).ToHashSet();
+        HashSet<ushort> executeBreakpoints = _breakpoints.Where(b => b.Kind == BreakpointKind.Execute).Select(b => b.Address).ToHashSet();
         bool wasInVsync = cpc->CRTC->flag_invsync != 0;
         long startFrame = FrameCount;
         // a frame is about 20000 µs: at least 5000 instructions, never more than 20000
@@ -386,10 +429,13 @@ public sealed unsafe partial class CpcMachine
         {
             StepInstruction();
             bool inVsync = cpc->CRTC->flag_invsync != 0;
-            if (inVsync && !wasInVsync) return VsyncResult.Reached;
+            if (inVsync && !wasInVsync)
+                return VsyncResult.Reached;
             wasInVsync = inVsync;
-            if (executeBreakpoints.Contains(cpc->Z80->Regs.PC.UShort.l)) return VsyncResult.Breakpoint;
-            if (FrameCount - startFrame > 3) break;
+            if (executeBreakpoints.Contains(cpc->Z80->Regs.PC.UShort.l))
+                return VsyncResult.Breakpoint;
+            if (FrameCount - startFrame > 3)
+                break;
         }
         return VsyncResult.NoVsync;
     }
@@ -397,7 +443,8 @@ public sealed unsafe partial class CpcMachine
     /// <summary>Removes the temporary breakpoint (step over / run to cursor interrupted).</summary>
     public void CancelTemporaryBreakpoint()
     {
-        if (!_tempBreakpoint.HasValue) return;
+        if (!_tempBreakpoint.HasValue)
+            return;
         _tempBreakpoint = null;
         ApplyBreakpoints();
     }
@@ -405,12 +452,12 @@ public sealed unsafe partial class CpcMachine
     /// <summary>Text dump of memory: 16 bytes per line with ASCII.</summary>
     public string HexDump(ushort address, int lines)
     {
-        var sb = new StringBuilder();
+        StringBuilder sb = new();
         for (int l = 0; l < lines; l++)
         {
             ushort a = (ushort)(address + l * 16);
             sb.Append(a.ToString("X4")).Append("  ");
-            var ascii = new StringBuilder();
+            StringBuilder ascii = new();
             for (int i = 0; i < 16; i++)
             {
                 byte b = PeekZ80((ushort)(a + i));

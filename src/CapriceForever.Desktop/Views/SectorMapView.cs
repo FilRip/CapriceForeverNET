@@ -49,14 +49,19 @@ public sealed class SectorMapView : Control
         _owner = owner ?? Array.Empty<int>();
         _tracks = map == null ? 0 : tracks;
         _firstId = firstId;
-        if (resized) InvalidateMeasure();
+        if (resized)
+            InvalidateMeasure();
         InvalidateVisual();
     }
 
     public int Selected
     {
         get => _selected;
-        set { _selected = value; InvalidateVisual(); }
+        set
+        {
+            _selected = value;
+            InvalidateVisual();
+        }
     }
 
     protected override Size MeasureOverride(Size availableSize) =>
@@ -68,29 +73,31 @@ public sealed class SectorMapView : Control
     public override void Render(DrawingContext context)
     {
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
-        if (_tracks == 0) return;
-        var grid = new Pen(new SolidColorBrush(Color.FromRgb(0x18, 0x18, 0x18)), 1);
+        if (_tracks == 0)
+            return;
+        Pen grid = new(new SolidColorBrush(Color.FromRgb(0x18, 0x18, 0x18)), 1);
         // track numbers
         for (int t = 0; t < _tracks; t++)
         {
-            var r = new Rect(HeaderWidth + t * Cell, 0, Cell, HeaderHeight);
+            Rect r = new(HeaderWidth + t * Cell, 0, Cell, HeaderHeight);
             context.FillRectangle(HeaderBrush, r);
-            var txt = Text(t.ToString(), HeaderText, t >= 100 ? 9 : 11);
+            FormattedText txt = Text(t.ToString(), HeaderText, t >= 100 ? 9 : 11);
             context.DrawText(txt, new Point(r.X + (Cell - txt.Width) / 2, (HeaderHeight - txt.Height) / 2));
         }
         // sector IDs
         for (int s = 0; s < SectorsPerTrack; s++)
         {
-            var r = new Rect(0, HeaderHeight + s * Cell, HeaderWidth, Cell);
+            Rect r = new(0, HeaderHeight + s * Cell, HeaderWidth, Cell);
             context.FillRectangle(HeaderBrush, r);
-            var txt = Text("&" + (_firstId + s).ToString("X2"), HeaderText);
+            FormattedText txt = Text("&" + (_firstId + s).ToString("X2"), HeaderText);
             context.DrawText(txt, new Point(r.X + (HeaderWidth - txt.Width) / 2, r.Y + (Cell - txt.Height) / 2));
         }
         for (int t = 0; t < _tracks; t++)
             for (int s = 0; s < SectorsPerTrack; s++)
             {
                 int i = t * SectorsPerTrack + s;
-                if (i >= _map.Length) continue;
+                if (i >= _map.Length)
+                    continue;
                 IBrush brush = _map[i] switch
                 {
                     SectorUse.File => _owner[i] == _selected && _selected >= 0 ? SelectedBrush : FileBrush,
@@ -99,7 +106,7 @@ public sealed class SectorMapView : Control
                     SectorUse.Missing => MissingBrush,
                     _ => FreeBrush,
                 };
-                var r = new Rect(HeaderWidth + t * Cell, HeaderHeight + s * Cell, Cell, Cell);
+                Rect r = new(HeaderWidth + t * Cell, HeaderHeight + s * Cell, Cell, Cell);
                 context.FillRectangle(brush, r);
                 context.DrawRectangle(grid, r);
             }
@@ -108,10 +115,12 @@ public sealed class SectorMapView : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        var p = e.GetPosition(this);
+        Point p = e.GetPosition(this);
         int t = (int)((p.X - HeaderWidth) / Cell), s = (int)((p.Y - HeaderHeight) / Cell);
-        if (p.X < HeaderWidth || p.Y < HeaderHeight || t >= _tracks || s >= SectorsPerTrack) return;
+        if (p.X < HeaderWidth || p.Y < HeaderHeight || t >= _tracks || s >= SectorsPerTrack)
+            return;
         int i = t * SectorsPerTrack + s;
-        if (i < _owner.Length && _owner[i] >= 0) FileClicked?.Invoke(_owner[i]);
+        if (i < _owner.Length && _owner[i] >= 0)
+            FileClicked?.Invoke(_owner[i]);
     }
 }

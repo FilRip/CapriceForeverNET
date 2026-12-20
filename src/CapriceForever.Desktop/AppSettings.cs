@@ -92,7 +92,7 @@ public sealed class AppSettings
     public System.Collections.Generic.List<NetKeyRemap> NetRemap { get; set; }
 
     /// <summary>Position and size of each window (Views/WindowPlacement.cs), by name.</summary>
-    public System.Collections.Generic.Dictionary<string, Views.WindowBounds> Windows { get; set; } = new();
+    public System.Collections.Generic.Dictionary<string, Views.WindowBounds> Windows { get; set; } = [];
 
     /// <summary>Folder of the files of the user (settings.json, keyboard.json).</summary>
     public static string Folder => Path.Combine(
@@ -109,15 +109,19 @@ public sealed class AppSettings
     {
         try
         {
-            if (File.Exists(FilePath) || !Directory.Exists(OldFolder)) return;
+            if (File.Exists(FilePath) || !Directory.Exists(OldFolder))
+                return;
             Directory.CreateDirectory(Folder);
-            foreach (var name in new[] { "settings.json", "keyboard.json" })
+            foreach (string name in new[] { "settings.json", "keyboard.json" })
             {
                 string from = Path.Combine(OldFolder, name), to = Path.Combine(Folder, name);
-                if (File.Exists(from) && !File.Exists(to)) File.Copy(from, to);
+                if (File.Exists(from) && !File.Exists(to))
+                    File.Copy(from, to);
             }
         }
-        catch (Exception) { }
+        catch (Exception)
+        {
+        }
     }
 
     public static AppSettings Load()
@@ -130,7 +134,9 @@ public sealed class AppSettings
             if (File.Exists(FilePath))
                 return JsonSerializer.Deserialize(File.ReadAllText(FilePath), AppJson.Default.AppSettings) ?? new AppSettings();
         }
-        catch (Exception) { }
+        catch (Exception)
+        {
+        }
         return new AppSettings();
     }
 
@@ -139,19 +145,15 @@ public sealed class AppSettings
 
     public void Save()
     {
-        if (ReadOnly) return;
+        if (ReadOnly)
+            return;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
             File.WriteAllText(FilePath, JsonSerializer.Serialize(this, AppJson.Default.AppSettings));
         }
-        catch (Exception) { }
+        catch (Exception)
+        {
+        }
     }
-}
-
-/// <summary>A line of Réseau > Remapper les touches envoyées (codes of the CPC matrix: line * 16 + bit; -1: none).</summary>
-public sealed class NetKeyRemap
-{
-    public int From { get; set; } = -1;
-    public int To { get; set; } = -1;
 }

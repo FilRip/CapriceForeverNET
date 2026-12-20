@@ -28,10 +28,10 @@ public sealed class MachineProfile
     };
 
     public static readonly string[] DeviceNames =
-    {
+    [
         "CPC_464_UK", "CPC_664_UK", "CPC_6128_UK", "CPC_464_FR", "CPC_664_FR", "CPC_6128_FR", "CPC_464_SP", "CPC_6128_SP",
         "PLUS_464_UK", "PLUS_464_FR", "PLUS_464_SP", "PLUS_6128_UK", "PLUS_6128_FR", "PLUS_6128_SP",
-    };
+    ];
 
     public static string[] DeviceLabels => new string[] {
         Lang.T("MachineProfile.CPC464English"), Lang.T("MachineProfile.CPC664English"), Lang.T("MachineProfile.CPC6128English"), Lang.T("MachineProfile.CPC464French"), Lang.T("MachineProfile.CPC664French"),
@@ -40,7 +40,7 @@ public sealed class MachineProfile
         Lang.T("MachineProfile.6128PlusEnglish"), Lang.T("MachineProfile.6128PlusFrench"), Lang.T("MachineProfile.6128PlusSpanish"),
     };
 
-    public static readonly string[] Brands = { "Amstrad", "Orion", "Schneider", "Awa", "Solavox", "Saisho", "Triumph", "Isp" };
+    public static readonly string[] Brands = ["Amstrad", "Orion", "Schneider", "Awa", "Solavox", "Saisho", "Triumph", "Isp"];
 
     /// <summary>Name shown in the menus (file name without extension for a .ini profile).</summary>
     public string Name { get; set; } = "CPC 6128 FR";
@@ -109,10 +109,13 @@ public sealed class MachineProfile
     /// <summary>Full path of a file of the X-Mem / X-Mass ("X-Mem", "X-Mass" subfolders, as Roms\X-Mem\ of the original).</summary>
     public static string ResolveData(string file, string subFolder)
     {
-        if (string.IsNullOrWhiteSpace(file)) return null;
+        if (string.IsNullOrWhiteSpace(file))
+            return null;
         file = PathCase.Normalize(file.Trim());
-        if (Path.IsPathRooted(file) && !PathCase.IsWindowsRooted(file)) return file;
-        if (PathCase.IsWindowsRooted(file)) file = Path.GetFileName(file.Replace('\\', '/'));
+        if (Path.IsPathRooted(file) && !PathCase.IsWindowsRooted(file))
+            return file;
+        if (PathCase.IsWindowsRooted(file))
+            file = Path.GetFileName(file.Replace('\\', '/'));
         return Path.Combine(DataFolder, subFolder, file);
     }
 
@@ -130,15 +133,16 @@ public sealed class MachineProfile
 
     public static string[] DefaultUpperROMs(bool amsdos)
     {
-        var r = Enumerable.Repeat(EmptyRom, Native.NB_UPPER_ROMS).ToArray();
+        string[] r = Enumerable.Repeat(EmptyRom, Native.NB_UPPER_ROMS).ToArray();
         r[0] = DefaultBASIC;
-        if (amsdos) r[7] = DefaultAMSDOS;
+        if (amsdos)
+            r[7] = DefaultAMSDOS;
         return r;
     }
 
     public MachineProfile Clone()
     {
-        var p = (MachineProfile)MemberwiseClone();
+        MachineProfile p = (MachineProfile)MemberwiseClone();
         p.UpperROMs = (string[])UpperROMs.Clone();
         return p;
     }
@@ -183,10 +187,10 @@ public sealed class MachineProfile
     // ------------------------------------------------------------------ .ini files
     public static MachineProfile Load(string path)
     {
-        var ini = ReadIni(path);
-        var p = new MachineProfile { Name = Path.GetFileNameWithoutExtension(path), FilePath = path };
+        Dictionary<string, string> ini = ReadIni(path);
+        MachineProfile p = new() { Name = Path.GetFileNameWithoutExtension(path), FilePath = path };
         string Get(string section, string key, string def) =>
-            ini.TryGetValue(section + "/" + key, out var v) ? v : def;
+            ini.TryGetValue(section + "/" + key, out string v) ? v : def;
         bool GetBool(string key, bool def) => Get("Emulator", key, def ? "1" : "0") == "1";
 
         string devName = Get("Emulator", "Device", "CPC_6128_UK");
@@ -227,7 +231,8 @@ public sealed class MachineProfile
         p.Albireo = GetBool("Albireo", false);
         string Join(string dir, string file)
         {
-            if (string.IsNullOrWhiteSpace(file)) return null;
+            if (string.IsNullOrWhiteSpace(file))
+                return null;
             string d = PathCase.Normalize(dir ?? "");
             return Path.IsPathRooted(d) && !PathCase.IsWindowsRooted(d) ? Path.Combine(d, PathCase.Normalize(file)) : file;
         }
@@ -246,19 +251,21 @@ public sealed class MachineProfile
     public void Save(string path)
     {
         // keeps the keys of the original file that are not managed here (devices, directories...)
-        var lines = File.Exists(path) ? File.ReadAllLines(path, Encoding.Latin1).ToList() : new List<string>();
+        List<string> lines = File.Exists(path) ? File.ReadAllLines(path, Encoding.Latin1).ToList() : [];
         void Set(string section, string key, string value)
         {
             int s = lines.FindIndex(l => l.Trim().Equals("[" + section + "]", StringComparison.OrdinalIgnoreCase));
             if (s < 0)
             {
-                if (lines.Count > 0 && lines[^1].Trim().Length > 0) lines.Add("");
+                if (lines.Count > 0 && lines[^1].Trim().Length > 0)
+                    lines.Add("");
                 lines.Add("[" + section + "]");
                 lines.Add(key + "=" + value);
                 return;
             }
             int end = lines.FindIndex(s + 1, l => l.TrimStart().StartsWith("["));
-            if (end < 0) end = lines.Count;
+            if (end < 0)
+                end = lines.Count;
             for (int i = s + 1; i < end; i++)
             {
                 int eq = lines[i].IndexOf('=');
@@ -269,7 +276,8 @@ public sealed class MachineProfile
                 }
             }
             int at = end;
-            while (at > s + 1 && lines[at - 1].Trim().Length == 0) at--;
+            while (at > s + 1 && lines[at - 1].Trim().Length == 0)
+                at--;
             lines.Insert(at, key + "=" + value);
         }
         string B(bool b) => b ? "1" : "0";
@@ -303,9 +311,11 @@ public sealed class MachineProfile
         void SetFile(string section, string dirKey, string fileKey, string value)
         {
             // like the original: folder and file name in two keys (a name alone: the folder of the original is kept)
-            if (string.IsNullOrEmpty(value)) return;
-            int cut = value.LastIndexOfAny(new[] { '\\', '/' });
-            if (cut >= 0) Set(section, dirKey, value[..(cut + 1)]);
+            if (string.IsNullOrEmpty(value))
+                return;
+            int cut = value.LastIndexOfAny(['\\', '/']);
+            if (cut >= 0)
+                Set(section, dirKey, value[..(cut + 1)]);
             Set(section, fileKey, cut >= 0 ? value[(cut + 1)..] : value);
         }
         SetFile("Roms", "XMEMDirectory", "XMemROM", XMemFile);
@@ -315,14 +325,16 @@ public sealed class MachineProfile
         if (!string.IsNullOrEmpty(Multiface2ROM) && !Multiface2ROM.Equals(DefaultMultiface2, StringComparison.OrdinalIgnoreCase))
         {
             // like the original: folder and file name in two keys
-            int cut = Multiface2ROM.LastIndexOfAny(new[] { '\\', '/' });
+            int cut = Multiface2ROM.LastIndexOfAny(['\\', '/']);
             Set("Roms", "Multiface2Directory", cut >= 0 ? Multiface2ROM[..(cut + 1)] : "");
             Set("Roms", "Multiface2ROM", cut >= 0 ? Multiface2ROM[(cut + 1)..] : Multiface2ROM);
         }
-        else Set("Roms", "Multiface2ROM", "");
+        else
+            Set("Roms", "Multiface2ROM", "");
         Set("Roms", "LowerROM", LowerROM);
         Set("Roms", "CartridgeFilename", CartridgeFilename);
-        for (int i = 0; i < Native.NB_UPPER_ROMS; i++) Set("Roms", "UpperROM" + i, UpperROMs[i]);
+        for (int i = 0; i < Native.NB_UPPER_ROMS; i++)
+            Set("Roms", "UpperROM" + i, UpperROMs[i]);
         // CRLF like the files written by Caprice Forever under Windows
         File.WriteAllText(path, string.Join("\r\n", lines) + "\r\n", Encoding.Latin1);
         FilePath = path;
@@ -331,15 +343,21 @@ public sealed class MachineProfile
 
     static Dictionary<string, string> ReadIni(string path)
     {
-        var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string> d = new(StringComparer.OrdinalIgnoreCase);
         string section = "";
-        foreach (var raw in File.ReadAllLines(path, Encoding.Latin1))
+        foreach (string raw in File.ReadAllLines(path, Encoding.Latin1))
         {
             string line = raw.Trim();
-            if (line.Length == 0 || line.StartsWith(";")) continue;
-            if (line.StartsWith("[") && line.EndsWith("]")) { section = line[1..^1].Trim(); continue; }
+            if (line.Length == 0 || line.StartsWith(";"))
+                continue;
+            if (line.StartsWith("[") && line.EndsWith("]"))
+            {
+                section = line[1..^1].Trim();
+                continue;
+            }
             int eq = line.IndexOf('=');
-            if (eq <= 0) continue;
+            if (eq <= 0)
+                continue;
             d[section + "/" + line[..eq].Trim()] = line[(eq + 1)..].Trim();
         }
         return d;
@@ -361,9 +379,9 @@ public sealed class MachineProfile
     /// <summary>Reads a ROM built into the emulator (e.g. "ROMAMSDOS", "ROMSILICONDISK13").</summary>
     public static byte[] BuiltInRom(string name)
     {
-        using var st = typeof(MachineProfile).Assembly.GetManifestResourceStream("Roms." + name + ".bin")
+        using Stream st = typeof(MachineProfile).Assembly.GetManifestResourceStream("Roms." + name + ".bin")
             ?? throw new FileNotFoundException(Lang.T("MachineProfile.InternalROMMissing") + name);
-        var data = new byte[st.Length];
+        byte[] data = new byte[st.Length];
         st.ReadExactly(data);
         return data;
     }
@@ -391,11 +409,13 @@ public sealed class MachineProfile
                     // CPC_PLUS.CPR of the original if it is there, otherwise the built-in cartridge of the language
                     bool system = string.IsNullOrWhiteSpace(CartridgeFilename) || CartridgeFilename.Equals("None", StringComparison.OrdinalIgnoreCase)
                                   || Path.GetFileName(PathCase.Normalize(CartridgeFilename)).Equals(Cartridge.SystemCartridge, StringComparison.OrdinalIgnoreCase);
-                    if (system) cartridgePath = Cartridge.Find(Cartridge.SystemCartridge, romsDirectory);
+                    if (system)
+                        cartridgePath = Cartridge.Find(Cartridge.SystemCartridge, romsDirectory);
                     if (cartridgePath == null)
                     {
                         string builtIn = Cartridge.BuiltInFor(Device);
-                        if (!system) warnings.Add(Lang.F("MachineProfile.CartridgeNotFoundUsed", CartridgeFilename, Cartridge.BuiltInLabel(builtIn)));
+                        if (!system)
+                            warnings.Add(Lang.F("MachineProfile.CartridgeNotFoundUsed", CartridgeFilename, Cartridge.BuiltInLabel(builtIn)));
                         cartridgePath = builtIn;
                     }
                 }
@@ -414,7 +434,7 @@ public sealed class MachineProfile
             sys = BuiltInRom(BuiltInSystemRom(Device));
             amsdos = BuiltInRom("ROMAMSDOS");
         }
-        var s = new CpcSettings
+        CpcSettings s = new()
         {
             CPCDevice = Device,
             CPCBrand = Math.Max(0, Array.FindIndex(Brands, b => b.Equals(Brand, StringComparison.OrdinalIgnoreCase))),
@@ -439,7 +459,10 @@ public sealed class MachineProfile
                 s.Multiface2ROM = BuiltInRom("ROMMULTIFACE2");
             else
             {
-                try { s.Multiface2ROM = ReadMultiface2Rom(romsDirectory, Multiface2ROM); }
+                try
+                {
+                    s.Multiface2ROM = ReadMultiface2Rom(romsDirectory, Multiface2ROM);
+                }
                 catch (FileNotFoundException)
                 {
                     warnings.Add(Lang.F("MachineProfile.Multiface2ROMNotFoundBuiltROMUsed", Multiface2ROM));
@@ -454,8 +477,14 @@ public sealed class MachineProfile
                 warnings.Add(Lang.T("MachineProfile.HackerNoROM"));
             else
             {
-                try { s.HackerROM = ReadRom(romsDirectory, HackerROM.Trim()); }
-                catch (FileNotFoundException) { warnings.Add(Lang.F("MachineProfile.HackerROMNotFound", HackerROM)); }
+                try
+                {
+                    s.HackerROM = ReadRom(romsDirectory, HackerROM.Trim());
+                }
+                catch (FileNotFoundException)
+                {
+                    warnings.Add(Lang.F("MachineProfile.HackerROMNotFound", HackerROM));
+                }
             }
         }
         // X-Mem: its flash file (TEmulator: no file = no X-Mem)
@@ -464,8 +493,9 @@ public sealed class MachineProfile
             string path = XMemPath;
             try
             {
-                var data = File.ReadAllBytes(path);
-                if (data.Length != Native.XMEM_ROM_SIZE) throw new InvalidDataException(Lang.F("MachineProfile.SizeBytesInstead512KB", data.Length));
+                byte[] data = File.ReadAllBytes(path);
+                if (data.Length != Native.XMEM_ROM_SIZE)
+                    throw new InvalidDataException(Lang.F("MachineProfile.SizeBytesInstead512KB", data.Length));
                 s.XMemRom = data;
                 s.XMemPath = path;
                 s.XMemSST = XMemSST;
@@ -480,37 +510,63 @@ public sealed class MachineProfile
         if (XMass)
         {
             string path = XMassPath;
-            if (File.Exists(path)) s.XMassPath = path;
-            else warnings.Add(Lang.F("MachineProfile.XMassDisabledImageNotFoundCreate", path));
+            if (File.Exists(path))
+                s.XMassPath = path;
+            else
+                warnings.Add(Lang.F("MachineProfile.XMassDisabledImageNotFoundCreate", path));
         }
         // Albireo: the shared folder (made if needed)
         if (Albireo)
         {
             string path = SharedPath;
-            try { Directory.CreateDirectory(path); s.AlbireoFolder = path; }
-            catch (Exception ex) { warnings.Add(Lang.F("MachineProfile.AlbireoDisabledSharedFolder", path, ex.Message)); }
+            try
+            {
+                Directory.CreateDirectory(path);
+                s.AlbireoFolder = path;
+            }
+            catch (Exception ex)
+            {
+                warnings.Add(Lang.F("MachineProfile.AlbireoDisabledSharedFolder", path, ex.Message));
+            }
         }
         s.LowerROM = sys.AsSpan(0, Native.ROM_SIZE).ToArray();
         if (LowerROM != DefaultOS && !string.IsNullOrEmpty(LowerROM) && LowerROM != EmptyRom)
         {
-            try { s.LowerROM = ReadRom(romsDirectory, LowerROM); }
-            catch (FileNotFoundException) { warnings.Add(Lang.T("MachineProfile.LowerROMNotFound") + LowerROM + Lang.T("MachineProfile.OriginalROMUsed")); }
+            try
+            {
+                s.LowerROM = ReadRom(romsDirectory, LowerROM);
+            }
+            catch (FileNotFoundException)
+            {
+                warnings.Add(Lang.T("MachineProfile.LowerROMNotFound") + LowerROM + Lang.T("MachineProfile.OriginalROMUsed"));
+            }
         }
         s.UpperROMs = new byte[Native.NB_UPPER_ROMS][];
         for (int i = 0; i < Native.NB_UPPER_ROMS; i++)
         {
             string r = UpperROMs[i]?.Trim();
-            if (string.IsNullOrEmpty(r) || r == EmptyRom) continue;
-            if (r == DefaultBASIC) s.UpperROMs[i] = sys.AsSpan(Native.ROM_SIZE, Native.ROM_SIZE).ToArray();
-            else if (r == DefaultAMSDOS) s.UpperROMs[i] = amsdos;
-            else if (r == DefaultSiliconDisc) s.UpperROMs[i] = BuiltInRom("ROMSILICONDISK13");
-            else if (r.Equals(DefaultDkSpeech, StringComparison.OrdinalIgnoreCase)) s.UpperROMs[i] = BuiltInRom("ROMDKSPEECH");
+            if (string.IsNullOrEmpty(r) || r == EmptyRom)
+                continue;
+            if (r == DefaultBASIC)
+                s.UpperROMs[i] = sys.AsSpan(Native.ROM_SIZE, Native.ROM_SIZE).ToArray();
+            else if (r == DefaultAMSDOS)
+                s.UpperROMs[i] = amsdos;
+            else if (r == DefaultSiliconDisc)
+                s.UpperROMs[i] = BuiltInRom("ROMSILICONDISK13");
+            else if (r.Equals(DefaultDkSpeech, StringComparison.OrdinalIgnoreCase))
+                s.UpperROMs[i] = BuiltInRom("ROMDKSPEECH");
             else if (r.StartsWith("Default", StringComparison.OrdinalIgnoreCase))
                 warnings.Add(Lang.F("MachineProfile.ROMNotAvailableThisVersionIgnored", i, r));
             else
             {
-                try { s.UpperROMs[i] = ReadRom(romsDirectory, r); }
-                catch (FileNotFoundException) { warnings.Add(Lang.F("MachineProfile.ROMNotFound", i, r)); }
+                try
+                {
+                    s.UpperROMs[i] = ReadRom(romsDirectory, r);
+                }
+                catch (FileNotFoundException)
+                {
+                    warnings.Add(Lang.F("MachineProfile.ROMNotFound", i, r));
+                }
             }
         }
         // ROM 0 is always mapped (BASIC by default)
@@ -524,18 +580,22 @@ public sealed class MachineProfile
         if (path == null && romsDirectory != null)
         {
             // "Roms\Multiface 2\file" of the .ini profiles is relative to the Caprice Forever folder
-            var parent = Directory.GetParent(Path.TrimEndingDirectorySeparator(romsDirectory));
+            DirectoryInfo parent = Directory.GetParent(Path.TrimEndingDirectorySeparator(romsDirectory));
             string rel = PathCase.Normalize(name);
-            foreach (var dir in new[] { parent?.FullName, romsDirectory })
+            foreach (string dir in new[] { parent?.FullName, romsDirectory })
             {
-                if (dir == null) continue;
+                if (dir == null)
+                    continue;
                 path = FindFile(dir, rel) ?? FindFile(dir, Path.GetFileName(rel));
-                if (path != null) break;
+                if (path != null)
+                    break;
             }
         }
-        if (path == null) throw new FileNotFoundException(name);
-        var data = File.ReadAllBytes(path);
-        if (data.Length < Native.MULTIFACE2_ROM_SIZE) Array.Resize(ref data, Native.MULTIFACE2_ROM_SIZE);
+        if (path == null)
+            throw new FileNotFoundException(name);
+        byte[] data = File.ReadAllBytes(path);
+        if (data.Length < Native.MULTIFACE2_ROM_SIZE)
+            Array.Resize(ref data, Native.MULTIFACE2_ROM_SIZE);
         return data;
     }
 
@@ -545,11 +605,14 @@ public sealed class MachineProfile
         // a whole path of Windows (C:\...) or a folder that is not there: the file alone, in the ROMs folder
         if (path == null && (PathCase.IsWindowsRooted(name) || Path.IsPathRooted(PathCase.Normalize(name))))
             path = FindFile(dir, Path.GetFileName(PathCase.Normalize(name)));
-        if (path == null) throw new FileNotFoundException(Lang.T("MachineProfile.ROMNotFound2") + name, name);
-        var data = File.ReadAllBytes(path);
+        if (path == null)
+            throw new FileNotFoundException(Lang.T("MachineProfile.ROMNotFound2") + name, name);
+        byte[] data = File.ReadAllBytes(path);
         // AMSDOS header (128 bytes) in front of some ROM files
-        if (data.Length == Native.ROM_SIZE + 128) data = data.AsSpan(128).ToArray();
-        if (data.Length < Native.ROM_SIZE) Array.Resize(ref data, Native.ROM_SIZE);
+        if (data.Length == Native.ROM_SIZE + 128)
+            data = data.AsSpan(128).ToArray();
+        if (data.Length < Native.ROM_SIZE)
+            Array.Resize(ref data, Native.ROM_SIZE);
         return data;
     }
 

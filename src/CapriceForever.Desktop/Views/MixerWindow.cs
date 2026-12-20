@@ -20,7 +20,10 @@ public sealed class MixerWindow : Window
 
     /// <summary>For the tests: the choices of the audio output.</summary>
     public System.Collections.Generic.IReadOnlyList<string> OutputsForTest => (System.Collections.Generic.IReadOnlyList<string>)_output.ItemsSource;
-    public int OutputIndexForTest { get => _output.SelectedIndex; set => _output.SelectedIndex = value; }
+    public int OutputIndexForTest
+    {
+        get => _output.SelectedIndex; set => _output.SelectedIndex = value;
+    }
 
     // source, name, explanation, setting (get / set)
     (SoundSource? Source, string Name, string Detail, Func<int> Get, Action<int> Set)[] Rows => new (SoundSource?, string, string, Func<int>, Action<int>)[]
@@ -43,37 +46,56 @@ public sealed class MixerWindow : Window
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,280,Auto"), ColumnSpacing = 12, RowSpacing = 2 };
-        var rows = Rows;
+        Grid grid = new() { ColumnDefinitions = new ColumnDefinitions("Auto,280,Auto"), ColumnSpacing = 12, RowSpacing = 2 };
+        (SoundSource? Source, string Name, string Detail, Func<int> Get, Action<int> Set)[] rows = Rows;
         for (int i = 0; i < rows.Length; i++)
         {
-            var (source, name, detail, get, set) = rows[i];
+            (SoundSource? source, string name, string detail, Func<int> get, Action<int> set) = rows[i];
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var label = new TextBlock { Text = name, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-            var value = new TextBlock { Width = 50, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-            var slider = new Slider
+            TextBlock label = new() { Text = name, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            TextBlock value = new() { Width = 50, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            Slider slider = new()
             {
-                Minimum = 0, Maximum = 200, TickFrequency = 10, IsSnapToTickEnabled = true, TickPlacement = TickPlacement.BottomRight,
-                SmallChange = 10, LargeChange = 50, Value = get(), IsEnabled = source != null, VerticalAlignment = VerticalAlignment.Center,
+                Minimum = 0,
+                Maximum = 200,
+                TickFrequency = 10,
+                IsSnapToTickEnabled = true,
+                TickPlacement = TickPlacement.BottomRight,
+                SmallChange = 10,
+                LargeChange = 50,
+                Value = get(),
+                IsEnabled = source != null,
+                VerticalAlignment = VerticalAlignment.Center,
             };
             ToolTip.SetTip(slider, Lang.T("Mixer.0Off100OriginalLevel200TwiceAsLoud"));
-            var info = new TextBlock { Text = detail, FontSize = 11, Opacity = 0.65, Margin = new Thickness(0, 0, 0, 6) };
+            TextBlock info = new() { Text = detail, FontSize = 11, Opacity = 0.65, Margin = new Thickness(0, 0, 0, 6) };
             void Show() => value.Text = $"{(int)slider.Value} %";
             Show();
             slider.PropertyChanged += (_, e) =>
             {
-                if (e.Property != RangeBase.ValueProperty) return;
+                if (e.Property != RangeBase.ValueProperty)
+                    return;
                 Show();
                 int v = (int)slider.Value;
                 set(v);
-                if (source is SoundSource s) _runner.Post(m => m.SetVolume(s, Volume(s, v, _settings)));
+                if (source is SoundSource s)
+                    _runner.Post(m => m.SetVolume(s, Volume(s, v, _settings)));
             };
             _sliders[i] = slider;
-            Grid.SetRow(label, i * 2); Grid.SetRow(slider, i * 2); Grid.SetRow(value, i * 2);
-            Grid.SetColumn(slider, 1); Grid.SetColumn(value, 2);
-            Grid.SetRow(info, i * 2 + 1); Grid.SetColumn(info, 1); Grid.SetColumnSpan(info, 2);
-            if (source == null) { label.Opacity = 0.5; value.Opacity = 0.5; }
+            Grid.SetRow(label, i * 2);
+            Grid.SetRow(slider, i * 2);
+            Grid.SetRow(value, i * 2);
+            Grid.SetColumn(slider, 1);
+            Grid.SetColumn(value, 2);
+            Grid.SetRow(info, i * 2 + 1);
+            Grid.SetColumn(info, 1);
+            Grid.SetColumnSpan(info, 2);
+            if (source == null)
+            {
+                label.Opacity = 0.5;
+                value.Opacity = 0.5;
+            }
             grid.Children.Add(label);
             grid.Children.Add(slider);
             grid.Children.Add(value);
@@ -81,25 +103,27 @@ public sealed class MixerWindow : Window
         }
 
         // audio output: the devices of the system (OpenAL Soft), the one in use selected
-        var (devices, systemDefault) = OpenALAudioOutput.ListDevices();
+        (System.Collections.Generic.List<string> devices, string systemDefault) = OpenALAudioOutput.ListDevices();
         string defaultLabel = Lang.T("Mixer.DefaultOutputSystem") + (string.IsNullOrEmpty(systemDefault) ? "" : $" ({systemDefault})");
-        var items = new System.Collections.Generic.List<string> { defaultLabel };
-        items.AddRange(devices);
+        System.Collections.Generic.List<string> items = [defaultLabel, .. devices];
         string chosen = _settings.AudioDevice;
-        if (!string.IsNullOrEmpty(chosen) && !devices.Contains(chosen)) items.Add(chosen + " (absent)");
-        var output = new ComboBox { ItemsSource = items, HorizontalAlignment = HorizontalAlignment.Stretch, MaxWidth = 520 };
+        if (!string.IsNullOrEmpty(chosen) && !devices.Contains(chosen))
+            items.Add(chosen + " (absent)");
+        ComboBox output = new() { ItemsSource = items, HorizontalAlignment = HorizontalAlignment.Stretch, MaxWidth = 520 };
         output.SelectedIndex = string.IsNullOrEmpty(chosen) ? 0 : Math.Max(0, items.FindIndex(i => i == chosen || i == chosen + " (absent)"));
         output.IsEnabled = devices.Count > 0;
         output.SelectionChanged += (_, _) =>
         {
             int i = output.SelectedIndex;
-            if (i < 0) return;
+            if (i < 0)
+                return;
             string device = i == 0 ? null : items[i].EndsWith(" (absent)") ? chosen : items[i];
-            if (device == _settings.AudioDevice) return;
+            if (device == _settings.AudioDevice)
+                return;
             _settings.AudioDevice = device;
             _runner.SetAudioDevice(device);
         };
-        var outputRow = new DockPanel
+        DockPanel outputRow = new()
         {
             Children =
             {
@@ -109,14 +133,19 @@ public sealed class MixerWindow : Window
         };
         _output = output;
 
-        var reset = new Button { Content = Lang.T("Mixer.All100") };
-        reset.Click += (_, _) => { foreach (var s in _sliders) s.Value = 100; };
-        var close = new Button { Content = Lang.T("Mixer.Close"), IsDefault = true };
+        Button reset = new() { Content = Lang.T("Mixer.All100") };
+        reset.Click += (_, _) =>
+        {
+            foreach (Slider s in _sliders)
+                s.Value = 100;
+        };
+        Button close = new() { Content = Lang.T("Mixer.Close"), IsDefault = true };
         close.Click += (_, _) => Close();
         Closed += (_, _) => _settings.Save();
         Content = new StackPanel
         {
-            Margin = new Thickness(16), Spacing = 12,
+            Margin = new Thickness(16),
+            Spacing = 12,
             Children =
             {
                 outputRow,
@@ -127,7 +156,11 @@ public sealed class MixerWindow : Window
         };
     }
 
-    static Control Dock(Control c) { DockPanel.SetDock(c, Avalonia.Controls.Dock.Left); return c; }
+    static Control Dock(Control c)
+    {
+        DockPanel.SetDock(c, Avalonia.Controls.Dock.Left);
+        return c;
+    }
 
     /// <summary>Applies the volumes of the settings to a machine (new machine, start).</summary>
     public static void Apply(CpcMachine m, AppSettings s)

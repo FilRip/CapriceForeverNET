@@ -7,7 +7,7 @@
 // state is sent again (NetResyncAfter). The speed is that of the host (the maximum speed is refused: the two
 // machines must go at the same speed); the sound (volume, cut) stays that of each player.
 using System;
-using System.Linq;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -38,7 +38,8 @@ public partial class MainWindow
     /// <summary>Guest of a network game: the action on the machine is refused (message), true (only the host does it).</summary>
     bool NetRefuses()
     {
-        if (_net == null || _net.IsHost) return false;
+        if (_net == null || _net.IsHost)
+            return false;
         ShowMessage(Lang.T("Menu.Network"), Lang.T("Net.HostOnly"));
         return true;
     }
@@ -46,7 +47,8 @@ public partial class MainWindow
     /// <summary>During a network game: the action is refused on both sides (message), true.</summary>
     bool NetRefusesAll()
     {
-        if (_net == null) return false;
+        if (_net == null)
+            return false;
         ShowMessage(Lang.T("Menu.Network"), Lang.T("Net.NotDuringGame"));
         return true;
     }
@@ -57,27 +59,42 @@ public partial class MainWindow
     /// </summary>
     Action<CpcMachine> NetResyncAfter(Action<CpcMachine> then)
     {
-        if (_net?.IsHost != true) return then;
+        if (_net?.IsHost != true)
+            return then;
         return m =>
         {
-            try { then?.Invoke(m); }
-            finally { NetResyncNow(m); }
+            try
+            {
+                then?.Invoke(m);
+            }
+            finally
+            {
+                NetResyncNow(m);
+            }
         };
     }
 
     /// <summary>Host of a network game (emulation thread): the machine as it is now is sent again (snapshot loaded...).</summary>
     void NetResyncNow(CpcMachine m)
     {
-        var link = _net;
-        if (link?.IsHost != true || link.IsClosed) return;
+        NetLink link = _net;
+        if (link?.IsHost != true || link.IsClosed)
+            return;
         m.StopNetGame();
         byte[] state = m.SaveNetState();
         link.Resync(state);
         Dispatcher.UIThread.Post(async () =>
         {
-            if (_net != link) return;
-            try { await StartNetGame(link, state, resync: true); }
-            catch (Exception ex) { ShowMessage(Lang.T("Menu.Network"), ex.Message); }
+            if (_net != link)
+                return;
+            try
+            {
+                await StartNetGame(link, state, resync: true);
+            }
+            catch (Exception ex)
+            {
+                ShowMessage(Lang.T("Menu.Network"), ex.Message);
+            }
         });
     }
 
@@ -89,7 +106,8 @@ public partial class MainWindow
     // ------------------------------------------------------------------ menu
     async void OnNetHost(object sender, RoutedEventArgs e)
     {
-        if (_net != null) return;
+        if (_net != null)
+            return;
         string addresses = string.Join(", ", NetLink.LocalAddresses());
         await NetDialog(Lang.T("Net.CreateTitle"),
             Lang.F("Net.CreateText", string.IsNullOrEmpty(addresses) ? "?" : addresses),
@@ -98,7 +116,7 @@ public partial class MainWindow
             {
                 status(Lang.F("Net.WaitingOnPort", port));
                 byte[] state = null;
-                var link = await NetLink.HostAsync(port, async () =>
+                NetLink link = await NetLink.HostAsync(port, async () =>
                 {
                     status(Lang.T("Net.SendingState"));
                     state = await _runner.InvokeAsync(m => m.SaveNetState());
@@ -112,12 +130,13 @@ public partial class MainWindow
 
     async void OnNetJoin(object sender, RoutedEventArgs e)
     {
-        if (_net != null) return;
+        if (_net != null)
+            return;
         await NetDialog(Lang.T("Net.JoinTitle"), Lang.T("Net.JoinText"), askAddress: true, Lang.T("Net.Join"),
             async (address, port, cancel, status) =>
             {
                 status(Lang.F("Net.Connecting", address, port));
-                var (link, state) = await NetLink.JoinAsync(address, port, cancel);
+                (NetLink link, byte[] state) = await NetLink.JoinAsync(address, port, cancel);
                 _settings.NetAddress = address;
                 _settings.NetPort = port;
                 _settings.Save();
@@ -141,15 +160,19 @@ public partial class MainWindow
             _ => 0,
         };
         ReleaseAllKeys();
-        var dlg = new NetRemapWindow(_settings.NetRemap, layout, _settings.KeyboardJoystick,
-            () => _runner.InvokeAsync(m => m.LocalKeys())) { Icon = Icon };
-        if (test != null) dlg.Opened += (_, _) => Dispatcher.UIThread.Post(() => test(dlg));
+        NetRemapWindow dlg = new(_settings.NetRemap, layout, _settings.KeyboardJoystick,
+            () => _runner.InvokeAsync(m => m.LocalKeys()))
+        {
+            Icon = Icon
+        };
+        if (test != null)
+            dlg.Opened += (_, _) => Dispatcher.UIThread.Post(() => test(dlg));
         await dlg.ShowDialog(this);
         if (dlg.Result != null)
         {
             _settings.NetRemap = dlg.Result;
             _settings.Save();
-            var active = NetRemapWindow.Active(dlg.Result);
+            List<(byte From, byte To)> active = NetRemapWindow.Active(dlg.Result);
             _runner.Post(m => m.SetNetRemap(active));
         }
         Screen.Focus();
@@ -158,8 +181,9 @@ public partial class MainWindow
     /// <summary>This player leaves the game (the other one is told); the machine goes on alone.</summary>
     public void LeaveNetGame()
     {
-        var link = _net;
-        if (link == null) return;
+        NetLink link = _net;
+        if (link == null)
+            return;
         _net = null;
         link.Leave();
         _runner.Post(m => m.StopNetGame());
@@ -170,7 +194,8 @@ public partial class MainWindow
     void NetGameOver(NetLink link)
     {
         _runner.NoFastMode = false;
-        if (!link.IsHost) SetSpeed(_speedBeforeNet);
+        if (!link.IsHost)
+            SetSpeed(_speedBeforeNet);
         UpdateNetMenu();
         UpdateStatus();
     }
@@ -180,8 +205,15 @@ public partial class MainWindow
     async Task StartNetGame(NetLink link, byte[] state, bool resync = false)
     {
         CpcMachine.Snr2File f;
-        try { f = CpcMachine.Snr2File.Read(state); }
-        catch (Exception) { link.Leave(); throw; }
+        try
+        {
+            f = CpcMachine.Snr2File.Read(state);
+        }
+        catch (Exception)
+        {
+            link.Leave();
+            throw;
+        }
         await StopSnr();
         ReleaseAllKeys();
         if (!link.IsHost)
@@ -193,16 +225,25 @@ public partial class MainWindow
         if (!resync)
         {
             _net = link;
-            link.Desynchronized += frame => Dispatcher.UIThread.Post(() => { Flash(Lang.T("Net.Desync")); UpdateStatus(); });
+            link.Desynchronized += frame => Dispatcher.UIThread.Post(() =>
+            {
+                Flash(Lang.T("Net.Desync"));
+                UpdateStatus();
+            });
             // no maximum speed: the two machines go at the speed of the host
             _runner.Turbo = false;
             TurboItem.IsChecked = false;
             _runner.NoFastMode = true;
-            if (link.IsHost) link.SendSpeed(_settings.SpeedPercent);
+            if (link.IsHost)
+                link.SendSpeed(_settings.SpeedPercent);
             else
             {
                 _speedBeforeNet = _settings.SpeedPercent;
-                link.SpeedChanged += percent => Dispatcher.UIThread.Post(() => { if (_net == link) ApplyHostSpeed(percent); });
+                link.SpeedChanged += percent => Dispatcher.UIThread.Post(() =>
+                {
+                    if (_net == link)
+                        ApplyHostSpeed(percent);
+                });
             }
         }
         _runner.Restart(f.Settings, m =>
@@ -214,9 +255,17 @@ public partial class MainWindow
             // the host restarted its machine: this one starts again from it
             m.NetStateReceived += s => Dispatcher.UIThread.Post(async () =>
             {
-                if (_net != link) return;
-                try { await StartNetGame(link, s, resync: true); }
-                catch (Exception ex) { LeaveNetGame(); ShowMessage(Lang.T("Menu.Network"), ex.Message); }
+                if (_net != link)
+                    return;
+                try
+                {
+                    await StartNetGame(link, s, resync: true);
+                }
+                catch (Exception ex)
+                {
+                    LeaveNetGame();
+                    ShowMessage(Lang.T("Menu.Network"), ex.Message);
+                }
             });
             m.SetNetRemap(NetRemapWindow.Active(_settings.NetRemap));
             m.StartNetGame(link);
@@ -229,7 +278,8 @@ public partial class MainWindow
     /// <summary>The game ended by itself (the other player left, link lost).</summary>
     void OnNetGameEnded(NetLink link, string reason)
     {
-        if (_net != link) return;            // left by this player
+        if (_net != link)
+            return;            // left by this player
         _net = null;
         NetGameOver(link);
         ShowMessage(Lang.T("Menu.Network"), Lang.F("Net.Ended", reason));
@@ -251,26 +301,34 @@ public partial class MainWindow
     Task NetDialog(string title, string text, bool askAddress, string action,
         Func<string, int, CancellationToken, Action<string>, Task> run)
     {
-        var done = new TaskCompletionSource();
-        var address = new TextBox { Text = _settings.NetAddress ?? "", Watermark = "192.168.1.20", MinWidth = 220 };
-        var port = new NumericUpDown
+        TaskCompletionSource done = new();
+        TextBox address = new() { Text = _settings.NetAddress ?? "", Watermark = "192.168.1.20", MinWidth = 220 };
+        NumericUpDown port = new()
         {
             Value = _settings.NetPort is > 0 and < 65536 ? _settings.NetPort : NetLink.DefaultPort,
-            Minimum = 1, Maximum = 65535, Increment = 1, FormatString = "0", MinWidth = 140,
+            Minimum = 1,
+            Maximum = 65535,
+            Increment = 1,
+            FormatString = "0",
+            MinWidth = 140,
         };
-        var status = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap, MinHeight = 20 };
-        var go = new Button { Content = action, MinWidth = 110, IsDefault = true };
-        var cancel = new Button { Content = Lang.T("Main.Cancel"), MinWidth = 110, IsCancel = true };
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto"), RowSpacing = 8, ColumnSpacing = 12 };
+        TextBlock status = new() { TextWrapping = Avalonia.Media.TextWrapping.Wrap, MinHeight = 20 };
+        Button go = new() { Content = action, MinWidth = 110, IsDefault = true };
+        Button cancel = new() { Content = Lang.T("Main.Cancel"), MinWidth = 110, IsCancel = true };
+        Grid grid = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto"), RowSpacing = 8, ColumnSpacing = 12 };
         void Row(int row, string label, Control c)
         {
-            var t = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
-            Grid.SetRow(t, row); Grid.SetRow(c, row); Grid.SetColumn(c, 1);
-            grid.Children.Add(t); grid.Children.Add(c);
+            TextBlock t = new() { Text = label, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetRow(t, row);
+            Grid.SetRow(c, row);
+            Grid.SetColumn(c, 1);
+            grid.Children.Add(t);
+            grid.Children.Add(c);
         }
-        if (askAddress) Row(0, Lang.T("Net.Address"), address);
+        if (askAddress)
+            Row(0, Lang.T("Net.Address"), address);
         Row(1, Lang.T("Net.Port"), port);
-        var dlg = new Window
+        Window dlg = new()
         {
             Icon = Icon,
             Title = title,
@@ -295,7 +353,11 @@ public partial class MainWindow
         go.Click += async (_, _) =>
         {
             string host = address.Text?.Trim() ?? "";
-            if (askAddress && host.Length == 0) { status.Text = Lang.T("Net.GiveAddress"); return; }
+            if (askAddress && host.Length == 0)
+            {
+                status.Text = Lang.T("Net.GiveAddress");
+                return;
+            }
             running = new CancellationTokenSource();
             go.IsEnabled = address.IsEnabled = port.IsEnabled = false;
             try
@@ -315,10 +377,16 @@ public partial class MainWindow
         };
         cancel.Click += (_, _) =>
         {
-            if (running != null) running.Cancel();
-            else dlg.Close();
+            if (running != null)
+                running.Cancel();
+            else
+                dlg.Close();
         };
-        dlg.Closed += (_, _) => { running?.Cancel(); done.TrySetResult(); };
+        dlg.Closed += (_, _) =>
+        {
+            running?.Cancel();
+            done.TrySetResult();
+        };
         dlg.ShowDialog(this);
         return done.Task;
     }
@@ -328,12 +396,12 @@ public partial class MainWindow
     async Task NetHostForTest(int port)
     {
         byte[] state = null;
-        var link = await NetLink.HostAsync(port, async () => state = await _runner.InvokeAsync(m => m.SaveNetState()), CancellationToken.None);
+        NetLink link = await NetLink.HostAsync(port, async () => state = await _runner.InvokeAsync(m => m.SaveNetState()), CancellationToken.None);
         await StartNetGame(link, state);
     }
     public async Task JoinNetGameForTest(string address, int port)
     {
-        var (link, state) = await NetLink.JoinAsync(address, port, CancellationToken.None);
+        (NetLink link, byte[] state) = await NetLink.JoinAsync(address, port, CancellationToken.None);
         await StartNetGame(link, state);
     }
     public NetLink NetLinkForTest => _net;

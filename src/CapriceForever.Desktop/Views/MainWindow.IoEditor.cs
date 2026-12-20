@@ -12,7 +12,11 @@ public partial class MainWindow
     /// <summary>Opens the Éditeur d'entrées/sorties (or brings it to the front).</summary>
     public IoEditorWindow OpenIoEditor()
     {
-        if (_ioEditor != null) { _ioEditor.Activate(); return _ioEditor; }
+        if (_ioEditor != null)
+        {
+            _ioEditor.Activate();
+            return _ioEditor;
+        }
         _ioEditor = new IoEditorWindow(this, _runner);
         WindowPlacement.Attach(_ioEditor, "EntreesSorties", _settings);
         _ioEditor.Closed += (_, _) => _ioEditor = null;

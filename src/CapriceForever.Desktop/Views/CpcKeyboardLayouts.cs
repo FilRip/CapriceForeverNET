@@ -4,7 +4,7 @@ namespace CapriceForever.Desktop.Views;
 static class CpcKeyboardLayouts
 {
     public static readonly string[] UK =
-    {
+    [
         "", "", "", "f9", "f6", "f3", "ENTER", ".",
         "", "COPY", "f7", "f8", "f5", "f1", "f2", "f0",
         "CLR", "[", "RET", "]", "f4", "SHIFT", "\\", "CONTROL",
@@ -15,9 +15,9 @@ static class CpcKeyboardLayouts
         "4", "3", "e", "w", "s", "d", "c", "x",
         "1", "2", "ESC", "q", "TAB", "a", "CAPS", "z",
         "", "", "", "", "F2", "F1", "", "DEL",
-    };
+    ];
     public static readonly string[] UKShift =
-    {
+    [
         "", "", "", "f9", "f6", "f3", "ENTER", ".",
         "", "COPY", "f7", "f8", "f5", "f1", "f2", "f0",
         "CLR", "}", "RET", "{", "f4", "SHIFT", "`", "CONTROL",
@@ -28,9 +28,9 @@ static class CpcKeyboardLayouts
         "$", "#", "E", "W", "S", "D", "C", "X",
         "!", "\"", "ESC", "Q", "TAB", "A", "CAPS", "Z",
         "", "", "", "", "F2", "F1", "", "DEL",
-    };
+    ];
     public static readonly string[] FR =
-    {
+    [
         "", "", "", "f9", "f6", "f3", "ENTER", ".",
         "", "COPY", "f7", "f8", "f5", "f1", "f2", "f0",
         "CLR", "*", "RET", "#", "f4", "SHIFT", "$", "CONTROL",
@@ -41,9 +41,9 @@ static class CpcKeyboardLayouts
         "'", "\"", "e", "z", "s", "d", "c", "x",
         "&", "é", "ESC", "a", "TAB", "q", "CAPS", "w",
         "", "", "", "", "F2", "F1", "", "DEL",
-    };
+    ];
     public static readonly string[] FRShift =
-    {
+    [
         "", "", "", "f9", "f6", "f3", "ENTER", ".",
         "", "COPY", "f7", "f8", "f5", "f1", "f2", "f0",
         "CLR", "<", "RET", ">", "f4", "SHIFT", "à", "CONTROL",
@@ -54,9 +54,9 @@ static class CpcKeyboardLayouts
         "4", "3", "E", "Z", "S", "D", "C", "X",
         "1", "2", "ESC", "A", "TAB", "Q", "CAPS", "W",
         "", "", "", "", "F2", "F1", "", "DEL",
-    };
+    ];
     public static readonly string[] SP =
-    {
+    [
         "", "", "", "f9", "f6", "f3", "INTRO", ".",
         "", "COPIA", "f7", "f8", "f5", "f1", "f2", "f0",
         "CLR", "[", "RET", "]", "f4", "MAYS", "\\", "CONTROL",
@@ -67,9 +67,9 @@ static class CpcKeyboardLayouts
         "4", "3", "e", "w", "s", "d", "c", "x",
         "1", "2", "ESC", "q", "TAB", "a", "FIJA", "z",
         "", "", "", "", "F2", "F1", "", "BOR",
-    };
+    ];
     public static readonly string[] SPShift =
-    {
+    [
         "", "", "", "f9", "f6", "f3", "INTRO", ".",
         "", "COPIA", "f7", "f8", "f5", "f1", "f2", "f0",
         "CLR", "*", "RET", "+", "f4", "MAYS", "`", "CONTROL",
@@ -80,5 +80,5 @@ static class CpcKeyboardLayouts
         "$", "#", "E", "W", "S", "D", "C", "X",
         "!", "\"", "ESC", "Q", "TAB", "A", "FIJA", "Z",
         "", "", "", "", "F2", "F1", "", "BOR",
-    };
+    ];
 }

@@ -12,7 +12,11 @@ public partial class MainWindow
     /// <summary>Opens the Fichiers window.</summary>
     public FilesWindow OpenFiles()
     {
-        if (_filesWindow != null) { _filesWindow.Activate(); return _filesWindow; }
+        if (_filesWindow != null)
+        {
+            _filesWindow.Activate();
+            return _filesWindow;
+        }
         _filesWindow = new FilesWindow(this, _runner);
         WindowPlacement.Attach(_filesWindow, "Fichiers", _settings);
         _filesWindow.Closed += (_, _) => _filesWindow = null;

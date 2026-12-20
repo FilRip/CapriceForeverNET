@@ -18,7 +18,7 @@ public sealed unsafe class IOSAudioOutput : IDisposable
     readonly OutputAudioQueue _queue;
     readonly object _lock = new();
     readonly Stack<IntPtr> _free = new();        // buffers ready to be filled
-    readonly HashSet<IntPtr> _queued = new();     // buffers given to the queue, not played yet
+    readonly HashSet<IntPtr> _queued = [];     // buffers given to the queue, not played yet
     NSObject _interruptions;
     bool _running;
     bool _disposed;
@@ -34,8 +34,10 @@ public sealed unsafe class IOSAudioOutput : IDisposable
         // starts the queue again
         _interruptions = AVAudioSession.Notifications.ObserveInterruption((_, e) =>
         {
-            if (e.InterruptionType == AVAudioSessionInterruptionType.Began) Stop();
-            else AVAudioSession.SharedInstance().SetActive(true, out NSError _);
+            if (e.InterruptionType == AVAudioSessionInterruptionType.Began)
+                Stop();
+            else
+                AVAudioSession.SharedInstance().SetActive(true, out NSError _);
         });
     }
 
@@ -44,13 +46,13 @@ public sealed unsafe class IOSAudioOutput : IDisposable
         try
         {
             // the sound of a game: heard even with the silent switch on, with the music of other applications
-            var session = AVAudioSession.SharedInstance();
+            AVAudioSession session = AVAudioSession.SharedInstance();
             session.SetCategory(AVAudioSessionCategory.Playback, AVAudioSessionCategoryOptions.MixWithOthers, out NSError _);
             session.SetActive(true, out NSError _);
 
-            var format = AudioStreamBasicDescription.CreateLinearPCM(frequency, 2, 16, false);
-            var queue = new OutputAudioQueue(format);
-            var output = new IOSAudioOutput(queue);
+            AudioStreamBasicDescription format = AudioStreamBasicDescription.CreateLinearPCM(frequency, 2, 16, false);
+            OutputAudioQueue queue = new(format);
+            IOSAudioOutput output = new(queue);
             for (int i = 0; i < PoolSize; i++)
             {
                 if (queue.AllocateBuffer(BufferBytes, out IntPtr buffer) != AudioQueueStatus.Ok)
@@ -71,27 +73,37 @@ public sealed unsafe class IOSAudioOutput : IDisposable
     public string DeviceName => "iOS";
 
     /// <summary>No choice of the output on iOS (Son > Mixage): the system chooses.</summary>
-    public static (List<string> Devices, string Default) ListDevices() => (new List<string>(), null);
+    public static (List<string> Devices, string Default) ListDevices() => ([], null);
 
     void OnBufferCompleted(object sender, BufferCompletedEventArgs e)
     {
         lock (_lock)
         {
             // (a buffer given back after Stop is already free)
-            if (_queued.Remove(e.IntPtrBuffer)) _free.Push(e.IntPtrBuffer);
+            if (_queued.Remove(e.IntPtrBuffer))
+                _free.Push(e.IntPtrBuffer);
         }
     }
 
     /// <summary>Number of blocks (frames of the CPC) waiting to be played.</summary>
     public int Queued
     {
-        get { lock (_lock) return _disposed ? 0 : _queued.Count; }
+        get
+        {
+            lock (_lock)
+                return _disposed ? 0 : _queued.Count;
+        }
     }
 
     public float Volume
     {
         get => _volume;
-        set { _volume = Math.Clamp(value, 0f, 1f); if (!_disposed) _queue.Volume = _volume; }
+        set
+        {
+            _volume = Math.Clamp(value, 0f, 1f);
+            if (!_disposed)
+                _queue.Volume = _volume;
+        }
     }
 
     public bool IsPlaying => !_disposed && _running;
@@ -101,17 +113,20 @@ public sealed unsafe class IOSAudioOutput : IDisposable
     {
         lock (_lock)
         {
-            if (_disposed || samples.Length < 2) return false;
-            var bytes = MemoryMarshal.AsBytes(samples);
+            if (_disposed || samples.Length < 2)
+                return false;
+            ReadOnlySpan<byte> bytes = MemoryMarshal.AsBytes(samples);
             int done = 0;
             while (done < bytes.Length)
             {
                 // all the buffers in the queue: the rest is lost (the emulation waits before, at 4 blocks)
-                if (_free.Count == 0) break;
+                if (_free.Count == 0)
+                    break;
                 int n = Math.Min(BufferBytes, bytes.Length - done) & ~3;
-                if (n <= 0) break;
+                if (n <= 0)
+                    break;
                 IntPtr buffer = _free.Pop();
-                var b = (AudioQueueBuffer*)buffer;
+                AudioQueueBuffer* b = (AudioQueueBuffer*)buffer;
                 bytes.Slice(done, n).CopyTo(new Span<byte>((void*)b->AudioData, n));
                 b->AudioDataByteSize = (uint)n;
                 if (_queue.EnqueueBuffer(buffer, n, null) != AudioQueueStatus.Ok)
@@ -122,7 +137,8 @@ public sealed unsafe class IOSAudioOutput : IDisposable
                 _queued.Add(buffer);
                 done += n;
             }
-            if (!_running && _queued.Count > 0) _running = _queue.Start() == AudioQueueStatus.Ok;
+            if (!_running && _queued.Count > 0)
+                _running = _queue.Start() == AudioQueueStatus.Ok;
             return done > 0;
         }
     }
@@ -132,14 +148,16 @@ public sealed unsafe class IOSAudioOutput : IDisposable
     {
         lock (_lock)
         {
-            if (_disposed) return;
+            if (_disposed)
+                return;
             _running = false;
         }
         // (outside the lock: the queue can give its buffers back while it stops)
         _queue.Stop(true);
         lock (_lock)
         {
-            foreach (var buffer in _queued) _free.Push(buffer);
+            foreach (nint buffer in _queued)
+                _free.Push(buffer);
             _queued.Clear();
         }
     }
@@ -148,11 +166,18 @@ public sealed unsafe class IOSAudioOutput : IDisposable
     {
         lock (_lock)
         {
-            if (_disposed) return;
+            if (_disposed)
+                return;
             _disposed = true;
             _running = false;
         }
-        try { _queue.Stop(true); } catch (Exception) { }
+        try
+        {
+            _queue.Stop(true);
+        }
+        catch (Exception)
+        {
+        }
         _interruptions?.Dispose();
         _interruptions = null;
         _queue.Dispose();

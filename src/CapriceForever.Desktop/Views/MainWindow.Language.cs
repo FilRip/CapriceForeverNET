@@ -2,6 +2,7 @@
 // A change is applied at once: the menus follow by themselves ({v:Tr} in the XAML), the texts written by the code
 // are written again, and the tool windows open are closed and opened again, in the new language.
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Threading;
@@ -20,11 +21,13 @@ public partial class MainWindow
     void BuildLanguageMenu()
     {
         LanguageMenu.Items.Clear();
-        foreach (var (code, name) in Lang.Available())
+        foreach ((string code, string name) in Lang.Available())
         {
-            var item = new MenuItem
+            MenuItem item = new()
             {
-                Header = name, ToggleType = MenuItemToggleType.Radio, GroupName = "language",
+                Header = name,
+                ToggleType = MenuItemToggleType.Radio,
+                GroupName = "language",
                 IsChecked = string.Equals(code, Lang.Code, StringComparison.OrdinalIgnoreCase),
             };
             item.Click += (_, _) => SetLanguage(code);
@@ -35,7 +38,11 @@ public partial class MainWindow
     /// <summary>Changes the language of the interface (kept in the settings).</summary>
     public void SetLanguage(string code)
     {
-        if (string.Equals(code, Lang.Code, StringComparison.OrdinalIgnoreCase)) { BuildLanguageMenu(); return; }
+        if (string.Equals(code, Lang.Code, StringComparison.OrdinalIgnoreCase))
+        {
+            BuildLanguageMenu();
+            return;
+        }
         Lang.Load(code);
         _settings.Language = Lang.Code;
         _settings.Save();
@@ -49,8 +56,9 @@ public partial class MainWindow
         BuildRecentMenus();
         BuildDisplayMenus();
         BuildSlotsMenu();
-        foreach (var item in GainMenu.Items.OfType<MenuItem>())
-            if (item.Tag is double g && g == 1) item.Header = Lang.T("Main.X1OriginalLevel");
+        foreach (MenuItem item in GainMenu.Items.OfType<MenuItem>())
+            if (item.Tag is double g && g == 1)
+                item.Header = Lang.T("Main.X1OriginalLevel");
         SetSpeed(_settings.SpeedPercent);
         PasteItem.Header = _pasting ? Lang.T("Main.StopTypingClipboard") : Lang.T("Main.TypeContentClipboard");
         UpdateSnrStatus();
@@ -65,17 +73,20 @@ public partial class MainWindow
     /// <summary>The tool windows open (debugger, chips...) closed and opened again: their texts are those of the new language.</summary>
     void ReopenToolWindows()
     {
-        var openers = ToolWindowOpeners();
-        var keys = WindowPlacement.OpenKeys.Where(k => IsRestorable(k, openers)).ToList();
-        foreach (var key in keys) WindowPlacement.Find(key)?.Close();
+        Dictionary<string, Action> openers = ToolWindowOpeners();
+        List<string> keys = WindowPlacement.OpenKeys.Where(k => IsRestorable(k, openers)).ToList();
+        foreach (string key in keys)
+            WindowPlacement.Find(key)?.Close();
         Dispatcher.UIThread.Post(() =>
         {
-            foreach (var key in keys)
+            foreach (string key in keys)
             {
                 try
                 {
-                    if (openers.TryGetValue(key, out var open)) open();
-                    else if (key.StartsWith("Composant.") && Enum.TryParse<HardwareComponent>(key["Composant.".Length..], out var c)) OpenHardware(c);
+                    if (openers.TryGetValue(key, out Action open))
+                        open();
+                    else if (key.StartsWith("Composant.") && Enum.TryParse<HardwareComponent>(key["Composant.".Length..], out HardwareComponent c))
+                        OpenHardware(c);
                 }
                 catch (Exception) { /* a window that can not open now */ }
             }

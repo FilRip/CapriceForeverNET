@@ -328,6 +328,7 @@ public partial class MainWindow
             return;
         _runner.Post(m => m.EjectDisk(drive));
         _diskPaths[(int)drive] = null;
+        _diskModified[(int)drive] = false;
         UpdateStatus();
     }
 
@@ -866,6 +867,8 @@ public partial class MainWindow
     // ------------------------------------------------------------------ status
     // parts of the media text of the status bar (characters) and the full path of their file (tooltip)
     List<(int Start, int Length, string Path)> _mediaParts = [];
+    readonly bool[] _diskModified = new bool[2];          // the "*" of the disks in the status bar
+    volatile bool _diskModifiedQuery;
 
     void RefreshMediaStatus()
     {
@@ -882,9 +885,10 @@ public partial class MainWindow
             parts.Add((Lang.T("Main.Cartridge2") + label, Cartridge.IsBuiltIn(cart) ? null : cart));
         }
         if (_diskPaths[0] != null)
-            parts.Add(("A: " + MediaArchive.DisplayName(_diskPaths[0]), _diskPaths[0]));
+            parts.Add(("A: " + MediaArchive.DisplayName(_diskPaths[0]) + (_diskModified[0] ? " *" : ""), _diskPaths[0]));
         if (_diskPaths[1] != null)
-            parts.Add(("B: " + MediaArchive.DisplayName(_diskPaths[1]), _diskPaths[1]));
+            parts.Add(("B: " + MediaArchive.DisplayName(_diskPaths[1]) + (_diskModified[1] ? " *" : ""), _diskPaths[1]));
+        RefreshDiskModified();
         if (_tapePath == null)
         {
             SetMediaText(parts);
@@ -901,6 +905,32 @@ public partial class MainWindow
                 ? Lang.F("Main.TapeREC", tapeName, (motor ? " ▶" : ""), pos / 60000, pos / 1000 % 60)
                 : Lang.F("Main.Tape3", tapeName, (playing ? (motor ? "▶" : "▷") : "■"), pos / 60000, pos / 1000 % 60, total / 60000, total / 1000 % 60);
             Dispatcher.UIThread.Post(() => SetMediaText(new List<(string, string)>(parts) { (tape, tapePath) }));
+        });
+    }
+
+    /// <summary>
+    /// The disks modified by the CPC (a "*" after their name), read on the emulation thread: the status is shown again
+    /// when it changed.
+    /// </summary>
+    void RefreshDiskModified()
+    {
+        if (_diskModifiedQuery)
+            return;
+        _diskModifiedQuery = true;
+        _ = _runner.InvokeAsync(m => (m.IsDiskInserted(DiskDrive.A) && m.IsDiskModified(DiskDrive.A), m.IsDiskInserted(DiskDrive.B) && m.IsDiskModified(DiskDrive.B))).ContinueWith(t =>
+        {
+            _diskModifiedQuery = false;
+            if (t.IsFaulted)
+                return;
+            (bool a, bool b) = t.Result;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (a == _diskModified[0] && b == _diskModified[1])
+                    return;
+                _diskModified[0] = a;
+                _diskModified[1] = b;
+                RefreshMediaStatus();
+            });
         });
     }
 
@@ -933,25 +963,57 @@ public partial class MainWindow
         return bar < 0 ? path : path[..bar] + " > " + path[(bar + 1)..];
     }
 
+    /// <summary>The part of the status (disk, tape, cartridge) under the pointer, -1 if none.</summary>
+    int MediaPartAt(Point p)
+    {
+        TextLayout layout = StatusMedia.TextLayout;
+        if (layout == null)
+            return -1;
+        TextHitTestResult hit = layout.HitTestPoint(p);
+        if (!hit.IsInside)
+            return -1;
+        int index = hit.TextPosition;
+        return _mediaParts.FindIndex(part => index >= part.Start && index < part.Start + part.Length);
+    }
+
+    /// <summary>Drive of a part of the status ("A: ..." or "B: ..."), null for the tape or the cartridge.</summary>
+    DiskDrive? MediaPartDrive(int part)
+    {
+        if (part < 0 || part >= _mediaParts.Count)
+            return null;
+        (int start, int length, _) = _mediaParts[part];
+        string text = StatusMedia.Text ?? "";
+        if (length < 3 || start + 3 > text.Length)
+            return null;
+        return text.Substring(start, 3) switch
+        {
+            "A: " => DiskDrive.A,
+            "B: " => DiskDrive.B,
+            _ => null,
+        };
+    }
+
+    /// <summary>Right click on the name of a disk: ejected (as Disquettes > Lecteur A/B > Éjecter: saved if modified).</summary>
+    async void OnStatusMediaPointerPressed(object sender, Avalonia.Input.PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(StatusMedia).Properties.IsRightButtonPressed)
+            return;
+        if (MediaPartDrive(MediaPartAt(e.GetPosition(StatusMedia))) is not DiskDrive drive)
+            return;
+        e.Handled = true;
+        await EjectDisk(drive);
+    }
+
     /// <summary>The pointer over the name of a disk, the tape or the cartridge: its full path as a tooltip.</summary>
     void OnStatusMediaPointerMoved(object sender, Avalonia.Input.PointerEventArgs e)
     {
         string tip = null;
-        TextLayout layout = StatusMedia.TextLayout;
-        if (layout != null)
+        int part = MediaPartAt(e.GetPosition(StatusMedia));
+        if (part >= 0)
         {
-            Point p = e.GetPosition(StatusMedia);
-            TextHitTestResult hit = layout.HitTestPoint(p);
-            if (hit.IsInside)
-            {
-                int index = hit.TextPosition;
-                foreach ((int start, int length, string path) in _mediaParts)
-                    if (index >= start && index < start + length)
-                    {
-                        tip = FullMediaPath(path);
-                        break;
-                    }
-            }
+            tip = FullMediaPath(_mediaParts[part].Path);
+            if (MediaPartDrive(part) is DiskDrive drive)
+                tip += "\n" + (_diskModified[(int)drive] ? Lang.T("Main.DiskModifiedStar") + "\n" : "") + Lang.T("Main.RightClickEjects");
         }
         // the tooltip service shows it after the usual delay, and follows the part under the pointer
         if (!Equals(ToolTip.GetTip(StatusMedia), tip))

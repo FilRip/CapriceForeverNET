@@ -1626,6 +1626,62 @@ if (Environment.GetEnvironmentVariable("DISASM") is string disasmShot)
     Console.WriteLine("Début &8000 :\n  " + dw.TextForTest.Replace("\n", "\n  "));
 }
 
+// Status bar: "*" after the name of a disk modified, right click on it: Éjecter (DISKSTAR: the capture; DISKSTAR_DSK: a disk)
+if (Environment.GetEnvironmentVariable("DISKSTAR") is string starShot)
+{
+    Pump(1500);
+    string dsk = Path.Combine(Path.GetTempPath(), "etoile.dsk");
+    File.Copy(Environment.GetEnvironmentVariable("DISKSTAR_DSK"), dsk, true);
+    Task insert = window.InsertDisks([dsk]);
+    while (!insert.IsCompleted)
+        Pump(10);
+    Pump(1200);
+    Console.WriteLine($"Insérée : {window.StatusMediaForTest}");
+    Task<int> write = window.Runner.InvokeAsync(m =>
+    {
+        m.SetDiskWriteProtected(CapriceForever.Core.Host.DiskDrive.A, false);
+        m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.A, m.DetectAmsdosFormat(CapriceForever.Core.Host.DiskDrive.A)).Write(0, "ETOILE", "BIN", new byte[300]);
+        return 0;
+    });
+    while (!write.IsCompleted)
+        Pump(10);
+    Pump(1500);
+    Console.WriteLine($"Modifiée : {window.StatusMediaForTest}{(write.IsFaulted ? " ; " + write.Exception.InnerException.Message : "")}");
+    window.CaptureRenderedFrame()?.Save(starShot);
+    TextBlock media = window.FindControl<TextBlock>("StatusMedia");
+    string RightClick(int answer)
+    {
+        Point p = media.TranslatePoint(new Point(6, media.Bounds.Height / 2), window) ?? default;
+        int before = window.OwnedWindows.Count;
+        window.MouseDown(p, MouseButton.Right);
+        window.MouseUp(p, MouseButton.Right);
+        for (int i = 0; i < 40 && window.OwnedWindows.Count == before; i++)
+            Pump(20);
+        Pump(300);
+        if (window.OwnedWindows.Count == before)
+            return "pas de question";
+        Window dlg = window.OwnedWindows.Last();
+        List<Button> buttons = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Button>().ToList();
+        string q = $"{dlg.Title} [{string.Join(" | ", buttons.Select(b => b.Content))}]";
+        dlg.CaptureRenderedFrame()?.Save(starShot.Replace(".png", "_question.png"));
+        buttons[answer].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Pump(800);
+        return q;
+    }
+    Console.WriteLine($"Clic droit, Annuler : {RightClick(2)} -> {window.StatusMediaForTest}");
+    Console.WriteLine($"Clic droit, Ne pas enregistrer : {RightClick(1)} -> « {window.StatusMediaForTest} »");
+    Task<bool> inserted = window.Runner.InvokeAsync(m => m.IsDiskInserted(CapriceForever.Core.Host.DiskDrive.A));
+    while (!inserted.IsCompleted)
+        Pump(10);
+    Console.WriteLine($"Disquette dans A : {inserted.Result}");
+    // a disk not modified: ejected at once
+    insert = window.InsertDisks([dsk]);
+    while (!insert.IsCompleted)
+        Pump(10);
+    Pump(1200);
+    Console.WriteLine($"Non modifiée : {window.StatusMediaForTest} ; clic droit : {RightClick(1)} -> « {window.StatusMediaForTest} »");
+}
+
 if (Environment.GetEnvironmentVariable("FILES") is string filesShot)
 {
     Task<int> ins = window.Runner.InvokeAsync(m =>

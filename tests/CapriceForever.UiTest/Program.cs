@@ -784,6 +784,18 @@ if (Environment.GetEnvironmentVariable("SOUNDCLICK") != null)
     Pump(500);
     Console.WriteLine($"Après 150 % : réglage {window.SettingsForTest.SpeedPercent}, barre « {speed.Text} »");
     window.SetSpeed(100);
+    // Power: a reset (F5). Something typed first, gone after the reset
+    var typed = window.Runner.InvokeAsync(m => { m.AutoType("print \"avant le reset\"\n"); return 0; });
+    while (!typed.IsCompleted) Pump(5);
+    Pump(4000);
+    window.CaptureRenderedFrame()?.Save("/tmp/power_1_avant.png");
+    var power = Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.Button>(window, "PowerButton");
+    var pc = power.TranslatePoint(new Avalonia.Point(power.Bounds.Width / 2, power.Bounds.Height / 2), window) ?? default;
+    window.MouseDown(pc, Avalonia.Input.MouseButton.Left, RawInputModifiers.None);
+    window.MouseUp(pc, Avalonia.Input.MouseButton.Left, RawInputModifiers.None);
+    Pump(2500);
+    window.CaptureRenderedFrame()?.Save("/tmp/power_2_apres.png");
+    Console.WriteLine($"Power : bouton à x={pc.X:F0}, « {audio.Text} » à x={Centre().X:F0}, infobulle « {Avalonia.Controls.ToolTip.GetTip(power)} »");
 }
 
 if (Environment.GetEnvironmentVariable("CATALOG") is string catDir)

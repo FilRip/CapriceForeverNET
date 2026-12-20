@@ -251,9 +251,17 @@
           <TextBlock x:Name="StatusMedia" Foreground="{DynamicResource CfStatusText}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                      Background="Transparent" PointerMoved="OnStatusMediaPointerMoved" />
         </DockPanel>
-        <!-- a click: sound on / muted (as Son > Couper le son) -->
-        <TextBlock x:Name="StatusAudio" Grid.Column="2" Foreground="{DynamicResource CfStatusText}" FontSize="12" Margin="16,0,16,0"
-                   Background="Transparent" Cursor="Hand" PointerPressed="OnStatusAudioPressed" />
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="16,0,16,0">
+          <!-- Power: reset of the CPC (F5); some room before the sound, so that it is not pressed by mistake -->
+          <Button x:Name="PowerButton" Padding="5,2" MinHeight="0" Margin="0,0,24,0" VerticalAlignment="Center"
+                  Click="OnReset" ToolTip.Tip="{v:Tr Main.PowerTip}">
+            <Path Data="M3.85,3.5 A5.5,5.5 0 1 0 10.15,3.5 M7,1.2 L7,7.5" Stroke="#E0E0E0" StrokeThickness="1.6"
+                  StrokeLineCap="Round" Width="14" Height="14" />
+          </Button>
+          <!-- a click: sound on / muted (as Son > Couper le son) -->
+          <TextBlock x:Name="StatusAudio" Foreground="{DynamicResource CfStatusText}" FontSize="12" VerticalAlignment="Center"
+                     Background="Transparent" Cursor="Hand" PointerPressed="OnStatusAudioPressed" />
+        </StackPanel>
         <!-- a click: the menu Machine > Vitesse, just above -->
         <TextBlock x:Name="StatusSpeed" Grid.Column="3" Foreground="{DynamicResource CfStatusText}" FontSize="12"
                    Background="Transparent" Cursor="Hand" PointerPressed="OnStatusSpeedPressed" />

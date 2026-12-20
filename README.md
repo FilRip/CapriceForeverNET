@@ -198,7 +198,7 @@ Raccourcis : F1 voir ou cacher le menu (*Affichage > Voir le menu* ; en plein é
 *Affichage > Voir la barre d'état* (cochée par défaut, retenue dans les préférences) cache ou affiche la barre en bas de
 la fenêtre (absent de l'original). Un clic gauche sur l'état du son dans la barre (*Actif* / *Coupé*) coupe ou remet le son,
 comme *Son > Couper le son* (Ctrl+F12) ; un clic droit ouvre *Son > Mixage*. Un clic sur la vitesse (en bas à droite)
-ouvre juste au-dessus le menu *Machine > Vitesse*.
+ouvre juste au-dessus le menu *Machine > Vitesse*. Le bouton Power (⏻), à gauche du son, réinitialise le CPC (F5).
 
 Fenêtre trop étroite pour tous les menus : les titres passent sur deux lignes (ceux qui ne tiennent pas sur la
 première vont sur la seconde) ; si deux lignes ne suffisent toujours pas, elles sont équilibrées et des boutons ◀ ▶

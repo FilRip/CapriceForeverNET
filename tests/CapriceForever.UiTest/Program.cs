@@ -304,6 +304,35 @@ if (Environment.GetEnvironmentVariable("DBGROM") is string romShot)
         K(Key.F5);
 }
 
+// Débogueur Z80: right click on a line of the disassembly (DBGRCLICK: the capture): breakpoint on it, again: removed
+if (Environment.GetEnvironmentVariable("DBGRCLICK") is string rclickShot)
+{
+    Pump(2500);
+    DebuggerWindow dbg = window.OpenDebugger();
+    Pump(800);
+    Task pause = dbg.RunCommand(Key.F5);
+    while (!pause.IsCompleted)
+        Pump(20);
+    Pump(500);
+    Avalonia.Controls.ListBox list = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dbg).OfType<Avalonia.Controls.ListBox>().First();
+    void RightClick(int line)
+    {
+        Control item = list.ContainerFromIndex(line);
+        Point p = item.TranslatePoint(new Point(40, item.Bounds.Height / 2), dbg) ?? default;
+        dbg.MouseDown(p, MouseButton.Right);
+        dbg.MouseUp(p, MouseButton.Right);
+        Pump(600);
+    }
+    RightClick(4);
+    Console.WriteLine("Clic droit : " + dbg.DasmTextForTest[4] + " ; sélection " + list.SelectedIndex);
+    dbg.CaptureRenderedFrame()?.Save(rclickShot);
+    RightClick(4);
+    Console.WriteLine("Clic droit encore : " + dbg.DasmTextForTest[4]);
+    Task run = dbg.RunCommand(Key.F5);
+    while (!run.IsCompleted)
+        Pump(20);
+}
+
 if (Environment.GetEnvironmentVariable("CRTCADJ") is string adjShot)
 {
     HardwareWindow w = window.OpenHardware(CapriceForever.Core.Host.HardwareComponent.Crtc);

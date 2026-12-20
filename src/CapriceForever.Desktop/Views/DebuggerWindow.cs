@@ -12,6 +12,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using CapriceForever.Core.Debug;
 using CapriceForever.Core.Host;
 using CapriceForever.Desktop.Emulation;
@@ -155,6 +156,19 @@ public sealed class DebuggerWindow : Window
             else
                 await ToggleBreakpointAtCursor();
         };
+        // right click on a line: breakpoint on it (as F9: added, or removed if there is one)
+        _dasm.AddHandler(PointerPressedEvent, async (_, e) =>
+        {
+            if (!e.GetCurrentPoint(_dasm).Properties.IsRightButtonPressed)
+                return;
+            ListBoxItem item = (e.Source as Avalonia.Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+            int index = item == null ? -1 : _dasm.IndexFromContainer(item);
+            if (index < 0)
+                return;
+            e.Handled = true;
+            _dasm.SelectedIndex = index;
+            await ToggleBreakpointAtCursor();
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         _asmInput.KeyDown += async (_, e) => await OnAssemblerKey(e);
         // arrows at the top/bottom of the list and PageUp/PageDown: the disassembly scrolls
         _dasm.AddHandler(KeyDownEvent, async (_, e) => await OnDasmKey(e), Avalonia.Interactivity.RoutingStrategies.Tunnel);

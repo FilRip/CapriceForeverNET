@@ -391,6 +391,75 @@ if (Environment.GetEnvironmentVariable("DBGBPSHOW") is string bpShowShot)
     Wait(dbg.RunCommand(Key.F5));
 }
 
+// Débogueur Z80: step out (Shift+F8) (DBGSTEPOUT: the capture): after the step into of a CALL, runs until the return
+// (the next instruction after the CALL, with the SP of before the CALL), 3 times, after some step over in the procedure
+if (Environment.GetEnvironmentVariable("DBGSTEPOUT") is string stepOutShot)
+{
+    Pump(2500);
+    DebuggerWindow dbg = window.OpenDebugger();
+    Pump(800);
+    void Wait(Task t)
+    {
+        while (!t.IsCompleted)
+            Pump(20);
+        Pump(100);
+    }
+    (ushort Pc, ushort Sp, byte Op) State()
+    {
+        Task<(ushort, ushort, byte)> t = window.Runner.InvokeAsync(m => (m.GetZ80State().PC, m.GetZ80State().SP, m.PeekZ80(m.GetZ80State().PC)));
+        while (!t.IsCompleted)
+            Pump(10);
+        return t.Result;
+    }
+    // step into up to a CALL, then into it; returns the address after the CALL and the SP before it
+    (ushort Ret, ushort Sp) EnterCall()
+    {
+        for (int i = 0; i < 3000; i++)
+        {
+            (ushort pc, ushort sp, byte op) = State();
+            if (op == 0xCD)
+            {
+                Wait(dbg.RunCommand(Key.F7));
+                return ((ushort)(pc + 3), sp);
+            }
+            Wait(dbg.RunCommand(Key.F7));
+        }
+        return (0, 0);
+    }
+    Wait(dbg.RunCommand(Key.F5));
+    for (int round = 0; round < 3; round++)
+    {
+        (ushort ret, ushort sp) = EnterCall();
+        // rounds 2 and 3: a few step over inside the procedure first (its PUSH, its CALL run at once)
+        int over = 0;
+        for (; over < round * 3 && (State().Op & 0xC7) != 0xC0 && State().Op != 0xC9; over++)
+            Wait(dbg.RunCommand(Key.F8));
+        string running = $"{over} pas par-dessus, SP &{State().Sp:X4}";
+        Wait(dbg.RunCommand(Key.F8, KeyModifiers.Shift));
+        (ushort pc, ushort spNow, _) = State();
+        Console.WriteLine($"Pas sortant : {running} -> pause {window.Runner.Paused}, PC &{pc:X4} (attendu &{ret:X4}), SP &{spNow:X4} (attendu &{sp:X4}) ; {dbg.StatusForTest}");
+    }
+    dbg.CaptureRenderedFrame()?.Save(stepOutShot);
+    // step outs one after the other up to the main loop (no return there): F5 stops it
+    for (int i = 0; i < 6; i++)
+    {
+        Task t = dbg.RunCommand(Key.F8, KeyModifiers.Shift);
+        for (int w = 0; w < 50 && !t.IsCompleted; w++)
+            Pump(20);
+        if (!t.IsCompleted)
+        {
+            string during = dbg.StatusForTest;
+            Wait(dbg.RunCommand(Key.F7));          // ignored while it runs
+            Wait(dbg.RunCommand(Key.F5));
+            Wait(t);
+            Console.WriteLine($"Pas sortant long : {during} -> F5 : {dbg.StatusForTest}, pause {window.Runner.Paused}");
+            break;
+        }
+        Console.WriteLine($"Pas sortant suivant : {dbg.StatusForTest}");
+    }
+    Wait(dbg.RunCommand(Key.F5));
+}
+
 if (Environment.GetEnvironmentVariable("CRTCADJ") is string adjShot)
 {
     HardwareWindow w = window.OpenHardware(CapriceForever.Core.Host.HardwareComponent.Crtc);

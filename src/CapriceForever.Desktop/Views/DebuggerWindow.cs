@@ -50,6 +50,7 @@ public sealed class DebuggerWindow : Window
     int _blocks = 1;
     List<int> _blockCodes = [0];                     // block of each line of _blockBox
     List<(int Block, string Name)> _roms = [];       // the ROMs of the list (name of each one)
+    bool _steppingOut, _stopStepOut;      // step out running (by parts), asked to stop
     readonly CheckBox _followPc = new() { Content = Lang.T("Debugger.FollowPC"), IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
     readonly TextBox _memAddress = new() { Width = 80, Text = "&0000" };
     readonly TextBox _pokeAddress = new() { Width = 80, Watermark = Lang.T("Debugger.Address") };
@@ -123,7 +124,7 @@ public sealed class DebuggerWindow : Window
         {
             Button b = new() { Content = text, Margin = new Thickness(0, 0, 6, 0) };
             ToolTip.SetTip(b, tip);
-            b.Click += async (_, _) => await action();
+            b.Click += async (_, _) => await Command(action);
             return b;
         }
         BuildRegisterCells();
@@ -140,6 +141,7 @@ public sealed class DebuggerWindow : Window
                 _runButton,
                 B(Lang.T("Debugger.StepIntoF7"), Lang.T("Debugger.RunsOneInstruction"), StepInto),
                 B(Lang.T("Debugger.StepOverF8"), Lang.T("Debugger.RunsCALLRSTDJNZLDIROnce"), StepOver),
+                B(Lang.T("Debugger.StepOutShiftF8"), Lang.T("Debugger.RunsUntilReturnProcedure"), StepOut),
                 B(Lang.T("Debugger.RunSelectedLineF4"), Lang.T("Debugger.RunsUntilSelectedLineDisassembly"), RunToCursor),
                 B(Lang.T("Debugger.WaitNextVBLF6"), Lang.T("Debugger.RunsUntilStartNextVerticalSyncVSYNC"), RunToVbl),
                 B(Lang.T("Debugger.BreakpointF9"), Lang.T("Debugger.AddsRemovesBreakpointSelectedLine"), ToggleBreakpointAtCursor),
@@ -587,18 +589,22 @@ public sealed class DebuggerWindow : Window
     async void OnKey(object sender, KeyEventArgs e)
     {
         // the debugger keys must not reach the CPC or the main window
-        Func<Task> action = CommandFor(e.Key);
+        Func<Task> action = CommandFor(e.Key, e.KeyModifiers);
         if (action == null)
             return;
         e.Handled = true;
-        await action();
+        await Command(action);
     }
 
-    /// <summary>Runs the command of a debugger key (F4, F5, F7, F8, F9).</summary>
-    public Task RunCommand(Key key) => CommandFor(key)?.Invoke() ?? Task.CompletedTask;
+    /// <summary>While a step out runs, only F5 and the step out (to stop it) are accepted.</summary>
+    Task Command(Func<Task> action) => _steppingOut && action != ToggleRun && action != StepOut ? Task.CompletedTask : action();
 
-    Func<Task> CommandFor(Key key) => key switch
+    /// <summary>Runs the command of a debugger key (F4, F5, F6, F7, F8, Shift+F8, F9).</summary>
+    public Task RunCommand(Key key, KeyModifiers modifiers = KeyModifiers.None) => CommandFor(key, modifiers) is Func<Task> action ? Command(action) : Task.CompletedTask;
+
+    Func<Task> CommandFor(Key key, KeyModifiers modifiers) => key switch
     {
+        Key.F8 when modifiers.HasFlag(KeyModifiers.Shift) => StepOut,
         Key.F5 => ToggleRun,
         Key.F7 => StepInto,
         Key.F8 => StepOver,
@@ -611,6 +617,11 @@ public sealed class DebuggerWindow : Window
     // ------------------------------------------------------------------ commands
     async Task ToggleRun()
     {
+        if (_steppingOut)
+        {
+            _stopStepOut = true;
+            return;
+        }
         if (_runner.Paused)
         {
             ResetBlock();
@@ -671,6 +682,51 @@ public sealed class DebuggerWindow : Window
         }
         else
             await RefreshAsync(centerOnPc: true, reason: Lang.T("Debugger.StepOver"));
+    }
+
+    /// <summary>
+    /// Step out: runs instruction by instruction until the return of the current procedure (by parts, the window stays
+    /// usable; F5 or the button again stop it).
+    /// </summary>
+    async Task StepOut()
+    {
+        if (_steppingOut)
+        {
+            _stopStepOut = true;
+            return;
+        }
+        if (!_runner.Paused)
+        {
+            await ToggleRun();
+            return;
+        }
+        ResetBlock();
+        _steppingOut = true;
+        _stopStepOut = false;
+        _status.Text = Lang.T("Debugger.RunningUntilReturn");
+        ushort startSp = await _runner.InvokeAsync(m => m.GetZ80State().SP);
+        CpcMachine.StepOutResult result = CpcMachine.StepOutResult.Running;
+        try
+        {
+            while (result == CpcMachine.StepOutResult.Running && !_stopStepOut && IsVisible && _runner.Paused)
+                result = await _runner.InvokeAsync(m =>
+                {
+                    CpcMachine.StepOutResult r = m.StepOutPart(startSp, 20000);
+                    _runner.PublishNow();
+                    return r;
+                });
+        }
+        finally
+        {
+            _steppingOut = false;
+        }
+        _followPc.IsChecked = true;
+        await RefreshAsync(centerOnPc: true, reason: result switch
+        {
+            CpcMachine.StepOutResult.Reached => Lang.T("Debugger.ReturnedFromProcedure"),
+            CpcMachine.StepOutResult.Breakpoint => Lang.T("Debugger.StoppedBreakpoint"),
+            _ => Lang.T("Debugger.StepOutStopped"),
+        });
     }
 
     async Task RunToCursor()

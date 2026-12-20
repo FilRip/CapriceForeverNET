@@ -534,6 +534,32 @@ public sealed unsafe partial class CpcMachine
     }
 
     /// <summary>
+    /// "Step out", a part of it: runs instruction by instruction (at most <paramref name="maxInstructions"/>) until a
+    /// return (RET, RET cc taken, RETI, RETN) executed with the stack at or above <paramref name="startSp"/>, the SP when
+    /// the step out began: the return of the current procedure, after the POP of what it pushed (the returns of the
+    /// procedures it calls and of the interruptions are made with the stack below). Stops before on an execution breakpoint.
+    /// </summary>
+    public StepOutResult StepOutPart(ushort startSp, int maxInstructions)
+    {
+        tNativeCPC* cpc = NativeCPC;
+        HashSet<ushort> executeBreakpoints = _breakpoints.Where(b => b.Kind == BreakpointKind.Execute).Select(b => b.Address).ToHashSet();
+        for (int i = 0; i < maxInstructions; i++)
+        {
+            ushort pc = cpc->Z80->Regs.PC.UShort.l;
+            ushort sp = cpc->Z80->Regs.SP.UShort.l;
+            byte op = PeekZ80(pc);
+            bool ret = op == 0xC9 || (op & 0xC7) == 0xC0 || (op == 0xED && (PeekZ80((ushort)(pc + 1)) & 0xC7) == 0x45);
+            StepInstruction();
+            // a return done (a RET cc not taken leaves SP as it was), with the stack of the current procedure
+            if (ret && cpc->Z80->Regs.SP.UShort.l == (ushort)(sp + 2) && (ushort)(sp - startSp) < 0x8000)
+                return StepOutResult.Reached;
+            if (executeBreakpoints.Contains(cpc->Z80->Regs.PC.UShort.l) && IsRealBreakpoint(cpc->Z80->Regs.PC.UShort.l))
+                return StepOutResult.Breakpoint;
+        }
+        return StepOutResult.Running;
+    }
+
+    /// <summary>
     /// Runs instruction by instruction up to the start of the next vertical synchronisation of the CRTC
     /// (the VBL: bit 0 of PPI port B goes to 1, the signal tested by the programs and by CALL &amp;BD19).
     /// The emulation stops on the first instruction after the start of the VSYNC.

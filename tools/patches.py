@@ -31,7 +31,8 @@ if new not in text:
     text = text.replace(old, new, 1)
 
 # - Speech synthesizers with the SP0256 (dk'tronics, Amstrad SSA-1): the reads and writes of the ports go
-#   through Native.SpeechIn / Native.SpeechOut (CpcMachine.Speech.cs) when one is plugged.
+#   through Native.SpeechIn / Native.SpeechOut (CpcMachine.Speech.cs) when one is plugged; the writes also go
+#   through Native.M4Out (CpcMachine.M4.cs) when the ROM of an M4 Board is there.
 old = ("  public static byte z80_IN_handler(tNativeCPC* NativeCPC, tLittleEndianRegister port)\n  {\n    unchecked\n    {\n"
        "        byte ret_val = default;\n        byte val_update = default;\n        ret_val = ((byte)255);\n"
        "        val_update = ((byte)0);\n")
@@ -42,12 +43,17 @@ if new not in text:
     text = text.replace(old, new, 1)
 start = text.index("  public static void z80_OUT_handler(tNativeCPC* NativeCPC, tLittleEndianRegister port, uint val)")
 old = "        NativeCPC->io_val = ((byte)val);\n"
-new = old + "        if (SpeechPortsActive) SpeechOut(NativeCPC, port.UShort.l, ((byte)val));\n"
+speech = "        if (SpeechPortsActive) SpeechOut(NativeCPC, port.UShort.l, ((byte)val));\n"
+m4 = "        if (M4PortsActive) M4Out(NativeCPC, port.UShort.l, ((byte)val));\n"
 at = text.find(old, start)
 if at < 0:
     sys.exit("patches.py: z80_OUT_handler not found in Native_CPCExecute.g.cs")
-if not text.startswith(new, at):
-    text = text[:at] + new + text[at + len(old):]
+at += len(old)
+if not text.startswith(speech, at):
+    text = text[:at] + speech + text[at:]
+at += len(speech)
+if not text.startswith(m4, at):
+    text = text[:at] + m4 + text[at:]
 
 # - YM recording (Son > Enregistrer le son dans un fichier YM): each write of a PSG register calls
 #   Native.YmRegisterWrite (CpcMachine.YmRecord.cs) while a recording runs, to know when register 13
@@ -60,4 +66,4 @@ if new not in text:
     text = text.replace(old, new, 1)
 
 path.write_text(text, encoding="utf-8")
-print("patches.py: DMA, FDC head, speech and YM hooks in place")
+print("patches.py: DMA, FDC head, speech, M4 and YM hooks in place")

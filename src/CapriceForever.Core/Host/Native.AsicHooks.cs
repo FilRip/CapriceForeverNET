@@ -1,5 +1,5 @@
 // CapriceForever.Core - Hooks called by the generated engine (put there by tools/patches.py): debugging tools, drive noises,
-// speech synthesizers, YM recording.
+// speech synthesizers, YM recording, M4 Board.
 using CapriceForever.Core.Host;
 
 namespace CapriceForever.Core;
@@ -53,4 +53,13 @@ public static unsafe partial class Native
 
     /// <summary>Write of a register of a PSG (hook put in audio_set_AY_Register by tools/patches.py): YM recording.</summary>
     public static void YmRegisterWrite(tPSG* PSG, uint register) => CpcMachine.OnAyRegisterWrite(PSG, register);
+}
+
+public static unsafe partial class Native
+{
+    /// <summary>An M4 Board is plugged (its ROM is there): the hook is called.</summary>
+    public static bool M4PortsActive => CpcMachine.M4PortsActive;
+
+    /// <summary>Write to a port (hook put in z80_OUT_handler by tools/patches.py): the commands of the M4 Board.</summary>
+    public static void M4Out(tNativeCPC* NativeCPC, ushort port, byte value) => CpcMachine.OnM4Out(port, value);
 }

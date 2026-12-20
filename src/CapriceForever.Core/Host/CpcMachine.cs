@@ -122,6 +122,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         SetupXMass(cpc);
         SetupAlbireo();
         SetupSpeech();
+        SetupM4();
 
         err = Reset();
         if (err != 0)
@@ -245,6 +246,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         SaveXMemIfModified();
         uint err = Native.Engine_CPCReset(NativeCPC);
         SpeechReset();
+        ResetM4();
         RestoreMultiface2Rom();
         ReapplyMouseDevice();         // the reset unplugs the lightguns of the engine
         return err;

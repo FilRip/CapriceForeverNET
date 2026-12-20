@@ -2393,6 +2393,27 @@ if (Environment.GetEnvironmentVariable("INSERTDISKS") is string insertDisks)
     }
 }
 
+// the button A ↔ B over the visual keyboard (KBSWAP: the capture; KBSWAP_A, KBSWAP_B: the disks): a click swaps them
+if (Environment.GetEnvironmentVariable("KBSWAP") is string kbSwapShot)
+{
+    Pump(1500);
+    Task t = window.InsertDisks([Environment.GetEnvironmentVariable("KBSWAP_A"), Environment.GetEnvironmentVariable("KBSWAP_B")]);
+    for (int i = 0; i < 300 && !t.IsCompleted; i++)
+        Pump(10);
+    window.ShowVirtualKeyboard(true);
+    Pump(800);
+    Console.WriteLine($"Avant A ↔ B : {window.StatusMediaForTest}");
+    window.CaptureRenderedFrame()?.Save(kbSwapShot);
+    Button swap = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Button>().First(b => b.Name == "KbSwapDisksButton");
+    swap.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    Pump(800);
+    Console.WriteLine($"Après A ↔ B : {window.StatusMediaForTest}");
+    window.Width = 412;                                 // portrait: the keyboard under the screen
+    window.Height = 880;
+    Pump(800);
+    window.CaptureRenderedFrame()?.Save(kbSwapShot.Replace(".png", "_portrait.png"));
+}
+
 if (Environment.GetEnvironmentVariable("ABOUT") is string aboutShot)
 {
     typeof(MainWindow).GetMethod("OnAbout", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)

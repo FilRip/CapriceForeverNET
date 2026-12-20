@@ -63,8 +63,10 @@ public partial class MainWindow
             ToolTip.SetTip(b, Lang.F("Main.RewindForwardTip", KeyName(RewindForwardKey)));
     }
 
-    /// <summary>Height of the bar of the rewind over the visual keyboard (with its margins).</summary>
-    const double KeyboardRewindBarHeight = 42;
+    /// <summary>
+    /// Height over the visual keyboard: the bar of the rewind and the button A ↔ B under it (with their margins).
+    /// </summary>
+    const double KeyboardRewindBarHeight = 42 + 32;
 
     static string KeyName(PhysicalKey k) => k == PhysicalKey.None ? Lang.T("Settings.NoKey") : KeyboardMapper.Name(k);
 

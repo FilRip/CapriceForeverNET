@@ -45,7 +45,13 @@ public partial class MainWindow : AppWindow
         DriveSoundItem.IsChecked = _settings.DriveSound;
         _runner.Muted = _settings.Muted;
 
-        ModelsMenu.SubmenuOpened += (_, _) => BuildProfilesMenu();
+        // only for this menu: the opening of its sub-menu (profiles of the Settings folder) comes here too, and
+        // building the menu again then would remove the sub-menu being opened (it was always shown empty)
+        ModelsMenu.SubmenuOpened += (_, e) =>
+        {
+            if (e.Source == ModelsMenu)
+                BuildProfilesMenu();
+        };
         DisksMenu.SubmenuOpened += (_, _) => RefreshWriteProtectItems();
 
         InitMedia();
@@ -275,8 +281,7 @@ public partial class MainWindow : AppWindow
                     }
                     MenuItem item = new()
                     {
-                        Header = p.Name + (p.IsPlus ? Lang.T("Main.CPCSoon") : ""),
-                        IsEnabled = !p.IsPlus,
+                        Header = p.Name,
                         ToggleType = MenuItemToggleType.Radio,
                         GroupName = "profile",
                         IsChecked = _profile?.FilePath == f,

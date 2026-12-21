@@ -790,6 +790,26 @@ if (Environment.GetEnvironmentVariable("DISKLED") is string ledShot)
     }
 }
 
+if (Environment.GetEnvironmentVariable("PROFILESMENU") is string profilesRoms)
+{
+    // Machine > Modèle / Profils > Profils de Caprice Forever (dossier Settings, à côté du dossier Roms): the sub-menu
+    // opened keeps its profiles; a CPC+ profile of the folder is chosen
+    Pump(1500);
+    window.SettingsForTest.RomsDirectory = profilesRoms;
+    MenuItem models = window.FindControl<MenuItem>("ModelsMenu");
+    models.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.SubmenuOpenedEvent, models));
+    MenuItem sub = models.Items.OfType<MenuItem>().LastOrDefault(i => i.Items.Count > 0);
+    Console.WriteLine($"Sous-menu : {sub?.Header} ({sub?.Items.Count} profils)");
+    sub?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.SubmenuOpenedEvent, sub));
+    sub = models.Items.OfType<MenuItem>().LastOrDefault(i => i.Items.Count > 0);
+    Console.WriteLine($"Après ouverture : {sub?.Items.Count} profils : " + string.Join(", ", sub?.Items.OfType<MenuItem>().Select(i => $"{i.Header}{(i.IsEnabled ? "" : " (grisé)")}") ?? []));
+    MenuItem plus = sub?.Items.OfType<MenuItem>().FirstOrDefault(i => i.Header?.ToString() == "6128 PLUS FR");
+    plus?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+    Pump(6000);
+    Console.WriteLine($"Machine : {window.ProfileForTest?.Name} plus={window.ProfileForTest?.IsPlus}");
+    window.CaptureRenderedFrame()?.Save(Environment.GetEnvironmentVariable("PROFILESMENU_SHOT") ?? "/tmp/profiles.png");
+}
+
 if (Environment.GetEnvironmentVariable("BIGFOLDER") is string bigFolder)
 {
     // Insérer un répertoire with more than 178 KB: the question (ROMDOS D10 or nothing), then from the command line

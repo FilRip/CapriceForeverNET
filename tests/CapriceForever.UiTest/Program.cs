@@ -116,6 +116,14 @@ if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
         .FirstOrDefault(b => (b.Content as string)?.StartsWith("M4 ") == true || (b.Content as string)?.StartsWith("Carte M4") == true);
     if (m4Box != null)
     {
+        string Upper() => string.Join(" | ", Enumerable.Range(0, 16).Select(i => $"{i}:{dlg.UpperRomForTest(i)}"));
+        Console.WriteLine("ROMs avant : " + Upper());
+        m4Box.IsChecked = true;
+        dlg.SiliconDiscForTest.IsChecked = true;
+        Console.WriteLine("M4 et Silicon Disc cochés : " + Upper());
+        m4Box.IsChecked = false;
+        dlg.SiliconDiscForTest.IsChecked = false;
+        Console.WriteLine("Décochés : " + Upper());
         m4Box.IsChecked = true;
         // the list of the network cards, under the folder of the SD card
         ComboBox m4Net = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<ComboBox>()

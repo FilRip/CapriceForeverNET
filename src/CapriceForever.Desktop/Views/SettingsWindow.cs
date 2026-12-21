@@ -126,6 +126,8 @@ public sealed class SettingsWindow : Window
             if (_speechSsa1.IsChecked == true)
                 _speechDk.IsChecked = false;
         };
+        _m4.IsCheckedChanged += (_, _) => UpdateM4Rom(_m4.IsChecked == true);
+        _silicon.IsCheckedChanged += (_, _) => UpdateSiliconDiscRom(_silicon.IsChecked == true);
         _xmem.IsChecked = _p.XMem;
         _xmemFile.Text = _p.XMemFile;
         _xmemSST.IsChecked = _p.XMemSST;
@@ -611,6 +613,60 @@ public sealed class SettingsWindow : Window
         g.Children.Add(browse);
         g.Children.Add(empty);
         g.Children.Add(def);
+    }
+
+    static bool IsEmptyRom(string text) => string.IsNullOrWhiteSpace(text) || text.Trim().Equals(MachineProfile.EmptyRom, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A ROM of the list: the built-in one <paramref name="builtIn"/>, or a file whose name starts with one of <paramref name="files"/>.</summary>
+    static bool IsRom(string text, string builtIn, params string[] files) => !string.IsNullOrWhiteSpace(text)
+        && (text.Trim().Equals(builtIn, StringComparison.OrdinalIgnoreCase)
+            || files.Any(f => Path.GetFileNameWithoutExtension(text.Trim()).StartsWith(f, StringComparison.OrdinalIgnoreCase)));
+
+    static bool IsM4RomName(string text) => IsRom(text, MachineProfile.DefaultM4, "M4");
+
+    static bool IsSiliconDiscRomName(string text) => IsRom(text, MachineProfile.DefaultSiliconDisc, "SILICON", "SDISC");
+
+    /// <summary>
+    /// M4 Board checked: its built-in ROM in the upper ROM 6 (in place of the one there), unless an M4 ROM is already
+    /// in the list; unchecked: the M4 ROMs taken out of the list (alone, the ROM makes the CPC restart again and again).
+    /// </summary>
+    public string UpperRomForTest(int i) => _upper[i].Text;
+    public CheckBox SiliconDiscForTest => _silicon;
+
+    void UpdateM4Rom(bool plugged)
+    {
+        if (plugged)
+        {
+            if (!_upper.Any(b => IsM4RomName(b?.Text)) && _upper[6] != null)
+                _upper[6].Text = MachineProfile.DefaultM4;
+        }
+        else
+            foreach (TextBox b in _upper)
+                if (b != null && IsM4RomName(b.Text))
+                    b.Text = MachineProfile.EmptyRom;
+    }
+
+    /// <summary>
+    /// Silicon Disc checked: its built-in ROM in the first free upper ROM (1 to 15, not 7) if it is not there yet;
+    /// unchecked: taken out of the list.
+    /// </summary>
+    void UpdateSiliconDiscRom(bool plugged)
+    {
+        if (plugged)
+        {
+            if (_upper.Any(b => IsSiliconDiscRomName(b?.Text)))
+                return;
+            for (int i = 1; i < _upper.Length; i++)
+                if (i != 7 && _upper[i] != null && IsEmptyRom(_upper[i].Text))
+                {
+                    _upper[i].Text = MachineProfile.DefaultSiliconDisc;
+                    return;
+                }
+        }
+        else
+            foreach (TextBox b in _upper)
+                if (b != null && IsSiliconDiscRomName(b.Text))
+                    b.Text = MachineProfile.EmptyRom;
     }
 
     /// <summary>

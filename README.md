@@ -142,7 +142,9 @@ Les ROMs standard sont **intégrées** à l'application, comme dans l'original (
 `ROMCPC6128_SP`, `ROMAMSDOS`… copiées de `CapriceForEveryone\Resources\Amstrad ROMs`) : « Default OS »,
 « Default BASIC », « Default AMSDOS » et « Default Silicon Disc 1.3 » ne demandent aucun fichier. Deux ROMs
 d'extension sont aussi intégrées (ressources `ROMM4` et `ROMPARADOS12`, proposées par *Intégrée ▾* des ROMs hautes) :
-« Default M4 Board » (ROM de la carte M4, v2.0.6) et « Default ParaDOS 1.2 ».
+« Default M4 Board » (ROM de la carte M4, v2.0.6) et « Default ParaDOS 1.2 ». Cocher *Silicon Disc 256 Ko* dans
+les réglages met sa ROM intégrée dans le premier emplacement libre (1 à 15, sauf 7) si elle n'y est pas ; le décocher
+l'enlève (comme pour Speech dk'tronics).
 Le dossier `Roms` sert aux autres ROMs d'extension (Utopia, Protext…) ; il est cherché à côté de
 l'application puis dans ses dossiers parents, sinon : *Fichier > Préférences...* (Dossier des ROMs).
 
@@ -584,8 +586,9 @@ est rangé dans le dossier des réglages : `X-Mem/`, `X-Mass/`, et `Share/` par 
 SD et la carte réseau du PC à utiliser (clés `.ini` `M4Board`, `M4Directory` et `M4Interface`). Absente des sources
 de Caprice Forever ; faite d'après le source de la ROM et la documentation de Duke (`m4info.txt`, dépôt
 `M4Duke/m4rom` pour les numéros des commandes).
-- **La ROM** se met dans la liste des ROMs hautes, en général en 6 : « Intégrée ▾ > M4 Board 2.0.6 » (« Default M4
-  Board »), ou un fichier `M4ROM` (« M4 BOARD »). Sans
+- **La ROM** : cocher la case met la ROM intégrée (« Default M4 Board », *Intégrée ▾ > M4 Board 2.0.6*) en 6 dans
+  la liste des ROMs hautes, à la place de celle qui y est, sauf si une ROM M4 (intégrée ou fichier `M4...`) y est
+  déjà ; la décocher l'enlève de la liste. Un fichier `M4ROM` (« M4 BOARD ») peut aussi servir. Sans
   elle, un message le signale ; à l'inverse, la ROM sans la case cochée fait redémarrer le CPC en boucle (comme sans
   la carte). Au démarrage : « M4 Board v2.0.6 » sous la version du BASIC. *M4* s'affiche dans la barre d'état.
 - **Fonctionnement** : la ROM envoie chaque commande sur le port &FE00 (octets) et la lance par une écriture sur

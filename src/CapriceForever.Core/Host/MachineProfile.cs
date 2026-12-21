@@ -18,6 +18,8 @@ public sealed class MachineProfile
     public const string DefaultMultiface2 = "Default Multiface Two";
     /// <summary>ROM of the dk'tronics speech synthesizer built into the emulator (RSX |SAY, |SPEAK...).</summary>
     public const string DefaultDkSpeech = "Default DK'Tronics Speech";
+    public const string DefaultM4 = "Default M4 Board";
+    public const string DefaultParaDOS = "Default ParaDOS 1.2";
 
     /// <summary>Upper ROMs built into the emulator, with their label (Réglages de la machine, "Intégrée").</summary>
     public static (string Name, string Label)[] BuiltInUpperRoms => new (string Name, string Label)[] {
@@ -25,6 +27,8 @@ public sealed class MachineProfile
         (DefaultAMSDOS, "AMSDOS"),
         (DefaultSiliconDisc, "Silicon Disc 1.3"),
         (DefaultDkSpeech, "Speech dk'tronics"),
+        (DefaultM4, "M4 Board 2.0.6"),
+        (DefaultParaDOS, "ParaDOS 1.2"),
     };
 
     public static readonly string[] DeviceNames =
@@ -586,6 +590,10 @@ public sealed class MachineProfile
                 s.UpperROMs[i] = BuiltInRom("ROMSILICONDISK13");
             else if (r.Equals(DefaultDkSpeech, StringComparison.OrdinalIgnoreCase))
                 s.UpperROMs[i] = BuiltInRom("ROMDKSPEECH");
+            else if (r.Equals(DefaultM4, StringComparison.OrdinalIgnoreCase))
+                s.UpperROMs[i] = BuiltInRom("ROMM4");
+            else if (r.Equals(DefaultParaDOS, StringComparison.OrdinalIgnoreCase))
+                s.UpperROMs[i] = BuiltInRom("ROMPARADOS12");
             else if (r.StartsWith("Default", StringComparison.OrdinalIgnoreCase))
                 warnings.Add(Lang.F("MachineProfile.ROMNotAvailableThisVersionIgnored", i, r));
             else

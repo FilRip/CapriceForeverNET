@@ -136,12 +136,14 @@ paramètre inconnu est signalé.
 Versions : celle de l'application (propriétés de `CapriceForever.exe`, `<Version>` de
 `src/CapriceForever.Desktop/CapriceForever.Desktop.csproj`) et celle du moteur (propriétés de
 `CapriceForever.Core.dll`, `<Version>` de `src/CapriceForever.Core/CapriceForever.Core.csproj`), indépendantes, toutes
-deux en 1.0 ; *Aide > À propos* affiche les deux.
+deux en 1.10 ; *Aide > À propos* affiche les deux.
 
 Les ROMs standard sont **intégrées** à l'application, comme dans l'original (ressources `ROMCPC464_FR`,
 `ROMCPC6128_SP`, `ROMAMSDOS`… copiées de `CapriceForEveryone\Resources\Amstrad ROMs`) : « Default OS »,
-« Default BASIC », « Default AMSDOS » et « Default Silicon Disc 1.3 » ne demandent aucun fichier.
-Le dossier `Roms` sert aux ROMs d'extension (Utopia, Protext, ParaDOS…) ; il est cherché à côté de
+« Default BASIC », « Default AMSDOS » et « Default Silicon Disc 1.3 » ne demandent aucun fichier. Deux ROMs
+d'extension sont aussi intégrées (ressources `ROMM4` et `ROMPARADOS12`, proposées par *Intégrée ▾* des ROMs hautes) :
+« Default M4 Board » (ROM de la carte M4, v2.0.6) et « Default ParaDOS 1.2 ».
+Le dossier `Roms` sert aux autres ROMs d'extension (Utopia, Protext…) ; il est cherché à côté de
 l'application puis dans ses dossiers parents, sinon : *Fichier > Préférences...* (Dossier des ROMs).
 
 Réglages : dans le dossier `CapriceForever.NET` de l'utilisateur (`C:\Users\<nom>\CapriceForever.NET` sous
@@ -582,7 +584,8 @@ est rangé dans le dossier des réglages : `X-Mem/`, `X-Mass/`, et `Share/` par 
 SD et la carte réseau du PC à utiliser (clés `.ini` `M4Board`, `M4Directory` et `M4Interface`). Absente des sources
 de Caprice Forever ; faite d'après le source de la ROM et la documentation de Duke (`m4info.txt`, dépôt
 `M4Duke/m4rom` pour les numéros des commandes).
-- **La ROM** n'est pas fournie : mettez `M4ROM` (« M4 BOARD ») dans la liste des ROMs hautes, en général en 6. Sans
+- **La ROM** se met dans la liste des ROMs hautes, en général en 6 : « Intégrée ▾ > M4 Board 2.0.6 » (« Default M4
+  Board »), ou un fichier `M4ROM` (« M4 BOARD »). Sans
   elle, un message le signale ; à l'inverse, la ROM sans la case cochée fait redémarrer le CPC en boucle (comme sans
   la carte). Au démarrage : « M4 Board v2.0.6 » sous la version du BASIC. *M4* s'affiche dans la barre d'état.
 - **Fonctionnement** : la ROM envoie chaque commande sur le port &FE00 (octets) et la lance par une écriture sur

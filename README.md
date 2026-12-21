@@ -630,7 +630,21 @@ de Caprice Forever ; faite d'après le source de la ROM et la documentation de D
   M4 d'un coup : un instantané pris dans une ROM (BASIC…) repart bien. L'instantané doit venir du même modèle (un
   instantané de 464 pris dans le BASIC 1.0 plante sur un 6128). Le nom passé par `|SNA` est suivi de 3 octets de
   plus : il s'arrête au premier caractère de contrôle ou guillemet.
-- **Pas encore fait** : `|ROMUP` / `|ROMSET` (ROMs de la carte), le réseau UDP.
+- **ROMs de la carte** : comme la vraie carte, elle garde ses ROMs sur sa carte SD, dans `m4/romslots.bin` (32 ROMs
+  de 16 Ko) et `m4/romconfig.bin` (pour chaque emplacement : 0 éteinte, 1 allumée, 2 envoyée et à flasher, et son
+  nom), créés vides au premier démarrage. Une ROM allumée remplace, dans son emplacement, celle de la liste des ROMs
+  de la machine (pas la ROM M4 elle-même).
+  - `|ROMUP,"UTOPIA.ROM",15` : envoie une ROM de la carte SD (avec ou sans en-tête AMSDOS) dans l'emplacement 15 ;
+  - `|ROMSET,15,0` / `|ROMSET,15,1` : éteint ou rallume l'emplacement ;
+  - `|ROMUPD` : applique les changements (les ROMs envoyées sont « flashées ») ; un reset du CPC (`CALL 0`) les
+    initialise ;
+  - `|M4HELP` liste les ROMs 0 à 31, `|M4HELP,15` les commandes d'une ROM ;
+  - `|M4ROMOFF` : éteint la ROM M4 et réinitialise le CPC (pour la vraie disquette ou une cartouche CPC+) ;
+  - `|ROMSOFF` : éteint toutes les ROMs ; `|ROMSOFF,6,1` toutes sauf la 6, avec un reset (`,0` : sans reset).
+    L'AMSDOS du CPC (ROM 7) n'est pas une ROM de la carte et reste là.
+  
+  Ces deux extinctions durent jusqu'à la prochaine mise sous tension : *Réinitialiser* (F5) remet toutes les ROMs.
+  Essai : Utopia envoyée en 15 (`|HELP` d'Utopia répond, `|M4HELP` la montre), `|ROMSOFF,6,1` puis `|M4ROMOFF`.
 
 Débogueur Z80 (*Outils > Débogueur Z80*) : désassemblage (désassembleur de l'original) qui suit PC,
 registres et indicateurs (modifiables), pile, mémoire telle que la voit le Z80 (lecture, écriture d'octets),

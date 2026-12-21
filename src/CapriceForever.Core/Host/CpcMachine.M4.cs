@@ -22,7 +22,7 @@ public sealed unsafe partial class CpcMachine
         M4Eof = 0x4307, M4Cd = 0x4308, M4Free = 0x4309, M4Ftell = 0x430A, M4ReadSector = 0x430B, M4WriteSector = 0x430C,
         M4EraseFile = 0x430E,
         M4Rename = 0x430F, M4MakeDir = 0x4310, M4Fsize = 0x4311, M4Read2 = 0x4312, M4GetPath = 0x4313, M4Fstat = 0x4316,
-        M4SnaFlat = 0x4317, M4Write2 = 0x431B, M4HttpGet = 0x4320, M4SetNetwork = 0x4321, M4NetStat = 0x4323, M4Time = 0x4324,
+        M4SnaFlat = 0x4317, M4RomsOff = 0x4318, M4Write2 = 0x431B, M4Off = 0x4322, M4RomsUpdate = 0x432B, M4HttpGet = 0x4320, M4SetNetwork = 0x4321, M4NetStat = 0x4323, M4Time = 0x4324,
         M4DirSetArgs = 0x4325, M4Version = 0x4326, M4Upgrade = 0x4327, M4CopyFile = 0x432A, M4NetRssi = 0x4337,
         M4GetNetwork = 0x433B, M4DskExtract = 0x4330, M4HttpGetMem = 0x4328, M4CopyBuf = 0x4329,
         M4NetSocket = 0x4331, M4NetConnect = 0x4332, M4NetClose = 0x4333, M4NetSend = 0x4334, M4NetRecv = 0x4335,
@@ -43,6 +43,13 @@ public sealed unsafe partial class CpcMachine
     readonly List<byte> _m4Command = [];            // bytes written to DATAPORT since the last command
     string _m4CartridgeRequest;                     // |CTR: the cartridge to start (taken by the window)
     bool _m4SnaRomPending;                          // |SNA: the upper ROM of the snapshot to select at its start
+    byte* _m4RomData;                               // the M4 ROM (its place in the upper ROMs, also when switched off)
+    bool _m4Off;                                    // |M4ROMOFF: the M4 ROM off until the next power on
+    int _m4RomsOffExcept = -1;                      // |ROMSOFF: the ROMs off but this one (255: none), -1: not asked
+    bool _m4ResetRequest;                           // |M4ROMOFF, |ROMSOFF: the CPC to reset (at the end of the frame)
+    bool _m4SoftReset;                              // reset asked by the board: its state is kept
+
+    const int M4RomSlots = 32, M4RomConfigHeader = 32, M4RomConfigEntry = 33;
 
     /// <summary>Slot of the ROM of the M4 Board, -1 when there is none.</summary>
     public int M4RomSlot => _m4Slot;
@@ -77,13 +84,20 @@ public sealed unsafe partial class CpcMachine
                 _m4Slot = i;
         }
         if (_m4Slot >= 0)
-            _m4RomImage = new ReadOnlySpan<byte>(cpc->memmap_ROM[_m4Slot], Native.ROM_SIZE).ToArray();
+        {
+            _m4RomData = cpc->memmap_ROM[_m4Slot];
+            _m4RomImage = new ReadOnlySpan<byte>(_m4RomData, Native.ROM_SIZE).ToArray();
+        }
         M4PortsActive = _m4Slot >= 0;
         _m4Command.Clear();
         if (_m4Slot < 0)
             return;
         _m4Sd = new M4SdCard(_settings.M4Folder);
         _m4Net = new M4Network(_settings.M4Network);
+        _m4Off = false;
+        _m4RomsOffExcept = -1;
+        CreateM4RomFiles();
+        ApplyM4Roms();
     }
 
     /// <summary>The ROM of the M4 Board: a background ROM (type 1) whose name (first RSX name) is "M4 BOARD".</summary>
@@ -116,9 +130,131 @@ public sealed unsafe partial class CpcMachine
         _m4SnaRomPending = false;
         _m4Sd?.Reset();
         _m4Net?.Reset();
-        if (_m4Slot < 0 || _m4RomImage == null || NativeCPC->memmap_ROM[_m4Slot] == null)
+        if (_m4Slot < 0 || _m4RomImage == null)
             return;
-        _m4RomImage.AsSpan().CopyTo(new Span<byte>(NativeCPC->memmap_ROM[_m4Slot], Native.ROM_SIZE));
+        // a power on (not a reset asked by the board): the M4 ROM as loaded, its ROMs all on
+        if (!_m4SoftReset)
+        {
+            _m4RomImage.AsSpan().CopyTo(new Span<byte>(_m4RomData, Native.ROM_SIZE));
+            _m4Off = false;
+            _m4RomsOffExcept = -1;
+        }
+        ApplyM4Roms();
+    }
+
+    // ------------------------------------------------------------------ ROMs of the board
+    // The ROMs flashed in the board (|ROMUP, |ROMSET, |ROMUPD) are kept on its SD card as the real board does:
+    // m4/romslots.bin (32 ROMs of 16 KB) and m4/romconfig.bin (32 bytes, then for each slot its flag, 0 off, 1 on,
+    // 2 uploaded and to flash by |ROMUPD, and its name, 32 bytes). They take the place of the ROMs of the machine in
+    // their slots (not the M4 ROM). |M4ROMOFF switches the M4 ROM off, |ROMSOFF all the ROMs but one (and the 7,
+    // AMSDOS of the CPC), until the next power on (Réinitialiser).
+
+    string M4RomSlotsFile => Path.Combine(_m4Sd.Root, "m4", "romslots.bin");
+    string M4RomConfigFile => Path.Combine(_m4Sd.Root, "m4", "romconfig.bin");
+
+    /// <summary>The files of the ROMs of the board, made empty if they are not there (|ROMUP opens them).</summary>
+    void CreateM4RomFiles()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(M4RomSlotsFile));
+            if (!File.Exists(M4RomSlotsFile))
+                File.WriteAllBytes(M4RomSlotsFile, new byte[M4RomSlots * Native.ROM_SIZE]);
+            if (!File.Exists(M4RomConfigFile))
+                File.WriteAllBytes(M4RomConfigFile, new byte[M4RomConfigHeader + M4RomSlots * M4RomConfigEntry]);
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    /// <summary>The flags of the ROMs of the board (32), from m4/romconfig.bin.</summary>
+    byte[] ReadM4RomFlags()
+    {
+        byte[] flags = new byte[M4RomSlots];
+        try
+        {
+            byte[] config = File.ReadAllBytes(M4RomConfigFile);
+            for (int i = 0; i < M4RomSlots; i++)
+            {
+                int o = M4RomConfigHeader + i * M4RomConfigEntry;
+                if (o < config.Length)
+                    flags[i] = config[o];
+            }
+        }
+        catch (Exception)
+        {
+        }
+        return flags;
+    }
+
+    /// <summary>
+    /// The upper ROMs: those of the machine, those flashed in the board (flag 1) in their place, the M4 ROM, and what
+    /// |M4ROMOFF and |ROMSOFF switched off.
+    /// </summary>
+    void ApplyM4Roms()
+    {
+        tNativeCPC* cpc = NativeCPC;
+        if (_m4Slot < 0 || XMemFlash != null)
+            return;
+        byte* upper = _context + Native.CONTEXT_OFFSET_UPPERROM;
+        byte[][] roms = _settings.UpperROMs ?? new byte[Native.NB_UPPER_ROMS][];
+        byte[] flags = ReadM4RomFlags();
+        byte[] slots = null;
+        try
+        {
+            if (flags.Any(f => f == 1))
+                slots = File.ReadAllBytes(M4RomSlotsFile);
+        }
+        catch (Exception)
+        {
+        }
+        for (int i = 1; i < Native.NB_UPPER_ROMS; i++)
+        {
+            if (i == _m4Slot)
+            {
+                cpc->memmap_ROM[i] = _m4Off ? null : _m4RomData;
+                continue;
+            }
+            byte* place = upper + i * Native.ROM_SIZE;
+            if (i < M4RomSlots && flags[i] == 1 && slots != null && slots.Length >= (i + 1) * Native.ROM_SIZE)
+            {
+                new ReadOnlySpan<byte>(slots, i * Native.ROM_SIZE, Native.ROM_SIZE).CopyTo(new Span<byte>(place, Native.ROM_SIZE));
+                cpc->memmap_ROM[i] = place;
+            }
+            else if (i < roms.Length && roms[i] != null)
+            {
+                Copy(roms[i], place);
+                cpc->memmap_ROM[i] = place;
+            }
+            else
+                cpc->memmap_ROM[i] = null;
+            // |ROMSOFF: all off but one, and the AMSDOS of the CPC (not a ROM of the board)
+            if (_m4RomsOffExcept >= 0 && i != _m4RomsOffExcept && i != 7)
+                cpc->memmap_ROM[i] = null;
+        }
+        if (_m4RomsOffExcept >= 0 && _m4RomsOffExcept != _m4Slot)
+            cpc->memmap_ROM[_m4Slot] = null;
+    }
+
+    /// <summary>|ROMUPD: the ROMs uploaded (flag 2) flashed (flag 1), in their slots at once.</summary>
+    void UpdateM4Roms()
+    {
+        try
+        {
+            byte[] config = File.ReadAllBytes(M4RomConfigFile);
+            for (int i = 0; i < M4RomSlots; i++)
+            {
+                int o = M4RomConfigHeader + i * M4RomConfigEntry;
+                if (o < config.Length && config[o] == 2)
+                    config[o] = 1;
+            }
+            File.WriteAllBytes(M4RomConfigFile, config);
+        }
+        catch (Exception)
+        {
+        }
+        ApplyM4Roms();
     }
 
     /// <summary>Write to a port (hook in z80_OUT_handler): DATAPORT (&amp;FExx) adds a byte, ACKPORT (&amp;FCxx) runs the command.</summary>
@@ -191,6 +327,14 @@ public sealed unsafe partial class CpcMachine
     {
         if (_m4Net != null && _m4Slot >= 0)
             WriteM4Sockets();
+        // |M4ROMOFF, |ROMSOFF: the reset of the CPC, the state of the board kept
+        if (_m4ResetRequest)
+        {
+            _m4ResetRequest = false;
+            _m4SoftReset = true;
+            ResetMachine();
+            _m4SoftReset = false;
+        }
     }
 
     void WriteM4Sockets()
@@ -250,7 +394,7 @@ public sealed unsafe partial class CpcMachine
     }
 
     // ------------------------------------------------------------------ the ROM of the board
-    byte* M4Rom => NativeCPC->memmap_ROM[_m4Slot];
+    byte* M4Rom => _m4RomData;
 
     /// <summary>Address (in the ROM, &amp;C000-&amp;FFFF) given by the table of the ROM at &amp;FF00 + <paramref name="entry"/>.</summary>
     int M4TableAddress(int entry)
@@ -479,6 +623,25 @@ public sealed unsafe partial class CpcMachine
             case M4SnaFlat:
                 // |SNA of a compressed snapshot: the file becomes its flat memory, its size in KB
                 M4Respond(command, [_m4Sd.FlattenSnapshot(data.Length > 0 ? data[0] : 0)]);
+                break;
+            case M4RomsUpdate:
+                UpdateM4Roms();
+                M4Respond(command, [0]);
+                break;
+            case M4Off:
+                // |M4ROMOFF: the M4 ROM off, the CPC reset (the ROM does not wait for an answer)
+                _m4Off = true;
+                _m4ResetRequest = true;
+                M4Respond(command, [0]);
+                break;
+            case M4RomsOff:
+                // |ROMSOFF[,rom,reset]: all the ROMs off but one (255: none), reset (1) or not (0)
+                _m4RomsOffExcept = data.Length > 0 ? data[0] : 255;
+                if (data.Length < 2 || data[1] != 0)
+                    _m4ResetRequest = true;
+                else
+                    ApplyM4Roms();
+                M4Respond(command, [0]);
                 break;
             case M4CtrUpload:
                 M4RespondText(command, M4UploadCartridge(M4String(data, 0)));

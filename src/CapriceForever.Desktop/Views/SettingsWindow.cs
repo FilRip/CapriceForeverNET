@@ -42,6 +42,8 @@ public sealed class SettingsWindow : Window
     readonly CheckBox _hacker = new() { Content = Lang.T("Settings.HackerButtonEnd") };
     readonly CheckBox _m4 = new() { Content = Lang.T("Settings.M4Board") };
     readonly TextBox _m4Folder = new() { MinWidth = 260 };
+    readonly ComboBox _m4Network = new() { MinWidth = 260, HorizontalAlignment = HorizontalAlignment.Stretch };
+    readonly List<string> _m4NetworkIds = [];                 // id of each line of _m4Network ("": the system)
     // rewind (CpcMachine.Rewind.cs): seconds kept, keys
     readonly NumericUpDown _rewindSeconds = new()
     {
@@ -102,6 +104,7 @@ public sealed class SettingsWindow : Window
         _hacker.IsChecked = _p.Hacker;
         _m4.IsChecked = _p.M4Board;
         _m4Folder.Text = _p.M4Folder;
+        FillM4Networks();
         _rewindSeconds.Value = _p.RewindSeconds;
         _rewindKey.KeyName = _p.RewindKey;
         _forwardKey.KeyName = _p.ForwardKey;
@@ -378,6 +381,39 @@ public sealed class SettingsWindow : Window
         return new StackPanel { Spacing = 4, Children = { _xmem, xmemPanel, _xmass, xmassPanel, _albireo, albireoPanel, _expansionMessage } };
     }
 
+    /// <summary>M4 Board: "Carte réseau : [list]", the network cards of the PC.</summary>
+    Control M4NetworkRow()
+    {
+        Grid g = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(28, 0, 0, 0) };
+        TextBlock t = new() { Text = Lang.T("Settings.M4NetworkCard"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
+        _m4Network.Margin = new Thickness(0, 2);
+        Grid.SetColumn(_m4Network, 1);
+        g.Children.Add(t);
+        g.Children.Add(_m4Network);
+        return g;
+    }
+
+    /// <summary>The network cards of the PC that work; the one of the profile chosen (shown even when it is not there).</summary>
+    void FillM4Networks()
+    {
+        List<string> names = [Lang.T("Settings.M4NetworkSystem")];
+        _m4NetworkIds.Clear();
+        _m4NetworkIds.Add("");
+        foreach ((string id, string name) in M4Network.Interfaces())
+        {
+            _m4NetworkIds.Add(id);
+            names.Add(name);
+        }
+        string chosen = _p.M4Network ?? "";
+        if (chosen.Length > 0 && !_m4NetworkIds.Contains(chosen))
+        {
+            _m4NetworkIds.Add(chosen);
+            names.Add(Lang.F("Settings.M4NetworkMissing", chosen));
+        }
+        _m4Network.ItemsSource = names;
+        _m4Network.SelectedIndex = Math.Max(0, _m4NetworkIds.IndexOf(chosen));
+    }
+
     /// <summary>M4 Board: the folder of its micro SD card, enabled with the check box.</summary>
     Control M4Panel()
     {
@@ -396,6 +432,7 @@ public sealed class SettingsWindow : Window
             Children =
             {
                 FileRow(Lang.T("Settings.M4SDCard"), _m4Folder, browse),
+                M4NetworkRow(),
                 Hint(Lang.T("Settings.M4Hint")),
             },
         };
@@ -646,6 +683,7 @@ public sealed class SettingsWindow : Window
         _p.Hacker = _hacker.IsChecked == true;
         _p.M4Board = _m4.IsChecked == true;
         _p.M4Folder = Clean(_m4Folder.Text, MachineProfile.DefaultM4Folder);
+        _p.M4Network = _m4Network.SelectedIndex > 0 && _m4Network.SelectedIndex < _m4NetworkIds.Count ? _m4NetworkIds[_m4Network.SelectedIndex] : "";
         _p.RewindSeconds = (int)Math.Clamp(_rewindSeconds.Value ?? MachineProfile.DefaultRewindSeconds, 0, MachineProfile.MaxRewindSeconds);
         _p.RewindKey = _rewindKey.KeyName;
         _p.ForwardKey = _forwardKey.KeyName;

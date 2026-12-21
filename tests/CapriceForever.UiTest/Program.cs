@@ -117,7 +117,11 @@ if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
     if (m4Box != null)
     {
         m4Box.IsChecked = true;
-        Avalonia.Controls.ControlExtensions.BringIntoView(m4Box);
+        // the list of the network cards, under the folder of the SD card
+        ComboBox m4Net = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<ComboBox>()
+            .FirstOrDefault(c => c.ItemsSource is System.Collections.Generic.List<string> l && l.Count > 0 && (l[0].StartsWith("The one") || l[0].StartsWith("Celle")));
+        Console.WriteLine("Cartes réseau M4 : " + (m4Net == null ? "?" : string.Join(" | ", (System.Collections.Generic.List<string>)m4Net.ItemsSource)));
+        Avalonia.Controls.ControlExtensions.BringIntoView((Control)m4Net ?? m4Box);
         Pump(400);
         dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_m4.png"));
     }

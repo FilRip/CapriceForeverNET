@@ -558,6 +558,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         TickPrinter();
         TickXMem();
         TickYmRecording();
+        TickM4();
         return code;
     }
 
@@ -570,6 +571,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
             SaveXMemIfModified();
         FreeHacker();
         CloseExpansions();
+        CloseM4();
         if (NativeCPC != null)
             Native.Engine_CPCStop(NativeCPC);
         NativeCPC = null;

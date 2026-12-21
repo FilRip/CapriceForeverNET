@@ -77,6 +77,8 @@ public sealed class MachineProfile
     public bool M4Board { get; set; }
     /// <summary>Folder used as the micro SD card of the M4 Board: a name (in the folder of the settings) or a full path.</summary>
     public string M4Folder { get; set; } = DefaultM4Folder;
+    /// <summary>Network card of the PC used by the network of the M4 Board (its id); empty: the one of the system.</summary>
+    public string M4Network { get; set; } = "";
     /// <summary>Techni-Musique speech synthesizer (TMPI).</summary>
     public bool TechniMusique { get; set; }
     /// <summary>PlayCity (two extra AY chips).</summary>
@@ -224,6 +226,7 @@ public sealed class MachineProfile
         p.M4Board = GetBool("M4Board", false);
         string m4 = Get("Storage", "M4Directory", "").Trim().TrimEnd('\\', '/');
         p.M4Folder = m4.Length == 0 ? DefaultM4Folder : m4;
+        p.M4Network = Get("Network", "M4Interface", "");
         p.TechniMusique = GetBool("TechniMusique", false);
         p.PlayCity = GetBool("PlayCity", false);
         p.Digiblaster = GetBool("Digiblaster", false);
@@ -310,6 +313,7 @@ public sealed class MachineProfile
         Set("Roms", "HackerROM", HackerROM ?? "");
         Set("Emulator", "M4Board", B(M4Board));
         Set("Storage", "M4Directory", M4Folder ?? DefaultM4Folder);
+        Set("Network", "M4Interface", M4Network ?? "");
         Set("Emulator", "TechniMusique", B(TechniMusique));
         Set("Emulator", "PlayCity", B(PlayCity));
         Set("Emulator", "Digiblaster", B(Digiblaster));
@@ -535,6 +539,7 @@ public sealed class MachineProfile
             {
                 Directory.CreateDirectory(path);
                 s.M4Folder = path;
+                s.M4Network = string.IsNullOrWhiteSpace(M4Network) ? null : M4Network;
             }
             catch (Exception ex)
             {

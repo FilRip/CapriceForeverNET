@@ -3,8 +3,9 @@
 // command are written to &FE00 (DATAPORT; byte 0: size, bytes 1-2: command, then the data), a write to &FC00
 // (ACKPORT) runs it. The board answers in its own ROM, which it can write: the response at the address given at &FF02
 // of the ROM (&E800: byte 0 size, bytes 1-2 command, data from byte 3), the configuration kept until a power cycle at
-// the address given at &FF04 (&F400, written by C_CONFIG). Its micro SD card is a folder of the PC (M4SdCard).
-// No network.
+// the address given at &FF04 (&F400, written by C_CONFIG). Its micro SD card is a folder of the PC (M4SdCard), its
+// network that of the PC (M4Network): the table of the sockets (sock_info, address given at &FF06) is written at each
+// frame and each command.
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -20,7 +21,9 @@ public sealed unsafe partial class CpcMachine
         M4Rename = 0x430F, M4MakeDir = 0x4310, M4Fsize = 0x4311, M4Read2 = 0x4312, M4GetPath = 0x4313, M4Fstat = 0x4316,
         M4Write2 = 0x431B, M4HttpGet = 0x4320, M4SetNetwork = 0x4321, M4NetStat = 0x4323, M4Time = 0x4324,
         M4DirSetArgs = 0x4325, M4Version = 0x4326, M4Upgrade = 0x4327, M4CopyFile = 0x432A, M4NetRssi = 0x4337,
-        M4GetNetwork = 0x433B, M4DskExtract = 0x4330, M4RomCopy = 0x43FC, M4RomWrite = 0x43FD, M4Config = 0x43FE;
+        M4GetNetwork = 0x433B, M4DskExtract = 0x4330, M4HttpGetMem = 0x4328, M4CopyBuf = 0x4329,
+        M4NetSocket = 0x4331, M4NetConnect = 0x4332, M4NetClose = 0x4333, M4NetSend = 0x4334, M4NetRecv = 0x4335,
+        M4NetHostIp = 0x4336, M4NetBind = 0x4338, M4NetListen = 0x4339, M4NetAccept = 0x433A, M4WifiPower = 0x433C, M4RomCopy = 0x43FC, M4RomWrite = 0x43FD, M4Config = 0x43FE;
 
     const int M4ResponseMax = 0xC00;                // &E800-&F3FF
 
@@ -29,6 +32,7 @@ public sealed unsafe partial class CpcMachine
 
     int _m4Slot = -1;                               // slot of the M4 ROM (-1: no M4 Board)
     M4SdCard _m4Sd;                                 // its micro SD card
+    M4Network _m4Net;                               // its network
     byte[] _m4RomImage;                             // the ROM as loaded (the board writes into its copy)
     readonly List<byte> _m4Command = [];            // bytes written to DATAPORT since the last command
 
@@ -53,6 +57,8 @@ public sealed unsafe partial class CpcMachine
         _m4RomImage = null;
         _m4Sd?.Dispose();
         _m4Sd = null;
+        _m4Net?.Dispose();
+        _m4Net = null;
         M4PortsActive = false;
         if (_settings.M4Folder == null)
             return;
@@ -66,8 +72,10 @@ public sealed unsafe partial class CpcMachine
             _m4RomImage = new ReadOnlySpan<byte>(cpc->memmap_ROM[_m4Slot], Native.ROM_SIZE).ToArray();
         M4PortsActive = _m4Slot >= 0;
         _m4Command.Clear();
-        if (_m4Slot >= 0)
-            _m4Sd = new M4SdCard(_settings.M4Folder);
+        if (_m4Slot < 0)
+            return;
+        _m4Sd = new M4SdCard(_settings.M4Folder);
+        _m4Net = new M4Network(_settings.M4Network);
     }
 
     /// <summary>The ROM of the M4 Board: a background ROM (type 1) whose name (first RSX name) is "M4 BOARD".</summary>
@@ -98,6 +106,7 @@ public sealed unsafe partial class CpcMachine
     {
         _m4Command.Clear();
         _m4Sd?.Reset();
+        _m4Net?.Reset();
         if (_m4Slot < 0 || _m4RomImage == null || NativeCPC->memmap_ROM[_m4Slot] == null)
             return;
         _m4RomImage.AsSpan().CopyTo(new Span<byte>(NativeCPC->memmap_ROM[_m4Slot], Native.ROM_SIZE));
@@ -123,6 +132,30 @@ public sealed unsafe partial class CpcMachine
                 m._m4Command.Clear();
                 break;
         }
+    }
+
+    /// <summary>The M4 Board closed (end of the machine): its files and sockets.</summary>
+    void CloseM4()
+    {
+        _m4Sd?.Dispose();
+        _m4Sd = null;
+        _m4Net?.Dispose();
+        _m4Net = null;
+    }
+
+    /// <summary>At each frame: the table of the sockets in the ROM (connections and receptions run in the background).</summary>
+    void TickM4()
+    {
+        if (_m4Net != null && _m4Slot >= 0)
+            WriteM4Sockets();
+    }
+
+    void WriteM4Sockets()
+    {
+        int address = M4TableAddress(6);
+        byte[] table = _m4Net.SocketTable();
+        for (int i = 0; i < table.Length; i++)
+            M4RomPoke(address + i, table[i]);
     }
 
     // ------------------------------------------------------------------ the ROM of the board
@@ -197,9 +230,8 @@ public sealed unsafe partial class CpcMachine
             return;
         M4Commands++;
         ushort command = (ushort)(c[1] | c[2] << 8);
-        // the data: after the command, as many bytes as given by the size (byte 0; some writes give 0 there)
-        int size = c[0] >= 2 && c[0] + 1 <= c.Count ? c[0] - 2 : c.Count - 3;
-        byte[] data = c.GetRange(3, size).ToArray();
+        // the data: all the bytes after the command (the size in byte 0 is not always given: 0 from some writes)
+        byte[] data = c.GetRange(3, c.Count - 3).ToArray();
         switch (command)
         {
             case M4Config:
@@ -356,30 +388,79 @@ public sealed unsafe partial class CpcMachine
                     break;
                 }
             case M4Version:
-                M4RespondText(command, "Caprice Forever M4 emulation (SD card: folder of the PC, no network)\r\n");
+                M4RespondText(command, "Caprice Forever M4 emulation (SD card: folder of the PC, network of the PC)\r\n");
                 break;
             case M4Time:
                 M4RespondText(command, DateTime.Now.ToString("HH:mm:ss yyyy-MM-dd") + "\r\n");
                 break;
             case M4NetStat:
-                {
-                    // a text, then the status: 0 idle (no network)
-                    List<byte> text = [.. Encoding.ASCII.GetBytes("WiFi off\r\n"), 0, 0];
-                    M4Respond(command, [.. text]);
-                    break;
-                }
+                M4Respond(command, _m4Net.NetStat());
+                break;
             case M4NetRssi:
-                M4Respond(command, [31]);
+                // signal strength (31: no network)
+                M4Respond(command, [50]);
+                break;
+            case M4GetNetwork:
+                M4Respond(command, _m4Net.GetNetwork());
+                break;
+            case M4SetNetwork:
+            case M4WifiPower:
+                // the network is that of the PC: nothing to set
+                M4Respond(command, [0]);
+                break;
+            case M4Upgrade:
+                M4RespondText(command, "No firmware upgrade in the emulator.\r\n");
                 break;
             case M4HttpGet:
-            case M4SetNetwork:
-            case M4Upgrade:
-            case M4GetNetwork:
-                M4RespondText(command, "No network.\r\n");
+                M4RespondText(command, _m4Net.HttpGet(M4String(data, 0), _m4Sd.CurrentFolder));
+                break;
+            case M4HttpGetMem:
+                {
+                    // size (2), url: size downloaded (kept for C_COPYBUF)
+                    int got = data.Length >= 2 ? _m4Net.HttpGetMem(M4String(data, 2), data[0] | data[1] << 8) : 0;
+                    M4Respond(command, [(byte)got, (byte)(got >> 8)]);
+                    break;
+                }
+            case M4CopyBuf:
+                // offset (2), size (2): the bytes
+                M4Respond(command, data.Length >= 4 ? _m4Net.CopyBuffer(data[0] | data[1] << 8, data[2] | data[3] << 8) : []);
+                break;
+            case M4NetSocket:
+                M4Respond(command, [data.Length >= 2 ? _m4Net.NewSocket(data[1]) : (byte)0xFF]);
+                break;
+            case M4NetConnect:
+                M4Respond(command, [data.Length > 0 ? _m4Net.Connect(data[0], data) : (byte)0xFF]);
+                break;
+            case M4NetClose:
+                M4Respond(command, [data.Length > 0 ? _m4Net.Close(data[0]) : (byte)0xFF]);
+                break;
+            case M4NetSend:
+                {
+                    // socket, size (2), the bytes
+                    int length = data.Length >= 3 ? Math.Min(data[1] | data[2] << 8, data.Length - 3) : 0;
+                    M4Respond(command, [data.Length >= 3 ? _m4Net.Send(data[0], data.AsSpan(3, length)) : (byte)0xFF]);
+                    break;
+                }
+            case M4NetRecv:
+                M4Respond(command, data.Length >= 3 ? _m4Net.Receive(data[0], data[1] | data[2] << 8) : [0xFF]);
+                break;
+            case M4NetHostIp:
+                M4Respond(command, [_m4Net.LookUp(M4String(data, 0))]);
+                break;
+            case M4NetBind:
+                M4Respond(command, [data.Length > 0 ? _m4Net.Bind(data[0], data) : (byte)0xFF]);
+                break;
+            case M4NetListen:
+                M4Respond(command, [data.Length > 0 ? _m4Net.Listen(data[0]) : (byte)0xFF]);
+                break;
+            case M4NetAccept:
+                M4Respond(command, [data.Length > 0 ? _m4Net.Accept(data[0]) : (byte)0xFF]);
                 break;
             default:
                 M4Respond(command, [0xFF]);
                 break;
         }
+        if (_m4Net != null)
+            WriteM4Sockets();
     }
 }

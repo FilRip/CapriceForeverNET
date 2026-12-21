@@ -54,6 +54,9 @@ public sealed class M4SdCard : IDisposable
     /// <summary>Current folder, as the M4 gives it ("/" or "/GAMES/OLD").</summary>
     public string CurrentPath => "/" + (_dsk == null ? _current : _current.Length == 0 ? _dskName : _current + "/" + _dskName);
 
+    /// <summary>The PC folder of the current folder (that of the DSK image when one is entered).</summary>
+    public string CurrentFolder => FullDir(_current);
+
     /// <summary>A DSK image is entered.</summary>
     public bool InDsk => _dsk != null;
 

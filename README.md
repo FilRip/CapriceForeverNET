@@ -378,7 +378,10 @@ maximale (turbo, turbo automatique du lecteur), qui coupe tout le son.
 Création d'une disquette (*Disquettes > Création d'une disquette...*) : l'emplacement du fichier, puis le format
 (deux questions à la suite), d'après la table des formats de l'original (`Common/disk_format.h`) : DATA (178 Ko,
 secteurs &C1 à &C9) ou SYSTEM (« Vendor », 169 Ko, secteurs &41 à &49, 2 pistes gardées pour CP/M), 40 pistes,
-1 face, 9 secteurs de 512 octets entrelacés, remplis de &E5 (catalogue vide). Dans la même question : case
+1 face, 9 secteurs de 512 octets entrelacés, remplis de &E5 (catalogue vide) ; ou ROMDOS D10 (796 Ko, 80 pistes,
+2 faces, 10 secteurs &11 à &1A de 512 octets, blocs de 2 Ko, 128 entrées de catalogue : le format « D10 » de ROMDOS,
+lu aussi par ParaDOS, qu'il faut mettre à la place d'AMSDOS pour le lire sur le CPC, par exemple la ROM intégrée
+« Default ParaDOS 1.2 » dans l'emplacement 7). Dans la même question : case
 « Insérer » (cochée) et boutons Lecteur A / Lecteur B (le premier lecteur vide est proposé) pour mettre la nouvelle
 disquette tout de suite dans le lecteur choisi (celle qui y était est d'abord enregistrée si le CPC l'a modifiée).
 
@@ -718,12 +721,13 @@ qui se suivent dans un fichier ; la recherche repart du début (ou de la fin) qu
 est sélectionné et surligné dans les octets.
 
 Fichiers (*Outils > Fichiers*) : les fichiers AMSDOS de la disquette du lecteur A ou B. À gauche : le lecteur, le
-format (AMSDOS DATA, secteurs &C1-&C9, ou SYSTEM, &41-&49 ; reconnu tout seul) et la piste du catalogue (0 en DATA,
-2 en SYSTEM, ou une autre au choix : les pistes d'avant sont alors réservées), la liste des fichiers
+format (AMSDOS DATA, secteurs &C1-&C9, SYSTEM, &41-&49, ou ROMDOS D10 / ParaDOS, &11-&1A sur 2 faces ; reconnu
+tout seul) et la piste du catalogue (0 en DATA et en ROMDOS D10, 2 en SYSTEM, ou une autre au choix : les pistes d'avant sont alors réservées), la liste des fichiers
 (`utilisateur: NOM.EXT taille`, L = lecture seule, C = caché), la place libre et les entrées libres du catalogue,
 l'en-tête AMSDOS du fichier choisi (type, chargement, longueur, exécution). À droite : la carte des secteurs, les
 pistes en colonnes et les secteurs en lignes : gris libre, blanc occupé par un fichier, jaune le fichier choisi,
-orange le catalogue, bleu les pistes réservées ; un clic sur un secteur choisit son fichier. Boutons :
+orange le catalogue, bleu les pistes réservées (en ROMDOS D10, une colonne par face, le numéro de la face sous
+celui de la piste) ; un clic sur un secteur choisit son fichier. Boutons :
 - Importer : un fichier du PC, puis son nom AMSDOS (8 caractères + 3, majuscules au choix, utilisateur) ; un
   fichier qui a déjà un en-tête AMSDOS le garde (avec le nouveau nom), sinon un en-tête binaire peut être ajouté
   (adresses de chargement et d'exécution), sans lui le fichier est un fichier ASCII ;
@@ -880,8 +884,8 @@ machine). Les écritures du CPC sur une disquette ne sont pas annulées par le r
 ## Insérer, cataloguer et lancer
 
 **Disquettes > Lecteur A** (ou **Lecteur B**) **> Insérer, cataloguer et lancer...** insère la disquette choisie puis
-affiche ses fichiers (nom, extension, taille ; le programme de démarrage est présélectionné). Le format (DATA / SYSTEM)
-et la piste du catalogue se choisissent dans la fenêtre, comme dans Outils > Fichiers. Un double-clic sur un
+affiche ses fichiers (nom, extension, taille ; le programme de démarrage est présélectionné). Le format (DATA / SYSTEM /
+ROMDOS D10, pour les disquettes 800 Ko de ParaDOS) et la piste du catalogue se choisissent dans la fenêtre, comme dans Outils > Fichiers. Un double-clic sur un
 fichier tape `|A` (ou `|B`, ùA / ùB sur un clavier français) puis `RUN"FICHIER` au clavier du CPC, sans
 redémarrage : le CPC doit être au BASIC. Si la disquette utilise d'autres utilisateurs que 0, `|USER,n` est tapé aussi.
 Une disquette qui se lance par `|CPM` (détectée comme dans **Fichier > Ouvrir et lancer**) n'a pas de fichier à

@@ -19,7 +19,9 @@ public sealed class AmsdosFile
     internal List<int> Entries { get; init; }
 
     public string FullName => Extension.Length > 0 ? $"{Name}.{Extension}" : Name;
-    /// <summary>Size as AMSDOS shows it (blocks of 1 KB).</summary>
-    public int SizeKB => Blocks.Count;
+    /// <summary>Size of a block in KB (1, or 2 on a ROMDOS D10 disk).</summary>
+    public int BlockKB { get; init; } = 1;
+    /// <summary>Size as AMSDOS shows it (blocks).</summary>
+    public int SizeKB => Blocks.Count * BlockKB;
     public string Key => $"{User}:{FullName}";
 }

@@ -157,16 +157,17 @@ public sealed unsafe partial class CpcMachine
             _d = d;
         }
         public int Tracks => _m.GetDrive(_d)->dataP == null ? 0 : (int)_m.GetDrive(_d)->tracks;
+        public int Sides => _m.GetDrive(_d)->dataP != null && _m.GetDrive(_d)->sides != 0 ? 2 : 1;
         public bool WriteProtected => _m.IsDiskWriteProtected(_d);
-        public byte[] Read(int track, byte id)
+        public byte[] Read(int track, int side, byte id)
         {
-            int i = _m.FindDiskSector(_d, track, 0, id);
-            return i < 0 ? null : _m.ReadDiskSector(_d, track, 0, i);
+            int i = _m.FindDiskSector(_d, track, side, id);
+            return i < 0 ? null : _m.ReadDiskSector(_d, track, side, i);
         }
-        public bool Write(int track, byte id, byte[] data)
+        public bool Write(int track, int side, byte id, byte[] data)
         {
-            int i = _m.FindDiskSector(_d, track, 0, id);
-            return i >= 0 && _m.WriteDiskSector(_d, track, 0, i, data);
+            int i = _m.FindDiskSector(_d, track, side, id);
+            return i >= 0 && _m.WriteDiskSector(_d, track, side, i, data);
         }
     }
 

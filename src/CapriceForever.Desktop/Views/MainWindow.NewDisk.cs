@@ -1,4 +1,4 @@
-// Disquettes > Inverser les disquettes (A <-> B), and Disquettes > Création d'une disquette: where to save it, then its format (Data or System) with, in the same
+// Disquettes > Inverser les disquettes (A <-> B), and Disquettes > Création d'une disquette: where to save it, then its format (Data, System or ROMDOS D10) with, in the same
 // popup, "Insérer" and the drive (A or B) where the new disk goes at once.
 using System;
 using System.IO;
@@ -81,7 +81,7 @@ public partial class MainWindow
         return path;
     }
 
-    /// <summary>Popup of the format: DATA, SYSTEM or Annuler, with "Insérer" and the buttons Lecteur A / Lecteur B.</summary>
+    /// <summary>Popup of the format: DATA, SYSTEM, ROMDOS D10 or Annuler, with "Insérer" and the buttons Lecteur A / Lecteur B.</summary>
     Task<(BlankDiskFormat Format, DiskDrive? Drive)?> AskNewDiskFormat(DiskDrive proposed)
     {
         TaskCompletionSource<(BlankDiskFormat, DiskDrive?)?> tcs = new();
@@ -101,6 +101,7 @@ public partial class MainWindow
         insert.IsCheckedChanged += (_, _) => driveA.IsEnabled = driveB.IsEnabled = insert.IsChecked == true;
         Button data = new() { Content = "DATA", MinWidth = 90 };
         Button system = new() { Content = "SYSTEM", MinWidth = 90 };
+        Button romdos = new() { Content = "ROMDOS D10", MinWidth = 90 };
         Button cancel = new() { Content = Lang.T("Main.Cancel"), MinWidth = 90, IsCancel = true };
         Window dlg = new()
         {
@@ -123,10 +124,11 @@ public partial class MainWindow
                                Lang.T("Main.DATA178KBFilesSectorsC1C9UsualFormat") +
                                Lang.T("Main.SYSTEM169KBFilesSectors4149First2") +
                                Lang.T("Main.VendorFormatSystemDisksGamesNN") +
-                               Lang.T("Main.Both40Tracks1Side9Sectors512Bytes"),
+                               Lang.T("Main.Both40Tracks1Side9Sectors512Bytes") +
+                               Lang.T("Main.RomdosD10796KBFiles"),
                     },
                     new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { insert, driveA, driveB } },
-                    new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { data, system, cancel } },
+                    new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { data, system, romdos, cancel } },
                 },
             },
         };
@@ -139,6 +141,11 @@ public partial class MainWindow
         system.Click += (_, _) =>
         {
             tcs.TrySetResult((BlankDiskFormat.System, Drive()));
+            dlg.Close();
+        };
+        romdos.Click += (_, _) =>
+        {
+            tcs.TrySetResult((BlankDiskFormat.RomdosD10, Drive()));
             dlg.Close();
         };
         cancel.Click += (_, _) => dlg.Close();

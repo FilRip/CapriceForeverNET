@@ -32,14 +32,14 @@ public sealed class FilesWindow : Window
     /// <summary>What the window shows, read on the emulation thread.</summary>
     sealed record View(bool Inserted, string DiskName, AmsdosFormat? Format, int DirectoryTrack, int Tracks, byte FirstId,
         List<(AmsdosFile File, AmsdosHeader Header)> Files, int FreeKB, int FreeEntries, SectorUse[] Map, int[] Owner,
-        bool WriteProtected, string Signature);
+        bool WriteProtected, string Signature, int SectorsPerTrack = 9, int Sides = 1, int DirEntries = 64);
 
     readonly MainWindow _main;
     readonly EmulatorRunner _runner;
     readonly ToggleButton _driveA = new() { Content = Lang.T("Disk.Drive"), MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center, IsChecked = true };
     readonly ToggleButton _driveB = new() { Content = Lang.T("Disk.DriveB"), MinWidth = 100, HorizontalContentAlignment = HorizontalAlignment.Center };
-    readonly ComboBox _format = new() { ItemsSource = new[] { "AMSDOS DATA (&C1-&C9)", "AMSDOS SYSTEM (&41-&49)" }, SelectedIndex = 0, MinWidth = 210 };
-    readonly NumericUpDown _dirTrack = new() { Minimum = 0, Maximum = 79, Value = 0, Increment = 1, FormatString = "0", Width = 110 };
+    readonly ComboBox _format = new() { ItemsSource = new[] { "AMSDOS DATA (&C1-&C9)", "AMSDOS SYSTEM (&41-&49)", "ROMDOS D10 / ParaDOS (&11-&1A)" }, SelectedIndex = 0, MinWidth = 210 };
+    readonly NumericUpDown _dirTrack = new() { Minimum = 0, Maximum = 159, Value = 0, Increment = 1, FormatString = "0", Width = 110 };
     readonly ListBox _list = new() { FontFamily = Mono, FontSize = 13, MinHeight = 200 };
     readonly TextBlock _free = new() { FontFamily = Mono, Margin = new Thickness(0, 6, 0, 0) };
     readonly TextBlock _info = new() { FontFamily = Mono, FontSize = 12, Foreground = Dim, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), MinHeight = 64 };
@@ -72,7 +72,7 @@ public sealed class FilesWindow : Window
         {
             if (_filling)
                 return;
-            _chosenFormat = _format.SelectedIndex == 1 ? AmsdosFormat.System : AmsdosFormat.Data;
+            _chosenFormat = (AmsdosFormat)Math.Max(0, _format.SelectedIndex);
             _chosenTrack = null;                   // the track of the catalogue of this format
             _ = RefreshAsync(force: true);
         };
@@ -227,7 +227,7 @@ public sealed class FilesWindow : Window
         string sig = $"{m.GetDiskName(drive)}|{f}|{t}|{fs.FreeKB}|{m.IsDiskWriteProtected(drive)}|" +
                      string.Join(";", files.Select(x => $"{x.x.Key}/{x.x.Records}/{x.x.ReadOnly}/{x.x.Hidden}/{string.Join(",", x.x.Blocks)}"));
         return new View(true, m.GetDiskName(drive), f, t, fs.Tracks, fs.FirstSectorId, files, fs.FreeKB, fs.FreeEntries,
-            fs.Map, fs.Owner, fs.WriteProtected, sig);
+            fs.Map, fs.Owner, fs.WriteProtected, sig, fs.SectorsPerTrack, fs.Sides, fs.DirEntries);
     }
 
     public async Task RefreshAsync(bool force = false)
@@ -262,14 +262,14 @@ public sealed class FilesWindow : Window
         _view = view;
         _filling = true;
         if (view.Format is AmsdosFormat f)
-            _format.SelectedIndex = f == AmsdosFormat.System ? 1 : 0;
+            _format.SelectedIndex = (int)f;
         _dirTrack.Value = view.DirectoryTrack;
         _list.ItemsSource = view.Files.Select(x =>
             $"{x.File.User:D2}: {x.File.FullName,-12} {x.File.SizeKB,3}K" + (x.File.ReadOnly ? "  L" : "") + (x.File.Hidden ? "  C" : "")).ToList();
         int index = _selectedKey == null ? -1 : view.Files.FindIndex(x => x.File.Key == _selectedKey);
         _list.SelectedIndex = index;
         _filling = false;
-        _map.SetMap(view.Map, view.Owner, view.Tracks, view.FirstId);
+        _map.SetMap(view.Map, view.Owner, view.Tracks, view.FirstId, view.SectorsPerTrack, view.Sides);
         if (!view.Inserted)
         {
             _free.Text = Lang.F("Files.DriveEmptyNoDisk", _drive);
@@ -282,7 +282,7 @@ public sealed class FilesWindow : Window
         }
         else
         {
-            _free.Text = Lang.F("Files.FreeKFreeEntries64", view.FreeKB, view.FreeEntries) + (view.WriteProtected ? Lang.T("Files.Protected") : "");
+            _free.Text = Lang.F("Files.FreeKFreeEntries", view.FreeKB, view.FreeEntries, view.DirEntries) + (view.WriteProtected ? Lang.T("Files.Protected") : "");
             _free.Foreground = Brushes.White;
         }
         ShowSelection();

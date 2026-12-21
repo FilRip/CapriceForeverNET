@@ -11,6 +11,10 @@
 //   this extent (&80 at most), then the numbers of its 16 blocks (one byte each): an extent holds 16 KB;
 // - most files start with a header of 128 bytes (binary, BASIC): name, type, load address, length, entry
 //   address and a checksum of its first 67 bytes; the ASCII files have none and end with &1A.
+// ROMDOS D10 (DISK_FORMAT_ROMDOS_D10 of the original; ParaDOS reads it in place of AMSDOS): 80 tracks, 2 sides,
+// 10 sectors of 512 bytes, IDs &11 to &1A, no reserved track; the logical tracks go side 0 then side 1 of each
+// track; blocks of 2 KB (4 sectors), 400 blocks: their numbers take 2 bytes in the entries (8 by entry, still
+// 16 KB); catalogue of 128 entries (blocks 0 and 1).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -21,26 +25,38 @@ namespace CapriceForever.Core.Disk;
 
 public sealed class AmsdosFileSystem
 {
-    const int SectorSize = 512, SectorsPerTrack = 9, BlockSize = 1024, DirEntries = 64, DirBlocks = 2;
+    const int SectorSize = 512, DirBlocks = 2;
+
+    // geometry of the format
+    public int SectorsPerTrack { get; }
+    /// <summary>Sides used: the logical tracks are track 0 side 0, track 0 side 1, track 1 side 0...</summary>
+    public int Sides { get; }
+    public int BlockSize { get; }
+    public int DirEntries { get; }
+    int SectorsPerBlock => BlockSize / SectorSize;
+    /// <summary>The numbers of the blocks take 2 bytes in the entries (more than 256 blocks).</summary>
+    bool WideBlocks => BlockCount > 256;
+    int BlocksPerEntry => WideBlocks ? 8 : 16;
 
     readonly ISectorDisk _disk;
-    readonly byte[] _directory;                          // 64 entries of 32 bytes
+    readonly byte[] _directory;                          // 64 or 128 entries of 32 bytes
 
     public AmsdosFormat Format { get; }
     public byte FirstSectorId { get; }
     /// <summary>Track of the catalogue (block 0); the tracks before it are reserved.</summary>
     public int ReservedTracks { get; }
     public int DirectoryTrack => ReservedTracks;
+    /// <summary>Logical tracks (tracks × sides used).</summary>
     public int Tracks { get; }
     /// <summary>Number of blocks of the disk (catalogue included).</summary>
     public int BlockCount { get; }
     public IReadOnlyList<AmsdosFile> Files { get; private set; }
     public int FreeBlocks { get; private set; }
-    public int FreeKB => FreeBlocks;
+    public int FreeKB => FreeBlocks * BlockSize / 1024;
     public int FreeEntries { get; private set; }
     public bool WriteProtected => _disk.WriteProtected;
 
-    /// <summary>Use of each sector: [track * 9 + logical sector (ID - first ID)].</summary>
+    /// <summary>Use of each sector: [logical track * sectors per track + logical sector (ID - first ID)].</summary>
     public SectorUse[] Map { get; private set; }
     /// <summary>File of each sector (index in Files, -1: none), same order as Map.</summary>
     public int[] Owner { get; private set; }
@@ -50,6 +66,8 @@ public sealed class AmsdosFileSystem
     {
         if (disk.Tracks == 0)
             return null;
+        if (disk.Sides >= 2 && disk.Read(0, 0, 0x11) != null && disk.Read(0, 0, 0x1A) != null && disk.Read(0, 1, 0x11) != null)
+            return AmsdosFormat.RomdosD10;
         if (disk.Read(0, 0xC1) != null)
             return AmsdosFormat.Data;
         if (disk.Read(0, 0x41) != null)
@@ -58,7 +76,7 @@ public sealed class AmsdosFileSystem
     }
 
     /// <summary>Track of the catalogue of a format: 0 for DATA, 2 for SYSTEM (after the 2 tracks of CP/M).</summary>
-    public static int DefaultDirectoryTrack(AmsdosFormat format) => format == AmsdosFormat.Data ? 0 : 2;
+    public static int DefaultDirectoryTrack(AmsdosFormat format) => format == AmsdosFormat.System ? 2 : 0;
 
     /// <summary>
     /// Reads the catalogue (format: detected when not given; track of the catalogue: that of the format when not
@@ -70,7 +88,9 @@ public sealed class AmsdosFileSystem
         if (format == null)
             return null;
         int track = directoryTrack ?? DefaultDirectoryTrack(format.Value);
-        if (track < 0 || track >= disk.Tracks)
+        if (track < 0 || track >= disk.Tracks * (format == AmsdosFormat.RomdosD10 ? 2 : 1))
+            return null;
+        if (format == AmsdosFormat.RomdosD10 && disk.Sides < 2)
             return null;
         AmsdosFileSystem fs = new(disk, format.Value, track);
         return fs._directory == null ? null : fs;
@@ -80,16 +100,21 @@ public sealed class AmsdosFileSystem
     {
         _disk = disk;
         Format = format;
-        FirstSectorId = format == AmsdosFormat.Data ? (byte)0xC1 : (byte)0x41;
+        bool d10 = format == AmsdosFormat.RomdosD10;
+        FirstSectorId = d10 ? (byte)0x11 : format == AmsdosFormat.Data ? (byte)0xC1 : (byte)0x41;
+        SectorsPerTrack = d10 ? 10 : 9;
+        Sides = d10 ? 2 : 1;
+        BlockSize = d10 ? 2048 : 1024;
+        DirEntries = d10 ? 128 : 64;
         ReservedTracks = directoryTrack;
-        Tracks = Math.Min(disk.Tracks, 255);
+        Tracks = Math.Min(disk.Tracks, 255) * Sides;
         BlockCount = Math.Max(0, (Tracks - ReservedTracks) * SectorsPerTrack * SectorSize / BlockSize);
         // catalogue
         byte[] dir = new byte[DirEntries * 32];
-        for (int s = 0; s < DirBlocks * 2; s++)
+        for (int s = 0; s < DirEntries * 32 / SectorSize; s++)
         {
-            (int t, byte id) = Sector(s);
-            byte[] data = disk.Read(t, id);
+            (int t, int side, byte id) = Sector(s);
+            byte[] data = disk.Read(t, side, id);
             if (data == null || data.Length < SectorSize)
             {
                 _directory = null;
@@ -140,9 +165,9 @@ public sealed class AmsdosFileSystem
             foreach (int e in entries)
             {
                 records += Math.Min((int)dir[e * 32 + 15], 0x80);
-                for (int i = 0; i < 16; i++)
+                for (int i = 0; i < BlocksPerEntry; i++)
                 {
-                    int b = dir[e * 32 + 16 + i];
+                    int b = EntryBlock(e, i);
                     if (b >= DirBlocks && b < BlockCount)
                     {
                         blocks.Add(b);
@@ -162,6 +187,7 @@ public sealed class AmsdosFileSystem
                 Hidden = (dir[first + 10] & 0x80) != 0,
                 Records = records,
                 Blocks = blocks,
+                BlockKB = BlockSize / 1024,
                 Entries = entries,
             });
         }
@@ -174,7 +200,7 @@ public sealed class AmsdosFileSystem
         Owner = Enumerable.Repeat(-1, Map.Length).ToArray();
         for (int t = 0; t < Tracks; t++)
             for (int s = 0; s < SectorsPerTrack; s++)
-                Map[t * SectorsPerTrack + s] = _disk.Read(t, (byte)(FirstSectorId + s)) == null ? SectorUse.Missing
+                Map[t * SectorsPerTrack + s] = _disk.Read(t / Sides, t % Sides, (byte)(FirstSectorId + s)) == null ? SectorUse.Missing
                     : t < ReservedTracks ? SectorUse.Reserved : SectorUse.Free;
         for (int b = 0; b < DirBlocks; b++)
             MarkBlock(b, SectorUse.Directory, -1);
@@ -185,10 +211,10 @@ public sealed class AmsdosFileSystem
 
     void MarkBlock(int block, SectorUse use, int owner)
     {
-        for (int k = 0; k < 2; k++)
+        for (int k = 0; k < SectorsPerBlock; k++)
         {
-            (int t, byte id) = Sector(block * 2 + k);
-            int i = t * SectorsPerTrack + (id - FirstSectorId);
+            int n = block * SectorsPerBlock + k;
+            int i = (ReservedTracks + n / SectorsPerTrack) * SectorsPerTrack + n % SectorsPerTrack;
             if (i < 0 || i >= Map.Length || Map[i] == SectorUse.Missing)
                 continue;
             Map[i] = use;
@@ -196,8 +222,20 @@ public sealed class AmsdosFileSystem
         }
     }
 
-    /// <summary>Track and ID of the logical sector <paramref name="n"/> (from the first track after the reserved ones).</summary>
-    (int Track, byte Id) Sector(int n) => (ReservedTracks + n / SectorsPerTrack, (byte)(FirstSectorId + n % SectorsPerTrack));
+    /// <summary>
+    /// Track, side and ID of the logical sector <paramref name="n"/> (from the first logical track after the reserved
+    /// ones; a logical track is a side of a track).
+    /// </summary>
+    (int Track, int Side, byte Id) Sector(int n)
+    {
+        int logical = ReservedTracks + n / SectorsPerTrack;
+        return (logical / Sides, logical % Sides, (byte)(FirstSectorId + n % SectorsPerTrack));
+    }
+
+    /// <summary>The block <paramref name="i"/> of the entry <paramref name="e"/> (1 or 2 bytes).</summary>
+    int EntryBlock(int e, int i) => WideBlocks
+        ? _directory[e * 32 + 16 + i * 2] | _directory[e * 32 + 17 + i * 2] << 8
+        : _directory[e * 32 + 16 + i];
 
     string EntryName(int e)
     {
@@ -225,10 +263,10 @@ public sealed class AmsdosFileSystem
         int pos = 0;
         foreach (int b in file.Blocks)
         {
-            for (int k = 0; k < 2 && pos < result.Length; k++)
+            for (int k = 0; k < SectorsPerBlock && pos < result.Length; k++)
             {
-                (int t, byte id) = Sector(b * 2 + k);
-                byte[] data = _disk.Read(t, id) ?? new byte[SectorSize];
+                (int t, int side, byte id) = Sector(b * SectorsPerBlock + k);
+                byte[] data = _disk.Read(t, side, id) ?? new byte[SectorSize];
                 int n = Math.Min(SectorSize, result.Length - pos);
                 Array.Copy(data, 0, result, pos, Math.Min(n, data.Length));
                 pos += n;
@@ -265,8 +303,8 @@ public sealed class AmsdosFileSystem
     {
         if (file.Records == 0 || file.Blocks.Count == 0)
             return null;
-        (int t, byte id) = Sector(file.Blocks[0] * 2);
-        return AmsdosHeader.Read(_disk.Read(t, id));
+        (int t, int side, byte id) = Sector(file.Blocks[0] * SectorsPerBlock);
+        return AmsdosHeader.Read(_disk.Read(t, side, id));
     }
 
     // ------------------------------------------------------------------ writing
@@ -326,22 +364,22 @@ public sealed class AmsdosFileSystem
 
         int records = Math.Max(1, (data.Length + 127) / 128);
         int blocks = (records * 128 + BlockSize - 1) / BlockSize;
-        int extents = (blocks + 15) / 16;
+        int extents = (blocks + BlocksPerEntry - 1) / BlocksPerEntry;
         List<int> blockList = Enumerable.Range(0, BlockCount).Where(b => freeBlocks[b]).Take(blocks).ToList();
         if (blockList.Count < blocks)
-            throw new IOException(Lang.F("AmsdosFileSystem.DiskFullKBNeededLeft", blocks, freeBlocks.Count(x => x)));
+            throw new IOException(Lang.F("AmsdosFileSystem.DiskFullKBNeededLeft", blocks * BlockSize / 1024, freeBlocks.Count(x => x) * BlockSize / 1024));
         if (freeEntries.Count < extents)
-            throw new IOException(Lang.T("AmsdosFileSystem.CatalogueFull64Entries"));
+            throw new IOException(Lang.F("AmsdosFileSystem.CatalogueFullEntries", DirEntries));
 
         // data, block by block (the end of the last record is filled with &1A)
         byte[] padded = new byte[blocks * BlockSize];
         padded.AsSpan().Fill(0x1A);
         data.CopyTo(padded, 0);
         for (int i = 0; i < blockList.Count; i++)
-            for (int k = 0; k < 2; k++)
+            for (int k = 0; k < SectorsPerBlock; k++)
             {
-                (int t, byte id) = Sector(blockList[i] * 2 + k);
-                if (!_disk.Write(t, id, padded.AsSpan((i * 2 + k) * SectorSize, SectorSize).ToArray()))
+                (int t, int side, byte id) = Sector(blockList[i] * SectorsPerBlock + k);
+                if (!_disk.Write(t, side, id, padded.AsSpan((i * SectorsPerBlock + k) * SectorSize, SectorSize).ToArray()))
                     throw new IOException(Lang.F("AmsdosFileSystem.SectorTrackNotFound", id, t));
             }
         // entries
@@ -365,20 +403,29 @@ public sealed class AmsdosFileSystem
             _directory[e + 12] = (byte)(k & 0x1F);
             _directory[e + 14] = (byte)(k >> 5);
             _directory[e + 15] = (byte)Math.Min(0x80, records - k * 0x80);
-            for (int i = 0; i < 16 && k * 16 + i < blockList.Count; i++)
-                _directory[e + 16 + i] = (byte)blockList[k * 16 + i];
+            for (int i = 0; i < BlocksPerEntry && k * BlocksPerEntry + i < blockList.Count; i++)
+            {
+                int b = blockList[k * BlocksPerEntry + i];
+                if (WideBlocks)
+                {
+                    _directory[e + 16 + i * 2] = (byte)b;
+                    _directory[e + 17 + i * 2] = (byte)(b >> 8);
+                }
+                else
+                    _directory[e + 16 + i] = (byte)b;
+            }
         }
         WriteDirectory();
     }
 
     void WriteDirectory()
     {
-        for (int s = 0; s < DirBlocks * 2; s++)
+        for (int s = 0; s < DirEntries * 32 / SectorSize; s++)
         {
-            (int t, byte id) = Sector(s);
-            byte[] data = _disk.Read(t, id);
+            (int t, int side, byte id) = Sector(s);
+            byte[] data = _disk.Read(t, side, id);
             Array.Copy(_directory, s * SectorSize, data, 0, SectorSize);
-            _disk.Write(t, id, data);
+            _disk.Write(t, side, id, data);
         }
         ReadCatalogue();
     }

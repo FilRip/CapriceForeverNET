@@ -1,5 +1,6 @@
-// CapriceForever.Core - Sectors of a DSK image in memory (standard "MV - CPCEMU" or "EXTENDED"), side 0, for the
-// file system without a drive (Cassette > Convertir en disquette: the files written on a new disk).
+// CapriceForever.Core - Sectors of a DSK image in memory (standard "MV - CPCEMU" or "EXTENDED"), both sides, for
+// the file system without a drive (Cassette > Convertir en disquette: the files written on a new disk; the DSK
+// images of the SD card of the M4 Board).
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -9,10 +10,11 @@ namespace CapriceForever.Core.Disk;
 public sealed class DskImage : ISectorDisk
 {
     readonly byte[] _image;
-    // (track, id) -> offset and size of the data of the sector in the image
-    readonly Dictionary<(int, byte), (int Offset, int Size)> _sectors = [];
+    // (track, side, id) -> offset and size of the data of the sector in the image
+    readonly Dictionary<(int, int, byte), (int Offset, int Size)> _sectors = [];
 
     public int Tracks { get; }
+    public int Sides { get; }
     public bool WriteProtected => false;
     /// <summary>The image (changed in place by Write).</summary>
     public byte[] Image => _image;
@@ -35,7 +37,7 @@ public sealed class DskImage : ISectorDisk
                     continue;
                 if (p + 0x100 > image.Length)
                     break;
-                if (s == 0 && Encoding.ASCII.GetString(image, p, 10) == "Track-Info")
+                if (Encoding.ASCII.GetString(image, p, 10) == "Track-Info")
                 {
                     int count = image[p + 0x15], data = p + 0x100;
                     for (int i = 0; i < count; i++)
@@ -43,21 +45,26 @@ public sealed class DskImage : ISectorDisk
                         int info = p + 0x18 + i * 8;
                         int len = extended ? image[info + 6] | image[info + 7] << 8 : 128 << Math.Min(6, (int)image[info + 3]);
                         if (data + len <= image.Length)
-                            _sectors.TryAdd((t, image[info + 2]), (data, len));
+                            _sectors.TryAdd((t, s, image[info + 2]), (data, len));
                         data += len;
                     }
                 }
                 p += size;
             }
         Tracks = tracks;
+        Sides = sides;
     }
 
-    public byte[] Read(int track, byte id) =>
-        _sectors.TryGetValue((track, id), out (int Offset, int Size) s) ? _image.AsSpan(s.Offset, s.Size).ToArray() : null;
+    public byte[] Read(int track, byte id) => Read(track, 0, id);
 
-    public bool Write(int track, byte id, byte[] data)
+    public bool Write(int track, byte id, byte[] data) => Write(track, 0, id, data);
+
+    public byte[] Read(int track, int side, byte id) =>
+        _sectors.TryGetValue((track, side, id), out (int Offset, int Size) s) ? _image.AsSpan(s.Offset, s.Size).ToArray() : null;
+
+    public bool Write(int track, int side, byte id, byte[] data)
     {
-        if (!_sectors.TryGetValue((track, id), out (int Offset, int Size) s))
+        if (!_sectors.TryGetValue((track, side, id), out (int Offset, int Size) s))
             return false;
         data.AsSpan(0, Math.Min(data.Length, s.Size)).CopyTo(_image.AsSpan(s.Offset));
         return true;

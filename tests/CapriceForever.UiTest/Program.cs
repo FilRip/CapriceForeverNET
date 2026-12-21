@@ -789,6 +789,34 @@ if (Environment.GetEnvironmentVariable("DISKLED") is string ledShot)
     }
 }
 
+if (Environment.GetEnvironmentVariable("ROMDOSD10") is string d10Disk)
+{
+    // a new ROMDOS D10 disk (read by ParaDOS) in drive A, a file written on it, then Outils > Fichiers
+    Task<string> t = window.NewDisk(d10Disk, CapriceForever.Core.Disk.BlankDiskFormat.RomdosD10, CapriceForever.Core.Host.DiskDrive.A);
+    while (!t.IsCompleted)
+        Pump(10);
+    Task<string> w = window.Runner.InvokeAsync(m =>
+    {
+        CapriceForever.Core.Disk.AmsdosFileSystem fs = m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.A);
+        fs.Write(0, "BIG", "BIN", new byte[50000]);
+        fs.Write(0, "HELLO", "BAS", System.Text.Encoding.ASCII.GetBytes("10 PRINT\r\n\u001A"));
+        return $"{fs.Format}, {fs.Files.Count} fichiers, {fs.FreeKB} Ko libres";
+    });
+    while (!w.IsCompleted)
+        Pump(5);
+    Console.WriteLine($"D10 ({new System.IO.FileInfo(d10Disk).Length} octets) : {w.Result}");
+    FilesWindow fw = window.OpenFiles();
+    Pump(1000);
+    fw.SelectFile(0);
+    Pump(400);
+    Console.WriteLine("Fichiers : " + string.Join(" | ", fw.FileLines));
+    fw.CaptureRenderedFrame()?.Save(d10Disk + "_fichiers.png");
+    MethodInfo ask = typeof(CapriceForever.Desktop.Views.MainWindow).GetMethod("AskNewDiskFormat", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+    ask.Invoke(window, new object[] { CapriceForever.Core.Host.DiskDrive.B });
+    Pump(500);
+    window.OwnedWindows.Last().CaptureRenderedFrame()?.Save(d10Disk + "_format.png");
+}
+
 if (Environment.GetEnvironmentVariable("NEWDISK") is string newDisk)
 {
     // a new SYSTEM disk, put into the first empty drive

@@ -85,14 +85,14 @@ public partial class MainWindow
         FontFamily mono = new("Cascadia Mono, Consolas, DejaVu Sans Mono, Liberation Mono, monospace");
         ComboBox formatBox = new()
         {
-            ItemsSource = new[] { "AMSDOS DATA (&C1-&C9)", "AMSDOS SYSTEM (&41-&49)" },
-            SelectedIndex = format == AmsdosFormat.System ? 1 : 0,
+            ItemsSource = new[] { "AMSDOS DATA (&C1-&C9)", "AMSDOS SYSTEM (&41-&49)", "ROMDOS D10 / ParaDOS (&11-&1A)" },
+            SelectedIndex = (int)format,
             MinWidth = 220,
         };
         NumericUpDown trackBox = new()
         {
             Minimum = 0,
-            Maximum = 79,
+            Maximum = 159,
             Increment = 1,
             FormatString = "0",
             Width = 120,
@@ -137,11 +137,11 @@ public partial class MainWindow
         bool users = false, filling = false, firstFill = true;
         async Task Fill()
         {
-            AmsdosFormat f = formatBox.SelectedIndex == 1 ? AmsdosFormat.System : AmsdosFormat.Data;
+            AmsdosFormat f = (AmsdosFormat)Math.Max(0, formatBox.SelectedIndex);
             int t = (int)(trackBox.Value ?? 0);
             List<AmsdosFile> read = await ReadCatalog(drive, f, t);
             // the format or the track changed again meanwhile: that reading is not shown
-            if (f != (formatBox.SelectedIndex == 1 ? AmsdosFormat.System : AmsdosFormat.Data) || t != (int)(trackBox.Value ?? 0))
+            if (f != ((AmsdosFormat)Math.Max(0, formatBox.SelectedIndex)) || t != (int)(trackBox.Value ?? 0))
                 return;
             files = read;
             users = files.Any(x => x.User != 0);
@@ -171,7 +171,7 @@ public partial class MainWindow
                 return;
             // the track of the catalogue of this format (as in Outils > Fichiers)
             filling = true;
-            trackBox.Value = AmsdosFileSystem.DefaultDirectoryTrack(formatBox.SelectedIndex == 1 ? AmsdosFormat.System : AmsdosFormat.Data);
+            trackBox.Value = AmsdosFileSystem.DefaultDirectoryTrack((AmsdosFormat)Math.Max(0, formatBox.SelectedIndex));
             filling = false;
             await Fill();
         };

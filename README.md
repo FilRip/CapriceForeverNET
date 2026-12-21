@@ -230,7 +230,8 @@ le signal est centré comme à la sortie d'un vrai CPC).
   large (portrait), à sa droite sinon (paysage : le pavé et les flèches passent sous le bloc principal). Une touche
   reste appuyée tant que le doigt est dessus (le CPC la répète). SHIFT et CTRL se verrouillent d'un appui (allumés,
   les inscriptions suivent) jusqu'au relâchement de la touche suivante ; un second appui les relâche. Caché par
-  défaut sur PC, affiché par défaut sur Android et iOS.
+  défaut sur PC, affiché par défaut sur Android et iOS. Au-dessus des touches, centré, un bouton « A ↔ B » inverse
+  les disquettes (comme *Disquettes > Inverser les disquettes*).
 - *Entrées > Afficher le joystick tactile* : par-dessus l'écran, en semi-transparence, le manche (8 directions) en
   bas à gauche et les boutons de tir 1 et 2 en bas à droite. Chaque doigt est suivi à part (diriger et tirer en même
   temps). C'est le joystick 1, avec les manettes et le clavier comme joystick. Seuls le manche et les boutons prennent
@@ -244,7 +245,10 @@ le signal est centré comme à la sortie d'un vrai CPC).
   qui n'a pas de touche Retour, les deux touches sont toujours là (la case n'est pas dans le menu).
 
 Barre d'état : la souris sur le nom d'une disquette, de la cassette ou de la cartouche affiche le chemin complet de
-son fichier (`archive.zip > fichier` pour une archive).
+son fichier (`archive.zip > fichier` pour une archive). Une étoile suit le nom d'une disquette modifiée par le CPC et
+pas encore enregistrée (`A: jeu.dsk *`). Un clic droit sur le nom d'une disquette l'éjecte, exactement comme
+*Disquettes > Lecteur A (ou B) > Éjecter* : si elle est modifiée, la question Enregistrer / Ne pas enregistrer /
+Annuler est posée.
 
 Pause : bouton à gauche de la barre d'état (deux barres ; pendant la pause, un triangle vert pour remettre la machine
 en route), comme *Machine > Pause* et la touche Pause.
@@ -376,6 +380,15 @@ Inverser les disquettes (*Disquettes > Inverser les disquettes (A ↔ B)*) : la 
 de B dans A ; un lecteur vide passe vide de l'autre côté. Les modifications non enregistrées, le nom, le chemin et la
 protection en écriture suivent la disquette (elle reste « modifiée », l'enregistrement sera toujours proposé).
 
+Insérer un répertoire (*Disquettes > Lecteur A (ou B) > Insérer un répertoire...*) : un dossier du PC est choisi,
+ses fichiers sont copiés sur une disquette temporaire au format DATA, mise dans le lecteur (sans lancer de RUN).
+Si l'autre lecteur a déjà une disquette temporaire au même nom, celle-ci reçoit le suffixe `-2`. Sur Android et iOS,
+le dossier est lu par le sélecteur de dossiers du système.
+
+Insérer des disquettes (*Disquettes > Insérer des disquettes...*, en bas du menu) : plusieurs fichiers choisis d'un
+coup, triés par nom ; le premier va dans le lecteur A, le second dans le lecteur B. Un message liste ceux qui n'ont
+pas été insérés (au-delà de deux).
+
 Voyant du lecteur de disquette : dans la barre d'état, l'icône du lecteur avec sa lettre (A ou B) tant que le CPC lit
 la disquette (lettre en rouge quand il écrit), gardée 120 ms après chaque accès pour qu'un accès court se voie ;
 une info-bulle précise lecture ou écriture.
@@ -448,6 +461,14 @@ conversion par interpolation sinc à 32 points qui coupe proprement les aigus au
 carte son ; pas pendant la vitesse maximale (turbo). Pendant l'enregistrement, un bouton ■ REC dans la barre d'état
 (avec la durée) l'arrête à tout moment ; fermer l'application termine aussi le fichier proprement.
 
+Enregistrement en YM (*Son > Enregistrer le son dans un fichier YM*) : les registres du PSG (AY-3-8912) relevés à
+chaque image (50 Hz), dans un fichier YM5 non compressé, entrelacé, horloge 1 MHz, terminé par `End!` ; lisible par
+les lecteurs de musique YM (et compressible ensuite avec LHA si l'on veut). Le registre 13 (forme d'enveloppe) vaut
+&FF dans une image où le CPC ne l'a pas écrit (pour ne pas relancer l'enveloppe) ; le bit d'enveloppe des volumes
+(registres 8 à 10) est reconstitué. Pendant l'enregistrement, un bouton « REC YM mm:ss » dans la barre d'état
+l'arrête ; il continue après un changement de machine, et le fichier est terminé à l'arrêt ou en quittant.
+Essai : la musique de Gunfright comparée à un YM de référence, voies et volumes identiques sur 5 418 images.
+
 Enregistrement vidéo (*Fichier > Enregistrer une vidéo...*), image et son, sous Windows, Linux et macOS :
 - `.avi` : intégré, rien à installer. Images en Motion JPEG (qualité 90) et son PCM 16 bits stéréo à 48 000 Hz, dans
   un AVI OpenDML (AVI 2.0, sans limite de taille : segments de 1 Go avec leurs index), lu par VLC, les lecteurs de
@@ -486,6 +507,8 @@ Périphériques (*Machine > Réglages de la machine*, F4, et profils `.ini`) :
   pas fournie avec l'émulateur). Le bouton rouge est la touche Fin (*Entrées > Bouton rouge du Hacker*, sur un
   téléphone) : il allume Le Hacker et réinitialise le CPC en gardant sa mémoire. *Réinitialiser* (F5) l'éteint : le
   BASIC revient. Sa commande BASIC fonctionne (elle prend la ROM 1, où, sans ROM, répond le BASIC du CPC).
+- **Carte M4** (Duke, www.spinpoint.org) : carte d'extension avec une carte micro SD et le Wi-Fi. Voir *Carte M4*
+  plus bas.
 - **Techni-Musique** (synthétiseur vocal TMPI, MEA 8000) : la voix est mélangée au son du CPC, échantillon par
   échantillon. Test : disquette de démonstration, `RUN"DEMO"` (horloge parlante toutes les 10 secondes).
 - **PlayCity** : deux puces AY supplémentaires (ports &F8xx/&F9xx), en stéréo, plus son CTC.
@@ -553,6 +576,46 @@ est rangé dans le dossier des réglages : `X-Mem/`, `X-Mass/`, et `Share/` par 
   liste, effacement…), avec leur résultat. Le bouton *Suivi actif* met le suivi en pause, et *Tout afficher*
   montre aussi chaque commande et chaque octet échangés.
 
+**Carte M4** (Duke) : *Réglages de la machine > Périphériques > Carte M4*, avec en dessous le dossier de sa carte
+SD et la carte réseau du PC à utiliser (clés `.ini` `M4Board`, `M4Directory` et `M4Interface`). Absente des sources
+de Caprice Forever ; faite d'après le source de la ROM et la documentation de Duke (`m4info.txt`, dépôt
+`M4Duke/m4rom` pour les numéros des commandes).
+- **La ROM** n'est pas fournie : mettez `M4ROM` (« M4 BOARD ») dans la liste des ROMs hautes, en général en 6. Sans
+  elle, un message le signale ; à l'inverse, la ROM sans la case cochée fait redémarrer le CPC en boucle (comme sans
+  la carte). Au démarrage : « M4 Board v2.0.6 » sous la version du BASIC. *M4* s'affiche dans la barre d'état.
+- **Fonctionnement** : la ROM envoie chaque commande sur le port &FE00 (octets) et la lance par une écriture sur
+  &FC00 ; la carte répond dans sa propre ROM, qu'elle peut écrire : réponse en &E800, configuration en &F400
+  (gardée jusqu'à la remise sous tension : remise à zéro par *Réinitialiser*), table des sockets en &FE00.
+- **Carte SD** : un dossier du PC (`M4 SD` dans le dossier des réglages par défaut). Au démarrage, la carte SD est
+  le lecteur courant : `CAT`, `LOAD`, `RUN`, `SAVE`, `|DIR` (avec filtre : `|DIR,"*.BAS"`), `|LS` (noms longs),
+  `|CD` (`|CD,".."`, `|CD,"/"`), `|MKDIR`, `|ERA` (jokers), `|REN`, `|COPYF`, `|LONGNAME`, `|TIME` (heure du PC),
+  `|VERSION`. Un `AUTOEXEC.BAS` à la racine est lancé au démarrage, comme sur la vraie carte.
+  - Les noms sont trouvés sans tenir compte de la casse ; un nom long est aussi trouvé par son nom 8.3, celui que
+    montre `CAT` (`LONGFI~1.TXT`).
+  - Comme AMSDOS : un nom sans extension est cherché tel quel, puis en `.BAS` et `.BIN` ; un fichier enregistré sans
+    extension reçoit `.BAS` ou `.BIN` selon son type. Les fichiers gardent leur en-tête AMSDOS.
+  - Le CPC ne peut pas sortir du dossier de la carte.
+- **Disquettes** : `|DISC` revient à AMSDOS (puis `|A`, `|B`), `|SD` retourne sur la carte SD, `|TAPE` sur la
+  cassette. `|FCP,"A:JEU.BIN","C:JEU.BIN"` copie entre les lecteurs (`A:`, `B:`, `C:` la carte SD, `T:` la cassette).
+- **Images DSK** : une image `.dsk` de la carte s'ouvre comme un dossier : `|CD,"JEU.DSK"` (`CAT` montre
+  « Drive C:/JEU.DSK »), `|CD,".."` pour en sortir. On y lit et écrit les fichiers (`LOAD`, `RUN`, `SAVE`, `|ERA`,
+  `|REN`), et les commandes de secteurs du BIOS (&84 et &85) lisent et écrivent ceux de l'image ; l'image est
+  réécrite sur le PC à chaque modification. `|DSKX,"JEU.DSK","/DOSSIER"` extrait ses fichiers dans un dossier de la
+  carte. Formats AMSDOS (Data, Système) seulement : pas de ROMDOS ni de PARADOS 80, pas de formatage de piste.
+- **Réseau** : celui du PC, par la carte réseau choisie dans les réglages (*Celle du système* par défaut), sans
+  émulation du Wi-Fi. `|NETSTAT` (IP, masque, passerelle, DNS et MAC de la carte), `|HTTPGET,"adresse"` (télécharge
+  dans le dossier courant de la carte SD ; l'émulation attend la fin, 30 secondes au plus), et pour les programmes :
+  sockets TCP en client et en serveur (connexion, envoi, réception, attente d'un client), résolution des noms,
+  téléchargement en mémoire. Les connexions et réceptions se font en arrière-plan ; leur état est remis dans la
+  table des sockets à chaque image. TCP seulement, comme la vraie carte ; `|NETSET`, `|WIFI` et `|UPGRADE` ne font
+  rien. Essayé avec les exemples de Duke (dépôt `M4Duke/M4examples`) : `telnet.bin` et `tcpserv.bin`.
+- **Cartouches** (CPC+) : `|CTRUP,"JEU.CPR"` copie une cartouche de la carte SD (`.CPR` ou binaire, 512 Ko au plus)
+  dans la « flash » de la carte (`m4/cartridge.cpr` sur la carte SD, gardée d'une session à l'autre) ; `|CTR` la
+  démarre, comme *Médias > Insérer une cartouche* (la machine devient un CPC+ si besoin et redémarre dessus ; la vraie
+  carte plante sur un CPC qui n'est pas un Plus).
+- **Pas encore fait** : `|SNA` sur un instantané compressé, les images DSK de cartouches converties (GX4000),
+  `|ROMUP` / `|ROMSET` (ROMs de la carte), le réseau UDP.
+
 Débogueur Z80 (*Outils > Débogueur Z80*) : désassemblage (désassembleur de l'original) qui suit PC,
 registres et indicateurs (modifiables), pile, mémoire telle que la voit le Z80 (lecture, écriture d'octets),
 points d'arrêt en exécution, lecture ou écriture (liés à la ROM présente à l'adresse), pas à pas (F7),
@@ -566,6 +629,21 @@ Liste « Mémoire : » en haut à droite : les blocs de 64 Ko de la RAM (« 0 - 
 blocs montrent la RAM elle-même (désassemblage, mémoire, écriture d'octets et assembleur), au choix seulement en
 pause : la liste revient à « 0 - 64 » dès que le Z80 tourne (continuer, pas à pas...), puisqu'il ne peut pas
 exécuter de code dans les autres blocs. Pas de PC ni de points d'arrêt dans les autres blocs.
+La même liste propose aussi les ROMs, pour les déboguer : « ROM basse » et chaque ROM haute présente, nommée d'après
+son en-tête (« ROM 0 : BASIC », « ROM 7 : CPM ROM »...). Ces vues sont en lecture seule ; un point d'arrêt posé dans
+une ROM lui est attaché : il n'arrête le Z80 que si cette ROM est connectée à ce moment-là (un point d'arrêt en &0038
+de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
+- Clic droit sur une ligne du désassemblage : pose ou enlève un point d'arrêt (comme F9).
+- Double-clic sur un point d'arrêt de la liste des points d'arrêt : le désassemblage va à son adresse (avec
+  quelques lignes au-dessus), dans la ROM concernée si elle n'est pas connectée ; pour un point d'arrêt en lecture
+  ou en écriture, la mémoire va aussi à l'adresse. Seule la vue change : ni le PC ni les registres ne bougent, et
+  *Suivre le PC* se décoche.
+- Recocher *Suivre le PC* ramène tout de suite le désassemblage à l'endroit où le Z80 est arrêté.
+- Pas sortant (Maj+F8, bouton *Pas sortant*) : exécute jusqu'au retour de la procédure en cours. Le Z80 avance
+  instruction par instruction et s'arrête juste après un retour effectué (RET, RET cc pris, RETI, RETN) avec la pile
+  au niveau ou au-dessus de celle du moment où l'on a appuyé : les retours des sous-procédures et des interruptions
+  sont ignorés, et ce que la procédure a empilé (PUSH) ne gêne pas. L'exécution se fait par paquets : la fenêtre
+  reste utilisable, F5 l'interrompt, et un point d'arrêt rencontré en chemin l'arrête aussi.
 
 Débogueur BASIC (*Outils > Débogueur BASIC*) : le BASIC Locomotive vu depuis la mémoire du CPC (BASIC 1.0 du 464 ou
 1.1 des 664, 6128 et Plus, reconnu par la ROM 0). En haut : la ligne en cours d'exécution (aucune en mode direct),
@@ -592,6 +670,9 @@ avec leur texte. Comme pour la mémoire du débogueur, un double-clic sur un oct
 disquette devient modifiée comme si le CPC l'avait écrite (à enregistrer avec le menu du lecteur), et la
 modification est gardée dans une session SNR 2. La fenêtre est rafraîchie 4 fois par seconde : les écritures du CPC
 s'y voient tout de suite.
+Case *Ordre physique* (décochée par défaut) : cochée, les secteurs sont listés dans leur ordre sur la piste ;
+décochée, triés par ID. Des boutons `<` et `>` de part et d'autre des listes passent à la piste ou au secteur
+d'avant ou d'après ; ceux des secteurs passent d'une piste à l'autre et sautent les pistes non formatées.
 Bouton Rechercher (en haut à droite, ou Ctrl+F) : texte ou octets en hexadécimal (`C3 00 BE`, `C300BE`, `&C3,&00`,
 `??` pour n'importe quel octet), en texte sans tenir compte des majuscules sauf si « Respecter la casse » est coché
 (le bit 7 est ignoré, comme dans l'affichage : les noms du catalogue sont trouvés même avec leurs attributs).
@@ -615,6 +696,18 @@ orange le catalogue, bleu les pistes réservées ; un clic sur un secteur choisi
 - Supprimer : comme ERA (les entrées du catalogue reçoivent &E5).
 Un fichier du même nom est remplacé après confirmation. La disquette devient modifiée (à enregistrer), refusé si elle
 est protégée. Les écritures sont gardées dans une session SNR 2. Rafraîchie deux fois par seconde.
+Glisser des fichiers du PC sur la fenêtre les importe, comme le bouton Importer (le nom AMSDOS est demandé pour
+chacun).
+
+Désassembler un binaire (*Outils > Désassembler un binaire...*) : trois boutons, *Désassembler un fichier du lecteur
+A*, *... du lecteur B* (le catalogue s'affiche à gauche : nom, extension, taille ; un clic sur un fichier le
+désassemble) et *Désassembler un fichier de l'ordinateur...* (sélecteur de fichiers). L'en-tête AMSDOS est reconnu
+tout seul (somme de contrôle des octets 0 à 66) et n'est pas désassemblé ; ses adresses de début (octets 21-22) et
+d'exécution (octets 26-27) sont mises en commentaire en première ligne (`; Début : &C000   Exécution : &C000`). Le
+champ *Adresse de début* permet de redésassembler à partir d'une autre adresse, utile pour un fichier sans en-tête
+(désassemblé à partir de &0000 par défaut). L'adresse d'exécution est repérée par une ligne de commentaire ; une
+instruction coupée par la fin du fichier est donnée en `db`. Format des lignes : celui du débogueur (adresse,
+octets, instruction). *Enregistrer...* écrit le texte dans un fichier (`.asm` proposé).
 
 Explorateur graphique (*Outils > Explorateur graphique*) : la mémoire dessinée en tuiles, pour retrouver les
 sprites, polices et décors d'un jeu (onglet « Tiles » de l'original). Réglages :

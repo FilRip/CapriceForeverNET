@@ -1696,6 +1696,24 @@ if (Environment.GetEnvironmentVariable("DISKSTAR") is string starShot)
     Console.WriteLine($"Non modifiée : {window.StatusMediaForTest} ; clic droit : {RightClick(1)} -> « {window.StatusMediaForTest} »");
 }
 
+// Cartouche > Éjecter (CARTEJECT: a .cpr which is not a system one): inserted, then ejected (back to the system cartridge)
+if (Environment.GetEnvironmentVariable("CARTEJECT") is string cartPath)
+{
+    Pump(1500);
+    Console.WriteLine($"Avant : {window.StatusMediaForTest} ; Éjecter actif {window.EjectCartridgeEnabledForTest}");
+    Task t = window.InsertCartridgeForTest(cartPath);
+    while (!t.IsCompleted)
+        Pump(20);
+    Pump(1500);
+    Console.WriteLine($"Insérée : {window.StatusMediaForTest} ; Éjecter actif {window.EjectCartridgeEnabledForTest}");
+    t = window.EjectCartridgeForTest();
+    while (!t.IsCompleted)
+        Pump(20);
+    Pump(2500);
+    Console.WriteLine($"Éjectée : {window.StatusMediaForTest} ; Éjecter actif {window.EjectCartridgeEnabledForTest}");
+    window.CaptureRenderedFrame()?.Save("/tmp/ut3/carteject.png");
+}
+
 if (Environment.GetEnvironmentVariable("FILES") is string filesShot)
 {
     Task<int> ins = window.Runner.InvokeAsync(m =>

@@ -115,8 +115,9 @@
         <Separator />
         <MenuItem Header="{v:Tr Menu.ShowOutput}" Click="OnPrinterView" />
       </MenuItem>
-      <MenuItem Header="{v:Tr Menu.Cartridge}">
+      <MenuItem Header="{v:Tr Menu.Cartridge}" SubmenuOpened="OnCartridgeMenuOpened">
         <MenuItem Header="{v:Tr Menu.InsertCartridgeCpr}" Click="OnInsertCartridge" />
+        <MenuItem x:Name="EjectCartridgeItem" Header="{v:Tr Menu.EjectCartridge}" Click="OnEjectCartridge" />
         <MenuItem x:Name="RecentCartridgesMenu" Header="{v:Tr Menu.RecentFiles}" />
         <MenuItem Header="{v:Tr Menu.CPCSystemCartridge}">
           <MenuItem Header="{v:Tr Menu.FrenchBuilt}" Tag="Default CPC+ FR" Click="OnSystemCartridge" />

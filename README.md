@@ -186,7 +186,9 @@ démarre par défaut sur celle de sa langue. On les choisit à deux endroits :
 
 Un profil qui nomme `CPC_PLUS.CPR` utilise ce fichier s'il est dans le dossier des ROMs, sinon la cartouche
 intégrée de la langue du modèle. *Cartouche > Insérer* (ou glisser un `.cpr` sur la fenêtre) passe la machine en
-CPC+ de la même langue et démarre la cartouche. Les profils `.ini` « PLUS » d'origine sont reconnus ; si leur
+CPC+ de la même langue et démarre la cartouche. *Cartouche > Éjecter* enlève la cartouche insérée (par le menu, un
+glisser-déposer ou `|CTR` de la carte M4) : le CPC+ redémarre sur la cartouche système de sa langue (grisé quand la
+machine n'est pas un CPC+ ou qu'elle est déjà sur sa cartouche système). Les profils `.ini` « PLUS » d'origine sont reconnus ; si leur
 cartouche (`Cartridges\...`) est absente, la cartouche système intégrée de leur langue est utilisée (un message le
 signale).
 Les snapshots CPC+ (bloc `CPC+`) se chargent et s'enregistrent ; ils gardent la cartouche en cours.

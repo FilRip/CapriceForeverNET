@@ -443,6 +443,17 @@ public partial class MainWindow
     }
 
     /// <summary>For the tests: Insérer un répertoire without the dialog box.</summary>
+    public Task InsertCartridgeForTest(string path) => InsertCartridge(path);
+    public Task EjectCartridgeForTest() => EjectCartridge();
+    public bool EjectCartridgeEnabledForTest
+    {
+        get
+        {
+            OnCartridgeMenuOpened(null, null);
+            return EjectCartridgeItem.IsEnabled;
+        }
+    }
+
     public async Task InsertFolderForTest(int drive, string folder)
     {
         List<(string FileName, byte[] Data)> items = await ReadFolder(folder);
@@ -839,6 +850,31 @@ public partial class MainWindow
         string p = await PickFile(Lang.T("Main.InsertCartridge"), WithZip(CartridgeFiles));
         if (p != null)
             await InsertCartridge(p);
+    }
+
+    /// <summary>A cartridge that is not a system one is in the CPC+ (Cartouche > Éjecter possible).</summary>
+    bool HasGameCartridge => _profile?.IsPlus == true && !Cartridge.IsSystem(_runner.CartridgePath ?? _profile.CartridgeFilename);
+
+    void OnCartridgeMenuOpened(object sender, RoutedEventArgs e) => EjectCartridgeItem.IsEnabled = HasGameCartridge;
+
+    /// <summary>
+    /// Cartouche > Éjecter: the cartridge inserted (by the menu, a drop or |CTR of the M4 Board) is taken out, the CPC+
+    /// restarts on its system cartridge (that of its language).
+    /// </summary>
+    async void OnEjectCartridge(object sender, RoutedEventArgs e) => await EjectCartridge();
+
+    async Task EjectCartridge()
+    {
+        if (!HasGameCartridge)
+        {
+            ShowMessage(Lang.T("Main.Cartridge"), Lang.T("Main.NoCartridgeToEject"));
+            return;
+        }
+        if (NetRefuses())
+            return;
+        MachineProfile p = _profile.Clone();
+        p.CartridgeFilename = Cartridge.BuiltInFor(p.Device);
+        await ApplyProfile(p);
     }
 
     /// <summary>Cartouche > Cartouche système du CPC+: a built-in one (Tag "Default CPC+ FR"...) or CPC_PLUS.CPR.</summary>

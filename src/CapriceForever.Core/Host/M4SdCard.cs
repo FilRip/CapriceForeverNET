@@ -5,6 +5,8 @@
 // The paths never go out of the folder.
 // A DSK image is entered as a folder (|CD,"GAME.DSK", |CD,".." to leave): its AMSDOS files are read and written
 // there, the sectors read and written by the BIOS commands are its own; the image is written again at each change.
+// A disk game converted to a cartridge (.CPR with the disk in its pages, see CartridgeDisk) is entered the same way,
+// read only.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -33,6 +35,7 @@ public sealed class M4SdCard : IDisposable
     AmsdosFileSystem _dskFs;
     string _dskFile;                                          // its file on the PC
     string _dskName;                                          // its name in the folder
+    bool _dskReadOnly;                                        // the disk of a cartridge: not written
 
     sealed class OpenFile
     {
@@ -395,9 +398,9 @@ public sealed class M4SdCard : IDisposable
             _current = dskCurrent;
             return false;
         }
-        // a DSK image: entered as a folder
+        // a DSK image (or the disk of a cartridge): entered as a folder
         if (Split(path.TrimEnd('/')) is (string d, string n) && n.Length > 0 && n != ".." && n != "."
-            && FindName(d, n, false) is string dskName && dskName.EndsWith(".dsk", StringComparison.OrdinalIgnoreCase))
+            && FindName(d, n, false) is string dskName && IsDiskFile(dskName))
             return EnterDsk(d, dskName);
         if (Split(path.TrimEnd('/') + "/.") is not (string dir, _))
             return false;
@@ -660,12 +663,30 @@ public sealed class M4SdCard : IDisposable
     /// <summary>A name of a file of the DSK entered (no folder in it).</summary>
     static bool IsDskName(string name) => !(name ?? "").Replace('\\', '/').Contains('/');
 
+    /// <summary>A file entered as a folder: a DSK image, or a cartridge (its disk, when it has one).</summary>
+    static bool IsDiskFile(string name) =>
+        name.EndsWith(".dsk", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".cpr", StringComparison.OrdinalIgnoreCase);
+
+    static bool IsCartridge(string file) => file.EndsWith(".cpr", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The DSK image of a file: itself, or the disk of a cartridge (null: a cartridge without disk).</summary>
+    static DskImage LoadImage(string file)
+    {
+        byte[] data = File.ReadAllBytes(file);
+        if (!IsCartridge(file))
+            return new DskImage(data);
+        byte[] dsk = CartridgeDisk.ToDsk(Cartridge.Read(data));
+        return dsk == null ? null : new DskImage(dsk);
+    }
+
     bool EnterDsk(string dir, string name)
     {
         string file = System.IO.Path.Combine(FullDir(dir), name);
         try
         {
-            DskImage image = new(File.ReadAllBytes(file));
+            DskImage image = LoadImage(file);
+            if (image == null)
+                return false;
             AmsdosFileSystem fs = AmsdosFileSystem.Open(image);
             if (fs == null)
                 return false;
@@ -674,6 +695,7 @@ public sealed class M4SdCard : IDisposable
             _dskFs = fs;
             _dskFile = file;
             _dskName = name;
+            _dskReadOnly = IsCartridge(file);
             return true;
         }
         catch (Exception)
@@ -690,11 +712,14 @@ public sealed class M4SdCard : IDisposable
         _dskFs = null;
         _dskFile = null;
         _dskName = null;
+        _dskReadOnly = false;
     }
 
     /// <summary>The image written again on the PC (after a change of a file or a sector).</summary>
     string SaveDsk()
     {
+        if (_dskReadOnly)
+            return "Read only (cartridge).";
         try
         {
             File.WriteAllBytes(_dskFile, _dsk.Image);
@@ -731,6 +756,8 @@ public sealed class M4SdCard : IDisposable
             _files[fd] = new OpenFile { Stream = new MemoryStream(_dskFs.ReadFile(f, true), false) };
             return ((byte)fd, FrOk);
         }
+        if (_dskReadOnly)
+            return (0xFF, FrDenied);
         (string b, string e) = SplitExtension(name.Trim());
         if (AmsdosFileSystem.CheckName(b.ToUpperInvariant(), e.ToUpperInvariant()) != null)
             return (0xFF, FrNoPath);
@@ -768,6 +795,8 @@ public sealed class M4SdCard : IDisposable
 
     string EraseInDsk(string mask)
     {
+        if (_dskReadOnly)
+            return "Read only (cartridge).";
         Regex regex = Mask(mask.Trim());
         List<AmsdosFile> files = _dskFs.Files.Where(f => regex.IsMatch(f.FullName)).ToList();
         if (files.Count == 0)
@@ -786,6 +815,8 @@ public sealed class M4SdCard : IDisposable
 
     string RenameInDsk(string first, string second)
     {
+        if (_dskReadOnly)
+            return "Read only (cartridge).";
         AmsdosFile f1 = FindInDsk(first);
         AmsdosFile f2 = FindInDsk(second);
         (AmsdosFile from, string to) = f1 != null && f2 == null ? (f1, second) : f2 != null && f1 == null ? (f2, first) : (null, null);
@@ -819,7 +850,7 @@ public sealed class M4SdCard : IDisposable
     /// <summary>A sector written in the DSK entered (C_WRITESECTOR): false without DSK or sector.</summary>
     public bool WriteSector(int track, byte sector, byte[] data)
     {
-        if (_dsk == null || !_dsk.Write(track, sector, data))
+        if (_dsk == null || _dskReadOnly || !_dsk.Write(track, sector, data))
             return false;
         // the catalogue may have changed
         _dskFs = AmsdosFileSystem.Open(_dsk) ?? _dskFs;
@@ -835,7 +866,7 @@ public sealed class M4SdCard : IDisposable
         if (_extract.Count == 0)
         {
             // which one is the image
-            bool firstIsDsk = first.Trim().EndsWith(".dsk", StringComparison.OrdinalIgnoreCase);
+            bool firstIsDsk = IsDiskFile(first.Trim());
             Extract(firstIsDsk ? first : second, firstIsDsk ? second : first);
         }
         return _extract.Dequeue();
@@ -852,7 +883,8 @@ public sealed class M4SdCard : IDisposable
         AmsdosFileSystem fs;
         try
         {
-            fs = AmsdosFileSystem.Open(new DskImage(File.ReadAllBytes(dskFile)));
+            DskImage image = LoadImage(dskFile);
+            fs = image == null ? null : AmsdosFileSystem.Open(image);
         }
         catch (Exception)
         {

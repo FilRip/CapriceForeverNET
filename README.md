@@ -604,6 +604,13 @@ de Caprice Forever ; faite d'après le source de la ROM et la documentation de D
   `|REN`), et les commandes de secteurs du BIOS (&84 et &85) lisent et écrivent ceux de l'image ; l'image est
   réécrite sur le PC à chaque modification. `|DSKX,"JEU.DSK","/DOSSIER"` extrait ses fichiers dans un dossier de la
   carte. Formats AMSDOS (Data, Système) seulement : pas de ROMDOS ni de PARADOS 80, pas de formatage de piste.
+- **Jeux de disquette convertis en cartouche** (GX4000, « CPR DSK images » de la carte) : une cartouche `.CPR` qui
+  contient la disquette d'origine s'ouvre comme une image DSK, en lecture seule : `|CD,"1942.CPR"`, `CAT`, `LOAD`,
+  `RUN`, `|DSKX`. Ces cartouches ont le système, le BASIC et un AMSDOS modifié dans leurs premières pages, puis la
+  zone de données de la disquette (format DATA) : ses blocs de 1 Ko à la suite, du catalogue (blocs 0 et 1) aux
+  fichiers, à partir du début d'une page (la page 3 pour 1942). La page est trouvée en cherchant un catalogue
+  AMSDOS valide, et la disquette est refaite en image DSK DATA. Essai : 1942 (`RUN"1942"`, et `LOAD"1942.ECR"`
+  affiche l'écran titre).
 - **Réseau** : celui du PC, par la carte réseau choisie dans les réglages (*Celle du système* par défaut), sans
   émulation du Wi-Fi. `|NETSTAT` (IP, masque, passerelle, DNS et MAC de la carte), `|HTTPGET,"adresse"` (télécharge
   dans le dossier courant de la carte SD ; l'émulation attend la fin, 30 secondes au plus), et pour les programmes :
@@ -620,8 +627,7 @@ de Caprice Forever ; faite d'après le source de la ROM et la documentation de D
   M4 d'un coup : un instantané pris dans une ROM (BASIC…) repart bien. L'instantané doit venir du même modèle (un
   instantané de 464 pris dans le BASIC 1.0 plante sur un 6128). Le nom passé par `|SNA` est suivi de 3 octets de
   plus : il s'arrête au premier caractère de contrôle ou guillemet.
-- **Pas encore fait** : `|SNA` sur un instantané compressé, les images DSK de cartouches converties (GX4000),
-  `|ROMUP` / `|ROMSET` (ROMs de la carte), le réseau UDP.
+- **Pas encore fait** : `|SNA` sur un instantané compressé, `|ROMUP` / `|ROMSET` (ROMs de la carte), le réseau UDP.
 
 Débogueur Z80 (*Outils > Débogueur Z80*) : désassemblage (désassembleur de l'original) qui suit PC,
 registres et indicateurs (modifiables), pile, mémoire telle que la voit le Z80 (lecture, écriture d'octets),

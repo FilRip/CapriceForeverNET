@@ -57,6 +57,18 @@ public sealed class M4SdCard : IDisposable
     /// <summary>The PC folder of the current folder (that of the DSK image when one is entered).</summary>
     public string CurrentFolder => FullDir(_current);
 
+    /// <summary>The "flash" of the board for a cartridge (|CTRUP, |CTR): m4/cartridge.cpr on the card.</summary>
+    public string CartridgeFile => System.IO.Path.Combine(_root, "m4", "cartridge.cpr");
+
+    /// <summary>The PC file of a file of the card (current folder, a path; any case, 8.3 name), null if none.</summary>
+    public string FindFile(string name)
+    {
+        if (Split(name) is not (string dir, string file) || file.Length == 0)
+            return null;
+        string real = FindName(dir, file, false);
+        return real == null ? null : System.IO.Path.Combine(FullDir(dir), real);
+    }
+
     /// <summary>A DSK image is entered.</summary>
     public bool InDsk => _dsk != null;
 

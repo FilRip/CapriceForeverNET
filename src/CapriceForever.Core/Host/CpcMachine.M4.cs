@@ -8,7 +8,9 @@
 // frame and each command.
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
+using System.Threading;
 
 namespace CapriceForever.Core.Host;
 
@@ -23,7 +25,10 @@ public sealed unsafe partial class CpcMachine
         M4DirSetArgs = 0x4325, M4Version = 0x4326, M4Upgrade = 0x4327, M4CopyFile = 0x432A, M4NetRssi = 0x4337,
         M4GetNetwork = 0x433B, M4DskExtract = 0x4330, M4HttpGetMem = 0x4328, M4CopyBuf = 0x4329,
         M4NetSocket = 0x4331, M4NetConnect = 0x4332, M4NetClose = 0x4333, M4NetSend = 0x4334, M4NetRecv = 0x4335,
-        M4NetHostIp = 0x4336, M4NetBind = 0x4338, M4NetListen = 0x4339, M4NetAccept = 0x433A, M4WifiPower = 0x433C, M4RomCopy = 0x43FC, M4RomWrite = 0x43FD, M4Config = 0x43FE;
+        M4NetHostIp = 0x4336, M4NetBind = 0x4338, M4NetListen = 0x4339, M4NetAccept = 0x433A, M4WifiPower = 0x433C,
+        M4CtrBoot = 0x432E, M4CtrUpload = 0x432F, M4RomCopy = 0x43FC, M4RomWrite = 0x43FD, M4Config = 0x43FE;
+
+    const int M4CartridgeMax = 512 * 1024;           // |CTRUP: 256 KB, 512 KB with the romboard set to 16 ROMs
 
     const int M4ResponseMax = 0xC00;                // &E800-&F3FF
 
@@ -35,6 +40,7 @@ public sealed unsafe partial class CpcMachine
     M4Network _m4Net;                               // its network
     byte[] _m4RomImage;                             // the ROM as loaded (the board writes into its copy)
     readonly List<byte> _m4Command = [];            // bytes written to DATAPORT since the last command
+    string _m4CartridgeRequest;                     // |CTR: the cartridge to start (taken by the window)
 
     /// <summary>Slot of the ROM of the M4 Board, -1 when there is none.</summary>
     public int M4RomSlot => _m4Slot;
@@ -131,6 +137,34 @@ public sealed unsafe partial class CpcMachine
                 m.RunM4Command();
                 m._m4Command.Clear();
                 break;
+        }
+    }
+
+    /// <summary>
+    /// |CTR asked to start the cartridge flashed by |CTRUP: its file (in the folder m4 of the SD card), given once
+    /// (the window inserts it as a cartridge: the machine restarts on it); null when nothing is asked.
+    /// </summary>
+    public string TakeM4CartridgeRequest() => Interlocked.Exchange(ref _m4CartridgeRequest, null);
+
+    /// <summary>|CTRUP: a cartridge of the SD card (.CPR or plain binary) copied into the "flash" of the board.</summary>
+    string M4UploadCartridge(string name)
+    {
+        string file = _m4Sd.FindFile(name);
+        if (file == null)
+            return $"{name} not found.\r\n";
+        try
+        {
+            byte[] data = File.ReadAllBytes(file);
+            if (data.Length > M4CartridgeMax)
+                return "Cartridge too big (max. 512KB).\r\n";
+            byte[][] pages = Cartridge.Read(data);
+            Directory.CreateDirectory(Path.GetDirectoryName(_m4Sd.CartridgeFile));
+            File.WriteAllBytes(_m4Sd.CartridgeFile, data);
+            return $"Cartridge uploaded ({pages.Length * 16}KB). |CTR to start it.\r\n";
+        }
+        catch (Exception ex)
+        {
+            return ex.Message + "\r\n";
         }
     }
 
@@ -377,6 +411,15 @@ public sealed unsafe partial class CpcMachine
             case M4WriteSector:
                 // track, sector, drive (not used), the 512 bytes
                 M4Respond(command, [(byte)(data.Length >= 3 && _m4Sd.WriteSector(data[0], data[1], data[3..]) ? 0 : 1)]);
+                break;
+            case M4CtrUpload:
+                M4RespondText(command, M4UploadCartridge(M4String(data, 0)));
+                break;
+            case M4CtrBoot:
+                // the cartridge flashed: started by the window (the machine restarts on it)
+                if (File.Exists(_m4Sd.CartridgeFile))
+                    _m4CartridgeRequest = _m4Sd.CartridgeFile;
+                M4Respond(command, [0]);
                 break;
             case M4DskExtract:
                 {

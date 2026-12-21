@@ -79,7 +79,13 @@ public partial class MainWindow : AppWindow
         AddHandler(KeyUpEvent, OnPreviewKeyUp, RoutingStrategies.Tunnel);
         Deactivated += (_, _) => ReleaseAllKeys();
 
-        _statusTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => UpdateStatus());
+        _statusTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, async (_, _) =>
+        {
+            UpdateStatus();
+            // |CTR of the M4 Board: its cartridge inserted (the machine becomes a CPC+ if needed, restarts on it)
+            if (_runner.TakeM4CartridgeRequest() is string cartridge)
+                await InsertCartridge(cartridge);
+        });
         _statusTimer.Start();
 
         Opened += (_, _) => StartEmulation();

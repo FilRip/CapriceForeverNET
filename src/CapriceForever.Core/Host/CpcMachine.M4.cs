@@ -9,6 +9,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 
@@ -41,6 +42,7 @@ public sealed unsafe partial class CpcMachine
     byte[] _m4RomImage;                             // the ROM as loaded (the board writes into its copy)
     readonly List<byte> _m4Command = [];            // bytes written to DATAPORT since the last command
     string _m4CartridgeRequest;                     // |CTR: the cartridge to start (taken by the window)
+    bool _m4SnaRomPending;                          // |SNA: the upper ROM of the snapshot to select at its start
 
     /// <summary>Slot of the ROM of the M4 Board, -1 when there is none.</summary>
     public int M4RomSlot => _m4Slot;
@@ -111,6 +113,7 @@ public sealed unsafe partial class CpcMachine
     void ResetM4()
     {
         _m4Command.Clear();
+        _m4SnaRomPending = false;
         _m4Sd?.Reset();
         _m4Net?.Reset();
         if (_m4Slot < 0 || _m4RomImage == null || NativeCPC->memmap_ROM[_m4Slot] == null)
@@ -124,6 +127,12 @@ public sealed unsafe partial class CpcMachine
         CpcMachine m = _running;
         if (m == null || m._m4Slot < 0)
             return;
+        // |SNA: the jump into the snapshot (its first instruction sets the ROMs of the gate array)
+        if (m._m4SnaRomPending && (port & 0xC000) == 0x4000 && (value & 0xC0) == 0x80)
+        {
+            m._m4SnaRomPending = false;
+            m.StartM4Sna();
+        }
         switch (port >> 8)
         {
             case 0xFE:
@@ -192,6 +201,54 @@ public sealed unsafe partial class CpcMachine
             M4RomPoke(address + i, table[i]);
     }
 
+    /// <summary>
+    /// |SNA: the jump of the ROM into the snapshot (sna_jumper, &amp;FFF0: OUT (C),C to the gate array, POP AF, LD SP,
+    /// LD BC, EI or DI, JP) finished at once, when its OUT is made: the rest of the jump is read from the M4 ROM, which
+    /// may no more be there when the snapshot has the upper ROM enabled. The upper ROM of the snapshot is then
+    /// selected (the M4 ROM was selected until there): a snapshot taken in a ROM (BASIC...) goes on in it.
+    /// </summary>
+    void StartM4Sna()
+    {
+        tZ80* z = NativeCPC->Z80;
+        const int jumper = 0xFFF0;
+        if (M4RomPeek(jumper + 3) == 0x31 && M4RomPeek(jumper + 6) == 0x01 && M4RomPeek(jumper + 10) == 0xC3)
+        {
+            z->Regs.AF.UShort.l = (ushort)(M4RomPeek(jumper + 13) | M4RomPeek(jumper + 14) << 8);
+            z->Regs.SP.UShort.l = (ushort)(M4RomPeek(jumper + 4) | M4RomPeek(jumper + 5) << 8);
+            z->Regs.BC.UShort.l = (ushort)(M4RomPeek(jumper + 7) | M4RomPeek(jumper + 8) << 8);
+            byte interrupts = M4RomPeek(jumper + 9) == 0xFB ? (byte)1 : (byte)0;
+            z->Regs.IFF1 = interrupts;
+            z->Regs.IFF2 = interrupts;
+            z->Regs.PC.UShort.l = (ushort)(M4RomPeek(jumper + 11) | M4RomPeek(jumper + 12) << 8);
+        }
+        SelectM4SnaRom();
+    }
+
+    /// <summary>
+    /// The upper ROM of the snapshot loaded by |SNA (byte &amp;55 of its header, kept by the ROM at snamem, address
+    /// given at &amp;FF0E), selected as by an OUT on &amp;DFxx (the gate array then uses it).
+    /// </summary>
+    void SelectM4SnaRom()
+    {
+        tNativeCPC* cpc = NativeCPC;
+        uint rom = M4RomPeek(M4TableAddress(0x0E) + 0x55);
+        tGateArray* ga = cpc->GateArray;
+        if (cpc->CPCModel >= 8)
+        {
+            uint page = rom == 7 ? 3u : rom >= 128 ? rom & 31 : 1u;
+            ga->upper_ROM = page;
+            if (cpc->memmap_ROM[rom & 31] != null && rom < 32)
+                cpc->pbExpansionROM = cpc->memmap_ROM[rom];
+            else if (cpc->CartridgePagesCount > 0)
+                cpc->pbExpansionROM = cpc->CartridgePages[page % cpc->CartridgePagesCount];
+        }
+        else
+        {
+            ga->upper_ROM = rom;
+            cpc->pbExpansionROM = rom < 32 && cpc->memmap_ROM[rom] != null ? cpc->memmap_ROM[rom] : cpc->pbROMhi;
+        }
+    }
+
     // ------------------------------------------------------------------ the ROM of the board
     byte* M4Rom => NativeCPC->memmap_ROM[_m4Slot];
 
@@ -238,13 +295,18 @@ public sealed unsafe partial class CpcMachine
         M4Respond(command, [.. data]);
     }
 
-    /// <summary>A text of the data (ASCII, up to its 0).</summary>
+    /// <summary>
+    /// A text of the data (ASCII, up to its 0). |SNA sends 3 bytes more than its name, taken in the memory after it:
+    /// a name ends also at a control character or a quote (never in a file name).
+    /// </summary>
     static string M4String(byte[] data, int start)
     {
         if (start < 0 || start >= data.Length)
             return "";
         int end = Array.IndexOf(data, (byte)0, start);
-        return Encoding.ASCII.GetString(data, start, (end < 0 ? data.Length : end) - start);
+        string text = Encoding.ASCII.GetString(data, start, (end < 0 ? data.Length : end) - start);
+        int stop = text.IndexOfAny(['"', .. Enumerable.Range(1, 31).Select(c => (char)c)]);
+        return stop < 0 ? text : text[..stop];
     }
 
     /// <summary>The result of a change: 0, or 1 and the error to show.</summary>
@@ -287,6 +349,8 @@ public sealed unsafe partial class CpcMachine
                         address += 0xC000;
                     for (int i = 0; i < length; i++)
                         M4RomPoke(address + i, data[5 + i]);
+                    // |SNA writes its jump into the snapshot (15 bytes at sna_jumper, &FFF0)
+                    _m4SnaRomPending = address == 0xFFF0 && length == 15;
                 }
                 break;
             case M4RomCopy:

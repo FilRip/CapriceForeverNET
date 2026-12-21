@@ -615,6 +615,11 @@ de Caprice Forever ; faite d'après le source de la ROM et la documentation de D
   dans la « flash » de la carte (`m4/cartridge.cpr` sur la carte SD, gardée d'une session à l'autre) ; `|CTR` la
   démarre, comme *Médias > Insérer une cartouche* (la machine devient un CPC+ si besoin et redémarre dessus ; la vraie
   carte plante sur un CPC qui n'est pas un Plus).
+- **Instantanés** : `|SNA,"JEU.SNA"` charge un instantané (64 ou 128 Ko, non compressé) de la carte SD. À son
+  démarrage, la carte sélectionne la ROM haute de l'instantané (octet &55 de l'en-tête) et finit le saut de la ROM
+  M4 d'un coup : un instantané pris dans une ROM (BASIC…) repart bien. L'instantané doit venir du même modèle (un
+  instantané de 464 pris dans le BASIC 1.0 plante sur un 6128). Le nom passé par `|SNA` est suivi de 3 octets de
+  plus : il s'arrête au premier caractère de contrôle ou guillemet.
 - **Pas encore fait** : `|SNA` sur un instantané compressé, les images DSK de cartouches converties (GX4000),
   `|ROMUP` / `|ROMSET` (ROMs de la carte), le réseau UDP.
 

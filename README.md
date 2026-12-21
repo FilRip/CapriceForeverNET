@@ -97,8 +97,9 @@ est tapé. Avec un en-tête AMSDOS (binaire, BASIC), il est chargé à ses adres
 comme un fichier ASCII (programme BASIC enregistré avec `,A`). Pour un dossier, tous ses fichiers (pas ses
 sous-dossiers) vont sur la disquette (noms AMSDOS tirés de leurs noms, un chiffre au bout en cas de doublon), lancée
 comme une disquette ordinaire (le programme trouvé par le démarrage automatique de l'original, sinon CAT) ; s'ils
-dépassent 178 Ko ou 64 entrées (une disquette DATA), rien n'est fait (un message le dit). Il faut une machine avec
-lecteur de disquette.
+dépassent 178 Ko ou 64 entrées (une disquette DATA), la disquette est une ROMDOS D10 (796 Ko, 128 entrées), sans
+question (il faut alors la ROM ParaDOS ou ROMDOS à la place d'AMSDOS pour la lire) ; au-delà, rien n'est fait (un
+message le dit). Il faut une machine avec lecteur de disquette.
 
 Les paramètres du Caprice Forever d'origine sont aussi reconnus (majuscules ou minuscules indifférentes ; une
 valeur avec des espaces se met entre guillemets, `""` dans les guillemets donnant un `"`) :
@@ -399,6 +400,9 @@ protection en écriture suivent la disquette (elle reste « modifiée », l'enre
 
 Insérer un répertoire (*Disquettes > Lecteur A (ou B) > Insérer un répertoire...*) : un dossier du PC est choisi,
 ses fichiers sont copiés sur une disquette temporaire au format DATA, mise dans le lecteur (sans lancer de RUN).
+S'ils dépassent 178 Ko (ou 64 entrées) mais tiennent sur une ROMDOS D10 (796 Ko, 128 entrées), une question propose
+de créer plutôt une disquette ROMDOS D10 (lue avec la ROM ParaDOS ou ROMDOS à la place d'AMSDOS) ; *Annuler* ne fait
+rien. Au-delà de 796 Ko, un message le dit et rien n'est fait.
 Si l'autre lecteur a déjà une disquette temporaire au même nom, celle-ci reçoit le suffixe `-2`. Sur Android et iOS,
 le dossier est lu par le sélecteur de dossiers du système.
 

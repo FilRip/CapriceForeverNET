@@ -12,6 +12,7 @@ using Avalonia.Threading;
 using CapriceForever.Desktop;
 using CapriceForever.Desktop.Views;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using System.Threading.Tasks;
 using CapriceForever.Desktop.Emulation;
 using System.Reflection;
@@ -787,6 +788,46 @@ if (Environment.GetEnvironmentVariable("DISKLED") is string ledShot)
             break;
         }
     }
+}
+
+if (Environment.GetEnvironmentVariable("BIGFOLDER") is string bigFolder)
+{
+    // Insérer un répertoire with more than 178 KB: the question (ROMDOS D10 or nothing), then from the command line
+    Pump(1500);
+    string answer = Environment.GetEnvironmentVariable("BIGFOLDER_ANSWER") ?? "0";
+    Task t = window.InsertFolderForTest(0, bigFolder);
+    Pump(800);
+    Window question = window.OwnedWindows.LastOrDefault();
+    question?.CaptureRenderedFrame()?.Save(bigFolder + "_question.png");
+    Button choice = question?.GetVisualDescendants().OfType<Button>().ElementAtOrDefault(int.Parse(answer));
+    Console.WriteLine($"Question : {question?.Title} -> {choice?.Content}");
+    choice?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    for (int i = 0; i < 300 && !t.IsCompleted; i++)
+        Pump(10);
+    Pump(500);
+    Console.WriteLine($"Menu : {window.StatusMediaForTest}");
+    Task<string> fsInfo = window.Runner.InvokeAsync(m =>
+    {
+        if (!m.IsDiskInserted(DiskDrive.A))
+            return "pas de disquette";
+        AmsdosFileSystem fs = m.OpenFileSystem(DiskDrive.A);
+        return fs == null ? "illisible" : $"{fs.Format}, {fs.Files.Count} fichiers, {fs.FreeKB} Ko libres";
+    });
+    while (!fsInfo.IsCompleted)
+        Pump(5);
+    Console.WriteLine("Lecteur A : " + fsInfo.Result);
+    Task r = window.RunFolder(bigFolder);
+    for (int i = 0; i < 300 && !r.IsCompleted; i++)
+        Pump(10);
+    Pump(500);
+    fsInfo = window.Runner.InvokeAsync(m =>
+    {
+        AmsdosFileSystem fs = m.OpenFileSystem(DiskDrive.A);
+        return fs == null ? "illisible" : $"{fs.Format}, {fs.Files.Count} fichiers, {fs.FreeKB} Ko libres";
+    });
+    while (!fsInfo.IsCompleted)
+        Pump(5);
+    Console.WriteLine($"Ligne de commande : {window.StatusMediaForTest} / {fsInfo.Result} / fenêtres {window.OwnedWindows.Count}");
 }
 
 if (Environment.GetEnvironmentVariable("TYPEDCHARS") is string typedShot)

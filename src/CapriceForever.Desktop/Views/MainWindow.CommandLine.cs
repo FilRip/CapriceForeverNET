@@ -22,6 +22,7 @@ namespace CapriceForever.Desktop.Views;
 public partial class MainWindow
 {
     const int DataDiskKB = 178, DataDiskEntries = 64;     // capacity of a DATA disk (blocks of 1 KB, directory)
+    const int RomdosDiskKB = 796, RomdosDiskEntries = 128; // of a ROMDOS D10 disk (blocks of 2 KB), read by ParaDOS
 
     bool _commandLineTaken;
     bool _quiet;            // /Quiet: the messages go to the status bar
@@ -354,15 +355,19 @@ public partial class MainWindow
         return (name, ext, data, header);
     }
 
-    /// <summary>Space taken on a DATA disk: blocks of 1 KB and directory entries (16 KB each).</summary>
-    static (int KB, int Entries) DiskSpace(IEnumerable<byte[]> files)
+    /// <summary>
+    /// Space taken on a DATA disk (blocks of 1 KB), or a ROMDOS D10 one (<paramref name="blockKB"/> 2), and the
+    /// directory entries (16 KB each).
+    /// </summary>
+    static (int KB, int Entries) DiskSpace(IEnumerable<byte[]> files, int blockKB = 1)
     {
         int kb = 0, entries = 0;
+        int blockSize = blockKB * 1024;
         foreach (byte[] d in files)
         {
-            int blocks = Math.Max(1, (d.Length + 1023) / 1024);
-            kb += blocks;
-            entries += Math.Max(1, (blocks + 15) / 16);
+            int blocks = Math.Max(1, (d.Length + blockSize - 1) / blockSize);
+            kb += blocks * blockKB;
+            entries += Math.Max(1, (blocks * blockKB + 15) / 16);
         }
         return (kb, entries);
     }
@@ -396,8 +401,9 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// A folder: all its files (not its sub-folders) on a new disk in drive A, started as a disk is. Nothing is done
-    /// when they do not fit on a DATA disk (178 KB, 64 entries).
+    /// A folder: all its files (not its sub-folders) on a new disk in drive A, started as a disk is: a ROMDOS D10 disk,
+    /// without asking, when they do not fit on a DATA disk (178 KB, 64 entries). Nothing is done when they do not fit
+    /// on a ROMDOS D10 disk either (796 KB, 128 entries).
     /// </summary>
     public async Task RunFolder(string folder)
     {
@@ -438,7 +444,9 @@ public partial class MainWindow
     /// <summary>
     /// The files of a folder on a new DATA disk in <paramref name="drive"/>: started as a disk is when
     /// <paramref name="start"/> (the command line), only inserted otherwise (Disques > Lecteur > Insérer un
-    /// répertoire). Nothing is done when they do not fit on a DATA disk (178 KB, 64 entries).
+    /// répertoire). When they do not fit on a DATA disk (178 KB, 64 entries) but fit on a ROMDOS D10 one (796 KB,
+    /// 128 entries, read by ParaDOS), the disk is a ROMDOS D10 one: asked first from the menu (no: nothing is
+    /// done), not from the command line. Nothing is done when they fit on neither.
     /// </summary>
     async Task FolderDisk(string folderName, List<(string FileName, byte[] Data)> items, Core.Host.DiskDrive drive, bool start)
     {
@@ -462,23 +470,32 @@ public partial class MainWindow
             ShowMessage(folderName, Lang.T("Main.FolderContainsNoFile"));
             return;
         }
+        BlankDiskFormat format = BlankDiskFormat.Data;
         (int kb, int entries) = DiskSpace(files.Select(f => f.Data));
         if (kb > DataDiskKB || entries > DataDiskEntries)
         {
-            ShowMessage(folderName, Lang.F("Main.FilesFolderDoNotFitDiskKBEntries", kb, entries)
-                + Lang.F("Main.KBEntriesMostNothingDone", DataDiskKB, DataDiskEntries));
-            return;
+            (int romdosKB, int romdosEntries) = DiskSpace(files.Select(f => f.Data), 2);
+            if (romdosKB > RomdosDiskKB || romdosEntries > RomdosDiskEntries)
+            {
+                ShowMessage(folderName, Lang.F("Main.FilesFolderDoNotFitDiskKBEntries", romdosKB, romdosEntries)
+                    + Lang.F("Main.KBEntriesMostNothingDone", RomdosDiskKB, RomdosDiskEntries));
+                return;
+            }
+            if (!start && await Ask(folderName, Lang.F("Main.FolderTooBigForDataDisk", kb, DataDiskKB, RomdosDiskKB),
+                    Lang.T("Main.CreateRomdosDisk"), Lang.T("Main.Cancel")) != 0)
+                return;
+            format = BlankDiskFormat.RomdosD10;
         }
-        await MakeDisk(AmsdosName(folderName, 8, "DOSSIER"), files, null, folderName, start, drive);
+        await MakeDisk(AmsdosName(folderName, 8, "DOSSIER"), files, null, folderName, start, drive, format);
     }
 
     /// <summary>
-    /// A new DATA disk with these files, saved in the temporary folder (CapriceForever\NAME.dsk) and put in
+    /// A new DATA disk (or <paramref name="format"/>) with these files, saved in the temporary folder (CapriceForever\NAME.dsk) and put in
     /// <paramref name="drive"/>, then (<paramref name="start"/>) a reset and RUN"<paramref name="run"/> (null: the
     /// program found on the disk, otherwise CAT).
     /// </summary>
     async Task<bool> MakeDisk(string diskName, IEnumerable<(string Name, string Ext, byte[] Data)> files, string run, string what, bool start = true,
-        Core.Host.DiskDrive drive = Core.Host.DiskDrive.A)
+        Core.Host.DiskDrive drive = Core.Host.DiskDrive.A, BlankDiskFormat format = BlankDiskFormat.Data)
     {
         if (_profile != null && !_profile.FloppyDrive)
         {
@@ -499,8 +516,8 @@ public partial class MainWindow
             try
             {
                 // the disk is made in the drive, then inserted again from its image (not "modified")
-                m.InsertDisk(drive, BlankDisk.Create(BlankDiskFormat.Data), diskFile, false);
-                AmsdosFileSystem fs = m.OpenFileSystem(drive, AmsdosFormat.Data);
+                m.InsertDisk(drive, BlankDisk.Create(format), diskFile, false);
+                AmsdosFileSystem fs = m.OpenFileSystem(drive, format == BlankDiskFormat.RomdosD10 ? AmsdosFormat.RomdosD10 : AmsdosFormat.Data);
                 foreach ((string Name, string Ext, byte[] Data) f in list)
                     fs.Write(0, f.Name, f.Ext, f.Data);
                 byte[] image = m.GetDiskImage(drive);

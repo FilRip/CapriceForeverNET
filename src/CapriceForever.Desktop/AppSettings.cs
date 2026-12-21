@@ -46,6 +46,11 @@ public sealed class AppSettings
     public int MixPlayCity { get; set; } = 100;
     public bool KeyboardJoystick { get; set; }
     public bool StartIsSpace { get; set; } = true;
+    /// <summary>
+    /// Entrées > Utiliser la redéfinition des touches du clavier: on, the keys are positional (where the CPC key is);
+    /// off, the character of the PC key is typed (! gives ! on the CPC, with the keys it needs there).
+    /// </summary>
+    public bool UseKeyboardMapping { get; set; } = true;
     /// <summary>Visual keyboard of the CPC shown (null: shown on Android, hidden on a PC).</summary>
     public bool? VirtualKeyboard { get; set; }
     /// <summary>Touch joystick over the screen.</summary>

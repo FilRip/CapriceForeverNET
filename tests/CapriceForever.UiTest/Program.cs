@@ -789,6 +789,36 @@ if (Environment.GetEnvironmentVariable("DISKLED") is string ledShot)
     }
 }
 
+if (Environment.GetEnvironmentVariable("TYPEDCHARS") is string typedShot)
+{
+    // Entrées > Utiliser la redéfinition des touches du clavier: the key left of the right SHIFT of a French PC
+    // keyboard (PhysicalKey.Slash, "!"), with the redefinition (positional: the / of the CPC) then without ("!")
+    Pump(3000);
+    window.Runner.Post(m => m.AutoType(m.AutoTypeStartBasic));     // a CPC+: BASIC from its menu
+    Pump(3000);
+    void Key(PhysicalKey k, string symbol, KeyModifiers mods = KeyModifiers.None)
+    {
+        window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, PhysicalKey = k, KeySymbol = symbol, KeyModifiers = mods, Source = window });
+        Pump(120);
+        window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, PhysicalKey = k, KeySymbol = symbol, KeyModifiers = mods, Source = window });
+        Pump(120);
+    }
+    MethodInfo toggle = typeof(MainWindow).GetMethod("OnUseKeyboardMapping", BindingFlags.NonPublic | BindingFlags.Instance);
+    Key(PhysicalKey.Slash, "!");
+    Key(PhysicalKey.Digit1, "&");
+    toggle.Invoke(window, new object[] { null, null });
+    Key(PhysicalKey.Space, " ");
+    Key(PhysicalKey.Slash, "!");
+    Key(PhysicalKey.Digit1, "&");
+    Key(PhysicalKey.Q, "a");
+    Key(PhysicalKey.Semicolon, "M");
+    Key(PhysicalKey.Digit2, "\u00E9");
+    Pump(500);
+    window.CaptureRenderedFrame()?.Save(typedShot);
+    toggle.Invoke(window, new object[] { null, null });
+    Console.WriteLine("Redéfinition remise : " + window.FindControl<MenuItem>("UseKeyboardMappingItem").IsChecked);
+}
+
 if (Environment.GetEnvironmentVariable("ROMDOSD10") is string d10Disk)
 {
     // a new ROMDOS D10 disk (read by ParaDOS) in drive A, a file written on it, then Outils > Fichiers

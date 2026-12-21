@@ -377,7 +377,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
     public bool AsciiKeyDown(char c)
     {
         byte idx = Native.ascii_to_cpc_keyindex[(byte)c];
-        if (idx == Native.CPC_KEY_INVALID)
+        if (idx == Native.CPC_KEY_INVALID || KeyboardMap[idx] == 0xFF)   // no key for it on this CPC
             return false;
         CpcKeyDown(idx);
         return true;
@@ -387,7 +387,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
     public void AsciiKeyUp(char c)
     {
         byte idx = Native.ascii_to_cpc_keyindex[(byte)c];
-        if (idx != Native.CPC_KEY_INVALID)
+        if (idx != Native.CPC_KEY_INVALID && KeyboardMap[idx] != 0xFF)
             CpcKeyUp(idx);
     }
 

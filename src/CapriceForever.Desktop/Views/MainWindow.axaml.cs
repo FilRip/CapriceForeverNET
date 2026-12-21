@@ -23,6 +23,8 @@ public partial class MainWindow : AppWindow
     readonly AppSettings _settings = AppSettings.Load();
     readonly EmulatorRunner _runner = new();
     readonly HashSet<PhysicalKey> _pressed = [];
+    // keys typed as their PC character (redefinition off): the character of each key down
+    readonly Dictionary<PhysicalKey, char> _typedChars = [];
     readonly DispatcherTimer _statusTimer;
     int _framePending;
     bool _closeConfirmed;
@@ -476,6 +478,8 @@ public partial class MainWindow : AppWindow
         if (KeyboardJoystickKey(e, true))
             return;
         KeyboardMapper.NoteSymbol(e.PhysicalKey, e.KeySymbol);       // names of the keys (keyboard mapping window)
+        if (TypedCharKeyDown(e))
+            return;
         if (KeyboardMapper.TryGetCpcKey(e.PhysicalKey, out byte code))
         {
             if (_pressed.Add(e.PhysicalKey))
@@ -497,6 +501,8 @@ public partial class MainWindow : AppWindow
             return;
         if (KeyboardJoystickKey(e, false))
             return;
+        if (TypedCharKeyUp(e))
+            return;
         if (KeyboardMapper.TryGetCpcKey(e.PhysicalKey, out byte code))
         {
             _pressed.Remove(e.PhysicalKey);
@@ -508,9 +514,62 @@ public partial class MainWindow : AppWindow
         }
     }
 
+    /// <summary>
+    /// Redefinition off: a key that gives a character on the PC (letters, digits, signs, space; not the numeric
+    /// keypad, nor with CONTROL) types this character on the CPC, with the keys and SHIFT it needs there (! on a
+    /// French PC keyboard gives ! and not the = of the CPC key at that place). A character the CPC cannot type is
+    /// left out. The other keys (arrows, RETURN, DEL, SHIFT, CONTROL, COPY...) stay where they are.
+    /// </summary>
+    bool TypedCharKeyDown(KeyEventArgs e)
+    {
+        if (_settings.UseKeyboardMapping)
+            return false;
+        if (_typedChars.ContainsKey(e.PhysicalKey))
+        {
+            e.Handled = true;                      // auto-repeat of the PC: the CPC repeats by itself
+            return true;
+        }
+        string symbol = e.KeySymbol;
+        if (string.IsNullOrEmpty(symbol) || symbol.Length != 1 || symbol[0] < ' ' || symbol[0] == '\x7F'
+            || e.PhysicalKey.ToString().StartsWith("NumPad", StringComparison.Ordinal)
+            || (e.KeyModifiers.HasFlag(KeyModifiers.Control) && !e.KeyModifiers.HasFlag(KeyModifiers.Alt)))
+            return false;
+        char c = symbol[0];
+        _typedChars[e.PhysicalKey] = c;
+        if (c < 256)
+            _runner.Post(m => m.AsciiKeyDown(c));
+        e.Handled = true;
+        return true;
+    }
+
+    bool TypedCharKeyUp(KeyEventArgs e)
+    {
+        if (!_typedChars.Remove(e.PhysicalKey, out char c))
+            return false;
+        // SHIFT and CONTROL as the PC keys are again (the character pressed or released them as it needed)
+        bool shift = _pressed.Any(k => KeyboardMapper.TryGetCpcKey(k, out byte s) && s == KeyboardMapper.CpcShift);
+        bool control = _pressed.Any(k => KeyboardMapper.TryGetCpcKey(k, out byte s) && s == KeyboardMapper.CpcControl);
+        _runner.Post(m =>
+        {
+            if (c < 256)
+                m.AsciiKeyUp(c);
+            if (shift)
+                m.PressMatrixKey(KeyboardMapper.CpcShift);
+            else
+                m.ReleaseMatrixKey(KeyboardMapper.CpcShift);
+            if (control)
+                m.PressMatrixKey(KeyboardMapper.CpcControl);
+            else
+                m.ReleaseMatrixKey(KeyboardMapper.CpcControl);
+        });
+        e.Handled = true;
+        return true;
+    }
+
     void ReleaseAllKeys()
     {
         _pressed.Clear();
+        _typedChars.Clear();
         _joysticks.KeyboardMask = 0;
         _joysticks.TouchMask = 0;
         VirtualKeyboard.ReleaseAll();

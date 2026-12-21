@@ -139,6 +139,7 @@
         <Separator />
         <MenuItem x:Name="PasteItem" Header="{v:Tr Menu.TypeContentClipboard}" InputGesture="Ctrl+Shift+V" Click="OnPasteClipboard" />
         <Separator />
+        <MenuItem x:Name="UseKeyboardMappingItem" Header="{v:Tr Menu.UseKeyboardMapping}" Click="OnUseKeyboardMapping" ToggleType="CheckBox" IsChecked="True" />
         <MenuItem Header="{v:Tr Menu.RedefineKeyboardKeys}" Click="OnKeyboardMapping" />
         <Separator />
         <MenuItem x:Name="Multiface2Item" Header="{v:Tr Menu.Multiface2STOPButton}" InputGesture="F10" Click="OnMultiface2Stop" />

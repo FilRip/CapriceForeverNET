@@ -17,6 +17,7 @@ public partial class MainWindow
     {
         _joysticks.StartIsSpace = _settings.StartIsSpace;
         StartSpaceItem.IsChecked = _settings.StartIsSpace;
+        UseKeyboardMappingItem.IsChecked = _settings.UseKeyboardMapping;
         KeyboardJoystickItem.IsChecked = _settings.KeyboardJoystick;
         _runner.InputUpdate += _joysticks.Update;
         _runner.Gain = _settings.Gain;
@@ -111,6 +112,15 @@ public partial class MainWindow
         _settings.StartIsSpace = !_settings.StartIsSpace;
         _joysticks.StartIsSpace = _settings.StartIsSpace;
         StartSpaceItem.IsChecked = _settings.StartIsSpace;
+    }
+
+    /// <summary>Entrées > Utiliser la redéfinition des touches du clavier (positional keys, or the PC characters).</summary>
+    void OnUseKeyboardMapping(object sender, RoutedEventArgs e)
+    {
+        ReleaseAllKeys();
+        _settings.UseKeyboardMapping = !_settings.UseKeyboardMapping;
+        UseKeyboardMappingItem.IsChecked = _settings.UseKeyboardMapping;
+        Screen.Focus();
     }
 
     void OnTurbo(object sender, RoutedEventArgs e)

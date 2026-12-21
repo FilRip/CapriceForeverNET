@@ -22,7 +22,7 @@ public sealed unsafe partial class CpcMachine
         M4Eof = 0x4307, M4Cd = 0x4308, M4Free = 0x4309, M4Ftell = 0x430A, M4ReadSector = 0x430B, M4WriteSector = 0x430C,
         M4EraseFile = 0x430E,
         M4Rename = 0x430F, M4MakeDir = 0x4310, M4Fsize = 0x4311, M4Read2 = 0x4312, M4GetPath = 0x4313, M4Fstat = 0x4316,
-        M4Write2 = 0x431B, M4HttpGet = 0x4320, M4SetNetwork = 0x4321, M4NetStat = 0x4323, M4Time = 0x4324,
+        M4SnaFlat = 0x4317, M4Write2 = 0x431B, M4HttpGet = 0x4320, M4SetNetwork = 0x4321, M4NetStat = 0x4323, M4Time = 0x4324,
         M4DirSetArgs = 0x4325, M4Version = 0x4326, M4Upgrade = 0x4327, M4CopyFile = 0x432A, M4NetRssi = 0x4337,
         M4GetNetwork = 0x433B, M4DskExtract = 0x4330, M4HttpGetMem = 0x4328, M4CopyBuf = 0x4329,
         M4NetSocket = 0x4331, M4NetConnect = 0x4332, M4NetClose = 0x4333, M4NetSend = 0x4334, M4NetRecv = 0x4335,
@@ -475,6 +475,10 @@ public sealed unsafe partial class CpcMachine
             case M4WriteSector:
                 // track, sector, drive (not used), the 512 bytes
                 M4Respond(command, [(byte)(data.Length >= 3 && _m4Sd.WriteSector(data[0], data[1], data[3..]) ? 0 : 1)]);
+                break;
+            case M4SnaFlat:
+                // |SNA of a compressed snapshot: the file becomes its flat memory, its size in KB
+                M4Respond(command, [_m4Sd.FlattenSnapshot(data.Length > 0 ? data[0] : 0)]);
                 break;
             case M4CtrUpload:
                 M4RespondText(command, M4UploadCartridge(M4String(data, 0)));

@@ -339,6 +339,54 @@ public sealed class M4SdCard : IDisposable
         return total == count ? buffer : buffer[..total];
     }
 
+    /// <summary>
+    /// |SNA of a snapshot with compressed memory (v3, size of the memory 0 in its header, chunks MEM0 and MEM1 packed
+    /// with &amp;E5 as RLE mark), C_SNAFLAT: the open file (its header already read) becomes its flat memory, read
+    /// after by the ROM as that of an uncompressed snapshot. Returns its size in KB (64 or 128), 0 if it fails.
+    /// </summary>
+    public unsafe byte FlattenSnapshot(int fd)
+    {
+        if (!_files.TryGetValue(fd, out OpenFile f))
+            return 0;
+        try
+        {
+            f.Stream.Position = 0;
+            byte[] file = new byte[f.Stream.Length];
+            f.Stream.ReadExactly(file);
+            byte[] memory = new byte[0x20000];
+            int banks = 0;
+            int offset = 0x100;
+            fixed (byte* p = file)
+            fixed (byte* m = memory)
+                while (offset + 8 <= file.Length)
+                {
+                    string id = Encoding.ASCII.GetString(file, offset, 4);
+                    int size = BitConverter.ToInt32(file, offset + 4);
+                    if (size < 0 || offset + 8 + size > file.Length)
+                        break;
+                    if (id is "MEM0" or "MEM1")
+                    {
+                        int bank = id[3] - '0';
+                        if (size >= 0x10000)
+                            Array.Copy(file, offset + 8, memory, bank * 0x10000, 0x10000);
+                        else if (Native.DecodeRLE(m + bank * 0x10000, p + offset + 8, (uint)size, 0x10000, 0xE5) != 0x10000)
+                            return 0;
+                        banks = Math.Max(banks, bank + 1);
+                    }
+                    offset += 8 + size;
+                }
+            if (banks == 0)
+                return 0;
+            f.Stream.Dispose();
+            f.Stream = new MemoryStream(memory, 0, banks * 0x10000, false);
+            return (byte)(banks * 64);
+        }
+        catch (Exception)
+        {
+            return 0;
+        }
+    }
+
     /// <summary>Writes bytes (C_WRITE, C_WRITE2): the result of FatFs.</summary>
     public byte Write(int fd, ReadOnlySpan<byte> data)
     {

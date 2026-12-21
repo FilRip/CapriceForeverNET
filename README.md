@@ -613,7 +613,8 @@ de Caprice Forever ; faite d'après le source de la ROM et la documentation de D
   affiche l'écran titre).
 - **Réseau** : celui du PC, par la carte réseau choisie dans les réglages (*Celle du système* par défaut), sans
   émulation du Wi-Fi. `|NETSTAT` (IP, masque, passerelle, DNS et MAC de la carte), `|HTTPGET,"adresse"` (télécharge
-  dans le dossier courant de la carte SD ; l'émulation attend la fin, 30 secondes au plus), et pour les programmes :
+  dans le dossier courant de la carte SD ; l'émulation attend la fin, 30 secondes au plus), `|HTTPMEM,"adresse",&4000,
+  taille` (télécharge le début du fichier, taille octets au plus, dans la mémoire du CPC), et pour les programmes :
   sockets TCP en client et en serveur (connexion, envoi, réception, attente d'un client), résolution des noms,
   téléchargement en mémoire. Les connexions et réceptions se font en arrière-plan ; leur état est remis dans la
   table des sockets à chaque image. TCP seulement, comme la vraie carte ; `|NETSET`, `|WIFI` et `|UPGRADE` ne font

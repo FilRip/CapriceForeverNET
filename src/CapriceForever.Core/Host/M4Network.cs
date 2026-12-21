@@ -539,12 +539,12 @@ public sealed class M4Network : IDisposable
         }
     }
 
-    /// <summary>C_HTTPGETMEM: the start of the file (at most <paramref name="max"/> bytes, 16 KB) kept for C_COPYBUF; its size.</summary>
+    /// <summary>C_HTTPGETMEM: the start of the file (at most <paramref name="max"/> bytes) kept for C_COPYBUF; its size.</summary>
     public int HttpGetMem(string url, int max)
     {
         try
         {
-            _httpBuffer = Download(url, Math.Min(max, 0x4000));
+            _httpBuffer = Download(url, Math.Min(max, 0xFFFF));
         }
         catch (Exception)
         {

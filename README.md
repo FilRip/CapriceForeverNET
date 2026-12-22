@@ -833,9 +833,10 @@ octets, instruction). *Enregistrer...* écrit le texte dans un fichier (`.asm` p
 
 Explorateur graphique (*Outils > Explorateur graphique*) : la mémoire dessinée en tuiles, pour retrouver les
 sprites, polices et décors d'un jeu (onglet « Tiles » de l'original). Réglages :
-- Source : la mémoire du CPC, ou un fichier d'une disquette insérée (lecteur A ou B) ; les fichiers sont listés
-  selon le format de la disquette (DATA, SYSTEM, ROMDOS D10 de ParaDOS), la liste est relue à chaque ouverture.
-  On explore les données du fichier sans son en-tête AMSDOS (l'adresse de chargement et le type sont rappelés) :
+- Source : la mémoire du CPC, un fichier d'une disquette insérée (lecteur A ou B) ou un fichier du PC
+  (« Choisir un fichier... », 4 Mo au plus) ; les fichiers d'une disquette sont listés selon son format (DATA,
+  SYSTEM, ROMDOS D10 de ParaDOS), la liste est relue à chaque ouverture. On explore les données du fichier sans
+  son en-tête AMSDOS quand il en a un (l'adresse de chargement et le type sont rappelés) :
   les adresses sont alors des positions dans le fichier, découpé en blocs de 64 Ko, l'accès est grisé. Une tuile
   éditée ne change que la copie du fichier (la disquette reste intacte) ;
 - Mode : celui de l'écran à cet instant, ou mode 0, 1, 2 (2, 4 ou 8 pixels par octet), avec les couleurs actuelles

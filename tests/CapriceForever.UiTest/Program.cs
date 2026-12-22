@@ -1953,6 +1953,21 @@ if (Environment.GetEnvironmentVariable("GFXDISK") is string gfxDiskShot)
     Pump(800);
     s1 = ge.SourceStateForTest;
     Console.WriteLine($"B : {string.Join(" | ", s1.Files.Take(8))} ({s1.Files.Length}) ; choisi {s1.Selected}, {s1.Length} octets, {s1.Info}");
+    if (Environment.GetEnvironmentVariable("GFXDISK_PC") is string pcFile)
+    {
+        foreach (string f in pcFile.Split('|'))
+        {
+            ge.SetSourceForTest(2);
+            Pump(300);
+            Task lp = ge.LoadPcFileForTest(f);
+            while (!lp.IsCompleted)
+                Pump(5);
+            Pump(800);
+            s1 = ge.SourceStateForTest;
+            Console.WriteLine($"PC {System.IO.Path.GetFileName(f)} : {s1.Length} octets, {s1.Info} ; blocs {ge.BlockStateForTest.Items.Length}, octets &{ge.DataForTest[0]:X2} &{ge.DataForTest[1]:X2}");
+        }
+        ge.CaptureRenderedFrame()?.Save(gfxDiskShot.Replace(".png", "_pc.png"));
+    }
     ge.SetSourceForTest(0);
     Pump(800);
     s1 = ge.SourceStateForTest;

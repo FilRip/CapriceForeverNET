@@ -4,13 +4,14 @@
 // - Adressage: linear (the bytes of a tile follow each other, the tiles column after column) or screen (lines of a
 //   tile &800 bytes apart, as the CPC screen: 40 × 25 tiles from &C000).
 // - Mémoire: the banks read by the Z80, the banks written by the Z80, or the whole RAM (extensions included).
-// - Source: the memory of the CPC, or a file of a disk in drive A or B (its data, without the AMSDOS header); the
-//   bytes of a file are a copy (an edited tile changes the copy only).
+// - Source: the memory of the CPC, a file of a disk in drive A or B, or a file of the PC (their data, without the
+//   AMSDOS header); the bytes of a file are a copy (an edited tile changes the copy only).
 // - Zoom, size of a tile (bytes × lines), size of the grid (or "Ajuster" to fill the window).
 // The scroll bar, the wheel, the buttons -1 / +1 and the address field move the address of the top-left tile.
 // A click selects a tile (drawn in negative); "Tuile en haut à gauche" makes it the first tile; "Voir en mémoire"
 // shows its bytes in the debugger. "Surveiller" refreshes the tiles at each frame.
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -46,11 +47,16 @@ public sealed class GraphicsExplorerWindow : Window
     readonly ComboBox _blockBox = new() { ItemsSource = new[] { "0 - 64" }, SelectedIndex = 0, MinWidth = 120 };
     int _block, _blocks = 1;
     // source of the bytes: the memory of the CPC, or a file of a disk (A or B)
-    readonly ComboBox _source = new() { ItemsSource = new[] { Lang.T("GraphicsExplorer.SourceRam"), Lang.T("GraphicsExplorer.SourceDiskFile") }, SelectedIndex = 0, MinWidth = 160 };
+    readonly ComboBox _source = new() { ItemsSource = new[] { Lang.T("GraphicsExplorer.SourceRam"), Lang.T("GraphicsExplorer.SourceDiskFile"), Lang.T("GraphicsExplorer.SourcePcFile") }, SelectedIndex = 0, MinWidth = 160 };
     readonly ComboBox _drive = new() { ItemsSource = new[] { "A", "B" }, SelectedIndex = 0, MinWidth = 60 };
     readonly ComboBox _file = new() { MinWidth = 200 };
     readonly TextBlock _sourceInfo = new() { Foreground = Dim, VerticalAlignment = VerticalAlignment.Center };
     readonly StackPanel _diskFilePanel = new() { Orientation = Orientation.Horizontal, Spacing = 6, IsVisible = false };
+    readonly Button _pcFileButton = new() { Content = Lang.T("GraphicsExplorer.ChooseFile") };
+    readonly TextBlock _pcFileName = new() { VerticalAlignment = VerticalAlignment.Center, FontFamily = Mono };
+    readonly StackPanel _pcFilePanel = new() { Orientation = Orientation.Horizontal, Spacing = 6, IsVisible = false };
+    string _pcPath;
+    const int PcFileMax = 4 * 1024 * 1024;   // 64 blocks of 64 KB
     string[] _fileKeys = [];
     byte[] _buffer;                      // bytes of the source when it is not the memory of the CPC
     bool _fillingFiles;
@@ -142,6 +148,8 @@ public sealed class GraphicsExplorerWindow : Window
                 await LoadDiskFile();
         };
         ToolTip.SetTip(_file, Lang.T("GraphicsExplorer.DiskFileTip"));
+        _pcFileButton.Click += async (_, _) => await ChoosePcFile();
+        ToolTip.SetTip(_pcFileButton, Lang.T("GraphicsExplorer.PcFileTip"));
         _memory.SelectionChanged += (_, _) => Changed();
         ToolTip.SetTip(_memory, Lang.T("GraphicsExplorer.ReadWrittenZ80MemoryAsZ80SeesROMRAM")
                                 + Lang.T("GraphicsExplorer.DirectRAMRAMItself64KBBlockChosen"));
@@ -428,6 +436,8 @@ public sealed class GraphicsExplorerWindow : Window
         _diskFilePanel.Children.Add(_drive);
         _diskFilePanel.Children.Add(new TextBlock { Text = Lang.T("GraphicsExplorer.File"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) });
         _diskFilePanel.Children.Add(_file);
+        _pcFilePanel.Children.Add(_pcFileButton);
+        _pcFilePanel.Children.Add(_pcFileName);
         StackPanel sourceRow = new()
         {
             Orientation = Orientation.Horizontal,
@@ -438,6 +448,7 @@ public sealed class GraphicsExplorerWindow : Window
                 new TextBlock { Text = Lang.T("GraphicsExplorer.Source"), VerticalAlignment = VerticalAlignment.Center },
                 _source,
                 _diskFilePanel,
+                _pcFilePanel,
                 _sourceInfo,
             },
         };
@@ -549,6 +560,7 @@ public sealed class GraphicsExplorerWindow : Window
     public void SetSourceForTest(int source) => _source.SelectedIndex = source;
     public void SetDriveForTest(int drive) => _drive.SelectedIndex = drive;
     public void SelectFileForTest(int index) => _file.SelectedIndex = index;
+    public Task LoadPcFileForTest(string path) => LoadPcFile(path);
     public (string[] Files, int Selected, int Length, string Info) SourceStateForTest =>
         ((string[])_file.ItemsSource ?? [], _file.SelectedIndex, _buffer?.Length ?? -1, _sourceInfo.Text);
     public (int Block, string[] Items, bool AccessEnabled, int Access) BlockStateForTest => (_block, (string[])_blockBox.ItemsSource, _memory.IsEnabled, _memory.SelectedIndex);
@@ -826,14 +838,75 @@ public sealed class GraphicsExplorerWindow : Window
 
     async Task SourceChanged()
     {
-        bool disk = _source.SelectedIndex == 1;
-        _diskFilePanel.IsVisible = disk;
-        if (!disk)
+        int source = _source.SelectedIndex;
+        _diskFilePanel.IsVisible = source == 1;
+        _pcFilePanel.IsVisible = source == 2;
+        switch (source)
         {
-            SetBuffer(null, "");
+            case 1:
+                await FillFiles();
+                break;
+            case 2:
+                if (_pcPath == null)
+                {
+                    SetBuffer([], "");
+                    await ChoosePcFile();
+                }
+                else
+                    await LoadPcFile(_pcPath);
+                break;
+            default:
+                SetBuffer(null, "");
+                break;
+        }
+    }
+
+    async Task ChoosePcFile()
+    {
+        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = Lang.T("GraphicsExplorer.SourcePcFile"),
+            AllowMultiple = false,
+        });
+        string path = files.Count > 0 ? files[0].LocalPath() : null;
+        if (path != null)
+            await LoadPcFile(path);
+    }
+
+    /// <summary>
+    /// Loads a file of the PC: its data without the AMSDOS header when it has one (checksum right), the whole file
+    /// otherwise (at most 4 MB).
+    /// </summary>
+    async Task LoadPcFile(string path)
+    {
+        if (_source.SelectedIndex != 2)
+            return;
+        byte[] raw;
+        try
+        {
+            if (new FileInfo(path).Length > PcFileMax)
+            {
+                SetBuffer([], Lang.F("GraphicsExplorer.FileTooBig", PcFileMax / (1024 * 1024)));
+                return;
+            }
+            raw = await File.ReadAllBytesAsync(path);
+        }
+        catch (Exception ex)
+        {
+            SetBuffer([], ex.Message);
             return;
         }
-        await FillFiles();
+        _pcPath = path;
+        _pcFileName.Text = Path.GetFileName(path);
+        ToolTip.SetTip(_pcFileName, path);
+        AmsdosHeader header = AmsdosHeader.Read(raw);
+        if (header != null)
+        {
+            byte[] data = raw[128..(128 + Math.Min(header.Length, raw.Length - 128))];
+            SetBuffer(data, Lang.F("GraphicsExplorer.FileInfoHeader", data.Length, Format(header.Load), header.TypeName));
+        }
+        else
+            SetBuffer(raw, Lang.F("GraphicsExplorer.FileInfoRaw", raw.Length));
     }
 
     /// <summary>

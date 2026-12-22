@@ -7,6 +7,9 @@
 // there, the sectors read and written by the BIOS commands are its own; the image is written again at each change.
 // A disk game converted to a cartridge (.CPR with the disk in its pages, see CartridgeDisk) is entered the same way,
 // read only.
+// A ZIP archive is entered as a folder too (|CD,"GAMES.ZIP"): its files and folders are read and written as those of
+// the card (the archive is written again at each change), a DSK image or a cartridge in it can be entered; |CD,".."
+// at its root, or a path from the root of the card, leaves it.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -17,7 +20,7 @@ using CapriceForever.Core.Disk;
 
 namespace CapriceForever.Core.Host;
 
-public sealed class M4SdCard : IDisposable
+public sealed partial class M4SdCard : IDisposable
 {
     // FatFs (ff.i of the ROM)
     public const byte FrOk = 0, FrDiskErr = 1, FrNoFile = 4, FrNoPath = 5, FrDenied = 7, FrExist = 8, FrTooManyOpenFiles = 18;
@@ -33,7 +36,7 @@ public sealed class M4SdCard : IDisposable
     // DSK image entered (|CD into it)
     DskImage _dsk;
     AmsdosFileSystem _dskFs;
-    string _dskFile;                                          // its file on the PC
+    Func<byte[], string> _dskSave;                            // writes the image again (its file, or its entry of a ZIP)
     string _dskName;                                          // its name in the folder
     bool _dskReadOnly;                                        // the disk of a cartridge: not written
 
@@ -43,7 +46,11 @@ public sealed class M4SdCard : IDisposable
         public string Path;                                   // file of the PC (null: a file of the DSK)
         public bool AddExtension;                             // written without extension: .BAS / .BIN at the close
         public string DskName;                                // file written in the DSK: its name (8.3)
+        public string ZipPath;                                // file written in the ZIP: its path in the archive
     }
+
+    // ZIP archive entered (|CD into it)
+    ZipFolder _zip;
 
     public M4SdCard(string root)
     {
@@ -55,21 +62,27 @@ public sealed class M4SdCard : IDisposable
     public string Root => _root;
 
     /// <summary>Current folder, as the M4 gives it ("/" or "/GAMES/OLD").</summary>
-    public string CurrentPath => "/" + (_dsk == null ? _current : _current.Length == 0 ? _dskName : _current + "/" + _dskName);
+    public string CurrentPath => "/" + string.Join('/', new[] { _current, _zip?.Name, _zip?.Current, _dskName }.Where(p => !string.IsNullOrEmpty(p)));
 
-    /// <summary>The PC folder of the current folder (that of the DSK image when one is entered).</summary>
+    /// <summary>The PC folder of the current folder (that of the DSK image or of the ZIP archive when one is entered).</summary>
     public string CurrentFolder => FullDir(_current);
 
     /// <summary>The "flash" of the board for a cartridge (|CTRUP, |CTR): m4/cartridge.cpr on the card.</summary>
     public string CartridgeFile => System.IO.Path.Combine(_root, "m4", "cartridge.cpr");
 
-    /// <summary>The PC file of a file of the card (current folder, a path; any case, 8.3 name), null if none.</summary>
-    public string FindFile(string name)
+    /// <summary>The bytes of a file of the card or of the ZIP archive entered (|CTRUP); null if none.</summary>
+    public byte[] ReadFileBytes(string name)
     {
-        if (Split(name) is not (string dir, string file) || file.Length == 0)
+        if (Locate(name) is not Located { Real: not null } l)
             return null;
-        string real = FindName(dir, file, false);
-        return real == null ? null : System.IO.Path.Combine(FullDir(dir), real);
+        try
+        {
+            return ReadLocated(l);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     /// <summary>A DSK image is entered.</summary>
@@ -82,6 +95,7 @@ public sealed class M4SdCard : IDisposable
             Close(f);
         _files.Clear();
         LeaveDsk();
+        LeaveZip();
         _current = "";
         _dirEntries.Clear();
         _dirIndex = 0;
@@ -224,6 +238,19 @@ public sealed class M4SdCard : IDisposable
             Close(old);
         if (_dsk != null && IsDskName(name))
             return OpenInDsk(fd, write, name);
+        if (_zip != null)
+        {
+            switch (ZipSplit(name))
+            {
+                case null:
+                    return (0xFF, FrNoPath);
+                case (false, string zd, string zn):
+                    return OpenInZip(fd, mode, write, zd, zn);
+                case (true, _, string rest):
+                    name = rest;
+                    break;
+            }
+        }
         if (Split(name) is not (string dir, string file) || file.Length == 0)
             return (0xFF, FrNoPath);
         try
@@ -276,6 +303,11 @@ public sealed class M4SdCard : IDisposable
 
     void Close(OpenFile f)
     {
+        if (f.ZipPath != null)
+        {
+            CloseInZip(f);
+            return;
+        }
         if (f.Path == null)
         {
             CloseInDsk(f);
@@ -446,10 +478,16 @@ public sealed class M4SdCard : IDisposable
             _current = dskCurrent;
             return false;
         }
+        if (_zip != null)
+            return ChangeDirectoryInZip(path);
+        // a ZIP archive: entered as a folder
+        if (Split(path.TrimEnd('/')) is (string zd, string zn) && zn.Length > 0 && zn != ".." && zn != "."
+            && FindName(zd, zn, false) is string zipName && IsZip(zipName))
+            return EnterZip(zd, zipName);
         // a DSK image (or the disk of a cartridge): entered as a folder
         if (Split(path.TrimEnd('/')) is (string d, string n) && n.Length > 0 && n != ".." && n != "."
             && FindName(d, n, false) is string dskName && IsDiskFile(dskName))
-            return EnterDsk(d, dskName);
+            return EnterDsk(d, dskName, File.ReadAllBytes(System.IO.Path.Combine(FullDir(d), dskName)), null);
         if (Split(path.TrimEnd('/') + "/.") is not (string dir, _))
             return false;
         if (!Directory.Exists(FullDir(dir)))
@@ -471,6 +509,35 @@ public sealed class M4SdCard : IDisposable
         {
             DskDirectory(pattern.Length == 0 ? "*" : pattern);
             return;
+        }
+        if (_zip != null)
+        {
+            string zdir = _zip.Current;
+            string zmask = "*";
+            if (pattern.Length > 0)
+            {
+                if (!pattern.Contains('*') && !pattern.Contains('?') && ZipSplit(pattern.TrimEnd('/') + "/.") is (false, string zd, _))
+                    zdir = zd;
+                else
+                    switch (ZipSplit(pattern))
+                    {
+                        case (false, string zd2, string zm):
+                            zdir = zd2;
+                            zmask = zm.Length == 0 ? "*" : zm;
+                            break;
+                        case (true, _, string rest):
+                            zdir = null;
+                            pattern = rest;
+                            break;
+                        default:
+                            return;
+                    }
+            }
+            if (zdir != null)
+            {
+                ZipDirectory(zdir, zmask);
+                return;
+            }
         }
         string dir = _current;
         string mask = "*";
@@ -596,6 +663,19 @@ public sealed class M4SdCard : IDisposable
     {
         if (_dsk != null && IsDskName(name))
             return EraseInDsk(name);
+        if (_zip != null)
+        {
+            switch (ZipSplit(name))
+            {
+                case null:
+                    return "Unknown directory.";
+                case (false, string zd, string zm):
+                    return EraseInZip(zd, zm);
+                case (true, _, string rest):
+                    name = rest;
+                    break;
+            }
+        }
         if (Split(name) is not (string dir, string mask) || mask.Length == 0)
             return "Bad file name.";
         string full = FullDir(dir);
@@ -631,6 +711,18 @@ public sealed class M4SdCard : IDisposable
     {
         if (_dsk != null && IsDskName(first) && IsDskName(second))
             return RenameInDsk(first, second);
+        if (_zip != null)
+        {
+            (bool Outside, string Dir, string Name)? z1 = ZipSplit(first), z2 = ZipSplit(second);
+            if (z1 == null || z2 == null)
+                return "Bad file name.";
+            if (!z1.Value.Outside && !z2.Value.Outside)
+                return RenameInZip(z1.Value.Dir, z1.Value.Name, z2.Value.Dir, z2.Value.Name);
+            if (!z1.Value.Outside || !z2.Value.Outside)
+                return "Not between a ZIP archive and the card.";
+            first = z1.Value.Name;
+            second = z2.Value.Name;
+        }
         if (Split(first) is not (string d1, string n1) || Split(second) is not (string d2, string n2))
             return "Bad file name.";
         string r1 = FindName(d1, n1);
@@ -656,20 +748,21 @@ public sealed class M4SdCard : IDisposable
         }
     }
 
-    /// <summary>Copies a file (C_COPYFILE): the one that exists is the source.</summary>
+    /// <summary>
+    /// Copies a file (C_COPYFILE): the one that exists is the source. Each one can be on the card or in the ZIP
+    /// archive entered.
+    /// </summary>
     public string Copy(string first, string second)
     {
-        if (Split(first) is not (string d1, string n1) || Split(second) is not (string d2, string n2))
+        Located? l1 = Locate(first), l2 = Locate(second);
+        if (l1 == null || l2 == null)
             return "Bad file name.";
-        string r1 = FindName(d1, n1, false);
-        string r2 = FindName(d2, n2, false);
-        (string fromDir, string from, string toDir, string to) = r2 != null && r1 == null ? (d2, r2, d1, n1) : (d1, r1, d2, r2 ?? n2);
-        if (from == null)
-            return $"{n1} not found.";
+        (Located from, Located to) = l2.Value.Real != null && l1.Value.Real == null ? (l2.Value, l1.Value) : (l1.Value, l2.Value);
+        if (from.Real == null)
+            return $"{l1.Value.Name} not found.";
         try
         {
-            File.Copy(System.IO.Path.Combine(FullDir(fromDir), from), System.IO.Path.Combine(FullDir(toDir), to), true);
-            return null;
+            return WriteLocated(to, ReadLocated(from));
         }
         catch (Exception ex)
         {
@@ -682,6 +775,19 @@ public sealed class M4SdCard : IDisposable
     {
         if (_dsk != null && IsDskName(name))
             return "No folder in a DSK image.";
+        if (_zip != null)
+        {
+            switch (ZipSplit(name))
+            {
+                case null:
+                    return "Bad directory name.";
+                case (false, string zd, string zn):
+                    return MakeDirectoryInZip(zd, zn);
+                case (true, _, string rest):
+                    name = rest;
+                    break;
+            }
+        }
         if (Split(name) is not (string dir, string n) || n.Length == 0)
             return "Bad directory name.";
         if (FindName(dir, n) != null)
@@ -702,6 +808,19 @@ public sealed class M4SdCard : IDisposable
     {
         if (_dsk != null && IsDskName(name))
             return FindInDsk(name)?.FullName;
+        if (_zip != null)
+        {
+            switch (ZipSplit(name))
+            {
+                case null:
+                    return null;
+                case (false, string zd, string zn):
+                    return _zip.FindName(zd, zn);
+                case (true, _, string rest):
+                    name = rest;
+                    break;
+            }
+        }
         if (Split(name) is not (string dir, string n))
             return null;
         return FindName(dir, n);
@@ -718,32 +837,40 @@ public sealed class M4SdCard : IDisposable
     static bool IsCartridge(string file) => file.EndsWith(".cpr", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The DSK image of a file: itself, or the disk of a cartridge (null: a cartridge without disk).</summary>
-    static DskImage LoadImage(string file)
+    static DskImage LoadImage(string file, byte[] data)
     {
-        byte[] data = File.ReadAllBytes(file);
         if (!IsCartridge(file))
             return new DskImage(data);
         byte[] dsk = CartridgeDisk.ToDsk(Cartridge.Read(data));
         return dsk == null ? null : new DskImage(dsk);
     }
 
-    bool EnterDsk(string dir, string name)
+    /// <summary>
+    /// A DSK image (or the disk of a cartridge) entered: of the folder <paramref name="dir"/> of the card, or of the
+    /// ZIP archive entered (<paramref name="save"/> then writes it again into the archive).
+    /// </summary>
+    bool EnterDsk(string dir, string name, byte[] data, Func<byte[], string> save)
     {
         string file = System.IO.Path.Combine(FullDir(dir), name);
         try
         {
-            DskImage image = LoadImage(file);
+            DskImage image = LoadImage(name, data);
             if (image == null)
                 return false;
             AmsdosFileSystem fs = AmsdosFileSystem.Open(image);
             if (fs == null)
                 return false;
-            _current = dir;
+            if (_zip == null)
+                _current = dir;
             _dsk = image;
             _dskFs = fs;
-            _dskFile = file;
+            _dskSave = save ?? (bytes =>
+            {
+                File.WriteAllBytes(file, bytes);
+                return null;
+            });
             _dskName = name;
-            _dskReadOnly = IsCartridge(file);
+            _dskReadOnly = IsCartridge(name);
             return true;
         }
         catch (Exception)
@@ -754,11 +881,11 @@ public sealed class M4SdCard : IDisposable
 
     void LeaveDsk()
     {
-        foreach (int fd in _files.Where(f => f.Value.Path == null).Select(f => f.Key).ToList())
+        foreach (int fd in _files.Where(f => f.Value.Path == null && f.Value.ZipPath == null).Select(f => f.Key).ToList())
             Close(fd);
         _dsk = null;
         _dskFs = null;
-        _dskFile = null;
+        _dskSave = null;
         _dskName = null;
         _dskReadOnly = false;
     }
@@ -770,8 +897,7 @@ public sealed class M4SdCard : IDisposable
             return "Read only (cartridge).";
         try
         {
-            File.WriteAllBytes(_dskFile, _dsk.Image);
-            return null;
+            return _dskSave(_dsk.Image);
         }
         catch (Exception ex)
         {
@@ -922,8 +1048,7 @@ public sealed class M4SdCard : IDisposable
 
     void Extract(string dskPath, string target)
     {
-        string dskFile = Split(dskPath) is (string d, string n) && FindName(d, n, false) is string real ? System.IO.Path.Combine(FullDir(d), real) : null;
-        if (dskFile == null)
+        if (Locate(dskPath) is not Located { Real: not null } source)
         {
             _extract.Enqueue((1, $"{dskPath} not found.\r\n"));
             return;
@@ -931,7 +1056,7 @@ public sealed class M4SdCard : IDisposable
         AmsdosFileSystem fs;
         try
         {
-            DskImage image = LoadImage(dskFile);
+            DskImage image = LoadImage(source.Real, ReadLocated(source));
             fs = image == null ? null : AmsdosFileSystem.Open(image);
         }
         catch (Exception)
@@ -944,6 +1069,8 @@ public sealed class M4SdCard : IDisposable
             return;
         }
         string folder;
+        if (_zip != null && ZipSplit(target ?? "") is (true, _, string rest))
+            target = rest;
         if (Split((target ?? "").TrimEnd('/') + "/.") is (string td, _))
             folder = FullDir(td);
         else if (Split(target ?? "") is (string pd, string pn) && pn.Length > 0)

@@ -294,12 +294,11 @@ public sealed unsafe partial class CpcMachine
     /// <summary>|CTRUP: a cartridge of the SD card (.CPR or plain binary) copied into the "flash" of the board.</summary>
     string M4UploadCartridge(string name)
     {
-        string file = _m4Sd.FindFile(name);
-        if (file == null)
+        byte[] data = _m4Sd.ReadFileBytes(name);
+        if (data == null)
             return $"{name} not found.\r\n";
         try
         {
-            byte[] data = File.ReadAllBytes(file);
             if (data.Length > M4CartridgeMax)
                 return "Cartridge too big (max. 512KB).\r\n";
             byte[][] pages = Cartridge.Read(data);

@@ -637,6 +637,14 @@ de Caprice Forever ; faite d'après le source de la ROM et la documentation de D
   fichiers, à partir du début d'une page (la page 3 pour 1942). La page est trouvée en cherchant un catalogue
   AMSDOS valide, et la disquette est refaite en image DSK DATA. Essai : 1942 (`RUN"1942"`, et `LOAD"1942.ECR"`
   affiche l'écran titre).
+- **Archives ZIP** (ajout de l'émulateur, la vraie carte ne les connaît pas) : une archive `.zip` de la carte s'ouvre
+  aussi comme un dossier : `|CD,"JEUX.ZIP"` (`CAT` montre « Drive C:/JEUX.ZIP »), avec ses sous-dossiers
+  (`|CD,"SOUS"`, `|CD,".."`) ; `|CD,".."` à sa racine ou `|CD,"/"` en sortent. On y fait tout comme sur la carte :
+  `CAT` (noms longs en 8.3), `LOAD`, `RUN`, `SAVE`, `|ERA`, `|REN`, `|MKDIR`, `|COPYF` (entre l'archive et la
+  carte aussi), `|DSKX`. Une image DSK ou une cartouche `.CPR` de l'archive s'ouvre comme sur la carte
+  (`|CD,"JEU.DSK"`), et ses modifications sont écrites dans l'archive. L'archive est lue en mémoire à l'entrée
+  (64 Mo au plus une fois décompressée) et réécrite entièrement à chaque modification. Un chemin depuis la racine
+  (`/JEUX.ZIP/X.BAS`) n'entre pas dans une archive : il faut y être.
 - **Réseau** : celui du PC, par la carte réseau choisie dans les réglages (*Celle du système* par défaut), sans
   émulation du Wi-Fi. `|NETSTAT` (IP, masque, passerelle, DNS et MAC de la carte), `|HTTPGET,"adresse"` (télécharge
   dans le dossier courant de la carte SD ; l'émulation attend la fin, 30 secondes au plus), `|HTTPMEM,"adresse",&4000,

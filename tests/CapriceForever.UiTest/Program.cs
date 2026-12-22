@@ -1919,6 +1919,46 @@ if (Environment.GetEnvironmentVariable("FILESDROP") is string dropFiles)
     fw.CaptureRenderedFrame()?.Save(Environment.GetEnvironmentVariable("FILESDROP_SHOT") ?? "/tmp/filesdrop.png");
 }
 
+// Outils > Explorateur graphique, source "Fichier de disquette" (GFXDISK: the image; GFXDISK_A, GFXDISK_B: the disks)
+if (Environment.GetEnvironmentVariable("GFXDISK") is string gfxDiskShot)
+{
+    Task<int> ins = window.Runner.InvokeAsync(m =>
+    {
+        m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, System.IO.File.ReadAllBytes(Environment.GetEnvironmentVariable("GFXDISK_A")), "a.dsk");
+        if (Environment.GetEnvironmentVariable("GFXDISK_B") is string b)
+            m.InsertDisk(CapriceForever.Core.Host.DiskDrive.B, System.IO.File.ReadAllBytes(b), "b.dsk");
+        return 0;
+    });
+    while (!ins.IsCompleted)
+        Pump(5);
+    GraphicsExplorerWindow ge = window.OpenGraphicsExplorer();
+    Pump(1000);
+    ge.SetSourceForTest(1);
+    Pump(800);
+    (string[] Files, int Selected, int Length, string Info) s1 = ge.SourceStateForTest;
+    Console.WriteLine($"A : {string.Join(" | ", s1.Files)} ; choisi {s1.Selected}, {s1.Length} octets, {s1.Info}");
+    int pick = Array.FindIndex(s1.Files, f => f.Contains(Environment.GetEnvironmentVariable("GFXDISK_FILE") ?? "~"));
+    if (pick >= 0)
+    {
+        ge.SelectFileForTest(pick);
+        Pump(800);
+    }
+    ge.SetOptionsForTest(1, 0, 0);
+    ge.SetSizesForTest(2, 4, 16, 16, 8);
+    Pump(800);
+    s1 = ge.SourceStateForTest;
+    Console.WriteLine($"Fichier {s1.Selected} : {s1.Length} octets, {s1.Info} ; haut-gauche {ge.TopLeftForTest}, blocs {string.Join(",", ge.BlockStateForTest.Items)} acces actif {ge.BlockStateForTest.AccessEnabled}, octets &{ge.DataForTest[0]:X2} &{ge.DataForTest[1]:X2}");
+    ge.CaptureRenderedFrame()?.Save(gfxDiskShot);
+    ge.SetDriveForTest(1);
+    Pump(800);
+    s1 = ge.SourceStateForTest;
+    Console.WriteLine($"B : {string.Join(" | ", s1.Files.Take(8))} ({s1.Files.Length}) ; choisi {s1.Selected}, {s1.Length} octets, {s1.Info}");
+    ge.SetSourceForTest(0);
+    Pump(800);
+    s1 = ge.SourceStateForTest;
+    Console.WriteLine($"RAM : {s1.Length} ; haut-gauche &{ge.TopLeftForTest:X4} acces actif {ge.BlockStateForTest.AccessEnabled}");
+}
+
 if (Environment.GetEnvironmentVariable("GFX") is string gfxShot)
 {
     MachineProfile prof = CapriceForever.Core.Host.MachineProfile.BuiltIn.First(x => x.Name.StartsWith("CPC 6128 UK")).Clone();

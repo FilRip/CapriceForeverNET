@@ -4,6 +4,8 @@
 // - Adressage: linear (the bytes of a tile follow each other, the tiles column after column) or screen (lines of a
 //   tile &800 bytes apart, as the CPC screen: 40 × 25 tiles from &C000).
 // - Mémoire: the banks read by the Z80, the banks written by the Z80, or the whole RAM (extensions included).
+// - Source: the memory of the CPC, or a file of a disk in drive A or B (its data, without the AMSDOS header); the
+//   bytes of a file are a copy (an edited tile changes the copy only).
 // - Zoom, size of a tile (bytes × lines), size of the grid (or "Ajuster" to fill the window).
 // The scroll bar, the wheel, the buttons -1 / +1 and the address field move the address of the top-left tile.
 // A click selects a tile (drawn in negative); "Tuile en haut à gauche" makes it the first tile; "Voir en mémoire"
@@ -23,6 +25,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using CapriceForever.Core.Disk;
 using CapriceForever.Core.Host;
 using CapriceForever.Desktop.Emulation;
 using SkiaSharp;
@@ -42,6 +45,15 @@ public sealed class GraphicsExplorerWindow : Window
     // block of 64 KB of the RAM (top right): 0 - 64, 64 - 128 (6128)... the Z80 sees only the first one
     readonly ComboBox _blockBox = new() { ItemsSource = new[] { "0 - 64" }, SelectedIndex = 0, MinWidth = 120 };
     int _block, _blocks = 1;
+    // source of the bytes: the memory of the CPC, or a file of a disk (A or B)
+    readonly ComboBox _source = new() { ItemsSource = new[] { Lang.T("GraphicsExplorer.SourceRam"), Lang.T("GraphicsExplorer.SourceDiskFile") }, SelectedIndex = 0, MinWidth = 160 };
+    readonly ComboBox _drive = new() { ItemsSource = new[] { "A", "B" }, SelectedIndex = 0, MinWidth = 60 };
+    readonly ComboBox _file = new() { MinWidth = 200 };
+    readonly TextBlock _sourceInfo = new() { Foreground = Dim, VerticalAlignment = VerticalAlignment.Center };
+    readonly StackPanel _diskFilePanel = new() { Orientation = Orientation.Horizontal, Spacing = 6, IsVisible = false };
+    string[] _fileKeys = [];
+    byte[] _buffer;                      // bytes of the source when it is not the memory of the CPC
+    bool _fillingFiles;
     bool _fillingBlocks;
     readonly NumericUpDown _zoom = Number(1, 8, 2);
     readonly NumericUpDown _tileX = Number(1, 64, 2);
@@ -117,6 +129,19 @@ public sealed class GraphicsExplorerWindow : Window
         };
 
         _mode.SelectionChanged += (_, _) => Changed();
+        _source.SelectionChanged += async (_, _) => await SourceChanged();
+        _drive.SelectionChanged += async (_, _) =>
+        {
+            if (_source.SelectedIndex == 1)
+                await FillFiles();
+        };
+        _file.DropDownOpened += async (_, _) => await FillFiles(true);
+        _file.SelectionChanged += async (_, _) =>
+        {
+            if (!_fillingFiles)
+                await LoadDiskFile();
+        };
+        ToolTip.SetTip(_file, Lang.T("GraphicsExplorer.DiskFileTip"));
         _memory.SelectionChanged += (_, _) => Changed();
         ToolTip.SetTip(_memory, Lang.T("GraphicsExplorer.ReadWrittenZ80MemoryAsZ80SeesROMRAM")
                                 + Lang.T("GraphicsExplorer.DirectRAMRAMItself64KBBlockChosen"));
@@ -142,7 +167,7 @@ public sealed class GraphicsExplorerWindow : Window
                 _tileX.Value = 2;
                 _tileY.Value = 8;
                 _filling = false;
-                _topLeft = 0xC000;
+                _topLeft = _buffer != null ? 0 : 0xC000;
             }
             Changed();
         };
@@ -399,7 +424,25 @@ public sealed class GraphicsExplorerWindow : Window
         DockPanel.SetDock(blockPanel, Dock.Right);
         firstRow.Children.Add(blockPanel);
         firstRow.Children.Add(options);
-        StackPanel header = new() { Children = { firstRow, _tabs } };
+        _diskFilePanel.Children.Add(new TextBlock { Text = Lang.T("GraphicsExplorer.Drive"), VerticalAlignment = VerticalAlignment.Center });
+        _diskFilePanel.Children.Add(_drive);
+        _diskFilePanel.Children.Add(new TextBlock { Text = Lang.T("GraphicsExplorer.File"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) });
+        _diskFilePanel.Children.Add(_file);
+        StackPanel sourceRow = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            Margin = new Thickness(0, 0, 0, 6),
+            Children =
+            {
+                new TextBlock { Text = Lang.T("GraphicsExplorer.Source"), VerticalAlignment = VerticalAlignment.Center },
+                _source,
+                _diskFilePanel,
+                _sourceInfo,
+            },
+        };
+        _sourceInfo.Margin = new Thickness(10, 0, 0, 0);
+        StackPanel header = new() { Children = { sourceRow, firstRow, _tabs } };
 
         StackPanel info = new()
         {
@@ -503,6 +546,11 @@ public sealed class GraphicsExplorerWindow : Window
     }
     public void SetPreviewForTest(bool on) => SetPreview(on);
     public void SetBlockForTest(int block) => _blockBox.SelectedIndex = block;
+    public void SetSourceForTest(int source) => _source.SelectedIndex = source;
+    public void SetDriveForTest(int drive) => _drive.SelectedIndex = drive;
+    public void SelectFileForTest(int index) => _file.SelectedIndex = index;
+    public (string[] Files, int Selected, int Length, string Info) SourceStateForTest =>
+        ((string[])_file.ItemsSource ?? [], _file.SelectedIndex, _buffer?.Length ?? -1, _sourceInfo.Text);
     public (int Block, string[] Items, bool AccessEnabled, int Access) BlockStateForTest => (_block, (string[])_blockBox.ItemsSource, _memory.IsEnabled, _memory.SelectedIndex);
     public void SelectCellForTest(int c, int r) => SelectCell(c, r);
     public int[] MapTilesForTest => _mapTiles;
@@ -553,14 +601,17 @@ public sealed class GraphicsExplorerWindow : Window
         bool revX = _reverseX.IsChecked == true, revY = _reverseY.IsChecked == true;
         MapIndexing indexing = (MapIndexing)Math.Max(0, _indexing.SelectedIndex);
         int block = _block;
+        byte[] buffer = _buffer;
         _runner.InvokeAsync(m =>
         {
-            int b = block < m.RamBlocks ? block : 0;
-            int max = Math.Max(0, m.GraphicsMemoryMax(memory, b));
+            int blocks = Blocks(m, buffer);
+            int b = block < blocks ? block : 0;
+            (Func<int, byte> read, int sourceMax) = Reader(m, memory, b, buffer);
+            int max = Math.Max(0, sourceMax);
             int top = Math.Clamp(topLeft, 0, max);
-            GraphicsMap map = preview ? m.ReadGraphicsMap(memory, layout, first, tiles, start, revX, revY, indexing, b) : null;
-            return (Data: map?.Data ?? m.ReadGraphicsTiles(memory, layout, top, b), Map: map, Pens: m.GetPenColours(), Mode: m.ScreenMode,
-                    Max: max, Top: top, Blocks: m.RamBlocks);
+            GraphicsMap map = preview ? GraphicsReader.ReadMap(read, sourceMax, layout, first, tiles, start, revX, revY, indexing) : null;
+            return (Data: map?.Data ?? GraphicsReader.ReadTiles(read, sourceMax, layout, top), Map: map, Pens: m.GetPenColours(), Mode: m.ScreenMode,
+                    Max: max, Top: top, Blocks: blocks);
         }).ContinueWith(t => Dispatcher.UIThread.Post(() =>
         {
             _busy = false;
@@ -762,6 +813,113 @@ public sealed class GraphicsExplorerWindow : Window
         ShowSelection();
     }
 
+    // ------------------------------------------------------------------ sources
+    /// <summary>Reads a byte of the source (on the emulation thread), and the highest address of the block.</summary>
+    static (Func<int, byte> Read, int Max) Reader(CpcMachine m, GraphicsMemory memory, int block, byte[] buffer)
+    {
+        if (buffer != null)
+            return (a => GraphicsReader.Read(buffer, block, a), GraphicsReader.Max(buffer, block));
+        return (a => m.ReadGraphics(memory, a, block), m.GraphicsMemoryMax(memory, block));
+    }
+
+    static int Blocks(CpcMachine m, byte[] buffer) => buffer != null ? GraphicsReader.Blocks(buffer) : m.RamBlocks;
+
+    async Task SourceChanged()
+    {
+        bool disk = _source.SelectedIndex == 1;
+        _diskFilePanel.IsVisible = disk;
+        if (!disk)
+        {
+            SetBuffer(null, "");
+            return;
+        }
+        await FillFiles();
+    }
+
+    /// <summary>
+    /// Lists the files of the disk of the drive chosen, read with the format of the disk (DATA, SYSTEM, ROMDOS D10),
+    /// then loads the one chosen (the same as before when it is still there).
+    /// </summary>
+    async Task FillFiles(bool keepBuffer = false)
+    {
+        DiskDrive drive = (DiskDrive)Math.Max(0, _drive.SelectedIndex);
+        (string Error, string[] Keys, string[] Names) r = await _runner.InvokeAsync(m =>
+        {
+            if (!m.IsDiskInserted(drive))
+                return (Lang.F("GraphicsExplorer.NoDiskInDrive", drive), (string[])[], (string[])[]);
+            AmsdosFileSystem fs = m.OpenFileSystem(drive, m.DetectAmsdosFormat(drive));
+            if (fs == null)
+                return (Lang.T("GraphicsExplorer.DiskFormatUnknown"), [], []);
+            AmsdosFile[] files = fs.Files.OrderBy(f => f.User).ThenBy(f => f.FullName, StringComparer.Ordinal).ToArray();
+            return (files.Length == 0 ? Lang.T("GraphicsExplorer.NoFileOnDisk") : null,
+                files.Select(f => f.Key).ToArray(),
+                files.Select(f => (f.User != 0 ? $"{f.User}:" : "") + $"{f.FullName}  ({f.SizeKB} K)").ToArray());
+        });
+        if (r.Keys == null)
+        {
+            _sourceInfo.Text = Lang.T("ActionReplay.NoMachineRunning");
+            return;
+        }
+        string previous = _file.SelectedIndex >= 0 && _file.SelectedIndex < _fileKeys.Length ? _fileKeys[_file.SelectedIndex] : null;
+        _fillingFiles = true;
+        _fileKeys = r.Keys;
+        _file.ItemsSource = r.Names;
+        int index = previous != null ? Array.IndexOf(r.Keys, previous) : -1;
+        _file.SelectedIndex = index >= 0 ? index : r.Keys.Length > 0 ? 0 : -1;
+        _fillingFiles = false;
+        if (r.Error != null)
+        {
+            SetBuffer([], r.Error);
+            return;
+        }
+        if (!keepBuffer || index < 0 || _buffer == null)
+            await LoadDiskFile();
+    }
+
+    /// <summary>Loads the bytes of the file chosen (without its AMSDOS header).</summary>
+    async Task LoadDiskFile()
+    {
+        int i = _file.SelectedIndex;
+        if (_source.SelectedIndex != 1 || i < 0 || i >= _fileKeys.Length)
+            return;
+        string key = _fileKeys[i];
+        DiskDrive drive = (DiskDrive)Math.Max(0, _drive.SelectedIndex);
+        (byte[] Data, AmsdosHeader Header) r = await _runner.InvokeAsync(m =>
+        {
+            AmsdosFileSystem fs = m.OpenFileSystem(drive, m.DetectAmsdosFormat(drive));
+            AmsdosFile f = fs?.Files.FirstOrDefault(x => x.Key == key);
+            if (f == null)
+                return (null, null);
+            return (fs.ReadFile(f, false), fs.ReadHeader(f));
+        });
+        if (r.Data == null)
+        {
+            SetBuffer([], Lang.T("GraphicsExplorer.FileNotFound"));
+            return;
+        }
+        string info = r.Header != null
+            ? Lang.F("GraphicsExplorer.FileInfoHeader", r.Data.Length, Format(r.Header.Load), r.Header.TypeName)
+            : Lang.F("GraphicsExplorer.FileInfo", r.Data.Length);
+        SetBuffer(r.Data, info);
+    }
+
+    /// <summary>Bytes of the source (null: the memory of the CPC); the grid starts again at their beginning.</summary>
+    void SetBuffer(byte[] buffer, string info)
+    {
+        bool wasRam = _buffer == null;
+        _buffer = buffer;
+        _sourceInfo.Text = info;
+        _selectedTile = null;
+        _selectedCell = -1;
+        _blocks = -1;                    // the list of the blocks follows the source
+        SetBlock(0);
+        if (buffer != null)
+            _topLeft = 0;
+        else if (!wasRam)
+            _topLeft = _addressing.SelectedIndex == 1 ? 0xC000 : 0;
+        Refresh();
+    }
+
     // ------------------------------------------------------------------ blocks of 64 KB
     /// <summary>Block of 64 KB chosen; beyond the first one the RAM is read directly (the Z80 does not see it).</summary>
     void SetBlock(int block)
@@ -771,7 +929,7 @@ public sealed class GraphicsExplorerWindow : Window
         _blockBox.SelectedIndex = block;
         if (block > 0)
             _memory.SelectedIndex = 2;
-        _memory.IsEnabled = block == 0;
+        _memory.IsEnabled = block == 0 && _buffer == null;
         _fillingBlocks = false;
     }
 
@@ -922,6 +1080,11 @@ public sealed class GraphicsExplorerWindow : Window
     // ------------------------------------------------------------------ actions
     async Task ShowInDebugger()
     {
+        if (_buffer != null)
+        {
+            _status.Text = Lang.T("GraphicsExplorer.DebuggerCpcMemoryOnly");
+            return;
+        }
         if (_preview)
         {
             // as the original: the data of the cell in the map
@@ -985,15 +1148,16 @@ public sealed class GraphicsExplorerWindow : Window
         GraphicsLayout layout = _layout;
         GraphicsMemory memory = Memory;
         int block = _block;
+        byte[] buffer = _buffer;
         (byte[] Bytes, int[] Pens, int[] Hw) r = await _runner.InvokeAsync(m =>
         {
-            int max = m.GraphicsMemoryMax(memory, block);
+            (Func<int, byte> read, int max) = Reader(m, memory, block, buffer);
             byte[] bytes = new byte[layout.TileBytes];
             for (int y = 0; y < layout.TileY; y++)
                 for (int x = 0; x < layout.TileX; x++)
                 {
                     int a = layout.ByteAddress(tile, x, y);
-                    bytes[y * layout.TileX + x] = a <= max ? m.ReadGraphics(memory, a, block) : (byte)0;
+                    bytes[y * layout.TileX + x] = a <= max ? read(a) : (byte)0;
                 }
             return (Bytes: bytes, Pens: m.GetPenColours(), Hw: m.GetPenHardwareColours());
         });
@@ -1009,17 +1173,21 @@ public sealed class GraphicsExplorerWindow : Window
                 return;
             await _runner.InvokeAsync(m =>
             {
-                int max = m.GraphicsMemoryMax(memory, block);
+                int max = buffer != null ? GraphicsReader.Max(buffer, block) : m.GraphicsMemoryMax(memory, block);
                 for (int y = 0; y < layout.TileY; y++)
                     for (int x = 0; x < layout.TileX; x++)
                     {
                         int a = layout.ByteAddress(tile, x, y);
-                        if (a <= max)
+                        if (a > max)
+                            continue;
+                        if (buffer != null)
+                            buffer[block * 0x10000 + a] = result[y * layout.TileX + x];
+                        else
                             m.WriteGraphics(memory, a, result[y * layout.TileX + x], block);
                     }
                 return 0;
             });
-            _status.Text = Lang.F("GraphicsExplorer.TileWrittenBytes", Format(tile), layout.TileBytes);
+            _status.Text = Lang.F(buffer != null ? "GraphicsExplorer.TileWrittenCopy" : "GraphicsExplorer.TileWrittenBytes", Format(tile), layout.TileBytes);
             Refresh();
         }
         if (_editorForTest != null)

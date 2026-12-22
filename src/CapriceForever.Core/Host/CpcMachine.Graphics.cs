@@ -13,25 +13,9 @@ public sealed unsafe partial class CpcMachine
     /// Tile n is at <paramref name="firstTile"/> + n × TileBytes.
     /// </summary>
     public GraphicsMap ReadGraphicsMap(GraphicsMemory memory, GraphicsLayout layout, int firstTile, int tiles, int start,
-        bool reverseX, bool reverseY, MapIndexing indexing, int block = 0)
-    {
-        int max = GraphicsMemoryMax(memory, block);
-        (int[] index, int[] addresses) = MapDecoder.Decode(a => ReadGraphics(memory, a, block), max, Math.Clamp(start, 0, Math.Max(0, max)),
-            layout.Cols, layout.Rows, reverseX, reverseY, tiles, indexing);
-        short[] data = new short[layout.PageSize];
-        int i = 0;
-        for (int cell = 0; cell < index.Length; cell++)
-        {
-            int tile = index[cell] < 0 ? -1 : firstTile + index[cell] * layout.TileBytes;
-            for (int y = 0; y < layout.TileY; y++)
-                for (int x = 0; x < layout.TileX; x++)
-                {
-                    int a = tile < 0 ? -1 : layout.ByteAddress(tile, x, y);
-                    data[i++] = a >= 0 && a <= max ? ReadGraphics(memory, a, block) : (short)-1;
-                }
-        }
-        return new GraphicsMap(index, addresses, data);
-    }
+        bool reverseX, bool reverseY, MapIndexing indexing, int block = 0) =>
+        GraphicsReader.ReadMap(a => ReadGraphics(memory, a, block), GraphicsMemoryMax(memory, block), layout, firstTile, tiles, start,
+            reverseX, reverseY, indexing);
 
     /// <summary>Number of blocks of 64 KB of the RAM (1 for a 464, 2 for a 6128, more with an extension).</summary>
     public int RamBlocks => Math.Max(1, ((int)NativeCPC->ram_size + 63) / 64);
@@ -103,24 +87,8 @@ public sealed unsafe partial class CpcMachine
     /// Bytes of all the tiles of the grid, tile after tile (row after row of the grid, then line after line in the
     /// tile): index ((row × Cols + col) × TileY + y) × TileX + x. -1 for an address beyond the memory.
     /// </summary>
-    public short[] ReadGraphicsTiles(GraphicsMemory memory, GraphicsLayout layout, int topLeft, int block = 0)
-    {
-        int max = GraphicsMemoryMax(memory, block);
-        short[] data = new short[layout.PageSize];
-        int i = 0;
-        for (int row = 0; row < layout.Rows; row++)
-            for (int col = 0; col < layout.Cols; col++)
-            {
-                int tile = layout.TileAddress(topLeft, col, row);
-                for (int y = 0; y < layout.TileY; y++)
-                    for (int x = 0; x < layout.TileX; x++)
-                    {
-                        int a = layout.ByteAddress(tile, x, y);
-                        data[i++] = tile <= max && a <= max ? ReadGraphics(memory, a, block) : (short)-1;
-                    }
-            }
-        return data;
-    }
+    public short[] ReadGraphicsTiles(GraphicsMemory memory, GraphicsLayout layout, int topLeft, int block = 0) =>
+        GraphicsReader.ReadTiles(a => ReadGraphics(memory, a, block), GraphicsMemoryMax(memory, block), layout, topLeft);
 
     /// <summary>Pens of the pixels of a byte of the screen memory in a mode (2, 4 or 8 pixels, the left one first).</summary>
     public static int[] DecodePixels(byte d, int mode)

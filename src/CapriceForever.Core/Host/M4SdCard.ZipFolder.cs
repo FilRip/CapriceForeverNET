@@ -12,13 +12,14 @@ public sealed partial class M4SdCard
     /// A ZIP archive entered as a folder (|CD,"GAMES.ZIP"): its files and folders in memory, written again into the
     /// archive at each change. The paths are those of the archive ("GAMES/X.BAS"), "/" between the folders.
     /// </summary>
-    sealed class ZipFolder
+    sealed class ZipFolder : IArchive
     {
         const long MaxSize = 64L * 1024 * 1024;               // all the files of the archive, uncompressed
 
-        public string File;                                   // the archive on the PC
-        public string Name;                                   // its name in its folder of the card
-        public string Current = "";                           // folder of the archive, "" (its root) or "A/B"
+        public string File { get; private init; }             // the archive on the PC
+        public string Name { get; private init; }
+        public string Current { get; set; } = "";
+        public bool ReadOnly => false;
         public readonly List<string> Order = [];              // the files, in the order of the archive
         public readonly Dictionary<string, byte[]> Files = new(StringComparer.Ordinal);
         public readonly HashSet<string> Folders = new(StringComparer.Ordinal);
@@ -36,7 +37,7 @@ public sealed partial class M4SdCard
                     continue;
                 if (e.FullName.EndsWith('/') || e.FullName.EndsWith('\\'))
                 {
-                    z.AddFolders(path);
+                    z.AddFolder(path);
                     continue;
                 }
                 total += e.Length;
@@ -61,7 +62,7 @@ public sealed partial class M4SdCard
                 {
                     HashSet<string> implied = new(StringComparer.Ordinal);
                     foreach (string f in Order)
-                        for (string d = Parent(f); d.Length > 0; d = Parent(d))
+                        for (string d = ArchiveParent(f); d.Length > 0; d = ArchiveParent(d))
                             implied.Add(d);
                     foreach (string d in Folders.Where(d => !implied.Contains(d)).OrderBy(d => d, StringComparer.Ordinal))
                         archive.CreateEntry(d + "/");
@@ -88,19 +89,9 @@ public sealed partial class M4SdCard
             }
         }
 
-        public static string Join(string dir, string name) => dir.Length == 0 ? name : dir + "/" + name;
-
-        public static string Parent(string path)
+                public void AddFolder(string folder)
         {
-            int slash = path.LastIndexOf('/');
-            return slash < 0 ? "" : path[..slash];
-        }
-
-        static string Leaf(string path) => path[(path.LastIndexOf('/') + 1)..];
-
-        void AddFolders(string folder)
-        {
-            for (string d = folder; d.Length > 0; d = Parent(d))
+            for (string d = folder; d.Length > 0; d = ArchiveParent(d))
                 Folders.Add(d);
         }
 
@@ -110,7 +101,7 @@ public sealed partial class M4SdCard
             if (!Files.ContainsKey(path))
                 Order.Add(path);
             Files[path] = data;
-            AddFolders(Parent(path));
+            AddFolder(ArchiveParent(path));
         }
 
         public void Remove(string path)
@@ -121,25 +112,23 @@ public sealed partial class M4SdCard
 
         public bool IsFolder(string path) => path.Length == 0 || Folders.Contains(path);
 
-        /// <summary>The files (false), the folders (true) or both (null) of a folder of the archive: their names.</summary>
-        public IEnumerable<string> Names(string dir, bool? wantDirectory)
+        public void RemoveFolder(string path) => Folders.Remove(path);
+
+        public long Size(string path) => Files[path].Length;
+
+        public Stream OpenRead(string path) => new MemoryStream(Files[path], false);
+
+        public byte[] ReadAll(string path) => Files[path];
+
+        public void Dispose()
         {
-            IEnumerable<string> folders = wantDirectory == false ? [] : Folders.Where(f => Parent(f) == dir).Select(Leaf);
-            IEnumerable<string> files = wantDirectory == true ? [] : Order.Where(f => Parent(f) == dir).Select(Leaf);
-            return folders.Concat(files).Where(n => !n.StartsWith('.'));
         }
 
-        /// <summary>The real name of a file or folder of a folder of the archive (any case, or its 8.3 name), null if none.</summary>
-        public string FindName(string dir, string name, bool? wantDirectory = null)
+        public IEnumerable<string> Names(string dir, bool? wantDirectory)
         {
-            if (!IsFolder(dir) || name.Length == 0)
-                return null;
-            string[] names = Names(dir, wantDirectory).ToArray();
-            string exact = names.FirstOrDefault(n => n == name) ?? names.FirstOrDefault(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));
-            if (exact != null)
-                return exact;
-            Dictionary<string, string> aliases = ShortNames(names);
-            return aliases.FirstOrDefault(a => string.Equals(a.Value.Replace(" ", "").TrimEnd('.'), name.Replace(" ", "").TrimEnd('.'), StringComparison.OrdinalIgnoreCase)).Key;
+            IEnumerable<string> folders = wantDirectory == false ? [] : Folders.Where(f => ArchiveParent(f) == dir).Select(ArchiveLeaf);
+            IEnumerable<string> files = wantDirectory == true ? [] : Order.Where(f => ArchiveParent(f) == dir).Select(ArchiveLeaf);
+            return folders.Concat(files).Where(n => !n.StartsWith('.'));
         }
 
         /// <summary>A folder renamed or moved, with all it holds.</summary>
@@ -160,7 +149,7 @@ public sealed partial class M4SdCard
             Folders.Clear();
             foreach (string f in folders)
                 Folders.Add(Map(f));
-            AddFolders(Parent(to));
+            AddFolder(ArchiveParent(to));
             if (Current == from || Current.StartsWith(from + "/", StringComparison.Ordinal))
                 Current = Map(Current);
         }

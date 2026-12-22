@@ -645,6 +645,13 @@ de Caprice Forever ; faite d'après le source de la ROM et la documentation de D
   (`|CD,"JEU.DSK"`), et ses modifications sont écrites dans l'archive. L'archive est lue en mémoire à l'entrée
   (64 Mo au plus une fois décompressée) et réécrite entièrement à chaque modification. Un chemin depuis la racine
   (`/JEUX.ZIP/X.BAS`) n'entre pas dans une archive : il faut y être.
+- **Images ISO** (CD, DVD ; ajout de l'émulateur aussi) : une image `.iso` (ISO 9660) s'ouvre de la même façon,
+  en lecture seule : `|CD,"CPC.ISO"`, ses dossiers, `CAT` (fichiers marqués en lecture seule, tailles en Mo au-delà
+  de 9999K), `LOAD`, `RUN`, `|COPYF` vers la carte, `|DSKX`, et les images DSK ou cartouches qu'elle contient
+  (en lecture seule). Noms longs Joliet, sinon Rock Ridge, sinon les noms ISO 9660. L'image n'est pas chargée : seuls
+  les dossiers parcourus sont gardés en mémoire et les fichiers sont lus dans l'image à la demande (une image de
+  700 Mo s'ouvre et se copie avec moins de 100 Mo de mémoire pour tout l'émulateur). Un `SAVE` y est refusé (la ROM
+  affiche alors « File already open »).
 - **Réseau** : celui du PC, par la carte réseau choisie dans les réglages (*Celle du système* par défaut), sans
   émulation du Wi-Fi. `|NETSTAT` (IP, masque, passerelle, DNS et MAC de la carte), `|HTTPGET,"adresse"` (télécharge
   dans le dossier courant de la carte SD ; l'émulation attend la fin, 30 secondes au plus), `|HTTPMEM,"adresse",&4000,

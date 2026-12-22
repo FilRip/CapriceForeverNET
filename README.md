@@ -859,6 +859,13 @@ sprites, polices et décors d'un jeu (onglet « Tiles » de l'original). Réglag
   dans le secteur. « Rafraîchir » relit la disquette (si elle a changé) ;
 - Mode : celui de l'écran à cet instant, ou mode 0, 1, 2 (2, 4 ou 8 pixels par octet), avec les couleurs actuelles
   des stylos (palette de l'ASIC sur CPC+, moniteur choisi) ;
+- Couleurs : les 16 stylos utilisés pour dessiner. Par défaut, ceux du CPC (suivis quand le programme les change) ;
+  un clic sur un stylo choisit une autre des 27 couleurs, comme dans *Outils > Gate Array*, et ce sont alors les
+  couleurs choisies qui servent (aussi dans l'éditeur de tuile, l'image enregistrée ou copiée) jusqu'à « Couleurs du
+  CPC ». « Enregistrer .PAL... » et « Charger .PAL... » écrivent et lisent un fichier de palette d'Advanced OCP Art
+  Studio (239 octets : mode, 16 stylos et bordure ; écrit avec un en-tête AMSDOS, adresse &8809 ; lu avec ou sans) ;
+  le chargement choisit aussi le mode du fichier. L'animation des couleurs n'est pas reprise : la première image
+  seulement, et les 12 images sont écrites avec la même couleur ;
 - Adressage : linéaire (les octets d'une tuile se suivent ligne après ligne, les tuiles se suivent colonne après
   colonne) ou écran (lignes d'une tuile espacées de &800, comme l'écran du CPC : 40 × 25 tuiles depuis &C000) ;
 - Accès : lue par le Z80, écrite par le Z80 (ROM et banques de RAM du moment), ou RAM directe ;

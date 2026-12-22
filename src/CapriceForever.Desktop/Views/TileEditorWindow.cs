@@ -49,10 +49,16 @@ public sealed partial class TileEditorWindow : Window
     int _leftPen, _rightPen = 1;
     Tool _tool = Tool.Pencil;
     bool _changedSinceUndo;
+    readonly Func<int, int, Task<(int[] Pens, int[] Hw)>> _setInk;
 
     /// <param name="data">Bytes of the tile (TileX × TileY, line after line); changed by the editor.</param>
-    public TileEditorWindow(EmulatorRunner runner, string where, byte[] data, int mode, int tileX, int tileY, int[] pens, int[] hwPens)
+    /// <param name="setInk">
+    /// Gives a colour to a pen (hardware colour) and returns the colours of the pens again; null: the INK of the CPC.
+    /// </param>
+    public TileEditorWindow(EmulatorRunner runner, string where, byte[] data, int mode, int tileX, int tileY, int[] pens, int[] hwPens,
+        Func<int, int, Task<(int[] Pens, int[] Hw)>> setInk = null)
     {
+        _setInk = setInk;
         _runner = runner;
         _where = where;
         _data = (byte[])data.Clone();
@@ -388,57 +394,13 @@ public sealed partial class TileEditorWindow : Window
     }
 
     // ------------------------------------------------------------------ palette of the CPC
-    void ShowInkPicker(Control target, int pen)
-    {
-        Flyout flyout = new() { Placement = PlacementMode.BottomEdgeAlignedLeft };
-        UniformGrid grid = new() { Columns = 9, Margin = new Thickness(4) };
-        for (int fw = 0; fw < 27; fw++)
-        {
-            int hw = CpcMachine.FirmwareToHardware[fw];
-            int c = CpcMachine.HardwareColors[hw];
-            bool light = (((c >> 16) & 255) * 299 + ((c >> 8) & 255) * 587 + (c & 255) * 114) / 1000 > 128;
-            bool selected = CpcMachine.HardwareToFirmware[_hwPens[pen] & 31] == fw;
-            Button b = new()
-            {
-                Width = 40,
-                Height = 34,
-                Margin = new Thickness(2),
-                Padding = new Thickness(0),
-                Background = Brush(c),
-                BorderBrush = selected ? Selected : Brushes.Gray,
-                BorderThickness = new Thickness(selected ? 3 : 1),
-                Content = new TextBlock
-                {
-                    Text = fw.ToString(),
-                    FontSize = 11,
-                    Foreground = light ? Brushes.Black : Brushes.White,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                },
-            };
-            ToolTip.SetTip(b, Lang.F("Hardware.INKHardwareColour", fw, hw));
-            b.Click += async (_, _) =>
-            {
-                flyout.Hide();
-                await SetInk(pen, hw);
-            };
-            grid.Children.Add(b);
-        }
-        flyout.Content = new StackPanel
-        {
-            Children =
-            {
-                new TextBlock { Text = Lang.F("TileEditor.PenChooseColour", pen), Margin = new Thickness(6, 2, 6, 2), FontWeight = FontWeight.SemiBold },
-                grid,
-            },
-        };
-        flyout.ShowAt(target);
-    }
+    void ShowInkPicker(Control target, int pen) =>
+        InkPicker.Show(target, Lang.F("TileEditor.PenChooseColour", pen), _hwPens[pen], hw => SetInk(pen, hw));
 
-    /// <summary>Gives a colour to a pen in the CPC (as INK), then reads the colours again.</summary>
+    /// <summary>Gives a colour to a pen in the CPC (as INK), or in the palette of the explorer, then reads the colours again.</summary>
     async Task SetInk(int pen, int hardware)
     {
-        (int[], int[]) r = await _runner.InvokeAsync(m =>
+        (int[], int[]) r = _setInk != null ? await _setInk(pen, hardware) : await _runner.InvokeAsync(m =>
         {
             m.SetInk(pen, hardware);
             return (m.GetPenColours(), m.GetPenHardwareColours());

@@ -9,6 +9,8 @@
 //   bytes are a copy (an edited tile changes the copy only).
 // - Zoom, size of a tile (bytes × lines), size of the grid (or "Ajuster" to fill the window).
 // The scroll bar, the wheel, the buttons -1 / +1 and the address field move the address of the top-left tile.
+// Couleurs: the colours of the pens, those of the CPC (followed as they change), or chosen by a click on a pen, or
+// read from a .PAL file of The Advanced OCP Art Studio (GraphicsExplorerWindow.Palette.cs).
 // A click selects a tile (drawn in negative); "Tuile en haut à gauche" makes it the first tile; "Voir en mémoire"
 // shows its bytes in the debugger. "Surveiller" refreshes the tiles at each frame.
 using System;
@@ -34,7 +36,7 @@ using SkiaSharp;
 
 namespace CapriceForever.Desktop.Views;
 
-public sealed class GraphicsExplorerWindow : Window
+public sealed partial class GraphicsExplorerWindow : Window
 {
     static readonly FontFamily Mono = new("Cascadia Mono, Consolas, DejaVu Sans Mono, Liberation Mono, monospace");
     static readonly IBrush Dim = new SolidColorBrush(Color.FromRgb(0xA0, 0xA0, 0xA0));
@@ -464,7 +466,7 @@ public sealed class GraphicsExplorerWindow : Window
             },
         };
         _sourceInfo.Margin = new Thickness(10, 0, 0, 0);
-        StackPanel header = new() { Children = { sourceRow, firstRow, _tabs } };
+        StackPanel header = new() { Children = { sourceRow, PaletteRow(), firstRow, _tabs } };
 
         StackPanel info = new()
         {
@@ -634,16 +636,16 @@ public sealed class GraphicsExplorerWindow : Window
             int top = Math.Clamp(topLeft, 0, max);
             GraphicsMap map = preview ? GraphicsReader.ReadMap(read, sourceMax, layout, first, tiles, start, revX, revY, indexing) : null;
             return (Data: map?.Data ?? GraphicsReader.ReadTiles(read, sourceMax, layout, top), Map: map, Pens: m.GetPenColours(), Mode: m.ScreenMode,
-                    Max: max, Top: top, Blocks: blocks);
+                    Max: max, Top: top, Blocks: blocks, Hw: m.GetPenHardwareColours(), Border: m.BorderHardwareColour);
         }).ContinueWith(t => Dispatcher.UIThread.Post(() =>
         {
             _busy = false;
             if (t.IsCompletedSuccessfully && t.Result.Data != null)
             {
-                (short[] Data, GraphicsMap Map, int[] Pens, int Mode, int Max, int Top, int Blocks) r = t.Result;
+                (short[] Data, GraphicsMap Map, int[] Pens, int Mode, int Max, int Top, int Blocks, int[] Hw, int Border) r = t.Result;
                 UpdateBlocks(r.Blocks);
                 _data = r.Data;
-                _pens = r.Pens;
+                CpcColours(r.Pens, r.Hw, r.Border);
                 _max = r.Max;
                 if (_topLeft == topLeft)
                     _topLeft = r.Top;
@@ -1301,7 +1303,10 @@ public sealed class GraphicsExplorerWindow : Window
             _status.Text = Lang.T("ActionReplay.NoMachineRunning");
             return;
         }
-        TileEditorWindow editor = new(_runner, Format(tile), r.Bytes, _drawMode, layout.TileX, layout.TileY, r.Pens, r.Hw) { Icon = Icon };
+        // with the colours chosen, the editor changes them (not those of the CPC)
+        TileEditorWindow editor = _ownPalette
+            ? new(_runner, Format(tile), r.Bytes, _drawMode, layout.TileX, layout.TileY, _pens, _hw, SetOwnInkForEditor) { Icon = Icon }
+            : new(_runner, Format(tile), r.Bytes, _drawMode, layout.TileX, layout.TileY, r.Pens, r.Hw) { Icon = Icon };
         async Task Apply(byte[] result)
         {
             if (result == null)

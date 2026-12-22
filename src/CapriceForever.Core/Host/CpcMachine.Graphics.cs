@@ -73,6 +73,9 @@ public sealed unsafe partial class CpcMachine
         return pens;
     }
 
+    /// <summary>Hardware colour (0-31) of the border.</summary>
+    public int BorderHardwareColour => (int)(NativeCPC->GateArray->ink_values[16] & 31);
+
     /// <summary>Hardware colour (0-31) of the 16 pens of the Gate Array.</summary>
     public int[] GetPenHardwareColours()
     {

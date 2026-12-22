@@ -686,50 +686,8 @@ public sealed class HardwareWindow : Window
         HardwareRow row = _last?.SelectMany(s => s.Rows).FirstOrDefault(r => r.Ink == pen);
         if (row != null && row.Value.Length == 3)
             current = Convert.ToInt32(row.Value[1..], 16);
-        Flyout flyout = new() { Placement = PlacementMode.BottomEdgeAlignedLeft };
-        UniformGrid grid = new() { Columns = 9, Margin = new Thickness(4) };
-        for (int fw = 0; fw < 27; fw++)
-        {
-            int hw = CpcMachine.FirmwareToHardware[fw];
-            int c = CpcMachine.HardwareColors[hw];
-            Color color = Color.FromRgb((byte)(c >> 16), (byte)(c >> 8), (byte)c);
-            bool light = (color.R * 299 + color.G * 587 + color.B * 114) / 1000 > 128;
-            bool selected = CpcMachine.HardwareToFirmware[current & 31] == fw && current >= 0;
-            Button b = new()
-            {
-                Width = 40,
-                Height = 34,
-                Margin = new Thickness(2),
-                Padding = new Thickness(0),
-                Background = new SolidColorBrush(color),
-                BorderBrush = selected ? Changed : Brushes.Gray,
-                BorderThickness = new Thickness(selected ? 3 : 1),
-                Content = new TextBlock
-                {
-                    Text = fw.ToString(),
-                    FontSize = 11,
-                    Foreground = light ? Brushes.Black : Brushes.White,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                },
-            };
-            ToolTip.SetTip(b, Lang.F("Hardware.INKHardwareColour", fw, hw));
-            b.Click += async (_, _) =>
-            {
-                flyout.Hide();
-                await SetInkAsync(pen, hw);
-            };
-            grid.Children.Add(b);
-        }
-        flyout.Content = new StackPanel
-        {
-            Children =
-            {
-                new TextBlock { Text = (pen == 16 ? Lang.T("Hardware.Border") : Lang.F("Hardware.Pen", pen)) + Lang.T("Hardware.ChooseColour2"), Margin = new Thickness(6, 2, 6, 2), FontWeight = FontWeight.SemiBold },
-                grid,
-            },
-        };
-        flyout.ShowAt(target);
+        InkPicker.Show(target, (pen == 16 ? Lang.T("Hardware.Border") : Lang.F("Hardware.Pen", pen)) + Lang.T("Hardware.ChooseColour2"), current,
+            hw => SetInkAsync(pen, hw));
     }
 
     /// <summary>For the tests: opens the colour choice of a pen.</summary>

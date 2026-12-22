@@ -1919,6 +1919,36 @@ if (Environment.GetEnvironmentVariable("FILESDROP") is string dropFiles)
     fw.CaptureRenderedFrame()?.Save(Environment.GetEnvironmentVariable("FILESDROP_SHOT") ?? "/tmp/filesdrop.png");
 }
 
+// Outils > Explorateur graphique, the colours (GFXPAL: the image; GFXPAL_IN: a .PAL file to read)
+if (Environment.GetEnvironmentVariable("GFXPAL") is string gfxPalShot)
+{
+    GraphicsExplorerWindow gp = window.OpenGraphicsExplorer();
+    Pump(1200);
+    string Pal() => $"{(gp.PaletteForTest.Own ? "choisies" : "CPC")} hw [{string.Join(",", gp.PaletteForTest.Hw.Take(4))}] bord {gp.PaletteForTest.Border} rgb1 {gp.PaletteForTest.Pens[1]:X6}";
+    Console.WriteLine("Ouverture : " + Pal());
+    gp.SetOwnInkForTest(1, 0x0C);         // bright red
+    gp.SetOwnInkForTest(0, 0x16);         // green
+    Pump(500);
+    Console.WriteLine("Stylos changés : " + Pal());
+    gp.SavePalForTest("/tmp/test_out.pal");
+    byte[] f = File.ReadAllBytes("/tmp/test_out.pal");
+    Console.WriteLine($"PAL : {f.Length} octets, mode {f[128]}, stylo0 &{f[131]:X2} x12 {f.Skip(131).Take(12).All(b => b == f[131])}, stylo1 &{f[143]:X2}, bord &{f[128 + 195]:X2}");
+    gp.CaptureRenderedFrame()?.Save(gfxPalShot);
+    gp.UseCpcColoursForTest();
+    Pump(800);
+    Console.WriteLine("Couleurs du CPC : " + Pal());
+    gp.LoadPalForTest("/tmp/test_out.pal");
+    Pump(800);
+    Console.WriteLine("Rechargé : " + Pal() + " | " + gp.InfoForTest);
+    if (Environment.GetEnvironmentVariable("GFXPAL_IN") is string palIn)
+    {
+        gp.LoadPalForTest(palIn);
+        Pump(800);
+        Console.WriteLine("Fichier PAL : " + Pal() + " | " + gp.InfoForTest);
+        gp.CaptureRenderedFrame()?.Save(gfxPalShot.Replace(".png", "_in.png"));
+    }
+}
+
 // Outils > Explorateur graphique, source "Fichier de disquette" (GFXDISK: the image; GFXDISK_A, GFXDISK_B: the disks)
 if (Environment.GetEnvironmentVariable("GFXDISK") is string gfxDiskShot)
 {

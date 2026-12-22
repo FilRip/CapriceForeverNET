@@ -44,8 +44,11 @@ public sealed class SettingsWindow : Window
     readonly TextBox _m4Folder = new() { MinWidth = 260 };
     readonly CheckBox _usifac = new() { Content = Lang.T("Settings.UsifacII") };
     readonly TextBox _usifacFolder = new() { MinWidth = 260 };
+    readonly ComboBox _usifacModule = new() { MinWidth = 260, HorizontalAlignment = HorizontalAlignment.Stretch };
     readonly ComboBox _usifacWifi = new() { MinWidth = 260, HorizontalAlignment = HorizontalAlignment.Stretch };
-    readonly List<string> _usifacWifiIds = [];                // id of each line of _usifacWifi ("": none, "*": the system)
+    readonly List<string> _usifacWifiIds = [];                // id of each line of _usifacWifi ("": the system)
+    readonly ComboBox _usifacLink = new() { MinWidth = 200 };
+    readonly TextBox _usifacTarget = new() { MinWidth = 200, HorizontalAlignment = HorizontalAlignment.Stretch };
     readonly ComboBox _m4Network = new() { MinWidth = 260, HorizontalAlignment = HorizontalAlignment.Stretch };
     readonly List<string> _m4NetworkIds = [];                 // id of each line of _m4Network ("": the system)
     // rewind (CpcMachine.Rewind.cs): seconds kept, keys
@@ -442,9 +445,8 @@ public sealed class SettingsWindow : Window
             Children =
             {
                 FileRow(Lang.T("Settings.UsifacUsbKey"), _usifacFolder, browse),
-                UsifacWifiRow(),
                 Hint(Lang.T("Settings.UsifacHint")),
-                Hint(Lang.T("Settings.UsifacWifiHint")),
+                UsifacModuleRows(),
             },
         };
         void Enable() => panel.IsEnabled = _usifac.IsChecked == true;
@@ -453,30 +455,78 @@ public sealed class SettingsWindow : Window
         return panel;
     }
 
-    /// <summary>USIfAC II: "Wi-Fi : [list]", no module, the network of the system or a network card of the PC.</summary>
-    Control UsifacWifiRow()
+    /// <summary>A line "label: control" of the panel of the USIfAC II.</summary>
+    static Grid UsifacRow(string label, Control control)
     {
         Grid g = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(28, 0, 0, 0) };
-        TextBlock t = new() { Text = Lang.T("Settings.UsifacWifi"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
-        _usifacWifi.Margin = new Thickness(0, 2);
-        Grid.SetColumn(_usifacWifi, 1);
+        TextBlock t = new() { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
+        control.Margin = new Thickness(0, 2);
+        Grid.SetColumn(control, 1);
         g.Children.Add(t);
-        g.Children.Add(_usifacWifi);
+        g.Children.Add(control);
         return g;
     }
 
+    /// <summary>
+    /// USIfAC II: the module of its serial port (none, WiFi, Bluetooth); for the WiFi the network card of the PC, for
+    /// the Bluetooth its link (a serial port of the PC, a TCP connection to make or to wait for).
+    /// </summary>
+    Control UsifacModuleRows()
+    {
+        _usifacModule.ItemsSource = new[] { Lang.T("Settings.UsifacModuleNone"), Lang.T("Settings.UsifacModuleWifi"), Lang.T("Settings.UsifacModuleBluetooth") };
+        _usifacModule.SelectedIndex = (int)_p.UsifacModule;
+        _usifacLink.ItemsSource = new[] { Lang.T("Settings.UsifacLinkSerial"), Lang.T("Settings.UsifacLinkConnect"), Lang.T("Settings.UsifacLinkListen") };
+        string target = (_p.UsifacBluetooth ?? "").Trim();
+        int colon = target.LastIndexOf(':');
+        bool tcp = colon >= 0 && int.TryParse(target[(colon + 1)..], out _);
+        _usifacLink.SelectedIndex = !tcp ? 0 : colon == 0 ? 2 : 1;
+        _usifacTarget.Text = tcp && colon == 0 ? target[1..] : target;
+        Grid link = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+        _usifacTarget.Margin = new Thickness(8, 0, 0, 0);
+        Grid.SetColumn(_usifacTarget, 1);
+        link.Children.Add(_usifacLink);
+        link.Children.Add(_usifacTarget);
+        string[] ports = Hc05Bluetooth.SerialPorts();
+        TextBlock portsHint = Hint(Lang.F("Settings.UsifacSerialPorts", ports.Length == 0 ? Lang.T("Settings.UsifacNoSerialPort") : string.Join(", ", ports)));
+        Control wifiRow = UsifacRow(Lang.T("Settings.UsifacWifiCard"), _usifacWifi);
+        Control btRow = UsifacRow(Lang.T("Settings.UsifacBluetoothLink"), link);
+        TextBlock wifiHint = Hint(Lang.T("Settings.UsifacWifiHint"));
+        TextBlock btHint = Hint(Lang.T("Settings.UsifacBluetoothHint"));
+        void Update()
+        {
+            bool wifi = _usifacModule.SelectedIndex == 1, bt = _usifacModule.SelectedIndex == 2;
+            wifiRow.IsVisible = wifiHint.IsVisible = wifi;
+            btRow.IsVisible = btHint.IsVisible = bt;
+            portsHint.IsVisible = bt && _usifacLink.SelectedIndex == 0;
+            _usifacTarget.Watermark = _usifacLink.SelectedIndex switch
+            {
+                0 => ports.FirstOrDefault() ?? "COM3",
+                1 => "192.168.1.10:6000",
+                _ => "6000",
+            };
+        }
+        _usifacModule.SelectionChanged += (_, _) => Update();
+        _usifacLink.SelectionChanged += (_, _) => Update();
+        Update();
+        return new StackPanel
+        {
+            Spacing = 2,
+            Children = { UsifacRow(Lang.T("Settings.UsifacModule"), _usifacModule), wifiRow, btRow, portsHint, wifiHint, btHint },
+        };
+    }
+
+    /// <summary>The network cards of the PC for the WiFi of the USIfAC II (first: that of the system).</summary>
     void FillUsifacWifi()
     {
-        List<string> names = [Lang.T("Settings.UsifacWifiNone"), Lang.T("Settings.M4NetworkSystem")];
+        List<string> names = [Lang.T("Settings.M4NetworkSystem")];
         _usifacWifiIds.Clear();
         _usifacWifiIds.Add("");
-        _usifacWifiIds.Add("*");
         foreach ((string id, string name) in M4Network.Interfaces())
         {
             _usifacWifiIds.Add(id);
             names.Add(name);
         }
-        string chosen = _p.UsifacWifi ?? "";
+        string chosen = _p.UsifacWifi == "*" ? "" : _p.UsifacWifi ?? "";
         if (chosen.Length > 0 && !_usifacWifiIds.Contains(chosen))
         {
             _usifacWifiIds.Add(chosen);
@@ -724,6 +774,8 @@ public sealed class SettingsWindow : Window
     /// </summary>
     public CheckBox UsifacForTest => _usifac;
 
+    public ComboBox UsifacModuleForTest => _usifacModule;
+
     void UpdateUsifacRom(bool plugged)
     {
         if (plugged)
@@ -832,7 +884,10 @@ public sealed class SettingsWindow : Window
         _p.M4Folder = Clean(_m4Folder.Text, MachineProfile.DefaultM4Folder);
         _p.Usifac = _usifac.IsChecked == true;
         _p.UsifacFolder = Clean(_usifacFolder.Text, MachineProfile.DefaultUsifacFolder);
+        _p.UsifacModule = (UsifacModuleKind)Math.Max(0, _usifacModule.SelectedIndex);
         _p.UsifacWifi = _usifacWifi.SelectedIndex > 0 && _usifacWifi.SelectedIndex < _usifacWifiIds.Count ? _usifacWifiIds[_usifacWifi.SelectedIndex] : "";
+        string target = (_usifacTarget.Text ?? "").Trim();
+        _p.UsifacBluetooth = target.Length == 0 ? "" : _usifacLink.SelectedIndex == 2 ? ":" + target.TrimStart(':') : target;
         _p.M4Network = _m4Network.SelectedIndex > 0 && _m4Network.SelectedIndex < _m4NetworkIds.Count ? _m4NetworkIds[_m4Network.SelectedIndex] : "";
         _p.RewindSeconds = (int)Math.Clamp(_rewindSeconds.Value ?? MachineProfile.DefaultRewindSeconds, 0, MachineProfile.MaxRewindSeconds);
         _p.RewindKey = _rewindKey.KeyName;

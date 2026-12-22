@@ -63,6 +63,8 @@ public sealed class CpcSettings
     public string UsifacFolder;
     /// <summary>USIfAC II: its WiFi module (ESP8266) is the network card of this id ("": that of the system); null = none.</summary>
     public string UsifacWifi;
+    /// <summary>USIfAC II: its Bluetooth module (HC-05) linked to "COM3", "host:port" or ":port"; null = none (not with the WiFi).</summary>
+    public string UsifacBluetooth;
     /// <summary>M4 Board: id of the network card of the PC used by its network; null = the one of the system.</summary>
     public string M4Network;
 }

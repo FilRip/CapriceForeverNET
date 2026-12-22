@@ -5,10 +5,11 @@
 // ROM 7 (AMSDOS or ParaDOS, from its own copies) where it puts its own code at the entries of the cassette vectors.
 // The Z80 talks to the PIC by the ports &FBD0-&FBDF and &FBC0-&FBC6; the bytes written to &FBD0 go to the serial port,
 // where the CH376 module (USB key) is, whose answers fill the receive buffer of the PIC (Ch376Serial: a folder of the
-// PC), and the ESP8266 WiFi module (Esp8266Wifi: the network of the PC), when there is one. The two are told apart by
-// the speed of the serial port: 1 Mbps (and 9600 bps, before |USB raises it) for the CH376, the others for the ESP8266. The 765 FDC emulation of the PIC (DSK images of the USB key) is done by the drive A of the emulator: the image
+// PC), and the ESP8266 WiFi module (Esp8266Wifi: the network of the PC) or the HC-05 Bluetooth module (Hc05Bluetooth:
+// a serial port of the PC, a TCP link), when there is one. They are told apart by the speed of the serial port: 1 Mbps
+// (and 9600 bps, before |USB raises it) for the CH376, the others for the module. The 765 FDC emulation of the PIC (DSK images of the USB key) is done by the drive A of the emulator: the image
 // is put in it while the emulation is on (CpcMachine.Usifac.cs). Not emulated: the |464 mode (AMSDOS and FDC of a
-// CPC 464), the serial link to a PC (|EN, |2PC...) and the Bluetooth module.
+// CPC 464), the serial cable to a PC (the Bluetooth module linked to a serial port of the PC does that).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -50,7 +51,7 @@ public sealed class UsifacBoard : IDisposable
     static byte[] _rom, _amsdos, _parados;
 
     readonly Ch376Serial _ch376;
-    readonly Esp8266Wifi _wifi;
+    readonly IUsifacSerialModule _module;
     readonly string _eepromFile;
     readonly byte[] _eeprom = new byte[EepromSize];
 
@@ -90,15 +91,18 @@ public sealed class UsifacBoard : IDisposable
 
     /// <summary>
     /// Board whose USB key is <paramref name="folder"/>, its ROM in <paramref name="romSlot"/>; with a WiFi module when
-    /// <paramref name="wifi"/> is not null (the id of the network card of the PC, "" for that of the system).
+    /// <paramref name="wifi"/> is not null (the id of the network card of the PC, "" for that of the system), or a
+    /// Bluetooth module when <paramref name="bluetooth"/> is not null (its link: "COM3", "host:port", ":port").
     /// </summary>
-    public UsifacBoard(string folder, int romSlot, string wifi = null)
+    public UsifacBoard(string folder, int romSlot, string wifi = null, string bluetooth = null)
     {
         LoadTables();
         RomSlot = romSlot;
         _ch376 = new Ch376Serial(folder, Receive);
         if (wifi != null)
-            _wifi = new Esp8266Wifi(wifi, Receive);
+            _module = new Esp8266Wifi(wifi, Receive);
+        else if (bluetooth != null)
+            _module = new Hc05Bluetooth(bluetooth, Receive);
         _eepromFile = Path.Combine(_ch376.Root, Ch376Serial.PrivateFolder, "eeprom.bin");
         _eeprom.AsSpan().Fill(0xFF);
         try
@@ -118,13 +122,13 @@ public sealed class UsifacBoard : IDisposable
         Reset(true);
     }
 
-    /// <summary>A WiFi module (ESP8266) is plugged.</summary>
-    public bool HasWifi => _wifi != null;
+    /// <summary>The module plugged beside the USB key (WiFi, Bluetooth), or null.</summary>
+    public IUsifacSerialModule Module => _module;
 
     public void Dispose()
     {
         _ch376.Dispose();
-        _wifi?.Dispose();
+        _module?.Dispose();
         SaveEeprom();
     }
 
@@ -307,11 +311,11 @@ public sealed class UsifacBoard : IDisposable
         _ => 1065600,
     };
 
-    /// <summary>At each frame (50 a second): the data received by the WiFi module, at the speed of the serial port.</summary>
+    /// <summary>At each frame (50 a second): the data received by the module, at the speed of the serial port.</summary>
     public void Tick()
     {
-        if (_wifi != null && !UsbSpeed)
-            _wifi.Tick(Math.Max(1, Baud / 10 / 50));
+        if (_module != null && !UsbSpeed)
+            _module.Tick(Math.Max(1, Baud / 10 / 50), Baud);
     }
 
     // ------------------------------------------------------------------ ports
@@ -328,10 +332,10 @@ public sealed class UsifacBoard : IDisposable
         switch (port & 0xFF)
         {
             case 0xD0:                                  // OUT &FBD0: to the serial port
-                if (UsbSpeed || _wifi == null)
+                if (UsbSpeed || _module == null)
                     _ch376.Write(value);
                 else
-                    _wifi.Write(value);
+                    _module.Write(value);
                 break;
             case 0xD1:
                 Control(value);

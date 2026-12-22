@@ -37,4 +37,9 @@
          applications (folder "languages", where they can be changed or new ones added) -->
     <EmbeddedResource Include="Languages\*.ini" LogicalName="Languages.%(Filename)%(Extension)" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- serial ports of the PC: the Bluetooth module of the USIfAC II (Host/Hc05Bluetooth.cs) -->
+    <PackageReference Include="System.IO.Ports" Version="8.0.0" />
+  </ItemGroup>
 </Project>

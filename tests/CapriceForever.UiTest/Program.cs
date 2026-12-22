@@ -130,6 +130,10 @@ if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
         Console.WriteLine("USIfAC II cochée : " + Upper());
         Avalonia.Controls.ControlExtensions.BringIntoView((dlg.UsifacForTest.Parent as Avalonia.Visual)?.GetVisualChildren().OfType<Control>().SkipWhile(c => c != dlg.UsifacForTest).Skip(1).FirstOrDefault() ?? dlg.UsifacForTest);
         Pump(400);
+        dlg.UsifacModuleForTest.SelectedIndex = 2;
+        Pump(300);
+        Avalonia.Controls.ControlExtensions.BringIntoView(dlg.UsifacModuleForTest, new Avalonia.Rect(0, 0, 10, 400));
+        Pump(300);
         dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_usifac.png"));
         dlg.UsifacForTest.IsChecked = false;
         Console.WriteLine("USIfAC II décochée : " + Upper());

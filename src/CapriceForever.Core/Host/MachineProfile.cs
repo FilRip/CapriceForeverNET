@@ -89,8 +89,12 @@ public sealed class MachineProfile
     public bool Usifac { get; set; }
     /// <summary>Folder used as the USB key of the USIfAC II: a name (in the folder of the settings) or a full path.</summary>
     public string UsifacFolder { get; set; } = DefaultUsifacFolder;
-    /// <summary>WiFi module (ESP8266) of the USIfAC II: "" none, "*" the network of the system, otherwise the id of a network card.</summary>
+    /// <summary>Module of the serial port of the USIfAC II: none, WiFi (ESP8266), Bluetooth (HC-05).</summary>
+    public UsifacModuleKind UsifacModule { get; set; }
+    /// <summary>Its WiFi module: the id of a network card of the PC, "" (or "*") the network of the system.</summary>
     public string UsifacWifi { get; set; } = "";
+    /// <summary>Its Bluetooth module: linked to a serial port of the PC ("COM3"), "host:port" or ":port" (TCP).</summary>
+    public string UsifacBluetooth { get; set; } = "";
     /// <summary>Techni-Musique speech synthesizer (TMPI).</summary>
     public bool TechniMusique { get; set; }
     /// <summary>PlayCity (two extra AY chips).</summary>
@@ -246,6 +250,12 @@ public sealed class MachineProfile
         string usifac = Get("Storage", "UsifacDirectory", "").Trim().TrimEnd('\\', '/');
         p.UsifacFolder = usifac.Length == 0 ? DefaultUsifacFolder : usifac;
         p.UsifacWifi = Get("Network", "UsifacWifi", "");
+        p.UsifacBluetooth = Get("Network", "UsifacBluetooth", "");
+        string module = Get("Network", "UsifacModule", "");
+        p.UsifacModule = Enum.TryParse(module, true, out UsifacModuleKind kind) ? kind
+            : p.UsifacWifi.Length > 0 ? UsifacModuleKind.WiFi : UsifacModuleKind.None;   // 1.10: a card chosen = WiFi
+        if (p.UsifacWifi == "*")
+            p.UsifacWifi = "";
         p.TechniMusique = GetBool("TechniMusique", false);
         p.PlayCity = GetBool("PlayCity", false);
         p.Digiblaster = GetBool("Digiblaster", false);
@@ -334,7 +344,9 @@ public sealed class MachineProfile
         Set("Storage", "M4Directory", M4Folder ?? DefaultM4Folder);
         Set("Emulator", "UsifacII", B(Usifac));
         Set("Storage", "UsifacDirectory", UsifacFolder ?? DefaultUsifacFolder);
+        Set("Network", "UsifacModule", UsifacModule.ToString());
         Set("Network", "UsifacWifi", UsifacWifi ?? "");
+        Set("Network", "UsifacBluetooth", UsifacBluetooth ?? "");
         Set("Network", "M4Interface", M4Network ?? "");
         Set("Emulator", "TechniMusique", B(TechniMusique));
         Set("Emulator", "PlayCity", B(PlayCity));
@@ -576,7 +588,10 @@ public sealed class MachineProfile
             {
                 Directory.CreateDirectory(path);
                 s.UsifacFolder = path;
-                s.UsifacWifi = string.IsNullOrWhiteSpace(UsifacWifi) ? null : UsifacWifi == "*" ? "" : UsifacWifi;
+                if (UsifacModule == UsifacModuleKind.WiFi)
+                    s.UsifacWifi = UsifacWifi == "*" ? "" : UsifacWifi ?? "";
+                else if (UsifacModule == UsifacModuleKind.Bluetooth && !string.IsNullOrWhiteSpace(UsifacBluetooth))
+                    s.UsifacBluetooth = UsifacBluetooth.Trim();
             }
             catch (Exception ex)
             {

@@ -45,7 +45,7 @@ public sealed unsafe partial class CpcMachine
             byte* rom = cpc->memmap_ROM[i];
             if (rom != null && UsifacBoard.IsUsifacRom(new ReadOnlySpan<byte>(rom, Native.ROM_SIZE).ToArray()))
             {
-                _usifac = new UsifacBoard(_settings.UsifacFolder, i, _settings.UsifacWifi);
+                _usifac = new UsifacBoard(_settings.UsifacFolder, i, _settings.UsifacWifi, _settings.UsifacBluetooth);
                 Native.UsifacRomData = rom;
             }
         }

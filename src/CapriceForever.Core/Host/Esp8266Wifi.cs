@@ -16,7 +16,7 @@ using System.Threading.Tasks;
 
 namespace CapriceForever.Core.Host;
 
-public sealed class Esp8266Wifi : IDisposable
+public sealed class Esp8266Wifi : IUsifacSerialModule
 {
     const int Links = 5;
 
@@ -104,7 +104,7 @@ public sealed class Esp8266Wifi : IDisposable
     /// At each frame: the answers and the data received, at most <paramref name="budget"/> bytes of data (the speed of
     /// the serial port); the bytes of the passthrough mode sent.
     /// </summary>
-    public void Tick(int budget)
+    public void Tick(int budget, int baud)
     {
         if (_passOn && _passthrough.Count > 0)
         {

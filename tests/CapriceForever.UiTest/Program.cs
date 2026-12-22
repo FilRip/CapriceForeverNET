@@ -128,7 +128,7 @@ if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
         // the USIfAC II: its built-in ROM in 5, taken out when unchecked
         dlg.UsifacForTest.IsChecked = true;
         Console.WriteLine("USIfAC II cochée : " + Upper());
-        Avalonia.Controls.ControlExtensions.BringIntoView(dlg.UsifacForTest);
+        Avalonia.Controls.ControlExtensions.BringIntoView((dlg.UsifacForTest.Parent as Avalonia.Visual)?.GetVisualChildren().OfType<Control>().SkipWhile(c => c != dlg.UsifacForTest).Skip(1).FirstOrDefault() ?? dlg.UsifacForTest);
         Pump(400);
         dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_usifac.png"));
         dlg.UsifacForTest.IsChecked = false;

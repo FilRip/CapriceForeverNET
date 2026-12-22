@@ -61,6 +61,8 @@ public sealed class CpcSettings
     public string M4Folder;
     /// <summary>USIfAC II (its ROM given in the upper ROMs): folder of the PC seen as its USB key; null = no USIfAC II.</summary>
     public string UsifacFolder;
+    /// <summary>USIfAC II: its WiFi module (ESP8266) is the network card of this id ("": that of the system); null = none.</summary>
+    public string UsifacWifi;
     /// <summary>M4 Board: id of the network card of the PC used by its network; null = the one of the system.</summary>
     public string M4Network;
 }

@@ -45,7 +45,7 @@ public sealed unsafe partial class CpcMachine
             byte* rom = cpc->memmap_ROM[i];
             if (rom != null && UsifacBoard.IsUsifacRom(new ReadOnlySpan<byte>(rom, Native.ROM_SIZE).ToArray()))
             {
-                _usifac = new UsifacBoard(_settings.UsifacFolder, i);
+                _usifac = new UsifacBoard(_settings.UsifacFolder, i, _settings.UsifacWifi);
                 Native.UsifacRomData = rom;
             }
         }
@@ -177,6 +177,7 @@ public sealed unsafe partial class CpcMachine
     /// <summary>At each frame: the image of the board written again when the CPC changed it.</summary>
     void TickUsifac()
     {
+        _usifac?.Tick();
         if (_usifacImage != null && FrameCount % 25 == 0)
             SaveUsifacImage();
     }

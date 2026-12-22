@@ -124,6 +124,27 @@ public sealed class M4Network : IDisposable
     /// <summary>Local address of the connections: that of the card chosen, null for the system.</summary>
     IPAddress LocalAddress() => Card() is NetworkInterface n ? IPv4(n) : null;
 
+    /// <summary>Local address of the connections by the card <paramref name="interfaceId"/>: null for the system.</summary>
+    public static IPAddress BindAddress(string interfaceId) => new M4Network(interfaceId).LocalAddress();
+
+    /// <summary>Address and MAC address of the card used for <paramref name="interfaceId"/> (empty: that of the system).</summary>
+    public static (IPAddress Ip, byte[] Mac) CardInfo(string interfaceId)
+    {
+        NetworkInterface card = new M4Network(interfaceId).UsedCard();
+        if (card == null)
+            return (IPAddress.Loopback, new byte[6]);
+        byte[] mac;
+        try
+        {
+            mac = card.GetPhysicalAddress().GetAddressBytes();
+        }
+        catch (Exception)
+        {
+            mac = [];
+        }
+        return (IPv4(card) ?? IPAddress.Loopback, mac.Length == 6 ? mac : new byte[6]);
+    }
+
     // ------------------------------------------------------------------ status
     /// <summary>C_NETSTAT: a text, then the status (5: connected, 4: connection failed).</summary>
     public byte[] NetStat()

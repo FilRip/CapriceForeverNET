@@ -89,6 +89,8 @@ public sealed class MachineProfile
     public bool Usifac { get; set; }
     /// <summary>Folder used as the USB key of the USIfAC II: a name (in the folder of the settings) or a full path.</summary>
     public string UsifacFolder { get; set; } = DefaultUsifacFolder;
+    /// <summary>WiFi module (ESP8266) of the USIfAC II: "" none, "*" the network of the system, otherwise the id of a network card.</summary>
+    public string UsifacWifi { get; set; } = "";
     /// <summary>Techni-Musique speech synthesizer (TMPI).</summary>
     public bool TechniMusique { get; set; }
     /// <summary>PlayCity (two extra AY chips).</summary>
@@ -243,6 +245,7 @@ public sealed class MachineProfile
         p.Usifac = GetBool("UsifacII", false);
         string usifac = Get("Storage", "UsifacDirectory", "").Trim().TrimEnd('\\', '/');
         p.UsifacFolder = usifac.Length == 0 ? DefaultUsifacFolder : usifac;
+        p.UsifacWifi = Get("Network", "UsifacWifi", "");
         p.TechniMusique = GetBool("TechniMusique", false);
         p.PlayCity = GetBool("PlayCity", false);
         p.Digiblaster = GetBool("Digiblaster", false);
@@ -331,6 +334,7 @@ public sealed class MachineProfile
         Set("Storage", "M4Directory", M4Folder ?? DefaultM4Folder);
         Set("Emulator", "UsifacII", B(Usifac));
         Set("Storage", "UsifacDirectory", UsifacFolder ?? DefaultUsifacFolder);
+        Set("Network", "UsifacWifi", UsifacWifi ?? "");
         Set("Network", "M4Interface", M4Network ?? "");
         Set("Emulator", "TechniMusique", B(TechniMusique));
         Set("Emulator", "PlayCity", B(PlayCity));
@@ -572,6 +576,7 @@ public sealed class MachineProfile
             {
                 Directory.CreateDirectory(path);
                 s.UsifacFolder = path;
+                s.UsifacWifi = string.IsNullOrWhiteSpace(UsifacWifi) ? null : UsifacWifi == "*" ? "" : UsifacWifi;
             }
             catch (Exception ex)
             {

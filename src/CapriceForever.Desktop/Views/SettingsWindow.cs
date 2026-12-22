@@ -44,6 +44,8 @@ public sealed class SettingsWindow : Window
     readonly TextBox _m4Folder = new() { MinWidth = 260 };
     readonly CheckBox _usifac = new() { Content = Lang.T("Settings.UsifacII") };
     readonly TextBox _usifacFolder = new() { MinWidth = 260 };
+    readonly ComboBox _usifacWifi = new() { MinWidth = 260, HorizontalAlignment = HorizontalAlignment.Stretch };
+    readonly List<string> _usifacWifiIds = [];                // id of each line of _usifacWifi ("": none, "*": the system)
     readonly ComboBox _m4Network = new() { MinWidth = 260, HorizontalAlignment = HorizontalAlignment.Stretch };
     readonly List<string> _m4NetworkIds = [];                 // id of each line of _m4Network ("": the system)
     // rewind (CpcMachine.Rewind.cs): seconds kept, keys
@@ -109,6 +111,7 @@ public sealed class SettingsWindow : Window
         _usifac.IsChecked = _p.Usifac;
         _usifacFolder.Text = _p.UsifacFolder;
         FillM4Networks();
+        FillUsifacWifi();
         _rewindSeconds.Value = _p.RewindSeconds;
         _rewindKey.KeyName = _p.RewindKey;
         _forwardKey.KeyName = _p.ForwardKey;
@@ -439,13 +442,48 @@ public sealed class SettingsWindow : Window
             Children =
             {
                 FileRow(Lang.T("Settings.UsifacUsbKey"), _usifacFolder, browse),
+                UsifacWifiRow(),
                 Hint(Lang.T("Settings.UsifacHint")),
+                Hint(Lang.T("Settings.UsifacWifiHint")),
             },
         };
         void Enable() => panel.IsEnabled = _usifac.IsChecked == true;
         _usifac.IsCheckedChanged += (_, _) => Enable();
         Enable();
         return panel;
+    }
+
+    /// <summary>USIfAC II: "Wi-Fi : [list]", no module, the network of the system or a network card of the PC.</summary>
+    Control UsifacWifiRow()
+    {
+        Grid g = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(28, 0, 0, 0) };
+        TextBlock t = new() { Text = Lang.T("Settings.UsifacWifi"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
+        _usifacWifi.Margin = new Thickness(0, 2);
+        Grid.SetColumn(_usifacWifi, 1);
+        g.Children.Add(t);
+        g.Children.Add(_usifacWifi);
+        return g;
+    }
+
+    void FillUsifacWifi()
+    {
+        List<string> names = [Lang.T("Settings.UsifacWifiNone"), Lang.T("Settings.M4NetworkSystem")];
+        _usifacWifiIds.Clear();
+        _usifacWifiIds.Add("");
+        _usifacWifiIds.Add("*");
+        foreach ((string id, string name) in M4Network.Interfaces())
+        {
+            _usifacWifiIds.Add(id);
+            names.Add(name);
+        }
+        string chosen = _p.UsifacWifi ?? "";
+        if (chosen.Length > 0 && !_usifacWifiIds.Contains(chosen))
+        {
+            _usifacWifiIds.Add(chosen);
+            names.Add(Lang.F("Settings.M4NetworkMissing", chosen));
+        }
+        _usifacWifi.ItemsSource = names;
+        _usifacWifi.SelectedIndex = Math.Max(0, _usifacWifiIds.IndexOf(chosen));
     }
 
     /// <summary>M4 Board: the folder of its micro SD card, enabled with the check box.</summary>
@@ -794,6 +832,7 @@ public sealed class SettingsWindow : Window
         _p.M4Folder = Clean(_m4Folder.Text, MachineProfile.DefaultM4Folder);
         _p.Usifac = _usifac.IsChecked == true;
         _p.UsifacFolder = Clean(_usifacFolder.Text, MachineProfile.DefaultUsifacFolder);
+        _p.UsifacWifi = _usifacWifi.SelectedIndex > 0 && _usifacWifi.SelectedIndex < _usifacWifiIds.Count ? _usifacWifiIds[_usifacWifi.SelectedIndex] : "";
         _p.M4Network = _m4Network.SelectedIndex > 0 && _m4Network.SelectedIndex < _m4NetworkIds.Count ? _m4NetworkIds[_m4Network.SelectedIndex] : "";
         _p.RewindSeconds = (int)Math.Clamp(_rewindSeconds.Value ?? MachineProfile.DefaultRewindSeconds, 0, MachineProfile.MaxRewindSeconds);
         _p.RewindKey = _rewindKey.KeyName;

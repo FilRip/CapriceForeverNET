@@ -5,9 +5,10 @@
 // ROM 7 (AMSDOS or ParaDOS, from its own copies) where it puts its own code at the entries of the cassette vectors.
 // The Z80 talks to the PIC by the ports &FBD0-&FBDF and &FBC0-&FBC6; the bytes written to &FBD0 go to the serial port,
 // where the CH376 module (USB key) is, whose answers fill the receive buffer of the PIC (Ch376Serial: a folder of the
-// PC). The 765 FDC emulation of the PIC (DSK images of the USB key) is done by the drive A of the emulator: the image
+// PC), and the ESP8266 WiFi module (Esp8266Wifi: the network of the PC), when there is one. The two are told apart by
+// the speed of the serial port: 1 Mbps (and 9600 bps, before |USB raises it) for the CH376, the others for the ESP8266. The 765 FDC emulation of the PIC (DSK images of the USB key) is done by the drive A of the emulator: the image
 // is put in it while the emulation is on (CpcMachine.Usifac.cs). Not emulated: the |464 mode (AMSDOS and FDC of a
-// CPC 464), the serial link to a PC (|EN, |2PC, |TER...), WiFi and Bluetooth modules.
+// CPC 464), the serial link to a PC (|EN, |2PC...) and the Bluetooth module.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -49,6 +50,7 @@ public sealed class UsifacBoard : IDisposable
     static byte[] _rom, _amsdos, _parados;
 
     readonly Ch376Serial _ch376;
+    readonly Esp8266Wifi _wifi;
     readonly string _eepromFile;
     readonly byte[] _eeprom = new byte[EepromSize];
 
@@ -86,11 +88,17 @@ public sealed class UsifacBoard : IDisposable
     /// <summary>CH376 commands run since the start (tests, monitoring).</summary>
     public int Ch376Commands => _ch376.Commands;
 
-    public UsifacBoard(string folder, int romSlot)
+    /// <summary>
+    /// Board whose USB key is <paramref name="folder"/>, its ROM in <paramref name="romSlot"/>; with a WiFi module when
+    /// <paramref name="wifi"/> is not null (the id of the network card of the PC, "" for that of the system).
+    /// </summary>
+    public UsifacBoard(string folder, int romSlot, string wifi = null)
     {
         LoadTables();
         RomSlot = romSlot;
         _ch376 = new Ch376Serial(folder, Receive);
+        if (wifi != null)
+            _wifi = new Esp8266Wifi(wifi, Receive);
         _eepromFile = Path.Combine(_ch376.Root, Ch376Serial.PrivateFolder, "eeprom.bin");
         _eeprom.AsSpan().Fill(0xFF);
         try
@@ -110,9 +118,13 @@ public sealed class UsifacBoard : IDisposable
         Reset(true);
     }
 
+    /// <summary>A WiFi module (ESP8266) is plugged.</summary>
+    public bool HasWifi => _wifi != null;
+
     public void Dispose()
     {
         _ch376.Dispose();
+        _wifi?.Dispose();
         SaveEeprom();
     }
 
@@ -273,6 +285,35 @@ public sealed class UsifacBoard : IDisposable
         return b;
     }
 
+    /// <summary>The serial port at the speed of the CH376 (1 Mbps, or 9600 bps: its speed at power on).</summary>
+    bool UsbSpeed => _serSpeed is 22 or 12;
+
+    /// <summary>Bauds of the serial port.</summary>
+    int Baud => _serSpeed switch
+    {
+        10 => 300,
+        11 => 2400,
+        12 => 9600,
+        13 => 19200,
+        14 => 38400,
+        15 => 57600,
+        16 => 115200,
+        17 => 230400,
+        18 => 460800,
+        19 => 576000,
+        20 => 31250,
+        21 => 921600,
+        22 => 1000000,
+        _ => 1065600,
+    };
+
+    /// <summary>At each frame (50 a second): the data received by the WiFi module, at the speed of the serial port.</summary>
+    public void Tick()
+    {
+        if (_wifi != null && !UsbSpeed)
+            _wifi.Tick(Math.Max(1, Baud / 10 / 50));
+    }
+
     // ------------------------------------------------------------------ ports
     /// <summary>
     /// A write to a port: <paramref name="value"/> as it goes to the CPC (the PIC puts its ROM number on the bus when
@@ -287,7 +328,10 @@ public sealed class UsifacBoard : IDisposable
         switch (port & 0xFF)
         {
             case 0xD0:                                  // OUT &FBD0: to the serial port
-                _ch376.Write(value);
+                if (UsbSpeed || _wifi == null)
+                    _ch376.Write(value);
+                else
+                    _wifi.Write(value);
                 break;
             case 0xD1:
                 Control(value);

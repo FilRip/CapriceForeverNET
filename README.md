@@ -704,9 +704,20 @@ machine > Périphériques > USIfAC II*, avec en dessous le dossier de sa clé US
   autre adresse : `|SNA,"JEU.SNA",&9000`.
 - **Gestionnaire de fichiers** de l'auteur (`file_manager.zip`, copié à la racine de la clé) : `RUN"FM`, répondre
   `N` à « Old board? » (la carte émulée a le firmware 7g).
+- **Wi-Fi** : *Wi-Fi (ESP8266)* sous le dossier de la clé : *Aucun module Wi-Fi* (par défaut), *Celle du système*
+  ou une carte réseau du PC, qui fait office de module ESP8266 branché sur la carte (firmware AT 1.7). Le module
+  répond quand le port série n'est pas à la vitesse de la clé USB (1 Mbps, ou 9600 bps) : la vraie carte les
+  distingue aussi par la vitesse. `|WF` (le `|WIFI` du guide) le configure : le point d'accès et le mot de passe sont
+  acceptés tels quels (« Connect to Access point...ok »), puis la connexion à « host » et « port » est une vraie
+  connexion TCP par la carte choisie, en mode transparent (ce qui est écrit en &FBD0 part, ce qui arrive se lit en
+  &FBD0). Commandes AT : `AT`, `ATE0/1`, `AT+RST`, `AT+GMR`, `AT+CWMODE`, `AT+CWJAP`, `AT+CWQAP`, `AT+CWLAP`,
+  `AT+CIFSR`, `AT+CIPMUX`, `AT+CIPMODE`, `AT+CIPSTART` (TCP, UDP), `AT+CIPSEND` (`=n` ou transparent, `+++` seul pour
+  en sortir), `AT+CIPCLOSE`, `AT+CIPSTATUS`, `AT+CIPSERVER`, `AT+CIPDOMAIN`, `AT+PING` ; les données reçues arrivent
+  en `+IPD,n:...` (ou `+IPD,id,n:...`), au débit du port série. `|USB` revient à la clé. Essai : `AT+CIPSTART` vers
+  un serveur TCP local, `AT+CIPSEND=5` « HELLO », réponse reçue en `+IPD`.
 - **Le reste** : `|HELP`, `|STAT`, les jeux intégrés `|GALA`, `|PACMAN`, `|KGOR`. Pas émulés : la liaison série avec
-  un PC (`|EN`, `|2PC`, `|2CPC`, `|TER`…), les modules Wi-Fi et Bluetooth, et `|464` sur un 464 sans lecteur de
-  disquette.
+  un PC (`|EN`, `|2PC`, `|2CPC`, `|TER`…, y compris par le Wi-Fi : « Direct Mode 1 » de `|WF` attend l'utilitaire
+  Windows de la carte), le module Bluetooth, et `|464` sur un 464 sans lecteur de disquette.
 
 Débogueur Z80 (*Outils > Débogueur Z80*) : désassemblage (désassembleur de l'original) qui suit PC,
 registres et indicateurs (modifiables), pile, mémoire telle que la voit le Z80 (lecture, écriture d'octets),

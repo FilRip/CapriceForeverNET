@@ -55,6 +55,17 @@ public sealed unsafe partial class CpcMachine
         UsifacPortsActive = true;
     }
 
+    /// <summary>
+    /// Button of the board (Entrées > Changer de disquette de la USIfAC II): the next image chosen by |MG, |MG2, |MG3,
+    /// |MG4 (after the 4th: the 1st) goes in the drive A when the FDC emulation is on. Returns the slot and its name,
+    /// (0, null) when there is no other image (or no USIfAC II).
+    /// </summary>
+    public (int Slot, string Name) PressUsifacButton()
+    {
+        int slot = _usifac?.PressImageButton() ?? 0;
+        return slot == 0 ? (0, null) : (slot, _usifac.ImageName);
+    }
+
     /// <summary>Reset of the CPC: that of the board too (its reset button), which keeps the USB key, the images and the folder.</summary>
     void ResetUsifac()
     {

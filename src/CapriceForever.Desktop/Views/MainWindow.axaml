@@ -145,6 +145,7 @@
         <MenuItem x:Name="Multiface2Item" Header="{v:Tr Menu.Multiface2STOPButton}" InputGesture="F10" Click="OnMultiface2Stop" />
         <MenuItem x:Name="Multiface2ResetItem" Header="{v:Tr Menu.Multiface2RESETButton}" Click="OnMultiface2Reset" />
         <MenuItem x:Name="HackerItem" Header="{v:Tr Menu.HackerButton}" InputGesture="End" Click="OnHackerButton" />
+        <MenuItem x:Name="UsifacSwapItem" Header="{v:Tr Menu.UsifacSwapDisk}" InputGesture="Home" Click="OnUsifacSwap" />
         <Separator />
         <MenuItem x:Name="MouseSymbifaceItem" Header="{v:Tr Menu.MouseAsSymbifaceMouse}" InputGesture="Shift+F7" Tag="Symbiface" Click="OnMouseDevice" ToggleType="CheckBox" />
         <MenuItem x:Name="MouseAmxItem" Header="{v:Tr Menu.MouseAsAMXMouse}" InputGesture="Shift+F8" Tag="Amx" Click="OnMouseDevice" ToggleType="CheckBox" />

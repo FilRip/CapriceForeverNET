@@ -559,6 +559,35 @@ public sealed class UsifacBoard : IDisposable
         }
     }
 
+    /// <summary>
+    /// Button of the board (change_img of the PIC): the next image slot that has a name (after 4: the 1), whose name
+    /// becomes that of the image of the FDC emulation. Returns the slot, 0 when no other slot has an image.
+    /// </summary>
+    public int PressImageButton()
+    {
+        byte start = _imgPos;
+        byte slot = _imgPos;
+        while (true)
+        {
+            slot = slot < 4 ? (byte)(slot + 1) : (byte)1;
+            if (slot == start)
+                return 0;
+            byte[] img = _imgName[slot - 1];
+            if (img[1] <= 31)
+                continue;
+            int n = 1;
+            while (n < 14 && img[n] > 31)
+            {
+                _usbFileName[n] = img[n];
+                n++;
+            }
+            Array.Clear(_usbFileName, n, 14 - n);
+            _usbDskOpen = false;
+            SelectImage(slot);
+            return slot;
+        }
+    }
+
     /// <summary>Image slot 1-4 (OUT &FBD1,70-73, the button of the board): the image of the FDC emulation changes.</summary>
     void SelectImage(byte slot)
     {

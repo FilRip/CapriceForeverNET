@@ -1,6 +1,6 @@
 # Caprice Forever .NET
 
-Portage en C# (.NET 8) de **Caprice Forever**, l'émulateur Amstrad CPC 464/664/6128 et CPC+ de Frédéric Coste.
+Portage en C# (.NET 8, .NET 11) de **Caprice Forever**, l'émulateur Amstrad CPC 464/664/6128 et CPC+ de Frédéric Coste.
 Avec quelques ajouts. Le code d'origine est sous licence GPL v3, ce portage aussi (voir `LICENSE`).
 Notez ausi que j'a obté pour Caprice Forever car il s'agit, pour moi, du meilleur de tous. C'est plus un hommage. Sans vouloir être méchant avec les autres, il en existe de très bon, c'est une simple appréciation personnelle.
 Et très utile Comme JavaCPC Desktop, très fun.
@@ -691,6 +691,11 @@ machine > Périphériques > USIfAC II*, avec en dessous le dossier de sa clé US
   contrôleur de disquettes : l'image prend la place de la disquette du lecteur A (`CAT`, `RUN"`, `SAVE` : ce qui est
   écrit retourne dans le fichier de l'image). `|FDC` à nouveau (ou `|DIS`, *Réinitialiser*) remet la disquette
   d'avant. `|SMG` montre les 4 emplacements, `OUT &FBD1,70` à `73` en choisit un.
+- **Bouton de changement de disquette** de la carte : touche Origine (*Entrées > Changer de disquette de la
+  USIfAC II*, sur une machine avec la USIfAC II ; sinon Origine reste une touche du CPC). Chaque appui passe à
+  l'image suivante parmi celles choisies par `|MG`, `|MG2`, `|MG3`, `|MG4` (après la 4, la 1 ; les emplacements
+  vides sont sautés, comme sur la carte) ; avec `|FDC` actif, elle prend la place de la précédente dans le lecteur
+  A. Un message montre le numéro et le nom de l'image.
 - **ParaDOS** : `|DOS,2` puis `|464` : le CPC redémarre avec le ParaDOS de la carte et l'image en lecteur A (images
   ROMDOS D10 de 800 Ko par exemple) ; `|DOS,1` revient à AMSDOS. Les RSX de la carte reviennent au prochain
   *Réinitialiser*. Il faut une machine avec lecteur de disquette.

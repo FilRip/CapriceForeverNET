@@ -370,6 +370,7 @@ public partial class MainWindow : AppWindow
             + (_runner.HasAlbireo ? "  Albireo" : "") + (_runner.HasM4 ? "  M4" : "") + NetStatus();
         Multiface2Item.IsEnabled = Multiface2ResetItem.IsEnabled = _profile?.Multiface2 == true;
         HackerItem.IsEnabled = _profile?.Hacker == true;
+        UsifacSwapItem.IsEnabled = _profile?.Usifac == true;
         StatusAudio.Text = !_runner.AudioAvailable ? Lang.T("Main.SoundUnavailable") : _runner.Muted ? Lang.T("Main.SoundMuted") : Lang.T("Main.Sound");
         ToolTip.SetTip(StatusAudio, Lang.T(_runner.AudioAvailable ? "Main.SoundClickTip" : "Main.SoundClickTipMixer"));
         StatusSpeed.Text = PasteStatus() + (_settings.KeyboardJoystick ? Lang.T("Main.KeyboardJoystick") : "") +
@@ -466,6 +467,11 @@ public partial class MainWindow : AppWindow
             // the red button of Le Hacker (only when it is connected: End can be a key of the CPC otherwise)
             case Key.End when _profile?.Hacker == true:
                 OnHackerButton(null, null);
+                e.Handled = true;
+                return;
+            // the disk button of the USIfAC II (only when it is there: Home can be a key of the CPC otherwise)
+            case Key.Home when _profile?.Usifac == true:
+                OnUsifacSwap(null, null);
                 e.Handled = true;
                 return;
             case Key.F11:
@@ -631,6 +637,25 @@ public partial class MainWindow : AppWindow
                 m.PressHackerButton();
             else
                 Avalonia.Threading.Dispatcher.UIThread.Post(() => Flash(Lang.T("Main.HackerNoROM")));
+        });
+        Screen.Focus();
+    }
+
+    /// <summary>
+    /// Disk button of the USIfAC II (Home): the next of the images chosen by |MG, |MG2, |MG3, |MG4 (after the 4th, the
+    /// 1st), in the drive A when the FDC emulation (|FDC) is on.
+    /// </summary>
+    void OnUsifacSwap(object sender, RoutedEventArgs e)
+    {
+        if (_profile?.Usifac != true || NetRefusesAll())
+            return;
+        _runner.Post(m =>
+        {
+            (int slot, string name) = m.PressUsifacButton();
+            string text = m.Usifac == null ? Lang.T("Main.UsifacNoRom")
+                : slot == 0 ? Lang.T("Main.UsifacNoOtherDisk")
+                : Lang.F("Main.UsifacDiskSlot", slot, name);
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => Flash(text));
         });
         Screen.Focus();
     }

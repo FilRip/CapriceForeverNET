@@ -93,5 +93,24 @@ new = old + "        if (UsifacPortsActive) UsifacIn(NativeCPC, port.UShort.l, &
 if new not in text:
     text = text.replace(old, new, 1)
 
+# - Symbiface II (CpcMachine.Symbiface.cs): its clock at &FD14 / &FD15.
+old = "        if (UsifacPortsActive) val = UsifacOut(NativeCPC, port.UShort.l, val);\n"
+new = old + "        if (SymbifacePortsActive) SymbifaceOut(NativeCPC, port.UShort.l, (byte)val);\n"
+if new not in text:
+    text = text.replace(old, new, 1)
+old = "        if (UsifacPortsActive) UsifacIn(NativeCPC, port.UShort.l, &ret_val, &val_update);\n"
+new = old + "        if (SymbifacePortsActive) SymbifaceIn(NativeCPC, port.UShort.l, &ret_val, &val_update);\n"
+if new not in text:
+    text = text.replace(old, new, 1)
+
+# - Read of a port that nothing answers (IO_PORT_PATCH_1 gives the last value of the bus): &FF when no chip of the
+#   CPC is selected (A15 to A10 at 1), as on a real CPC. Else SymbOS finds a Symbiface 3 at &FD4F (it writes there
+#   and reads the value back) and does not look for the mouse of the Symbiface II.
+expansion_ff = "if (!(val_update != 0) && (((int)(port.UShort.l)) & 0xFC00) != 0xFC00)"
+if expansion_ff not in text:
+    text, n = re.subn(r"if \(!\(val_update != 0\)\)(?=\s*\{?\s*ret_val = NativeCPC->io_val;)", lambda m: expansion_ff, text, count=1)
+    if n != 1:
+        sys.exit("patches.py: the read of the last value of the bus not found in z80_IN_handler")
+
 path.write_text(text, encoding="utf-8")
-print("patches.py: DMA, FDC head, speech, M4, YM and USIfAC hooks in place")
+print("patches.py: DMA, FDC head, speech, M4, YM, USIfAC and Symbiface hooks in place")

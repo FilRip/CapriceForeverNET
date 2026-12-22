@@ -85,3 +85,16 @@ public static unsafe partial class Native
     /// <summary>Read of the CPU in the ROM of the USIfAC II.</summary>
     public static byte UsifacRead(tNativeCPC* NativeCPC, uint address) => CpcMachine.OnUsifacRead(address);
 }
+
+public static unsafe partial class Native
+{
+    /// <summary>A Symbiface II is there (its mouse is used): the hooks of its clock are called.</summary>
+    public static bool SymbifacePortsActive => CpcMachine.SymbifacePortsActive;
+
+    /// <summary>Write to a port (hook in z80_OUT_handler): the clock of the Symbiface II.</summary>
+    public static void SymbifaceOut(tNativeCPC* NativeCPC, ushort port, byte value) => CpcMachine.OnSymbifaceOut(port, value);
+
+    /// <summary>Read of a port (hook in z80_IN_handler): the clock of the Symbiface II.</summary>
+    public static void SymbifaceIn(tNativeCPC* NativeCPC, ushort port, byte* value, byte* update) =>
+        CpcMachine.OnSymbifaceIn(port, value, update);
+}

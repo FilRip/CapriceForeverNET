@@ -57140,6 +57140,8 @@ public static unsafe partial class Native
                 SpeechIn(NativeCPC, port.UShort.l, &ret_val, &val_update);
             if (UsifacPortsActive)
                 UsifacIn(NativeCPC, port.UShort.l, &ret_val, &val_update);
+            if (SymbifacePortsActive)
+                SymbifaceIn(NativeCPC, port.UShort.l, &ret_val, &val_update);
             if (!(((((int)(port.UChar.h)) & 64)) != 0))
             {
                 if ((((((int)(port.UChar.h)) & 3)) == 3))
@@ -57344,7 +57346,9 @@ public static unsafe partial class Native
                     NativeCPC->ROM_operations_data = ((uint)ret_val);
                 }
             }
-            if (!(val_update != 0))
+            // nothing answered: the last value of the bus (IO_PORT_PATCH_1), but &FF when no chip of the CPC is
+            // selected (A15 to A10 at 1: only the expansion port, whose bus is pulled up, as on a real CPC)
+            if (!(val_update != 0) && (((int)(port.UShort.l)) & 0xFC00) != 0xFC00)
                 ret_val = NativeCPC->io_val;
             NativeCPC->io_port = port.UShort.l;
             NativeCPC->io_val = ret_val;
@@ -57359,6 +57363,8 @@ public static unsafe partial class Native
         {
             if (UsifacPortsActive)
                 val = UsifacOut(NativeCPC, port.UShort.l, val);
+            if (SymbifacePortsActive)
+                SymbifaceOut(NativeCPC, port.UShort.l, (byte)val);
             if ((NativeCPC->enable_ROM_operations != 0))
             {
                 if ((((((&NativeCPC->membank_read_0)[3] == NativeCPC->pbExpansionROM)) && ((NativeCPC->ROM_operations_upper_ROM == NativeCPC->GateArray->upper_ROM))) && ((((((((int)(NativeCPC->Z80->Regs.PC.UShort.l)) >> (int)14)) & 3)) == 3))))

@@ -29,10 +29,15 @@ public unsafe partial class CpcMachine
         Unplug();
         _mouseDevice = device;
         Plug();
+        UpdateSymbifacePorts();
     }
 
     /// <summary>The device is connected again (new machine, snapshot loaded).</summary>
-    public void ReapplyMouseDevice() => Plug();
+    public void ReapplyMouseDevice()
+    {
+        Plug();
+        UpdateSymbifacePorts();
+    }
 
     void Plug()
     {

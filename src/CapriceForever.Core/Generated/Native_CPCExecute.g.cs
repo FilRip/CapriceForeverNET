@@ -57142,6 +57142,8 @@ public static unsafe partial class Native
                 UsifacIn(NativeCPC, port.UShort.l, &ret_val, &val_update);
             if (SymbifacePortsActive)
                 SymbifaceIn(NativeCPC, port.UShort.l, &ret_val, &val_update);
+            if (Net4CpcPortsActive)
+                Net4CpcIn(NativeCPC, port.UShort.l, &ret_val, &val_update);
             if (!(((((int)(port.UChar.h)) & 64)) != 0))
             {
                 if ((((((int)(port.UChar.h)) & 3)) == 3))
@@ -57365,6 +57367,8 @@ public static unsafe partial class Native
                 val = UsifacOut(NativeCPC, port.UShort.l, val);
             if (SymbifacePortsActive)
                 SymbifaceOut(NativeCPC, port.UShort.l, (byte)val);
+            if (Net4CpcPortsActive)
+                Net4CpcOut(NativeCPC, port.UShort.l, (byte)val);
             if ((NativeCPC->enable_ROM_operations != 0))
             {
                 if ((((((&NativeCPC->membank_read_0)[3] == NativeCPC->pbExpansionROM)) && ((NativeCPC->ROM_operations_upper_ROM == NativeCPC->GateArray->upper_ROM))) && ((((((((int)(NativeCPC->Z80->Regs.PC.UShort.l)) >> (int)14)) & 3)) == 3))))

@@ -43,6 +43,9 @@ public sealed class SettingsWindow : Window
     readonly CheckBox _m4 = new() { Content = Lang.T("Settings.M4Board") };
     readonly TextBox _m4Folder = new() { MinWidth = 260 };
     readonly CheckBox _usifac = new() { Content = Lang.T("Settings.UsifacII") };
+    readonly CheckBox _net4cpc = new() { Content = Lang.T("Settings.Net4Cpc") };
+    readonly ComboBox _net4cpcNetwork = new() { MinWidth = 260, HorizontalAlignment = HorizontalAlignment.Stretch };
+    readonly List<string> _net4cpcNetworkIds = [];             // id of each line of _net4cpcNetwork ("": the system)
     readonly TextBox _usifacFolder = new() { MinWidth = 260 };
     readonly ComboBox _usifacModule = new() { MinWidth = 260, HorizontalAlignment = HorizontalAlignment.Stretch };
     readonly ComboBox _usifacWifi = new() { MinWidth = 260, HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -113,7 +116,9 @@ public sealed class SettingsWindow : Window
         _m4Folder.Text = _p.M4Folder;
         _usifac.IsChecked = _p.Usifac;
         _usifacFolder.Text = _p.UsifacFolder;
+        _net4cpc.IsChecked = _p.Net4Cpc;
         FillM4Networks();
+        FillNetworkCards(_net4cpcNetwork, _net4cpcNetworkIds, _p.Net4CpcNetwork);
         FillUsifacWifi();
         _rewindSeconds.Value = _p.RewindSeconds;
         _rewindKey.KeyName = _p.RewindKey;
@@ -222,7 +227,7 @@ public sealed class SettingsWindow : Window
                             Section(Lang.T("Settings.Machine")), machine,
                             Section(Lang.T("Settings.Disks")), _floppy, _fastFdc,
                             Section(Lang.T("Settings.Memory")), _mem64, _mem256, _silicon, _mem4m,
-                            Section(Lang.T("Settings.Peripherals")), _mf2, mf2, _hacker, hacker, Hint(Lang.T("Settings.HackerHint")), _m4, M4Panel(), _usifac, UsifacPanel(), _tmpi, _speechDk, _speechSsa1, _playCity, _digiblaster,
+                            Section(Lang.T("Settings.Peripherals")), _mf2, mf2, _hacker, hacker, Hint(Lang.T("Settings.HackerHint")), _m4, M4Panel(), _usifac, UsifacPanel(), _net4cpc, Net4CpcPanel(), _tmpi, _speechDk, _speechSsa1, _playCity, _digiblaster,
                             Section(Lang.T("Settings.Rewind")), RewindPanel(),
                             Section(Lang.T("Settings.StorageXMemXMassAlbireo")),
                             ExpansionsPanel(),
@@ -425,6 +430,43 @@ public sealed class SettingsWindow : Window
         }
         _m4Network.ItemsSource = names;
         _m4Network.SelectedIndex = Math.Max(0, _m4NetworkIds.IndexOf(chosen));
+    }
+
+    /// <summary>Net4CPC: the network card of the PC that is its network, enabled with the check box.</summary>
+    Control Net4CpcPanel()
+    {
+        Grid g = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(28, 0, 0, 0) };
+        TextBlock t = new() { Text = Lang.T("Settings.M4NetworkCard"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
+        _net4cpcNetwork.Margin = new Thickness(0, 2);
+        Grid.SetColumn(_net4cpcNetwork, 1);
+        g.Children.Add(t);
+        g.Children.Add(_net4cpcNetwork);
+        StackPanel panel = new() { Spacing = 2, Children = { g, Hint(Lang.T("Settings.Net4CpcHint")) } };
+        void Enable() => panel.IsEnabled = _net4cpc.IsChecked == true;
+        _net4cpc.IsCheckedChanged += (_, _) => Enable();
+        Enable();
+        return panel;
+    }
+
+    /// <summary>The network cards of the PC that work in a list (first line: that of the system), <paramref name="chosen"/> selected.</summary>
+    static void FillNetworkCards(ComboBox box, List<string> ids, string chosen)
+    {
+        List<string> names = [Lang.T("Settings.M4NetworkSystem")];
+        ids.Clear();
+        ids.Add("");
+        foreach ((string id, string name) in M4Network.Interfaces())
+        {
+            ids.Add(id);
+            names.Add(name);
+        }
+        chosen ??= "";
+        if (chosen.Length > 0 && !ids.Contains(chosen))
+        {
+            ids.Add(chosen);
+            names.Add(Lang.F("Settings.M4NetworkMissing", chosen));
+        }
+        box.ItemsSource = names;
+        box.SelectedIndex = Math.Max(0, ids.IndexOf(chosen));
     }
 
     /// <summary>USIfAC II: the folder of its USB key, enabled with the check box.</summary>
@@ -773,6 +815,7 @@ public sealed class SettingsWindow : Window
     /// already in the list; unchecked: the USIfAC ROMs taken out of the list.
     /// </summary>
     public CheckBox UsifacForTest => _usifac;
+    public CheckBox Net4CpcForTest => _net4cpc;
 
     public ComboBox UsifacModuleForTest => _usifacModule;
 
@@ -889,6 +932,9 @@ public sealed class SettingsWindow : Window
         string target = (_usifacTarget.Text ?? "").Trim();
         _p.UsifacBluetooth = target.Length == 0 ? "" : _usifacLink.SelectedIndex == 2 ? ":" + target.TrimStart(':') : target;
         _p.M4Network = _m4Network.SelectedIndex > 0 && _m4Network.SelectedIndex < _m4NetworkIds.Count ? _m4NetworkIds[_m4Network.SelectedIndex] : "";
+        _p.Net4Cpc = _net4cpc.IsChecked == true;
+        _p.Net4CpcNetwork = _net4cpcNetwork.SelectedIndex > 0 && _net4cpcNetwork.SelectedIndex < _net4cpcNetworkIds.Count
+            ? _net4cpcNetworkIds[_net4cpcNetwork.SelectedIndex] : "";
         _p.RewindSeconds = (int)Math.Clamp(_rewindSeconds.Value ?? MachineProfile.DefaultRewindSeconds, 0, MachineProfile.MaxRewindSeconds);
         _p.RewindKey = _rewindKey.KeyName;
         _p.ForwardKey = _forwardKey.KeyName;

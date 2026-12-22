@@ -107,3 +107,16 @@ public static unsafe partial class Native
     /// <summary>A character drawn on those lines (hook in the video engines): CpcMachine.LightgunProbe.cs.</summary>
     public static void LightgunProbe(tNativeCPC* NativeCPC) => CpcMachine.OnLightgunProbe(NativeCPC);
 }
+
+public static unsafe partial class Native
+{
+    /// <summary>A Net4CPC is plugged: the hooks of its ports are called.</summary>
+    public static bool Net4CpcPortsActive => CpcMachine.Net4CpcPortsActive;
+
+    /// <summary>Write to a port (hook in z80_OUT_handler): the W5100S of the Net4CPC.</summary>
+    public static void Net4CpcOut(tNativeCPC* NativeCPC, ushort port, byte value) => CpcMachine.OnNet4CpcOut(port, value);
+
+    /// <summary>Read of a port (hook in z80_IN_handler): the W5100S of the Net4CPC.</summary>
+    public static void Net4CpcIn(tNativeCPC* NativeCPC, ushort port, byte* value, byte* update) =>
+        CpcMachine.OnNet4CpcIn(port, value, update);
+}

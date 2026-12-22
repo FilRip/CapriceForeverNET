@@ -145,6 +145,11 @@ if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
         Avalonia.Controls.ControlExtensions.BringIntoView((Control)m4Net ?? m4Box);
         Pump(400);
         dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_m4.png"));
+        // the Net4CPC: its network card under the check box
+        dlg.Net4CpcForTest.IsChecked = true;
+        Avalonia.Controls.ControlExtensions.BringIntoView(dlg.Net4CpcForTest, new Avalonia.Rect(0, 0, 10, 200));
+        Pump(400);
+        dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_net4cpc.png"));
     }
     // the row of the cartridge (CPC+), its list of built-in cartridges open
     Button builtIn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.Button>().FirstOrDefault(b => (b.Content as string)?.StartsWith("Intégrée") == true);

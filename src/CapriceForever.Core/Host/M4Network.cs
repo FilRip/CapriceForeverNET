@@ -145,6 +145,35 @@ public sealed class M4Network : IDisposable
         return (IPv4(card) ?? IPAddress.Loopback, mac.Length == 6 ? mac : new byte[6]);
     }
 
+    /// <summary>
+    /// The settings of the card used for <paramref name="interfaceId"/> (empty: the card of the default route); null
+    /// when no card works.
+    /// </summary>
+    public static HostNetworkCard CardSettings(string interfaceId)
+    {
+        NetworkInterface card = new M4Network(interfaceId).UsedCard();
+        if (card == null)
+            return null;
+        try
+        {
+            IPInterfaceProperties p = card.GetIPProperties();
+            UnicastIPAddressInformation unicast = p.UnicastAddresses.FirstOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork);
+            if (unicast == null)
+                return null;
+            IPAddress mask = unicast.IPv4Mask;
+            if (mask == null || mask.Equals(IPAddress.Any))
+                mask = IPAddress.Parse("255.255.255.0");
+            IPAddress gateway = p.GatewayAddresses.Select(g => g.Address).FirstOrDefault(g => g.AddressFamily == AddressFamily.InterNetwork) ?? IPAddress.Any;
+            IPAddress dns = p.DnsAddresses.FirstOrDefault(d => d.AddressFamily == AddressFamily.InterNetwork) ?? gateway;
+            byte[] mac = card.GetPhysicalAddress().GetAddressBytes();
+            return new HostNetworkCard(unicast.Address, mask, gateway, dns, mac.Length == 6 ? mac : [0x00, 0x08, 0xDC, 0x01, 0x02, 0x03]);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     // ------------------------------------------------------------------ status
     /// <summary>C_NETSTAT: a text, then the status (5: connected, 4: connection failed).</summary>
     public byte[] NetStat()

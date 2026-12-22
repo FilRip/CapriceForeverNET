@@ -124,6 +124,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         SetupSpeech();
         SetupM4();
         SetupUsifac();
+        SetupNet4Cpc();
 
         err = Reset();
         if (err != 0)
@@ -249,6 +250,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         SpeechReset();
         ResetM4();
         ResetUsifac();
+        ResetNet4Cpc();
         RestoreMultiface2Rom();
         ReapplyMouseDevice();         // the reset unplugs the lightguns of the engine
         return err;
@@ -564,6 +566,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         TickYmRecording();
         TickM4();
         TickUsifac();
+        TickNet4Cpc();
         return code;
     }
 
@@ -579,6 +582,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         CloseM4();
         if (NativeCPC != null)
             DisposeUsifac();
+        DisposeNet4Cpc();
         if (NativeCPC != null)
             Native.Engine_CPCStop(NativeCPC);
         NativeCPC = null;

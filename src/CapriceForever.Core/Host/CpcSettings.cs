@@ -67,4 +67,6 @@ public sealed class CpcSettings
     public string UsifacBluetooth;
     /// <summary>M4 Board: id of the network card of the PC used by its network; null = the one of the system.</summary>
     public string M4Network;
+    /// <summary>Net4CPC (W5100S at &amp;FD20-&amp;FD23): id of the network card of the PC used ("": that of the system); null = no Net4CPC.</summary>
+    public string Net4Cpc;
 }

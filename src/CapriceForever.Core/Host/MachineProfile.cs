@@ -95,6 +95,10 @@ public sealed class MachineProfile
     public string UsifacWifi { get; set; } = "";
     /// <summary>Its Bluetooth module: linked to a serial port of the PC ("COM3"), "host:port" or ":port" (TCP).</summary>
     public string UsifacBluetooth { get; set; } = "";
+    /// <summary>Net4CPC (Ethernet board, W5100S): no ROM, its network is a network card of the PC.</summary>
+    public bool Net4Cpc { get; set; }
+    /// <summary>Network card of the PC used by the Net4CPC (its id); empty: the one of the system.</summary>
+    public string Net4CpcNetwork { get; set; } = "";
     /// <summary>Techni-Musique speech synthesizer (TMPI).</summary>
     public bool TechniMusique { get; set; }
     /// <summary>PlayCity (two extra AY chips).</summary>
@@ -250,6 +254,8 @@ public sealed class MachineProfile
         string usifac = Get("Storage", "UsifacDirectory", "").Trim().TrimEnd('\\', '/');
         p.UsifacFolder = usifac.Length == 0 ? DefaultUsifacFolder : usifac;
         p.UsifacWifi = Get("Network", "UsifacWifi", "");
+        p.Net4Cpc = GetBool("Net4CPC", false);
+        p.Net4CpcNetwork = Get("Network", "Net4CPCInterface", "");
         p.UsifacBluetooth = Get("Network", "UsifacBluetooth", "");
         string module = Get("Network", "UsifacModule", "");
         p.UsifacModule = Enum.TryParse(module, true, out UsifacModuleKind kind) ? kind
@@ -347,6 +353,8 @@ public sealed class MachineProfile
         Set("Network", "UsifacModule", UsifacModule.ToString());
         Set("Network", "UsifacWifi", UsifacWifi ?? "");
         Set("Network", "UsifacBluetooth", UsifacBluetooth ?? "");
+        Set("Emulator", "Net4CPC", B(Net4Cpc));
+        Set("Network", "Net4CPCInterface", Net4CpcNetwork ?? "");
         Set("Network", "M4Interface", M4Network ?? "");
         Set("Emulator", "TechniMusique", B(TechniMusique));
         Set("Emulator", "PlayCity", B(PlayCity));
@@ -580,6 +588,9 @@ public sealed class MachineProfile
                 warnings.Add(Lang.F("MachineProfile.M4DisabledFolder", path, ex.Message));
             }
         }
+        // Net4CPC: its network card
+        if (Net4Cpc)
+            s.Net4Cpc = Net4CpcNetwork ?? "";
         // USIfAC II: its USB key (made if needed)
         if (Usifac)
         {

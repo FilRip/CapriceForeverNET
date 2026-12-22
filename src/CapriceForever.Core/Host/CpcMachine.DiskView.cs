@@ -68,6 +68,42 @@ public sealed unsafe partial class CpcMachine
         return regular ? $"{kind}, {geometry}" : Lang.F("DiskView.FirstTrackIrregularTracksProtection", kind, geometry);
     }
 
+    /// <summary>
+    /// The bytes of the whole disk (graphics explorer): track after track, side 0 then side 1, the sectors of a track
+    /// sorted by ID (R; the first copy of a weak sector). Null when the drive is empty.
+    /// </summary>
+    public DiskDump ReadWholeDisk(DiskDrive d)
+    {
+        DiskInfo info = GetDiskInfo(d);
+        if (info == null)
+            return null;
+        List<byte[]> parts = [];
+        List<DiskDumpSector> sectors = [];
+        int offset = 0;
+        foreach (DiskTrackInfo t in info.TrackList)
+        {
+            DiskSectorInfo[] ordered = [.. t.Sectors];
+            Array.Sort(ordered, (x, y) => x.R != y.R ? x.R.CompareTo(y.R) : x.Index.CompareTo(y.Index));
+            foreach (DiskSectorInfo s in ordered)
+            {
+                byte[] data = ReadDiskSector(d, t.Track, t.Side, s.Index);
+                if (data == null || data.Length == 0)
+                    continue;
+                parts.Add(data);
+                sectors.Add(new DiskDumpSector(offset, t.Track, t.Side, s.R, data.Length));
+                offset += data.Length;
+            }
+        }
+        byte[] all = new byte[offset];
+        int pos = 0;
+        foreach (byte[] p in parts)
+        {
+            p.CopyTo(all, pos);
+            pos += p.Length;
+        }
+        return new DiskDump(all, [.. sectors], info.Tracks, info.Sides);
+    }
+
     /// <summary>Data of a sector (first copy for the weak sectors), null when it does not exist.</summary>
     public byte[] ReadDiskSector(DiskDrive d, int track, int side, int index)
     {

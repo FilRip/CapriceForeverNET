@@ -1968,6 +1968,19 @@ if (Environment.GetEnvironmentVariable("GFXDISK") is string gfxDiskShot)
         }
         ge.CaptureRenderedFrame()?.Save(gfxDiskShot.Replace(".png", "_pc.png"));
     }
+    foreach (int drv in new[] { 0, 1 })
+    {
+        ge.SetSourceForTest(3);
+        ge.SetDriveForTest(drv);
+        Pump(1000);
+        s1 = ge.SourceStateForTest;
+        ge.ClickTileForTest(1, 2);
+        ge.ShowCursorForTest(0, 0, 0, 0);
+        Pump(300);
+        Console.WriteLine($"Disquette {drv} : {s1.Length} octets, {s1.Info} ; blocs {ge.BlockStateForTest.Items.Length} | {ge.InfoForTest}");
+        if (drv == 0)
+            ge.CaptureRenderedFrame()?.Save(gfxDiskShot.Replace(".png", "_disk.png"));
+    }
     ge.SetSourceForTest(0);
     Pump(800);
     s1 = ge.SourceStateForTest;

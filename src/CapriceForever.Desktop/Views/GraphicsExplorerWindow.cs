@@ -5,7 +5,8 @@
 //   tile &800 bytes apart, as the CPC screen: 40 × 25 tiles from &C000).
 // - Mémoire: the banks read by the Z80, the banks written by the Z80, or the whole RAM (extensions included).
 // - Source: the memory of the CPC, a file of a disk in drive A or B, or a file of the PC (their data, without the
-//   AMSDOS header); the bytes of a file are a copy (an edited tile changes the copy only).
+//   AMSDOS header), or a whole disk of drive A or B (its sectors track after track, side 0 then 1, by ID); these
+//   bytes are a copy (an edited tile changes the copy only).
 // - Zoom, size of a tile (bytes × lines), size of the grid (or "Ajuster" to fill the window).
 // The scroll bar, the wheel, the buttons -1 / +1 and the address field move the address of the top-left tile.
 // A click selects a tile (drawn in negative); "Tuile en haut à gauche" makes it the first tile; "Voir en mémoire"
@@ -47,7 +48,7 @@ public sealed class GraphicsExplorerWindow : Window
     readonly ComboBox _blockBox = new() { ItemsSource = new[] { "0 - 64" }, SelectedIndex = 0, MinWidth = 120 };
     int _block, _blocks = 1;
     // source of the bytes: the memory of the CPC, or a file of a disk (A or B)
-    readonly ComboBox _source = new() { ItemsSource = new[] { Lang.T("GraphicsExplorer.SourceRam"), Lang.T("GraphicsExplorer.SourceDiskFile"), Lang.T("GraphicsExplorer.SourcePcFile") }, SelectedIndex = 0, MinWidth = 160 };
+    readonly ComboBox _source = new() { ItemsSource = new[] { Lang.T("GraphicsExplorer.SourceRam"), Lang.T("GraphicsExplorer.SourceDiskFile"), Lang.T("GraphicsExplorer.SourcePcFile"), Lang.T("GraphicsExplorer.SourceWholeDisk") }, SelectedIndex = 0, MinWidth = 160 };
     readonly ComboBox _drive = new() { ItemsSource = new[] { "A", "B" }, SelectedIndex = 0, MinWidth = 60 };
     readonly ComboBox _file = new() { MinWidth = 200 };
     readonly TextBlock _sourceInfo = new() { Foreground = Dim, VerticalAlignment = VerticalAlignment.Center };
@@ -56,6 +57,8 @@ public sealed class GraphicsExplorerWindow : Window
     readonly TextBlock _pcFileName = new() { VerticalAlignment = VerticalAlignment.Center, FontFamily = Mono };
     readonly StackPanel _pcFilePanel = new() { Orientation = Orientation.Horizontal, Spacing = 6, IsVisible = false };
     string _pcPath;
+    readonly TextBlock _fileLabel = new() { Text = Lang.T("GraphicsExplorer.File"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+    DiskDumpSector[] _diskSectors;       // where the sectors are, for a whole disk
     const int PcFileMax = 4 * 1024 * 1024;   // 64 blocks of 64 KB
     string[] _fileKeys = [];
     byte[] _buffer;                      // bytes of the source when it is not the memory of the CPC
@@ -140,6 +143,8 @@ public sealed class GraphicsExplorerWindow : Window
         {
             if (_source.SelectedIndex == 1)
                 await FillFiles();
+            else if (_source.SelectedIndex == 3)
+                await LoadWholeDisk();
         };
         _file.DropDownOpened += async (_, _) => await FillFiles(true);
         _file.SelectionChanged += async (_, _) =>
@@ -242,7 +247,13 @@ public sealed class GraphicsExplorerWindow : Window
         fit.Click += (_, _) => AutoSize();
         ToolTip.SetTip(fit, Lang.T("GraphicsExplorer.AsManyTilesAsWindowCanShow"));
         Button refresh = new() { Content = Lang.T("BasicDebugger.Refresh") };
-        refresh.Click += (_, _) => Refresh();
+        refresh.Click += async (_, _) =>
+        {
+            if (_source.SelectedIndex == 3)
+                await LoadWholeDisk();      // the disk may have changed
+            else
+                Refresh();
+        };
         Button top = _topButton;
         top.Click += (_, _) =>
         {
@@ -434,7 +445,7 @@ public sealed class GraphicsExplorerWindow : Window
         firstRow.Children.Add(options);
         _diskFilePanel.Children.Add(new TextBlock { Text = Lang.T("GraphicsExplorer.Drive"), VerticalAlignment = VerticalAlignment.Center });
         _diskFilePanel.Children.Add(_drive);
-        _diskFilePanel.Children.Add(new TextBlock { Text = Lang.T("GraphicsExplorer.File"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) });
+        _diskFilePanel.Children.Add(_fileLabel);
         _diskFilePanel.Children.Add(_file);
         _pcFilePanel.Children.Add(_pcFileButton);
         _pcFilePanel.Children.Add(_pcFileName);
@@ -779,7 +790,8 @@ public sealed class GraphicsExplorerWindow : Window
         int address = _layout.ByteAddress(tile, x, y);
         int i = ((row * _layout.Cols + col) * _layout.TileY + y) * _layout.TileX + x;
         short d = i < _data.Length ? _data[i] : (short)-1;
-        _cursor.Text = d < 0 ? Lang.F("GraphicsExplorer.Cursor", Format(address)) : Lang.F("GraphicsExplorer.Cursor2", Format(address), Format8(d));
+        _cursor.Text = (d < 0 ? Lang.F("GraphicsExplorer.Cursor", Format(address)) : Lang.F("GraphicsExplorer.Cursor2", Format(address), Format8(d)))
+                       + SectorText(address);
     }
 
     string Format8(int value) => _hex.IsChecked == true ? $"&{value:X2} ({value})" : $"{value} (&{value:X2})";
@@ -807,7 +819,8 @@ public sealed class GraphicsExplorerWindow : Window
         }
         // number from the first tile of the map (TFormGraphicsExplorer::SetTileAddress)
         int index = TileBytes > 0 && a >= _first ? (a - _first) / TileBytes : -1;
-        _tile.Text = index >= 0 ? Lang.F("GraphicsExplorer.TileNo", Format(a), index) : Lang.F("GraphicsExplorer.Tile2", Format(a));
+        _tile.Text = (index >= 0 ? Lang.F("GraphicsExplorer.TileNo", Format(a), index) : Lang.F("GraphicsExplorer.Tile2", Format(a)))
+                     + SectorText(a);
     }
 
     /// <summary>Selects a cell of the grid: a tile, or in preview a cell of the map (and the tile it shows).</summary>
@@ -839,10 +852,14 @@ public sealed class GraphicsExplorerWindow : Window
     async Task SourceChanged()
     {
         int source = _source.SelectedIndex;
-        _diskFilePanel.IsVisible = source == 1;
+        _diskFilePanel.IsVisible = source == 1 || source == 3;
+        _fileLabel.IsVisible = _file.IsVisible = source == 1;
         _pcFilePanel.IsVisible = source == 2;
         switch (source)
         {
+            case 3:
+                await LoadWholeDisk();
+                break;
             case 1:
                 await FillFiles();
                 break;
@@ -976,9 +993,54 @@ public sealed class GraphicsExplorerWindow : Window
         SetBuffer(r.Data, info);
     }
 
+    /// <summary>The whole disk of the drive chosen: its sectors track after track, side 0 then 1, sorted by ID.</summary>
+    async Task LoadWholeDisk()
+    {
+        if (_source.SelectedIndex != 3)
+            return;
+        DiskDrive drive = (DiskDrive)Math.Max(0, _drive.SelectedIndex);
+        (DiskDump Dump, bool Ok) r = await _runner.InvokeAsync(m => (m.ReadWholeDisk(drive), true));
+        if (!r.Ok)
+        {
+            SetBuffer([], Lang.T("ActionReplay.NoMachineRunning"));
+            return;
+        }
+        if (r.Dump == null)
+        {
+            SetBuffer([], Lang.F("GraphicsExplorer.NoDiskInDrive", drive));
+            return;
+        }
+        SetBuffer(r.Dump.Data, Lang.F("GraphicsExplorer.WholeDiskInfo", r.Dump.Data.Length, r.Dump.Tracks, r.Dump.Sides, r.Dump.Sectors.Length));
+        _diskSectors = r.Dump.Sectors;
+    }
+
+    /// <summary>For a whole disk, where a byte of the source is: " · piste 3, face 0, secteur &amp;C4 + &amp;12".</summary>
+    string SectorText(int address)
+    {
+        if (_diskSectors == null || _diskSectors.Length == 0)
+            return "";
+        int offset = _block * 0x10000 + address;
+        int lo = 0, hi = _diskSectors.Length - 1;
+        while (lo < hi)
+        {
+            int mid = (lo + hi + 1) / 2;
+            if (_diskSectors[mid].Offset <= offset)
+                lo = mid;
+            else
+                hi = mid - 1;
+        }
+        DiskDumpSector s = _diskSectors[lo];
+        if (offset < s.Offset || offset >= s.Offset + s.Size)
+            return "";
+        return " · " + Lang.F("GraphicsExplorer.SectorPosition", s.Track, s.Side, $"&{s.R:X2}", Format8Short(offset - s.Offset));
+    }
+
+    string Format8Short(int value) => _hex.IsChecked == true ? $"&{value:X}" : value.ToString(CultureInfo.InvariantCulture);
+
     /// <summary>Bytes of the source (null: the memory of the CPC); the grid starts again at their beginning.</summary>
     void SetBuffer(byte[] buffer, string info)
     {
+        _diskSectors = null;
         bool wasRam = _buffer == null;
         _buffer = buffer;
         _sourceInfo.Text = info;

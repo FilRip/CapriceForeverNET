@@ -838,7 +838,10 @@ sprites, polices et décors d'un jeu (onglet « Tiles » de l'original). Réglag
   SYSTEM, ROMDOS D10 de ParaDOS), la liste est relue à chaque ouverture. On explore les données du fichier sans
   son en-tête AMSDOS quand il en a un (l'adresse de chargement et le type sont rappelés) :
   les adresses sont alors des positions dans le fichier, découpé en blocs de 64 Ko, l'accès est grisé. Une tuile
-  éditée ne change que la copie du fichier (la disquette reste intacte) ;
+  éditée ne change que la copie du fichier (la disquette reste intacte). La source « Disquette entière » (lecteur A
+  ou B) donne tous les secteurs de la disquette, piste après piste, face 0 puis face 1, les secteurs d'une piste dans
+  l'ordre de leurs ID ; sous la souris et pour la tuile choisie, on lit la piste, la face, le secteur et la position
+  dans le secteur. « Rafraîchir » relit la disquette (si elle a changé) ;
 - Mode : celui de l'écran à cet instant, ou mode 0, 1, 2 (2, 4 ou 8 pixels par octet), avec les couleurs actuelles
   des stylos (palette de l'ASIC sur CPC+, moniteur choisi) ;
 - Adressage : linéaire (les octets d'une tuile se suivent ligne après ligne, les tuiles se suivent colonne après

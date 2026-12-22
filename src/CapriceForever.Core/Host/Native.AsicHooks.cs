@@ -98,3 +98,12 @@ public static unsafe partial class Native
     public static void SymbifaceIn(tNativeCPC* NativeCPC, ushort port, byte* value, byte* update) =>
         CpcMachine.OnSymbifaceIn(port, value, update);
 }
+
+public static unsafe partial class Native
+{
+    /// <summary>The lines of the image around the aim of a lightgun or the lightpen (-1: none): the hook is called there.</summary>
+    public static int LightgunProbeTop = -1, LightgunProbeBottom = -1;
+
+    /// <summary>A character drawn on those lines (hook in the video engines): CpcMachine.LightgunProbe.cs.</summary>
+    public static void LightgunProbe(tNativeCPC* NativeCPC) => CpcMachine.OnLightgunProbe(NativeCPC);
+}

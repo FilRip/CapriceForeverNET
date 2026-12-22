@@ -112,5 +112,14 @@ if expansion_ff not in text:
     if n != 1:
         sys.exit("patches.py: the read of the last value of the bus not found in z80_IN_handler")
 
+# - Lightguns and lightpen (CpcMachine.LightgunProbe.cs): in the three video engines, each character drawn on the lines
+#   around the aim is noted (address, column, pixels), before the beam detection of the GunStick / West Phaser.
+probe = "if (LightgunProbeTop >= 0 && VDU->scrln >= LightgunProbeTop && VDU->scrln <= LightgunProbeBottom && VDU->flag_drawing != 0)"
+if probe not in text:
+    text, n = re.subn(r"(?m)^([ \t]*)if \(\(NativeCPC->lightgun_beam_detect != 0\)\)",
+                      lambda m: f"{m.group(1)}{probe}\n{m.group(1)}  LightgunProbe(NativeCPC);\n{m.group(0)}", text)
+    if n != 3:
+        sys.exit(f"patches.py: {n} beam detections of the lightguns found in the video engines (3 expected)")
+
 path.write_text(text, encoding="utf-8")
-print("patches.py: DMA, FDC head, speech, M4, YM, USIfAC and Symbiface hooks in place")
+print("patches.py: DMA, FDC head, speech, M4, YM, USIfAC, Symbiface and lightgun hooks in place")

@@ -59595,6 +59595,8 @@ public static unsafe partial class Native
                         (CRTC->RendOut)++;
                     }
                 }
+                if (LightgunProbeTop >= 0 && VDU->scrln >= LightgunProbeTop && VDU->scrln <= LightgunProbeBottom && VDU->flag_drawing != 0)
+                    LightgunProbe(NativeCPC);
                 if ((NativeCPC->lightgun_beam_detect != 0))
                 {
                     if ((NativeCPC->timer_from_reset > NativeCPC->lightgun_trigger_delay))
@@ -60671,6 +60673,8 @@ public static unsafe partial class Native
                         (CRTC->RendOut)++;
                     }
                 }
+                if (LightgunProbeTop >= 0 && VDU->scrln >= LightgunProbeTop && VDU->scrln <= LightgunProbeBottom && VDU->flag_drawing != 0)
+                    LightgunProbe(NativeCPC);
                 if ((NativeCPC->lightgun_beam_detect != 0))
                 {
                     if ((NativeCPC->timer_from_reset > NativeCPC->lightgun_trigger_delay))
@@ -61402,6 +61406,8 @@ public static unsafe partial class Native
                     else
                         VDU->flag_drawing = 1u;
                 }
+                if (LightgunProbeTop >= 0 && VDU->scrln >= LightgunProbeTop && VDU->scrln <= LightgunProbeBottom && VDU->flag_drawing != 0)
+                    LightgunProbe(NativeCPC);
                 if ((NativeCPC->lightgun_beam_detect != 0))
                 {
                     if ((NativeCPC->timer_from_reset > NativeCPC->lightgun_trigger_delay))

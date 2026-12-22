@@ -113,6 +113,9 @@ public unsafe partial class CpcMachine
     /// </summary>
     void MouseMoveCore(double x, double y)
     {
+        // the character under the pointer is measured while the frame is drawn (CpcMachine.LightgunProbe.cs)
+        if (IsAimingDevice)
+            SetLightgunProbe((int)(x * Native.CPC_SCR_WIDTH), (int)(y * Native.CPC_VISIBLE_SCR_HEIGHT));
         switch (_mouseDevice)
         {
             case CpcMouseDevice.Lightpen:

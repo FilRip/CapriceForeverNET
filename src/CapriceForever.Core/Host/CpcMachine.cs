@@ -531,6 +531,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
             RecordSnrFrame();
             RecordSnr2Keys();
         }
+        StartLightgunProbe();
         do
         {
             code = Native.Engine_CPCExecute(NativeCPC);
@@ -549,6 +550,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
                 return code;
         }
         while ((code & Native.EC_FRAME_COMPLETE) == 0 && ++guard < 100000);
+        ApplyLightgunProbe();
         UpdateDiskLed();
         if (_rwRendering)
             return code;

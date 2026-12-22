@@ -142,8 +142,9 @@ deux en 1.10 ; *Aide > À propos* affiche les deux.
 Les ROMs standard sont **intégrées** à l'application, comme dans l'original (ressources `ROMCPC464_FR`,
 `ROMCPC6128_SP`, `ROMAMSDOS`… copiées de `CapriceForEveryone\Resources\Amstrad ROMs`) : « Default OS »,
 « Default BASIC », « Default AMSDOS » et « Default Silicon Disc 1.3 » ne demandent aucun fichier. Deux ROMs
-d'extension sont aussi intégrées (ressources `ROMM4` et `ROMPARADOS12`, proposées par *Intégrée ▾* des ROMs hautes) :
-« Default M4 Board » (ROM de la carte M4, v2.0.6) et « Default ParaDOS 1.2 ». Cocher *Silicon Disc 256 Ko* dans
+d'extension sont aussi intégrées (ressources `ROMM4`, `ROMPARADOS12` et `ROMUSIFAC2`, proposées par *Intégrée ▾* des
+ROMs hautes) : « Default M4 Board » (ROM de la carte M4, v2.0.6), « Default ParaDOS 1.2 » et « Default USIfAC II »
+(ROM de la carte USIfAC II, firmware 7g). Cocher *Silicon Disc 256 Ko* dans
 les réglages met sa ROM intégrée dans le premier emplacement libre (1 à 15, sauf 7) si elle n'y est pas ; le décocher
 l'enlève (comme pour Speech dk'tronics).
 Le dossier `Roms` sert aux autres ROMs d'extension (Utopia, Protext…) ; il est cherché à côté de
@@ -532,6 +533,8 @@ Périphériques (*Machine > Réglages de la machine*, F4, et profils `.ini`) :
   BASIC revient. Sa commande BASIC fonctionne (elle prend la ROM 1, où, sans ROM, répond le BASIC du CPC).
 - **Carte M4** (Duke, www.spinpoint.org) : carte d'extension avec une carte micro SD et le Wi-Fi. Voir *Carte M4*
   plus bas.
+- **USIfAC II** (ikonsgr) : carte d'extension avec une clé USB et l'émulation de disquettes. Voir *USIfAC II* plus
+  bas.
 - **Techni-Musique** (synthétiseur vocal TMPI, MEA 8000) : la voix est mélangée au son du CPC, échantillon par
   échantillon. Test : disquette de démonstration, `RUN"DEMO"` (horloge parlante toutes les 10 secondes).
 - **PlayCity** : deux puces AY supplémentaires (ports &F8xx/&F9xx), en stéréo, plus son CTC.
@@ -668,6 +671,37 @@ de Caprice Forever ; faite d'après le source de la ROM et la documentation de D
   
   Ces deux extinctions durent jusqu'à la prochaine mise sous tension : *Réinitialiser* (F5) remet toutes les ROMs.
   Essai : Utopia envoyée en 15 (`|HELP` d'Utopia répond, `|M4HELP` la montre), `|ROMSOFF,6,1` puis `|M4ROMOFF`.
+
+**USIfAC II** (Universal Serial Interface for Amstrad CPC II, de John Konstantopoulos « ikonsgr ») : *Réglages de la
+machine > Périphériques > USIfAC II*, avec en dessous le dossier de sa clé USB.
+- **La carte** : elle n'a pas d'EPROM. Son microcontrôleur (un PIC 18F47Q10) répond lui-même aux lectures de sa ROM
+  et sert, selon les adresses lues, d'autres morceaux de code (aide, jeux, terminal…) ; il parle au Z80 par les
+  ports &FBD0 à &FBDF. L'émulateur reproduit ce que fait le programme du PIC (son source en Great Cow BASIC, firmware
+  7g), avec ses tables (ressource `USIFAC2PIC`), et le module USB CH376 relié à son port série.
+- **La ROM** : cocher la case met la ROM intégrée (« Default USIfAC II », *Intégrée ▾ > USIfAC II (7g)*) en 5 dans
+  la liste des ROMs hautes, à la place de celle qui y est, sauf si une ROM USIfAC y est déjà ; la décocher l'enlève.
+  Au démarrage : « USB Device Connected at 1Mbps » et « USIfAC II Enhanced (7g) ». La fin de la ROM (&FC00-&FFFD)
+  est l'EEPROM du PIC (`|WROM`, `|LROM`), gardée avec ses réglages dans le dossier caché `.usifac` de la clé.
+- **Clé USB** : un dossier du PC (`USIfAC USB` dans le dossier des réglages par défaut), activée dès le démarrage
+  (comme `OUT &FBD1,92` sur la vraie carte). Les noms sont vus en 8.3 et en majuscules (un nom plus long devient
+  « LONGNA~1.DSK »). En mode direct, `CAT`, `LOAD`, `RUN`, `SAVE` vont sur la clé ; `|CAT`, `|CD,"DOSSIER"` (`|CD`
+  seul remonte, `|CDR` va à la racine), `|MD`, `|DEL`, `|DELD`, `|TYPE`, `|SIZE`, `|UCOPY`, `|MAN` aussi. `|DIS` revient
+  aux disquettes. Sur un 464 (BASIC 1.0) : `a$="JEUX":|CD,@a$`.
+- **Images DSK** : `|MG,"JEU.DSK"` (et `|MG2` à `|MG4`) choisit une image de la clé, `|FDC` active l'émulation du
+  contrôleur de disquettes : l'image prend la place de la disquette du lecteur A (`CAT`, `RUN"`, `SAVE` : ce qui est
+  écrit retourne dans le fichier de l'image). `|FDC` à nouveau (ou `|DIS`, *Réinitialiser*) remet la disquette
+  d'avant. `|SMG` montre les 4 emplacements, `OUT &FBD1,70` à `73` en choisit un.
+- **ParaDOS** : `|DOS,2` puis `|464` : le CPC redémarre avec le ParaDOS de la carte et l'image en lecteur A (images
+  ROMDOS D10 de 800 Ko par exemple) ; `|DOS,1` revient à AMSDOS. Les RSX de la carte reviennent au prochain
+  *Réinitialiser*. Il faut une machine avec lecteur de disquette.
+- **Instantanés** : `|SNA,"JEU.SNA"` (6128 : aussi les instantanés de 128 Ko). Comme sur la vraie carte, le code
+  final est placé en &FFA6 : un instantané pris avec la ROM haute allumée (dans le BASIC par exemple) demande une
+  autre adresse : `|SNA,"JEU.SNA",&9000`.
+- **Gestionnaire de fichiers** de l'auteur (`file_manager.zip`, copié à la racine de la clé) : `RUN"FM`, répondre
+  `N` à « Old board? » (la carte émulée a le firmware 7g).
+- **Le reste** : `|HELP`, `|STAT`, les jeux intégrés `|GALA`, `|PACMAN`, `|KGOR`. Pas émulés : la liaison série avec
+  un PC (`|EN`, `|2PC`, `|2CPC`, `|TER`…), les modules Wi-Fi et Bluetooth, et `|464` sur un 464 sans lecteur de
+  disquette.
 
 Débogueur Z80 (*Outils > Débogueur Z80*) : désassemblage (désassembleur de l'original) qui suit PC,
 registres et indicateurs (modifiables), pile, mémoire telle que la voit le Z80 (lecture, écriture d'octets),

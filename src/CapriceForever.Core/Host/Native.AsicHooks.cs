@@ -63,3 +63,25 @@ public static unsafe partial class Native
     /// <summary>Write to a port (hook put in z80_OUT_handler by tools/patches.py): the commands of the M4 Board.</summary>
     public static void M4Out(tNativeCPC* NativeCPC, ushort port, byte value) => CpcMachine.OnM4Out(port, value);
 }
+
+public static unsafe partial class Native
+{
+    /// <summary>A USIfAC II is plugged: the hooks of its ports are called.</summary>
+    public static bool UsifacPortsActive => CpcMachine.UsifacPortsActive;
+
+    /// <summary>
+    /// Its ROM in the memory of the engine (null: no USIfAC II): when the upper ROM seen by the CPU is this one, the reads
+    /// go to the PIC of the board (hook in read_mem and read_mem_plus).
+    /// </summary>
+    public static byte* UsifacRomData;
+
+    /// <summary>Write to a port (hook at the start of z80_OUT_handler): the value as the CPC gets it.</summary>
+    public static uint UsifacOut(tNativeCPC* NativeCPC, ushort port, uint value) => CpcMachine.OnUsifacOut(port, value);
+
+    /// <summary>Read of a port (hook in z80_IN_handler).</summary>
+    public static void UsifacIn(tNativeCPC* NativeCPC, ushort port, byte* value, byte* update) =>
+        CpcMachine.OnUsifacIn(port, value, update);
+
+    /// <summary>Read of the CPU in the ROM of the USIfAC II.</summary>
+    public static byte UsifacRead(tNativeCPC* NativeCPC, uint address) => CpcMachine.OnUsifacRead(address);
+}

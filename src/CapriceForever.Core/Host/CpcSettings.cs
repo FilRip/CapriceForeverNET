@@ -59,6 +59,8 @@ public sealed class CpcSettings
     public string AlbireoFolder;
     /// <summary>M4 Board (its ROM given in the upper ROMs): folder of the PC seen as its micro SD card; null = no M4 Board.</summary>
     public string M4Folder;
+    /// <summary>USIfAC II (its ROM given in the upper ROMs): folder of the PC seen as its USB key; null = no USIfAC II.</summary>
+    public string UsifacFolder;
     /// <summary>M4 Board: id of the network card of the PC used by its network; null = the one of the system.</summary>
     public string M4Network;
 }

@@ -125,6 +125,14 @@ if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
         m4Box.IsChecked = false;
         dlg.SiliconDiscForTest.IsChecked = false;
         Console.WriteLine("Décochés : " + Upper());
+        // the USIfAC II: its built-in ROM in 5, taken out when unchecked
+        dlg.UsifacForTest.IsChecked = true;
+        Console.WriteLine("USIfAC II cochée : " + Upper());
+        Avalonia.Controls.ControlExtensions.BringIntoView(dlg.UsifacForTest);
+        Pump(400);
+        dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_usifac.png"));
+        dlg.UsifacForTest.IsChecked = false;
+        Console.WriteLine("USIfAC II décochée : " + Upper());
         m4Box.IsChecked = true;
         // the list of the network cards, under the folder of the SD card
         ComboBox m4Net = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<ComboBox>()

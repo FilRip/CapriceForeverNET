@@ -20,6 +20,7 @@ public sealed class MachineProfile
     public const string DefaultDkSpeech = "Default DK'Tronics Speech";
     public const string DefaultM4 = "Default M4 Board";
     public const string DefaultParaDOS = "Default ParaDOS 1.2";
+    public const string DefaultUsifac = "Default USIfAC II";
 
     /// <summary>Upper ROMs built into the emulator, with their label (Réglages de la machine, "Intégrée").</summary>
     public static (string Name, string Label)[] BuiltInUpperRoms => new (string Name, string Label)[] {
@@ -29,6 +30,7 @@ public sealed class MachineProfile
         (DefaultDkSpeech, "Speech dk'tronics"),
         (DefaultM4, "M4 Board 2.0.6"),
         (DefaultParaDOS, "ParaDOS 1.2"),
+        (DefaultUsifac, "USIfAC II (7g)"),
     };
 
     public static readonly string[] DeviceNames =
@@ -83,6 +85,10 @@ public sealed class MachineProfile
     public string M4Folder { get; set; } = DefaultM4Folder;
     /// <summary>Network card of the PC used by the network of the M4 Board (its id); empty: the one of the system.</summary>
     public string M4Network { get; set; } = "";
+    /// <summary>USIfAC II (ikonsgr): its ROM is in the upper ROMs (usually 5); its USB key is a folder of the PC.</summary>
+    public bool Usifac { get; set; }
+    /// <summary>Folder used as the USB key of the USIfAC II: a name (in the folder of the settings) or a full path.</summary>
+    public string UsifacFolder { get; set; } = DefaultUsifacFolder;
     /// <summary>Techni-Musique speech synthesizer (TMPI).</summary>
     public bool TechniMusique { get; set; }
     /// <summary>PlayCity (two extra AY chips).</summary>
@@ -113,6 +119,7 @@ public sealed class MachineProfile
     public const string DefaultXMassFile = "New X-Mass.xmass";     // NewXMassFilename
     public const string DefaultSharedFolder = "Share";             // DEFAULT_SHARED_DIRECTORY
     public const string DefaultM4Folder = "M4 SD";
+    public const string DefaultUsifacFolder = "USIfAC USB";
 
     /// <summary>Folder of the files of the X-Mem, X-Mass and Albireo given by a name only (the settings folder).</summary>
     public static string DataFolder { get; set; } = AppContext.BaseDirectory;
@@ -135,6 +142,8 @@ public sealed class MachineProfile
     public string SharedPath => ResolveData(SharedFolder, "");
     /// <summary>Full path of the micro SD card of the M4 Board.</summary>
     public string M4Path => ResolveData(M4Folder, "");
+    /// <summary>Full path of the USB key of the USIfAC II.</summary>
+    public string UsifacPath => ResolveData(UsifacFolder, "");
 
     public string LowerROM { get; set; } = DefaultOS;
     public string[] UpperROMs { get; set; } = DefaultUpperROMs(true);
@@ -231,6 +240,9 @@ public sealed class MachineProfile
         string m4 = Get("Storage", "M4Directory", "").Trim().TrimEnd('\\', '/');
         p.M4Folder = m4.Length == 0 ? DefaultM4Folder : m4;
         p.M4Network = Get("Network", "M4Interface", "");
+        p.Usifac = GetBool("UsifacII", false);
+        string usifac = Get("Storage", "UsifacDirectory", "").Trim().TrimEnd('\\', '/');
+        p.UsifacFolder = usifac.Length == 0 ? DefaultUsifacFolder : usifac;
         p.TechniMusique = GetBool("TechniMusique", false);
         p.PlayCity = GetBool("PlayCity", false);
         p.Digiblaster = GetBool("Digiblaster", false);
@@ -317,6 +329,8 @@ public sealed class MachineProfile
         Set("Roms", "HackerROM", HackerROM ?? "");
         Set("Emulator", "M4Board", B(M4Board));
         Set("Storage", "M4Directory", M4Folder ?? DefaultM4Folder);
+        Set("Emulator", "UsifacII", B(Usifac));
+        Set("Storage", "UsifacDirectory", UsifacFolder ?? DefaultUsifacFolder);
         Set("Network", "M4Interface", M4Network ?? "");
         Set("Emulator", "TechniMusique", B(TechniMusique));
         Set("Emulator", "PlayCity", B(PlayCity));
@@ -550,6 +564,20 @@ public sealed class MachineProfile
                 warnings.Add(Lang.F("MachineProfile.M4DisabledFolder", path, ex.Message));
             }
         }
+        // USIfAC II: its USB key (made if needed)
+        if (Usifac)
+        {
+            string path = UsifacPath;
+            try
+            {
+                Directory.CreateDirectory(path);
+                s.UsifacFolder = path;
+            }
+            catch (Exception ex)
+            {
+                warnings.Add(Lang.F("MachineProfile.UsifacDisabledFolder", path, ex.Message));
+            }
+        }
         // Albireo: the shared folder (made if needed)
         if (Albireo)
         {
@@ -594,6 +622,8 @@ public sealed class MachineProfile
                 s.UpperROMs[i] = BuiltInRom("ROMM4");
             else if (r.Equals(DefaultParaDOS, StringComparison.OrdinalIgnoreCase))
                 s.UpperROMs[i] = BuiltInRom("ROMPARADOS12");
+            else if (r.Equals(DefaultUsifac, StringComparison.OrdinalIgnoreCase))
+                s.UpperROMs[i] = BuiltInRom("ROMUSIFAC2");
             else if (r.StartsWith("Default", StringComparison.OrdinalIgnoreCase))
                 warnings.Add(Lang.F("MachineProfile.ROMNotAvailableThisVersionIgnored", i, r));
             else
@@ -613,6 +643,8 @@ public sealed class MachineProfile
         // M4 Board: its ROM is not built in, the user puts it in the list
         if (s.M4Folder != null && !s.UpperROMs.Any(r => r != null && CpcMachine.IsM4Rom(r)))
             warnings.Add(Lang.T("MachineProfile.M4NoRom"));
+        if (s.UsifacFolder != null && !s.UpperROMs.Any(r => r != null && UsifacBoard.IsUsifacRom(r)))
+            warnings.Add(Lang.T("MachineProfile.UsifacNoRom"));
         return s;
     }
 

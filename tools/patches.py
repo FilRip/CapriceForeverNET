@@ -65,5 +65,33 @@ if new not in text:
         sys.exit("patches.py: audio_set_AY_Register not found in Native_CPCExecute.g.cs")
     text = text.replace(old, new, 1)
 
+# - USIfAC II (CpcMachine.Usifac.cs): the PIC of the board serves its upper ROM, so the reads of the CPU there go to
+#   Native.UsifacRead; the ports go to Native.UsifacOut (which can change the value: ROM 7 selected in direct mode)
+#   and Native.UsifacIn.
+usifac_read = ("        if (UsifacRomData != null && (&NativeCPC->membank_read_0)[3] == UsifacRomData && addr >= 49152u)\n"
+               "          return UsifacRead(NativeCPC, addr);\n")
+for fn in ("read_mem", "read_mem_plus"):
+    head = f"  public static byte {fn}(tNativeCPC* NativeCPC, uint addr)\n  {{\n    unchecked\n    {{\n"
+    at = text.find(head)
+    if at < 0:
+        sys.exit(f"patches.py: {fn} not found in Native_CPCExecute.g.cs")
+    at += len(head)
+    if fn == "read_mem_plus":
+        # after the register page of the ASIC
+        end = text.find("      }\n", text.find("ASIC_register_page_read", at)) + len("      }\n")
+        at = end
+    if not text.startswith(usifac_read, at):
+        text = text[:at] + usifac_read + text[at:]
+old = ("  public static void z80_OUT_handler(tNativeCPC* NativeCPC, tLittleEndianRegister port, uint val)\n  {\n    unchecked\n    {\n")
+new = old + "        if (UsifacPortsActive) val = UsifacOut(NativeCPC, port.UShort.l, val);\n"
+if new not in text:
+    if old not in text:
+        sys.exit("patches.py: z80_OUT_handler not found in Native_CPCExecute.g.cs")
+    text = text.replace(old, new, 1)
+old = "        if (SpeechPortsActive) SpeechIn(NativeCPC, port.UShort.l, &ret_val, &val_update);\n"
+new = old + "        if (UsifacPortsActive) UsifacIn(NativeCPC, port.UShort.l, &ret_val, &val_update);\n"
+if new not in text:
+    text = text.replace(old, new, 1)
+
 path.write_text(text, encoding="utf-8")
-print("patches.py: DMA, FDC head, speech, M4 and YM hooks in place")
+print("patches.py: DMA, FDC head, speech, M4, YM and USIfAC hooks in place")

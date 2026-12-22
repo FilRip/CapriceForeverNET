@@ -160,6 +160,8 @@ public static unsafe partial class Native
     {
         unchecked
         {
+            if (UsifacRomData != null && (&NativeCPC->membank_read_0)[3] == UsifacRomData && addr >= 49152u)
+                return UsifacRead(NativeCPC, addr);
             return ((*(((&NativeCPC->membank_read_0)[(((addr >> (int)14)) & 3u)] + ((addr & 16383u))))));
         }
     }
@@ -186,6 +188,8 @@ public static unsafe partial class Native
                 if ((((int)(ASIC_register_page_read(NativeCPC, addr, &val))) == 1))
                     return (val);
             }
+            if (UsifacRomData != null && (&NativeCPC->membank_read_0)[3] == UsifacRomData && addr >= 49152u)
+                return UsifacRead(NativeCPC, addr);
             return ((*(((&NativeCPC->membank_read_0)[(((addr >> (int)14)) & 3u)] + ((addr & 16383u))))));
         }
     }
@@ -57134,6 +57138,8 @@ public static unsafe partial class Native
             val_update = ((byte)0);
             if (SpeechPortsActive)
                 SpeechIn(NativeCPC, port.UShort.l, &ret_val, &val_update);
+            if (UsifacPortsActive)
+                UsifacIn(NativeCPC, port.UShort.l, &ret_val, &val_update);
             if (!(((((int)(port.UChar.h)) & 64)) != 0))
             {
                 if ((((((int)(port.UChar.h)) & 3)) == 3))
@@ -57351,6 +57357,8 @@ public static unsafe partial class Native
     {
         unchecked
         {
+            if (UsifacPortsActive)
+                val = UsifacOut(NativeCPC, port.UShort.l, val);
             if ((NativeCPC->enable_ROM_operations != 0))
             {
                 if ((((((&NativeCPC->membank_read_0)[3] == NativeCPC->pbExpansionROM)) && ((NativeCPC->ROM_operations_upper_ROM == NativeCPC->GateArray->upper_ROM))) && ((((((((int)(NativeCPC->Z80->Regs.PC.UShort.l)) >> (int)14)) & 3)) == 3))))

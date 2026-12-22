@@ -42,6 +42,8 @@ public sealed class SettingsWindow : Window
     readonly CheckBox _hacker = new() { Content = Lang.T("Settings.HackerButtonEnd") };
     readonly CheckBox _m4 = new() { Content = Lang.T("Settings.M4Board") };
     readonly TextBox _m4Folder = new() { MinWidth = 260 };
+    readonly CheckBox _usifac = new() { Content = Lang.T("Settings.UsifacII") };
+    readonly TextBox _usifacFolder = new() { MinWidth = 260 };
     readonly ComboBox _m4Network = new() { MinWidth = 260, HorizontalAlignment = HorizontalAlignment.Stretch };
     readonly List<string> _m4NetworkIds = [];                 // id of each line of _m4Network ("": the system)
     // rewind (CpcMachine.Rewind.cs): seconds kept, keys
@@ -104,6 +106,8 @@ public sealed class SettingsWindow : Window
         _hacker.IsChecked = _p.Hacker;
         _m4.IsChecked = _p.M4Board;
         _m4Folder.Text = _p.M4Folder;
+        _usifac.IsChecked = _p.Usifac;
+        _usifacFolder.Text = _p.UsifacFolder;
         FillM4Networks();
         _rewindSeconds.Value = _p.RewindSeconds;
         _rewindKey.KeyName = _p.RewindKey;
@@ -127,6 +131,7 @@ public sealed class SettingsWindow : Window
                 _speechDk.IsChecked = false;
         };
         _m4.IsCheckedChanged += (_, _) => UpdateM4Rom(_m4.IsChecked == true);
+        _usifac.IsCheckedChanged += (_, _) => UpdateUsifacRom(_usifac.IsChecked == true);
         _silicon.IsCheckedChanged += (_, _) => UpdateSiliconDiscRom(_silicon.IsChecked == true);
         _xmem.IsChecked = _p.XMem;
         _xmemFile.Text = _p.XMemFile;
@@ -211,7 +216,7 @@ public sealed class SettingsWindow : Window
                             Section(Lang.T("Settings.Machine")), machine,
                             Section(Lang.T("Settings.Disks")), _floppy, _fastFdc,
                             Section(Lang.T("Settings.Memory")), _mem64, _mem256, _silicon, _mem4m,
-                            Section(Lang.T("Settings.Peripherals")), _mf2, mf2, _hacker, hacker, Hint(Lang.T("Settings.HackerHint")), _m4, M4Panel(), _tmpi, _speechDk, _speechSsa1, _playCity, _digiblaster,
+                            Section(Lang.T("Settings.Peripherals")), _mf2, mf2, _hacker, hacker, Hint(Lang.T("Settings.HackerHint")), _m4, M4Panel(), _usifac, UsifacPanel(), _tmpi, _speechDk, _speechSsa1, _playCity, _digiblaster,
                             Section(Lang.T("Settings.Rewind")), RewindPanel(),
                             Section(Lang.T("Settings.StorageXMemXMassAlbireo")),
                             ExpansionsPanel(),
@@ -414,6 +419,33 @@ public sealed class SettingsWindow : Window
         }
         _m4Network.ItemsSource = names;
         _m4Network.SelectedIndex = Math.Max(0, _m4NetworkIds.IndexOf(chosen));
+    }
+
+    /// <summary>USIfAC II: the folder of its USB key, enabled with the check box.</summary>
+    Control UsifacPanel()
+    {
+        Button browse = new() { Content = "..." };
+        browse.Click += async (_, _) =>
+        {
+            IStorageFolder start = await StorageProvider.TryGetFolderFromPathAsync(MachineProfile.DataFolder);
+            IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = Lang.T("Settings.UsifacFolderTitle"), SuggestedStartLocation = start });
+            string path = folders.FirstOrDefault()?.LocalPath();
+            if (path != null)
+                _usifacFolder.Text = ShortData(path, "");
+        };
+        StackPanel panel = new()
+        {
+            Spacing = 2,
+            Children =
+            {
+                FileRow(Lang.T("Settings.UsifacUsbKey"), _usifacFolder, browse),
+                Hint(Lang.T("Settings.UsifacHint")),
+            },
+        };
+        void Enable() => panel.IsEnabled = _usifac.IsChecked == true;
+        _usifac.IsCheckedChanged += (_, _) => Enable();
+        Enable();
+        return panel;
     }
 
     /// <summary>M4 Board: the folder of its micro SD card, enabled with the check box.</summary>
@@ -624,6 +656,8 @@ public sealed class SettingsWindow : Window
 
     static bool IsM4RomName(string text) => IsRom(text, MachineProfile.DefaultM4, "M4");
 
+    static bool IsUsifacRomName(string text) => IsRom(text, MachineProfile.DefaultUsifac, "USIFAC");
+
     static bool IsSiliconDiscRomName(string text) => IsRom(text, MachineProfile.DefaultSiliconDisc, "SILICON", "SDISC");
 
     /// <summary>
@@ -643,6 +677,25 @@ public sealed class SettingsWindow : Window
         else
             foreach (TextBox b in _upper)
                 if (b != null && IsM4RomName(b.Text))
+                    b.Text = MachineProfile.EmptyRom;
+    }
+
+    /// <summary>
+    /// USIfAC II checked: its built-in ROM in the upper ROM 5 (in place of the one there), unless a USIfAC ROM is
+    /// already in the list; unchecked: the USIfAC ROMs taken out of the list.
+    /// </summary>
+    public CheckBox UsifacForTest => _usifac;
+
+    void UpdateUsifacRom(bool plugged)
+    {
+        if (plugged)
+        {
+            if (!_upper.Any(b => IsUsifacRomName(b?.Text)) && _upper[5] != null)
+                _upper[5].Text = MachineProfile.DefaultUsifac;
+        }
+        else
+            foreach (TextBox b in _upper)
+                if (b != null && IsUsifacRomName(b.Text))
                     b.Text = MachineProfile.EmptyRom;
     }
 
@@ -739,6 +792,8 @@ public sealed class SettingsWindow : Window
         _p.Hacker = _hacker.IsChecked == true;
         _p.M4Board = _m4.IsChecked == true;
         _p.M4Folder = Clean(_m4Folder.Text, MachineProfile.DefaultM4Folder);
+        _p.Usifac = _usifac.IsChecked == true;
+        _p.UsifacFolder = Clean(_usifacFolder.Text, MachineProfile.DefaultUsifacFolder);
         _p.M4Network = _m4Network.SelectedIndex > 0 && _m4Network.SelectedIndex < _m4NetworkIds.Count ? _m4NetworkIds[_m4Network.SelectedIndex] : "";
         _p.RewindSeconds = (int)Math.Clamp(_rewindSeconds.Value ?? MachineProfile.DefaultRewindSeconds, 0, MachineProfile.MaxRewindSeconds);
         _p.RewindKey = _rewindKey.KeyName;

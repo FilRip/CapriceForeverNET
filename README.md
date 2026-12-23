@@ -865,7 +865,7 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
   adresse réutilise son onglet ; croix rouge : fermé ; *Actualiser* : refait la recherche) : adresse, instruction,
   type (appel, saut, lecture, écriture, adresse, donnée) et label de la routine qui la contient ; double-clic ou
   Entrée : le désassemblage y va. Les adresses calculées par le programme (`JP (HL)`, tables) ne sont pas trouvées.
-- *Exporter .asm...* (barre des annotations) : écrit une partie du désassemblage dans un fichier source `.asm`
+- *Exporter .asm...* (sous le désassemblage) : écrit une partie du désassemblage dans un fichier source `.asm`
   à réassembler (RASM, WinAPE). On choisit l'adresse de début, l'adresse de fin (comprise) et le point d'entrée
   (proposés : la ligne choisie, 256 octets), en hexadécimal ou par un nom, et l'assistant ou non.
   Le fichier reprend les lignes comme le débogueur les montre (bloc de mémoire affiché, données `db` / `dw` / `ds`,

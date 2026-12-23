@@ -130,11 +130,8 @@ public sealed partial class DebuggerWindow
         Closed += (_, _) => _notes.Changed -= OnNotesChanged;
         UpdateNoteName();
         // on two lines when the disassembly is narrow (it does not go under the registers)
-        Button export = new() { Content = Lang.T("Debugger.AsmExportMenu") };
-        ToolTip.SetTip(export, Lang.T("Debugger.AsmExportTip"));
-        export.Click += async (_, _) => await ExportAsm();
         WrapPanel bar = new() { Orientation = Avalonia.Layout.Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
-        foreach (Control c in new Control[] { new TextBlock { Text = Lang.T("Debugger.Annotations"), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, _noteName, _noteFiles, load, clear, export })
+        foreach (Control c in new Control[] { new TextBlock { Text = Lang.T("Debugger.Annotations"), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, _noteName, _noteFiles, load, clear })
         {
             c.Margin = new Thickness(0, 2, 6, 2);
             bar.Children.Add(c);
@@ -235,6 +232,14 @@ public sealed partial class DebuggerWindow
     }
 
     // ------------------------------------------------------------------ export .asm
+    /// <summary>The button "Exporter .asm...", under the disassembly.</summary>
+    Control BuildExportButton()
+    {
+        Button export = new() { Content = Lang.T("Debugger.AsmExportMenu"), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
+        ToolTip.SetTip(export, Lang.T("Debugger.AsmExportTip"));
+        export.Click += async (_, _) => await ExportAsm();
+        return export;
+    }
     /// <summary>
     /// "Exporter .asm...": the area chosen (from the selected line, 256 bytes; entry: its start), written as a source
     /// with the labels, the comments and the data (CapriceForever.Core.Debug.AsmExport).

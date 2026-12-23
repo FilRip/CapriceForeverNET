@@ -286,6 +286,7 @@ public sealed partial class DebuggerWindow : Window
                     Text = Lang.T("Debugger.WhenPausedDoubleClickLineEnter") + "\n" + Lang.T("Debugger.NotesHelp"),
                     FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
                 }, Avalonia.Controls.Dock.Bottom),
+                Dock(BuildExportButton(), Avalonia.Controls.Dock.Bottom),
                 BuildDasmView(),
             },
         };

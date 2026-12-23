@@ -2,7 +2,8 @@
 // order of AMSDOS, &C1 to &C9 or &41 to &49; &11 to &1A for ROMDOS D10, whose two sides are shown: a column for
 // each side of a track, the side under the track number). Grey: free, white: used by a file, yellow: the file selected,
 // orange: the catalogue, blue: reserved tracks (before the catalogue), dark: sector missing.
-// A click on a sector of a file selects this file.
+// A click on a sector of a file selects this file; a click on any sector gives its track, side and ID (the window
+// Disquette goes there).
 using System;
 using System.Globalization;
 using Avalonia;
@@ -43,6 +44,9 @@ public sealed class SectorMapView : Control
 
     /// <summary>A sector of a file was clicked: index of the file in the catalogue.</summary>
     public event Action<int> FileClicked;
+
+    /// <summary>A sector was clicked: its track, its side and its ID.</summary>
+    public event Action<int, int, byte> SectorClicked;
 
     public void SetMap(SectorUse[] map, int[] owner, int tracks, byte firstId, int sectorsPerTrack = 9, int sides = 1)
     {
@@ -137,5 +141,10 @@ public sealed class SectorMapView : Control
         int i = t * _sectorsPerTrack + s;
         if (i < _owner.Length && _owner[i] >= 0)
             FileClicked?.Invoke(_owner[i]);
+        // the columns: one per track, or one per side of each track (the side under the track number)
+        SectorClicked?.Invoke(t / _sides, t % _sides, (byte)(_firstId + s));
     }
+
+    /// <summary>For the tests: a click on a column and a line of the map.</summary>
+    public void ClickForTest(int column, int row) => SectorClicked?.Invoke(column / _sides, column % _sides, (byte)(_firstId + row));
 }

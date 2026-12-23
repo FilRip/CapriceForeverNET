@@ -992,7 +992,8 @@ tout seul) et la piste du catalogue (0 en DATA et en ROMDOS D10, 2 en SYSTEM, ou
 l'en-tête AMSDOS du fichier choisi (type, chargement, longueur, exécution). À droite : la carte des secteurs, les
 pistes en colonnes et les secteurs en lignes : gris libre, blanc occupé par un fichier, jaune le fichier choisi,
 orange le catalogue, bleu les pistes réservées (en ROMDOS D10, une colonne par face, le numéro de la face sous
-celui de la piste) ; un clic sur un secteur choisit son fichier. Boutons :
+celui de la piste) ; un clic sur un secteur choisit son fichier et ouvre la fenêtre *Disquette* (si elle ne
+l'est pas déjà) sur ce secteur : même lecteur, même piste, même face, même ID. Boutons :
 - Importer : un fichier du PC, puis son nom AMSDOS (8 caractères + 3, majuscules au choix, utilisateur) ; un
   fichier qui a déjà un en-tête AMSDOS le garde (avec le nouveau nom), sinon un en-tête binaire peut être ajouté
   (adresses de chargement et d'exécution), sans lui le fichier est un fichier ASCII ;

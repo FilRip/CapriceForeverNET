@@ -97,6 +97,12 @@ public sealed class FilesWindow : Window
             if (_view != null && i < _view.Files.Count)
                 _list.SelectedIndex = i;
         };
+        // a sector clicked: the window Disquette (opened if needed) shows it
+        _map.SectorClicked += async (track, side, id) =>
+        {
+            DiskDrive drive = _drive;
+            await _main.OpenDiskViewer().GoToSector(drive, track, side, id);
+        };
 
         Button import = new() { Content = Lang.T("Files.Import") };
         Button export = new() { Content = Lang.T("Files.Export") };
@@ -702,4 +708,7 @@ public sealed class FilesWindow : Window
     public IReadOnlyList<string> FileLines => _list.ItemsSource as IReadOnlyList<string> ?? Array.Empty<string>();
     public void SelectFile(int index) => _list.SelectedIndex = index;
     public void SetDirectoryTrack(int track) => _dirTrack.Value = track;
+
+    /// <summary>For the tests: a click on a sector of the map (column, line).</summary>
+    public void ClickSectorForTest(int column, int row) => _map.ClickForTest(column, row);
 }

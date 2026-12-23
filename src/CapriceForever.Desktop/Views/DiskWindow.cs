@@ -253,6 +253,28 @@ public sealed class DiskWindow : Window
         _ = RefreshAsync();
     }
 
+    /// <summary>
+    /// Shows a sector given by its track, its side and its ID (a click in the map of Outils > Fichiers): in the
+    /// drive asked, the first sector with this ID on the track (the first sector of the track when none has it).
+    /// </summary>
+    public async Task GoToSector(DiskDrive drive, int track, int side, byte id)
+    {
+        DiskInfo info = await _runner.InvokeAsync(m => m.GetDiskInfo(drive));
+        DiskTrackInfo t = info?.TrackList.FirstOrDefault(x => x.Track == track && x.Side == side);
+        int index = t == null ? 0 : Math.Max(0, Array.FindIndex(t.Sectors, x => x.R == id));
+        if (drive != _drive)
+        {
+            _driveA.IsChecked = drive == DiskDrive.A;
+            _driveB.IsChecked = drive == DiskDrive.B;
+            _drive = drive;
+            _lastFound = null;
+            _layout = null;
+            _disk = null;
+        }
+        Activate();
+        SelectSector(track, side, index);
+    }
+
     /// <summary>Selects a sector (index in the list of the track) of a track and a side.</summary>
     public void SelectSector(int track, int side, int index)
     {

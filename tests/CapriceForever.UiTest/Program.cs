@@ -1166,6 +1166,13 @@ if (Environment.GetEnvironmentVariable("ROMDOSD10") is string d10Disk)
     Pump(400);
     Console.WriteLine("Fichiers : " + string.Join(" | ", fw.FileLines));
     fw.CaptureRenderedFrame()?.Save(d10Disk + "_fichiers.png");
+    // a click on a sector of the map: the window Disquette opens on it (column 5: track 2, side 1; line 3: ID + 3)
+    fw.ClickSectorForTest(5, 3);
+    Pump(1500);
+    Console.WriteLine($"Disquette : {window.OpenDiskViewer().TrackLineForTest} / {window.OpenDiskViewer().SectorLinesForTest.ElementAtOrDefault(window.OpenDiskViewer().SectorLineForTest)}");
+    fw.ClickSectorForTest(0, 8);
+    Pump(800);
+    Console.WriteLine($"Disquette : {window.OpenDiskViewer().TrackLineForTest} / {window.OpenDiskViewer().SectorLinesForTest.ElementAtOrDefault(window.OpenDiskViewer().SectorLineForTest)}");
     MethodInfo ask = typeof(CapriceForever.Desktop.Views.MainWindow).GetMethod("AskNewDiskFormat", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
     ask.Invoke(window, new object[] { CapriceForever.Core.Host.DiskDrive.B });
     Pump(500);

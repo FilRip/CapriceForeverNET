@@ -302,6 +302,10 @@ if (Environment.GetEnvironmentVariable("DBGNOTES") is string notesShot)
     dbg.CaptureRenderedFrame()?.Save(notesShot + "_bb5a.png");
     Wait(dbg.NoteForTest(0x0000, ""));
     dbg.CaptureRenderedFrame()?.Save(notesShot + "_0000.png");
+    // without the automatic comments: only the label and the comment of the user (and the JP that uses the label)
+    Wait(dbg.AutoCommentsForTest(false));
+    dbg.CaptureRenderedFrame()?.Save(notesShot + "_0000_manuel.png");
+    Wait(dbg.AutoCommentsForTest(true));
     string file = CapriceForever.Core.Debug.DebugAnnotations.Session.FilePath;
     Console.WriteLine("Fichier : " + file + (System.IO.File.Exists(file) ? "\n" + System.IO.File.ReadAllText(file) : " (absent)"));
     CapriceForever.Core.Debug.DebugAnnotations.Session.Clear();

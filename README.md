@@ -827,7 +827,10 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
   tout seul (débogueur ouvert sans annotations, ou annotations en cours qui ne correspondent plus à la mémoire).
 - Plusieurs lignes : Maj+clic, Ctrl+clic (Ctrl+A : toutes) ; Ctrl+C les copie telles qu'affichées (labels et
   commentaires compris).
-- Assistant du désassemblage (des règles, pas une IA générative) :
+- Assistant du désassemblage (des règles, pas une IA générative), activé par la case *Commentaires automatiques*
+  (à droite de *Suivre le PC*, gardée dans les réglages). Décochée, le désassemblage ne montre plus que ce que
+  l'utilisateur a écrit : ses labels (et leurs noms dans les CALL, JP...), ses commentaires, et la première ligne
+  du commentaire de la cible d'un saut ; les RST du firmware y sont lus comme une seule instruction :
   - le firmware : quand ses vecteurs sont en RAM, chaque entrée des blocs de sauts (&B900-&BDF7) et des restarts
     (&0000-&003F) a son nom (`TXT_OUTPUT:`) et une courte description ; un CALL ou un JP vers elle montre le nom
     et la description. Un RST &08, &10, &18 ou &28 des blocs de sauts est lu avec les 2 octets d'adresse qui le

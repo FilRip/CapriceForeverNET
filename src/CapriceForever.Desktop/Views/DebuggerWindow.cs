@@ -218,14 +218,24 @@ public sealed partial class DebuggerWindow : Window
                 await GoTo();
         };
         ToolTip.SetTip(_dasmAddress, Lang.T("Debugger.AddressOrName"));
+        InitAutoComments();
         DockPanel dasmPanel = new()
         {
             Children =
             {
-                Dock(new StackPanel
+                // "Commentaires automatiques" on the right of the line of "Suivre le PC"
+                Dock(new DockPanel
                 {
-                    Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 0, 4),
-                    Children = { Label(Lang.T("Debugger.Disassembly")), _dasmAddress, go, _followPc },
+                    Margin = new Thickness(0, 0, 0, 4),
+                    Children =
+                    {
+                        Dock(_autoComments, Avalonia.Controls.Dock.Right),
+                        new StackPanel
+                        {
+                            Orientation = Orientation.Horizontal, Spacing = 6,
+                            Children = { Label(Lang.T("Debugger.Disassembly")), _dasmAddress, go, _followPc },
+                        },
+                    },
                 }, Avalonia.Controls.Dock.Top),
                 Dock(BuildNotesBar(), Avalonia.Controls.Dock.Top),
                 Dock(new TextBlock
@@ -1056,13 +1066,15 @@ public sealed partial class DebuggerWindow : Window
     {
         ushort start = _dasmStart;
         int block = _block;
+        bool automatic = AutoComments;
         _dasmStart = await _runner.InvokeAsync(m =>
         {
             if (lines > 0)
             {
                 ushort a = start;
                 for (int i = 0; i < lines; i++)
-                    a = (ushort)(a + DisassemblyAssistant.Line(x => m.DisassembleLine(x, block), x => m.PeekBlock(block, x), a).Length);
+                    a = (ushort)(a + (automatic ? DisassemblyAssistant.Line(x => m.DisassembleLine(x, block), x => m.PeekBlock(block, x), a)
+                                                : m.DisassembleLine(a, block)).Length);
                 return a;
             }
             return m.DisassemblyStartBefore(start, -lines, block);
@@ -1223,6 +1235,7 @@ public sealed partial class DebuggerWindow : Window
             Dictionary<ushort, string> labels = _notes.Labels(block);
             Dictionary<ushort, string> comments = _notes.FirstCommentLines(block);
             bool french = Lang.Code == "fr";
+            bool automatic = AutoComments;
             Snapshot snap = await _runner.InvokeAsync(m =>
             {
                 Z80State r = m.GetZ80State();
@@ -1250,8 +1263,10 @@ public sealed partial class DebuggerWindow : Window
                     crtc[i] = (int)m.NativeCPCRegister(i);
                 DebugSymbols symbols = new(labels, comments, m.IsBasic10, m.PeekZ80(0xBB5A) == 0xCF, crtc, french);
                 Func<ushort, byte> peek = a => m.PeekBlock(block, a);
-                List<CpcMachine.DasmLine> lines = DisassemblyAssistant.Disassemble(a => m.DisassembleLine(a, block), peek, start, DasmLines);
-                List<AnnotatedLine> annotated = DisassemblyAssistant.Annotate(lines, peek, symbols, pcInView ? r : null);
+                // without the automatic comments: the plain disassembly (no RST read with its address)
+                List<CpcMachine.DasmLine> lines = automatic ? DisassemblyAssistant.Disassemble(a => m.DisassembleLine(a, block), peek, start, DasmLines)
+                    : m.Disassemble(start, DasmLines, block);
+                List<AnnotatedLine> annotated = DisassemblyAssistant.Annotate(lines, peek, symbols, pcInView ? r : null, automatic);
                 return new Snapshot(r, m.MappingAt(r.PC), lines, start, sb.ToString(),
                                     ReadMemory(m, memStart, block), [.. m.Breakpoints], m.RamBlocks, m.DebugRoms(), pcInView,
                                     annotated, symbols);
@@ -1280,7 +1295,7 @@ public sealed partial class DebuggerWindow : Window
             for (int i = 0; i < snap.Lines.Count; i++)
             {
                 CpcMachine.DasmLine l = snap.Lines[i];
-                string text = LineText(l, snap.Annotated[i], snap.Symbols, block, bpSet.Contains(l.Address), i == pcLine);
+                string text = LineText(l, snap.Annotated[i], snap.Symbols, block, bpSet.Contains(l.Address), i == pcLine, automatic);
                 int rows = text.Count(c => c == '\n') + 1;
                 if (shown.Count > 0 && height + rows > DasmLines && i > pcLine)
                     break;

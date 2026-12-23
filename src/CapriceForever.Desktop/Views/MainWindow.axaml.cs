@@ -21,6 +21,9 @@ namespace CapriceForever.Desktop.Views;
 public partial class MainWindow : AppWindow
 {
     readonly AppSettings _settings = AppSettings.Load();
+
+    /// <summary>The settings of the application (saved when it closes).</summary>
+    internal AppSettings Settings => _settings;
     readonly EmulatorRunner _runner = new();
     readonly HashSet<PhysicalKey> _pressed = [];
     // keys typed as their PC character (redefinition off): the character of each key down

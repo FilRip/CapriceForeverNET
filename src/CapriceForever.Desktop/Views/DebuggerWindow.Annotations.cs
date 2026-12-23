@@ -38,6 +38,12 @@ public sealed partial class DebuggerWindow
     int? _noteAddress;                    // address of the annotation being written, null when none
     int _noteBlock;
     bool _noteCommitting;
+    readonly CheckBox _autoComments = new()
+    {
+        Content = Lang.T("Debugger.AutoComments"),
+        VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+        HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+    };
     readonly TextBlock _noteName = new() { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Opacity = 0.8, MaxWidth = 200, TextTrimming = TextTrimming.CharacterEllipsis };
     readonly ComboBox _noteFiles = new() { MinWidth = 150, MaxWidth = 300 };
     readonly TextBlock _memInfo = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxWidth = 560, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, Opacity = 0.85 };
@@ -51,6 +57,20 @@ public sealed partial class DebuggerWindow
 
     [GeneratedRegex("^\\s*([A-Za-z_][A-Za-z0-9_.]*)\\s*(?:=|\\bequ\\b)\\s*(\\S+)\\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex EquLine();
+
+    /// <summary>"Commentaires automatiques": the assistant in the disassembly, or only the labels and comments of the user.</summary>
+    void InitAutoComments()
+    {
+        _autoComments.IsChecked = _main.Settings.DebuggerAutoComments;
+        ToolTip.SetTip(_autoComments, Lang.T("Debugger.AutoCommentsTip"));
+        _autoComments.Click += async (_, _) =>
+        {
+            _main.Settings.DebuggerAutoComments = _autoComments.IsChecked == true;
+            await RefreshAsync();
+        };
+    }
+
+    bool AutoComments => _autoComments.IsChecked == true;
 
     /// <summary>The bar of the annotations (above the disassembly): their name, the files saved, Charger, Nouvelles.</summary>
     Control BuildNotesBar()
@@ -275,6 +295,13 @@ public sealed partial class DebuggerWindow
         return await CopySelectedLines();
     }
 
+    public async Task AutoCommentsForTest(bool on)
+    {
+        _autoComments.IsChecked = on;
+        _main.Settings.DebuggerAutoComments = on;
+        await RefreshAsync();
+    }
+
     public Task CheckSavedNotesForTest() => CheckSavedNotes(now: true);
     public string MemoryInfoForTest(ushort address) => AddressInfo(address);
     public string RegisterPointersForTest => _regPointers.Text;
@@ -331,18 +358,18 @@ public sealed partial class DebuggerWindow
 
     // ------------------------------------------------------------------ the lines shown
     /// <summary>
-    /// The text of a line of the list: its label (of the user, of the firmware, SCREEN), the comment of the user,
-    /// then the instruction with the names of its addresses and the comment of the assistant.
+    /// The text of a line of the list: its label (of the user; of the firmware, SCREEN with the automatic comments),
+    /// the comment of the user, then the instruction with the names of its addresses and the comment of the assistant.
     /// </summary>
-    string LineText(CpcMachine.DasmLine l, AnnotatedLine annotated, DebugSymbols symbols, int block, bool breakpoint, bool pc)
+    string LineText(CpcMachine.DasmLine l, AnnotatedLine annotated, DebugSymbols symbols, int block, bool breakpoint, bool pc, bool automatic)
     {
         StringBuilder sb = new();
         DebugAnnotation note = _notes.Get(block, l.Address);
-        string label = note?.Label ?? symbols?.NameAt(l.Address);
+        string label = note?.Label ?? (automatic ? symbols?.NameAt(l.Address) : symbols?.UserLabel(l.Address));
         if (label != null)
         {
             sb.Append(LabelIndent).Append(label).Append(':');
-            if (note?.Label == null && symbols?.FirmwareAt(l.Address) is FirmwareCall call)
+            if (automatic && note?.Label == null && symbols?.FirmwareAt(l.Address) is FirmwareCall call)
                 sb.Append("   ; ").Append(symbols.French ? call.French : call.English);
             sb.Append('\n');
         }

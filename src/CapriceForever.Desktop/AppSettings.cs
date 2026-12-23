@@ -96,6 +96,9 @@ public sealed class AppSettings
     /// <summary>Réseau > Remapper les touches envoyées: key pressed -> key sent (codes of the CPC matrix, -1: none).</summary>
     public System.Collections.Generic.List<NetKeyRemap> NetRemap { get; set; }
 
+    /// <summary>Z80 debugger: the comments of the assistant in the disassembly (unchecked: only those of the user).</summary>
+    public bool DebuggerAutoComments { get; set; } = true;
+
     /// <summary>Position and size of each window (Views/WindowPlacement.cs), by name.</summary>
     public System.Collections.Generic.Dictionary<string, Views.WindowBounds> Windows { get; set; } = [];
 

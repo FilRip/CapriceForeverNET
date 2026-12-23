@@ -63,11 +63,14 @@ public static partial class DisassemblyAssistant
 
     /// <summary>
     /// The lines with the names of their addresses and their comments. <paramref name="regs"/>: the registers
-    /// of the Z80 when the PC is in the lines (its line uses their real values).
+    /// of the Z80 when the PC is in the lines (its line uses their real values). Without <paramref name="automatic"/>,
+    /// only what the user wrote: the names of his labels, the first line of his comment at the target of a jump.
     /// </summary>
     public static List<AnnotatedLine> Annotate(IReadOnlyList<CpcMachine.DasmLine> lines, Func<ushort, byte> peek,
-        DebugSymbols symbols, Z80State? regs)
+        DebugSymbols symbols, Z80State? regs, bool automatic = true)
     {
+        if (!automatic)
+            return UserAnnotate(lines, symbols);
         List<AnnotatedLine> result = new(lines.Count);
         Tracker tracker = new();
         foreach (CpcMachine.DasmLine line in lines)
@@ -94,14 +97,30 @@ public static partial class DisassemblyAssistant
         return result;
     }
 
-    /// <summary>The names of the addresses in the text of a line: "call TXT_OUTPUT (#BB5A)".</summary>
-    static string Rename(string text, DebugSymbols s)
+    /// <summary>The lines with only the labels and the comments of the user.</summary>
+    static List<AnnotatedLine> UserAnnotate(IReadOnlyList<CpcMachine.DasmLine> lines, DebugSymbols s)
+    {
+        List<AnnotatedLine> result = new(lines.Count);
+        foreach (CpcMachine.DasmLine line in lines)
+        {
+            string comment = null;
+            (string mnemonic, List<string> ops) = Split(line.Text);
+            if (mnemonic is "call" or "jp" or "jr" or "djnz" && ops.Count > 0 && !ops[^1].StartsWith('(')
+                && TryAddress(ops[^1], out ushort to))
+                comment = s.UserComment(to);
+            result.Add(new AnnotatedLine(Rename(line.Text, s, userOnly: true), comment));
+        }
+        return result;
+    }
+
+    /// <summary>The names of the addresses in the text of a line: "call TXT_OUTPUT (#BB5A)" (only the labels of the user).</summary>
+    static string Rename(string text, DebugSymbols s, bool userOnly = false)
     {
         List<string> replaced = [];
         string renamed = AddressToken().Replace(text, m =>
         {
             ushort address = ushort.Parse(m.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-            string name = s.NameAt(address);
+            string name = userOnly ? s.UserLabel(address) : s.NameAt(address);
             if (name == null)
                 return m.Value;
             replaced.Add(m.Value);

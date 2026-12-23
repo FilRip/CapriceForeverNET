@@ -45,7 +45,7 @@ public sealed partial class DebuggerWindow : Window
     const int StackLines = 10;
     readonly ScrollBar _stackScroll = new() { Orientation = Orientation.Vertical, Minimum = 0, SmallChange = 1, LargeChange = StackLines - 1, ViewportSize = StackLines, AllowAutoHide = false };
     int _stackOffset;
-    TabControl _tabs;                     // breakpoints, labels
+    TabControl _tabs;                     // breakpoints, labels, references
     bool _stackScrolling;
     // several breakpoints chosen (Shift / Ctrl): Suppr or Supprimer removes them
     readonly ListBox _bpList = new() { FontFamily = Mono, FontSize = 12, MinHeight = 80, SelectionMode = SelectionMode.Multiple };
@@ -330,11 +330,11 @@ public sealed partial class DebuggerWindow : Window
         };
         ToolTip.SetTip(_bpList, Lang.T("Debugger.DoubleClickBreakpointShows") + "\n" + Lang.T("Debugger.BreakpointsDeleteKey"));
 
-        // tabs: the breakpoints, the labels of the user
+        // tabs: the breakpoints, the labels of the user, then the references searched (DebuggerWindow.References.cs)
         TabControl tabs = _tabs = new()
         {
             Margin = new Thickness(0, 10, 0, 0),
-            ItemsSource = new[]
+            Items =
             {
                 new TabItem { Header = Lang.T("Debugger.Breakpoints"), FontSize = 14, Content = bpPanel },
                 new TabItem { Header = Lang.T("Debugger.Labels"), FontSize = 14, Content = BuildLabelsTab() },
@@ -821,6 +821,8 @@ public sealed partial class DebuggerWindow : Window
             await CopySelectedLines();
             return;
         }
+        if (await OnReferencesKey(e))
+            return;
         if (e.KeyModifiers != KeyModifiers.None || _lines.Count == 0)
             return;
         if (e.Key == Key.Enter)

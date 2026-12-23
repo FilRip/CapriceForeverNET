@@ -284,7 +284,16 @@ public sealed partial class DebuggerWindow
                 e.Handled = true;
                 await RemoveLabel(_labelList.SelectedIndex);
             }
+            else if (e.Key == Key.X && e.KeyModifiers == KeyModifiers.None)
+            {
+                e.Handled = true;
+                await LabelReferences(_labelList.SelectedIndex);
+            }
         };
+        // right click: find all the references of the label
+        MenuItem find = new() { Header = Lang.T("Debugger.RefsFindMenu") };
+        find.Click += async (_, _) => await LabelReferences(_labelList.SelectedIndex);
+        _labelList.ContextMenu = new ContextMenu { Items = { find } };
         ToolTip.SetTip(_labelList, Lang.T("Debugger.LabelsHelp"));
         _notes.Changed += FillLabelsLater;
         Closed += (_, _) => _notes.Changed -= FillLabelsLater;
@@ -319,6 +328,12 @@ public sealed partial class DebuggerWindow
         if (index < 0 || index >= _labelKeys.Count)
             return;
         (int block, ushort address) = _labelKeys[index];
+        await GoTo(block, address, $"&{address:X4} : {_notes.Get(block, address)?.Label}");
+    }
+
+    /// <summary>The disassembly goes to an address of a block of the RAM or ROM (machine paused for another block).</summary>
+    async Task GoTo(int block, ushort address, string status)
+    {
         if (block != 0 && !_runner.Paused)
         {
             _status.Text = Lang.T("Debugger.PauseMachineF5SeeAnotherPartRAM");
@@ -338,7 +353,13 @@ public sealed partial class DebuggerWindow
             _dasm.SelectedIndex = line;
             FocusDasmLine();
         }
-        _status.Text = $"&{address:X4} : {_notes.Get(block, address)?.Label}";
+        _status.Text = status;
+    }
+
+    async Task LabelReferences(int index)
+    {
+        if (index >= 0 && index < _labelKeys.Count)
+            await FindReferences(_labelKeys[index].Block, _labelKeys[index].Address);
     }
 
     /// <summary>Suppr in the tab of the labels: the label is removed (its comment stays).</summary>

@@ -330,6 +330,19 @@ if (Environment.GetEnvironmentVariable("DBGNOTES") is string notesShot)
     Wait(dbg.ShowLabelForTest(0));
     dbg.CaptureRenderedFrame()?.Save(notesShot + "_labels.png");
     Console.WriteLine("Pile :\n" + dbg.StackForTest);
+    // cross references: one tab by address (demarrage, then &0038), the red cross closes a tab
+    System.Diagnostics.Stopwatch refsWatch = System.Diagnostics.Stopwatch.StartNew();
+    Wait(dbg.FindReferencesForTest(0x0591));
+    Console.WriteLine($"Références de demarrage ({refsWatch.ElapsedMilliseconds} ms) :\n" + string.Join("\n", dbg.ReferencesForTest.Take(8)));
+    Wait(dbg.FindReferencesForTest(0x0038));
+    Console.WriteLine("Références de &0038 :\n" + string.Join("\n", dbg.ReferencesForTest.Take(8)));
+    Wait(dbg.FindReferencesForTest(0x0591));
+    Console.WriteLine("Onglets : " + string.Join(" | ", dbg.TabTitlesForTest));
+    dbg.CaptureRenderedFrame()?.Save(notesShot + "_refs.png");
+    dbg.CloseTabForTest(2);
+    dbg.CloseTabForTest(0);
+    Pump(200);
+    Console.WriteLine("Onglets après fermeture : " + string.Join(" | ", dbg.TabTitlesForTest));
     dbg.SelectTabForTest(0);
     Pump(300);
     Task<int> bpLeft = dbg.BreakpointsDeleteForTest([0x4000, 0x4001, 0x4002], 2);

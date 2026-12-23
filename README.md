@@ -855,6 +855,15 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
   aussi tout seul les textes (au moins 6 caractères, surtout des lettres, terminés par un 0 ou par leur dernier
   caractère + &80 comme dans les ROM du CPC, 12 caractères sans fin), montrés en `db "Ready",#00` ou
   `db "Loadin","g"+#80`, et les octets répétés (8 fois au moins, `ds 23,#C7`), jamais sur la ligne du PC.
+- Références croisées (« Rechercher toutes les références ») : **X** sur une ligne du désassemblage cherche les
+  instructions qui utilisent son adresse, **Maj+X** celles qui utilisent l'adresse de son opérande (cible d'un CALL,
+  variable lue ou écrite), **X** ou le clic droit dans l'onglet *Labels* celles d'un label. La recherche parcourt les
+  64 Ko du bloc affiché, comme le débogueur les désassemble (données `db` / `dw` / `text`, textes et octets répétés
+  sautés), et garde les CALL, RST, JP, JR, DJNZ, les lectures et écritures `LD (nn)`, les adresses chargées
+  (`LD HL,nn`...) et les `dw`. Chaque recherche ouvre un onglet à côté de *Points d'arrêt* et *Labels* (la même
+  adresse réutilise son onglet ; croix rouge : fermé ; *Actualiser* : refait la recherche) : adresse, instruction,
+  type (appel, saut, lecture, écriture, adresse, donnée) et label de la routine qui la contient ; double-clic ou
+  Entrée : le désassemblage y va. Les adresses calculées par le programme (`JP (HL)`, tables) ne sont pas trouvées.
 - *Exporter .asm...* (barre des annotations) : écrit une partie du désassemblage dans un fichier source `.asm`
   à réassembler (RASM, WinAPE). On choisit l'adresse de début, l'adresse de fin (comprise) et le point d'entrée
   (proposés : la ligne choisie, 256 octets), en hexadécimal ou par un nom, et les commentaires automatiques ou non.

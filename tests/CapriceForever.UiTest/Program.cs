@@ -487,6 +487,25 @@ if (Environment.GetEnvironmentVariable("DBGNOTES") is string notesShot)
     Wait(memWin.ShowMemory(0xA701, "HL"));
     Console.WriteLine("Fenêtre Mémoire : " + memWin.StateForTest + " ; &A701 : " + memWin.InfoForTest(0xA701) + " | &C050 : " + memWin.InfoForTest(0xC050));
     memWin.CaptureRenderedFrame()?.Save(notesShot + "_memoire.png");
+    // the search: text, hexadecimal with ??, regular expressions, the bit 7 ignored, the ROMs included; next, previous
+    string Find(string text, bool hex, bool regex, bool matchCase, bool bit7, bool roms, bool backward = false)
+    {
+        Task<string> t = memWin.SearchForTest(text, hex, regex, matchCase, bit7, roms, backward);
+        Wait(t);
+        return t.Result;
+    }
+    Console.WriteLine("Recherche « BASIC » (RAM) : " + Find("BASIC", false, false, true, false, false));
+    Console.WriteLine("Recherche « BASIC » (avec les ROM) : " + Find("BASIC", false, false, true, false, true));
+    Console.WriteLine("Recherche « basic » (casse respectée, ROM) : " + Find("basic", false, false, true, false, true));
+    Console.WriteLine("Recherche « basic » (casse ignorée, ROM) : " + Find("basic", false, false, false, false, true));
+    Wait(memWin.SetBlockForTest(0));
+    Console.WriteLine("Recherche hexa C3 ?? BA : " + Find("C3 ?? BA", true, false, false, false, false));
+    Console.WriteLine("  suivant : " + Find("C3 ?? BA", true, false, false, false, false));
+    Console.WriteLine("  précédent : " + Find("C3 ?? BA", true, false, false, false, false, true));
+    Console.WriteLine("Expression texte Ready|Bye (bit 7, ROM) : " + Find("Ready|Bye", false, true, true, true, true));
+    Console.WriteLine("Expression hexa 3E (01|02) C9 (ROM) : " + Find("3E (01|02) C9", true, true, false, false, true));
+    memWin.CaptureRenderedFrame()?.Save(notesShot + "_recherche.png");
+    Console.WriteLine("Expression illisible : " + Find("([A-", false, true, false, false, false));
     Wait(memWin.SetBlockForTest(1));
     Pump(500);
     Console.WriteLine("Bloc 1 : " + memWin.StateForTest);

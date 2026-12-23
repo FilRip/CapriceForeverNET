@@ -24,7 +24,7 @@ using CapriceForever.Desktop.Emulation;
 
 namespace CapriceForever.Desktop.Views;
 
-public sealed class MemoryWindow : Window
+public sealed partial class MemoryWindow : Window
 {
     static readonly FontFamily Mono = new("Consolas,Menlo,DejaVu Sans Mono,monospace");
 
@@ -166,6 +166,8 @@ public sealed class MemoryWindow : Window
                     },
                 },
                 new WrapPanel { Orientation = Orientation.Horizontal, Children = { Spaced(_memAddress), Spaced(go), Spaced(_pokeAddress), Spaced(_pokeValue), Spaced(poke) } },
+                // the search (MemoryWindow.Search.cs)
+                BuildSearchRow(),
                 new TextBlock
                 {
                     Text = Lang.T("Debugger.DoubleClickByteHexadecimalInputText"),

@@ -30,6 +30,9 @@ public sealed partial class MemoryView : Control
     /// <summary>Byte shown with a frame (address of a register).</summary>
     public ushort? Highlight { get; set; }
 
+    /// <summary>The bytes found by the search (their first address, their number): filled in the hexadecimal and the text.</summary>
+    public (ushort Address, int Length)? Found { get; set; }
+
     /// <summary>A byte typed by the user: to write into the CPC memory.</summary>
     public event Action<ushort, byte> WriteByte;
     /// <summary>The view wants another start address (scrolling, editing past the last line).</summary>
@@ -130,6 +133,8 @@ public sealed partial class MemoryView : Control
 
     int TextColumn => ByteColumn(_bytesPerLine - 1) + 2 + 2;
 
+    static readonly IBrush FoundBrush = new SolidColorBrush(Color.FromArgb(0x90, 0x2E, 0x8B, 0x57));
+
     public override void Render(DrawingContext context)
     {
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
@@ -164,6 +169,11 @@ public sealed partial class MemoryView : Control
                 }
                 else if (Highlight == a)
                     context.DrawRectangle(highlightPen, new Rect(xHex - 1, y, 2 * _charWidth + 2, _lineHeight));
+                if (Found is (ushort f, int n) && (ushort)(a - f) < n)
+                {
+                    context.FillRectangle(FoundBrush, new Rect(xHex - 1, y, 2 * _charWidth + 2, _lineHeight));
+                    context.FillRectangle(FoundBrush, new Rect(xText, y, _charWidth, _lineHeight));
+                }
                 context.DrawText(Text(b.ToString("X2"), foreground), new Point(xHex, y));
                 char c = (char)(b & 0x7F);
                 context.DrawText(Text(c >= 32 && c < 127 ? c.ToString() : ".", foreground), new Point(xText, y));

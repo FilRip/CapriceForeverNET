@@ -100,6 +100,8 @@ public sealed class AppSettings
     public bool DebuggerAutoComments { get; set; } = true;
     /// <summary>Z80 debugger: while the CPC runs, the window shown again at each frame (50 times per second) instead of every 300 ms.</summary>
     public bool DebuggerLiveRefresh { get; set; } = true;
+    /// <summary>Z80 debugger: the beam of the video shown over the image of the CPC while the machine is paused.</summary>
+    public bool DebuggerShowBeam { get; set; }
     /// <summary>Z80 debugger > Paramètres de l'assistant: what the assistant does (firmware, system variables and screen, hardware, texts).</summary>
     public bool DebuggerAssistFirmware { get; set; } = true;
     public bool DebuggerAssistSystem { get; set; } = true;

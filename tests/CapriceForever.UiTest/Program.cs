@@ -307,6 +307,27 @@ if (Environment.GetEnvironmentVariable("DBGBP") is string bpShot)
     Console.WriteLine("Arrêt : " + WaitFor(dbg.RunUntilBreakpointForTest(3000)));
     Console.WriteLine("Liste : " + string.Join(" | ", dbg.BreakpointsForTest));
     dbg.CaptureRenderedFrame()?.Save(bpShot + "_port.png");
+    // the beam of the video shown over the image (paused in the middle of a frame), in white then black
+    Console.WriteLine("Balayage : " + WaitFor(dbg.BeamForTest(true, true)) + " ; " + dbg.BeamShownForTest);
+    window.CaptureRenderedFrame()?.Save(bpShot + "_beam_white.png");
+    WaitFor(dbg.BeamForTest(true, false));
+    window.CaptureRenderedFrame()?.Save(bpShot + "_beam_black.png");
+    Console.WriteLine("Balayage décoché : « " + WaitFor(dbg.BeamForTest(false, false)) + " » ; " + (dbg.BeamShownForTest?.ToString() ?? "aucun"));
+    // after a pause at the end of a frame: above the image, then on the image after 1200 instructions
+    Wait(dbg.ClearBreakpointsForTest());
+    Wait(dbg.RunCommand(Key.F5));
+    Pump(500);
+    Wait(dbg.RunCommand(Key.F5));
+    Console.WriteLine("Balayage après la pause : " + WaitFor(dbg.BeamForTest(true, true)));
+    Wait(window.Runner.InvokeAsync(m =>
+    {
+        for (int i = 0; i < 1200; i++)
+            m.StepInstruction();
+        return 0;
+    }));
+    Console.WriteLine("Balayage 1200 instructions plus loin : " + WaitFor(dbg.BeamForTest(true, true)));
+    window.CaptureRenderedFrame()?.Save(bpShot + "_beam_steps.png");
+    WaitFor(dbg.BeamForTest(false, false));
     Wait(dbg.ClearBreakpointsForTest());
     WaitFor(dbg.AddBreakpointForTest(0, "&0038", "", "10"));
     WaitFor(dbg.AddBreakpointForTest(0, "&B941", "A = &1234", ""));

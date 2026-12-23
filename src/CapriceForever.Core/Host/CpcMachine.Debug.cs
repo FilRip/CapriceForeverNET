@@ -317,6 +317,23 @@ public sealed unsafe partial class CpcMachine
         return target;
     }
 
+    // ------------------------------------------------------------------ beam of the video
+    /// <summary>
+    /// Where the video engine is in the image (768 x 272): the pixel of the line (X) and the line (Y, below 0 or from
+    /// 272 in the borders and the synchronisation that are not shown: after a frame, about 30 lines above the image).
+    /// X comes from the horizontal position of the monitor of the CRTC (16 pixels a character), so it is known on
+    /// the lines not drawn too; on a line drawn it is the pixel the engine draws next.
+    /// </summary>
+    public (int X, int Y) BeamPosition()
+    {
+        tVDU* vdu = NativeCPC->VDU;
+        int drawn = (int)(vdu->scr_pos - vdu->scr_base);
+        int x = vdu->flag_drawing != 0 && drawn > 0 ? drawn : (NativeCPC->CRTC->HorzPos >> 4) - BeamLeftPixels;
+        return (Math.Clamp(x, 0, VisibleWidth - 1), vdu->scrln);
+    }
+
+    const int BeamLeftPixels = 16;        // the horizontal position of the monitor where the image starts (HorzPos / 16)
+
     // ------------------------------------------------------------------ breakpoints
     readonly List<DebugBreakpoint> _breakpoints = [];
     tBreakpoint* _nativeBreakpoints;

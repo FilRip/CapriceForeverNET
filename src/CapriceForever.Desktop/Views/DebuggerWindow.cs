@@ -195,6 +195,7 @@ public sealed partial class DebuggerWindow : Window
                 B(Lang.T("Debugger.WaitNextVBLF6"), Lang.T("Debugger.RunsUntilStartNextVerticalSyncVSYNC"), RunToVbl),
                 B(Lang.T("Debugger.BreakpointF9"), Lang.T("Debugger.AddsRemovesBreakpointSelectedLine"), ToggleBreakpointAtCursor),
                 _liveRefresh,
+                BuildBeamControls(),
                 _status,
             },
         };
@@ -1432,6 +1433,7 @@ public sealed partial class DebuggerWindow : Window
             else if (_runner.Paused && string.IsNullOrEmpty(_status.Text))
                 _status.Text = Lang.T("Debugger.Paused");
             UpdateRunButton();
+            await UpdateBeam();
         }
     }
 

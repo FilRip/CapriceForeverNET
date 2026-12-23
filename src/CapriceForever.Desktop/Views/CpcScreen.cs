@@ -52,6 +52,20 @@ public sealed unsafe class CpcScreen : Control
     public const double AspectRatio = CpcMachineAspect;
     const double CpcMachineAspect = 768.0 / 544.0;
 
+    /// <summary>The beam of the video drawn over the image (Z80 debugger, paused): the pixel and the line; null: none.</summary>
+    public (int X, int Y)? Beam { get; private set; }
+    bool _beamWhite;
+
+    /// <summary>Shows the beam (a line across the whole image in height and one in width, crossing at its place) in white or black.</summary>
+    public void ShowBeam((int X, int Y)? beam, bool white)
+    {
+        if (Beam == beam && _beamWhite == white)
+            return;
+        Beam = beam;
+        _beamWhite = white;
+        InvalidateVisual();
+    }
+
     static CpcScreen() => AffectsRender<CpcScreen>(SmoothProperty, IntegerScaleProperty, ScanlinesProperty, KeepAspectProperty);
 
     public CpcScreen()
@@ -139,6 +153,18 @@ public sealed unsafe class CpcScreen : Control
                 if (bottom > top)
                     context.FillRectangle(brush, new Rect(rect.X, top, rect.Width, bottom - top));
             }
+        }
+
+        // the beam of the video: a line in height at its pixel, a line in width at its line (one CPC line high)
+        if (Beam is (int bx, int by))
+        {
+            IBrush brush = _beamWhite ? Brushes.White : Brushes.Black;
+            double px = rect.Width / CpcMachine.VisibleWidth, py = rect.Height / CpcMachine.VisibleHeight;
+            double thin = 2 / Scaling;
+            if (bx >= 0 && bx < CpcMachine.VisibleWidth)
+                context.FillRectangle(brush, new Rect(rect.X + bx * px, rect.Y, Math.Max(thin, px * 2), rect.Height));
+            if (by >= 0 && by < CpcMachine.VisibleHeight)
+                context.FillRectangle(brush, new Rect(rect.X, rect.Y + by * py, rect.Width, Math.Max(thin, py)));
         }
     }
 }

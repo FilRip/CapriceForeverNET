@@ -892,6 +892,14 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
 - *Affichage en direct* (à côté de *Point d'arrêt (F9)*, coché par défaut, gardé dans les réglages) : pendant
   l'exécution, la fenêtre (PC, registres, pile, désassemblage) est remise à jour à chaque image du CPC, comme dans
   Caprice Forever, au lieu de 3 fois par seconde ; la vitesse de l'émulation ne change pas.
+- *Position balayage vidéo* (à côté d'*Affichage en direct*, gardé dans les réglages) : machine en pause, une
+  ligne en hauteur et une ligne en largeur traversent toute l'image du CPC et se croisent là où en est le balayage
+  vidéo (le point que le moteur dessine ensuite ; l'image montre ce qui est dessiné jusque-là). Elles clignotent en
+  blanc et noir toutes les 500 ms ; la ligne et le pixel sont écrits à côté de la case (« hors de l'image » dans
+  les bords et la synchro non affichés : seule la ligne en hauteur est alors visible). Une pause (F5) s'arrête à la
+  fin d'une image : le balayage est alors une trentaine de lignes au-dessus de l'image (environ 900 instructions
+  avant la première ligne affichée). Le pixel vient de la position horizontale du moniteur du CRTC (16 pixels par
+  caractère), connue aussi sur les lignes non dessinées. Rien pendant l'exécution.
 - Barres de défilement du désassemblage : la verticale parcourt les 64 Ko (flèches : une ligne, clic dans la
   barre : une page, curseur glissé : l'adresse sous lui), l'horizontale montre la fin des lignes longues.
 - Assistant du désassemblage (des règles, pas une IA générative), activé par la case *Activer l'assistant*

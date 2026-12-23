@@ -1063,6 +1063,11 @@ Les thèmes sont les fichiers `.ini` du dossier `Themes` à côté de l'exe (dan
 Android et iOS) : *Enregistrer sous* y ajoute le thème, la liste permet d'en choisir un, *Recharger* relit la
 liste et le fichier du thème choisi (modifié à la main par exemple). Le thème `Defaut` (les couleurs d'origine)
 est toujours là et ne peut pas être remplacé. Le thème choisi et ses couleurs sont retenus dans les préférences.
+Le thème a aussi les 6 couleurs du désassemblage du débogueur Z80 (*Couleurs du désassemblage*) : labels (ambre
+`#FFC857`), commentaires de l'utilisateur (vert `#7EE787`), commentaires automatiques (gris bleu `#8A9BB0`),
+adresses (bleu clair `#79C0FF`), octets (gris `#8B8B8B`) et instructions (blanc `#F0F0F0`) ; clés `DasmLabel`,
+`DasmComment`, `DasmAuto`, `DasmAddress`, `DasmBytes`, `DasmInstruction` du fichier (absentes : ces couleurs).
+Les repères du désassemblage gardent leurs couleurs : point d'arrêt ● en rouge, PC ▶ en jaune.
 
 ```ini
 [Theme]

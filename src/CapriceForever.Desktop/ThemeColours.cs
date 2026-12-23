@@ -7,4 +7,12 @@ public sealed class ThemeColours
     public string Controls { get; set; }
     public string Text { get; set; }
     public string Accent { get; set; }
+
+    // the disassembly of the Z80 debugger (null: those of the theme)
+    public string DasmLabel { get; set; }
+    public string DasmComment { get; set; }
+    public string DasmAuto { get; set; }
+    public string DasmAddress { get; set; }
+    public string DasmBytes { get; set; }
+    public string DasmInstruction { get; set; }
 }

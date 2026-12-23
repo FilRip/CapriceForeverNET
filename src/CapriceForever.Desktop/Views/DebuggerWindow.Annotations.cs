@@ -11,6 +11,8 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -117,6 +119,86 @@ public sealed partial class DebuggerWindow
         string selected = (_noteFiles.SelectedItem as DebugAnnotationFile)?.Path;
         _noteFiles.ItemsSource = files;
         _noteFiles.SelectedItem = files.FirstOrDefault(f => f.Path == selected) ?? files.FirstOrDefault(f => f.Name == _notes.Name) ?? files.FirstOrDefault();
+    }
+
+    // ------------------------------------------------------------------ colours of the lines
+    static readonly IBrush BreakpointBrush = new SolidColorBrush(Color.FromRgb(0xFF, 0x55, 0x55));
+    static readonly IBrush PcBrush = new SolidColorBrush(Color.FromRgb(0xFF, 0xE0, 0x60));
+
+    /// <summary>
+    /// The lines of the disassembly in colours (those of the theme: Fichier > Préférences): labels, comments of the
+    /// user, automatic comments, addresses, bytes, instructions; the breakpoint in red, the PC in yellow. The items
+    /// stay texts (copy, tests): their colours come from their columns.
+    /// </summary>
+    void InitColours()
+    {
+        _dasm.ItemTemplate = new FuncDataTemplate<string>((text, _) => ColouredLines(text), supportsRecycling: false);
+        AppTheme.Applied += OnThemeApplied;
+        Closed += (_, _) => AppTheme.Applied -= OnThemeApplied;
+    }
+
+    void OnThemeApplied() => Dispatcher.UIThread.Post(async () =>
+    {
+        _dasm.ItemsSource = null;
+        await RefreshAsync();
+    });
+
+    static TextBlock ColouredLines(string text)
+    {
+        TextBlock block = new() { FontFamily = Mono, FontSize = 13 };
+        if (text == null)
+            return block;
+        string[] lines = text.Split('\n');
+        for (int i = 0; i < lines.Length; i++)
+        {
+            if (i > 0)
+                block.Inlines.Add(new LineBreak());
+            AddLine(block.Inlines, lines[i]);
+        }
+        return block;
+    }
+
+    static void Add(InlineCollection inlines, string text, IBrush brush)
+    {
+        if (!string.IsNullOrEmpty(text))
+            inlines.Add(new Run(text) { Foreground = brush });
+    }
+
+    /// <summary>
+    /// A line: "label:   ; description" (from the left edge), "                      ; comment of the user", or
+    /// "●▶ 4000  CD 5A BB      call TXT_OUTPUT (#BB5A)   ; comment" (markers, address, bytes, instruction).
+    /// </summary>
+    static void AddLine(InlineCollection inlines, string line)
+    {
+        const string CommentSeparator = "   ; ";
+        if (line.Length > 0 && line[0] != ' ' && line[0] != '●' && line[0] != '▶')
+        {
+            int colon = line.IndexOf(':');
+            Add(inlines, line[..(colon + 1)], AppTheme.DasmBrush("DasmLabel"));
+            Add(inlines, line[(colon + 1)..], AppTheme.DasmBrush("DasmAuto"));
+            return;
+        }
+        if (line.TrimStart().StartsWith(';'))
+        {
+            Add(inlines, line, AppTheme.DasmBrush("DasmComment"));
+            return;
+        }
+        if (line.Length < 7)
+        {
+            Add(inlines, line, AppTheme.DasmBrush("DasmInstruction"));
+            return;
+        }
+        Add(inlines, line[..1], BreakpointBrush);
+        Add(inlines, line[1..2], PcBrush);
+        Add(inlines, line[2..3], AppTheme.DasmBrush("DasmInstruction"));
+        Add(inlines, line[3..7], AppTheme.DasmBrush("DasmAddress"));
+        int text = Math.Min(22, line.Length);
+        Add(inlines, line[7..text], AppTheme.DasmBrush("DasmBytes"));
+        string rest = line[text..];
+        int comment = rest.IndexOf(CommentSeparator, StringComparison.Ordinal);
+        Add(inlines, comment < 0 ? rest : rest[..comment], AppTheme.DasmBrush("DasmInstruction"));
+        if (comment >= 0)
+            Add(inlines, rest[comment..], AppTheme.DasmBrush("DasmAuto"));
     }
 
     // ------------------------------------------------------------------ the tab of the labels

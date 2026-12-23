@@ -171,8 +171,31 @@ public sealed class PreferencesWindow : Window
         // saved as a theme of the folder
         Button save = new() { Content = Lang.T("Preferences.ThemeSave") };
         save.Click += (_, _) => SaveTheme();
-        Put(Label("Preferences.ThemeSaveAs"), 5, 0);
-        Put(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _saveName, save } }, 5, 1, 2);
+        // (after the colours of the disassembly, saved with the theme too)
+        StackPanel saveRow = new()
+        {
+            Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0),
+            Children = { Label("Preferences.ThemeSaveAs"), _saveName, save },
+        };
+
+        // the colours of the disassembly of the Z80 debugger (two by line)
+        Grid dasm = new() { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto,Auto"), RowSpacing = 6 };
+        for (int i = 0; i < AppTheme.DebuggerColours.Length; i++)
+        {
+            string which = AppTheme.DebuggerColours[i];
+            if (i % 2 == 0)
+                dasm.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            TextBlock label = Label(ColourKey(which));
+            Button button = SwatchButton(which);
+            if (i % 2 == 1)
+                label.Margin = new Thickness(24, 0, 12, 0);
+            Grid.SetRow(label, i / 2);
+            Grid.SetColumn(label, i % 2 * 2);
+            Grid.SetRow(button, i / 2);
+            Grid.SetColumn(button, i % 2 * 2 + 1);
+            dasm.Children.Add(label);
+            dasm.Children.Add(button);
+        }
 
         ReloadThemes(false);
         ShowTheme();
@@ -182,6 +205,9 @@ public sealed class PreferencesWindow : Window
             Children =
             {
                 grid,
+                new TextBlock { Text = Lang.T("Preferences.DasmColours"), Margin = new Thickness(0, 6, 0, 0) },
+                dasm,
+                saveRow,
                 _themeStatus,
                 new TextBlock
                 {
@@ -215,6 +241,12 @@ public sealed class PreferencesWindow : Window
         "Background" => "Preferences.ThemeBackground",
         "Controls" => "Preferences.ThemeControls",
         "Text" => "Preferences.ThemeText",
+        "DasmLabel" => "Preferences.DasmLabel",
+        "DasmComment" => "Preferences.DasmComment",
+        "DasmAuto" => "Preferences.DasmAuto",
+        "DasmAddress" => "Preferences.DasmAddress",
+        "DasmBytes" => "Preferences.DasmBytes",
+        "DasmInstruction" => "Preferences.DasmInstruction",
         _ => "Preferences.ThemeAccent",
     };
 
@@ -264,6 +296,8 @@ public sealed class PreferencesWindow : Window
             Show(which, _theme.Effective(which), _theme[which] is Color c ? AppTheme.Hex(c) : Lang.T("Preferences.ThemeSystem"));
             _system[which].IsChecked = _theme[which] == null;
         }
+        foreach (string which in AppTheme.DebuggerColours)
+            Show(which, _theme.Effective(which), AppTheme.Hex(_theme.Effective(which)));
         if (!_saveName.IsFocused)
             _saveName.Text = _theme.Name == AppTheme.DefaultName ? "" : _theme.Name;
         _loadingTheme = false;

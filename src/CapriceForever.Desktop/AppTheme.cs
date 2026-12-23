@@ -3,6 +3,8 @@
 //   Controls    the menus, the buttons, the lists that open, the status bar (grey)
 //   Text        the texts (white)
 //   Accent      the ticked boxes, the radio buttons, the selections
+// and the 6 colours of the disassembly of the Z80 debugger (DebuggerColours: labels, comments of the user, automatic
+// comments, addresses, bytes, instructions; always a colour, the brushes DasmBrush change with the theme).
 // Each one can be "the accent colour" of the user (empty in the file): that of the system, followed when it changes.
 // The brushes of the Fluent theme (dark) get them in place of their colours of origin (the black of the background,
 // the white of the text and their transparent shades, the greys of the menus), so all the controls of all the
@@ -35,17 +37,58 @@ public sealed class AppTheme
     public Color? Text { get; set; } = Color.FromRgb(0xFF, 0xFF, 0xFF);
     public Color? Accent { get; set; }
 
+    // the disassembly of the Z80 debugger
+    public Color? DasmLabel { get; set; } = Color.FromRgb(0xFF, 0xC8, 0x57);         // amber
+    public Color? DasmComment { get; set; } = Color.FromRgb(0x7E, 0xE7, 0x87);       // green
+    public Color? DasmAuto { get; set; } = Color.FromRgb(0x8A, 0x9B, 0xB0);          // grey blue
+    public Color? DasmAddress { get; set; } = Color.FromRgb(0x79, 0xC0, 0xFF);       // light blue
+    public Color? DasmBytes { get; set; } = Color.FromRgb(0x8B, 0x8B, 0x8B);         // grey
+    public Color? DasmInstruction { get; set; } = Color.FromRgb(0xF0, 0xF0, 0xF0);   // white
+
     /// <summary>The names of the 4 colours (Background, Controls, Text, Accent).</summary>
     public static readonly string[] Colours = ["Background", "Controls", "Text", "Accent"];
+
+    /// <summary>The names of the 6 colours of the disassembly of the debugger.</summary>
+    public static readonly string[] DebuggerColours = ["DasmLabel", "DasmComment", "DasmAuto", "DasmAddress", "DasmBytes", "DasmInstruction"];
 
     /// <summary>A colour of the theme by its name (null: the accent colour of the user).</summary>
     public Color? this[string which]
     {
-        get => which switch { "Background" => Background, "Controls" => Controls, "Text" => Text, _ => Accent };
+        get => which switch
+        {
+            "Background" => Background,
+            "Controls" => Controls,
+            "Text" => Text,
+            "DasmLabel" => DasmLabel,
+            "DasmComment" => DasmComment,
+            "DasmAuto" => DasmAuto,
+            "DasmAddress" => DasmAddress,
+            "DasmBytes" => DasmBytes,
+            "DasmInstruction" => DasmInstruction,
+            _ => Accent,
+        };
         set
         {
             switch (which)
             {
+                case "DasmLabel":
+                    DasmLabel = value;
+                    break;
+                case "DasmComment":
+                    DasmComment = value;
+                    break;
+                case "DasmAuto":
+                    DasmAuto = value;
+                    break;
+                case "DasmAddress":
+                    DasmAddress = value;
+                    break;
+                case "DasmBytes":
+                    DasmBytes = value;
+                    break;
+                case "DasmInstruction":
+                    DasmInstruction = value;
+                    break;
                 case "Background":
                     Background = value;
                     break;
@@ -85,7 +128,8 @@ public sealed class AppTheme
     public AppTheme Clone() => (AppTheme)MemberwiseClone();
 
     public bool SameColours(AppTheme o) =>
-        o != null && Background == o.Background && Controls == o.Controls && Text == o.Text && Accent == o.Accent;
+        o != null && Background == o.Background && Controls == o.Controls && Text == o.Text && Accent == o.Accent
+        && DebuggerColours.All(w => this[w] == o[w]);
 
     // ------------------------------------------------------------------ files
     /// <summary>Folder of the themes: "Themes" next to the program (the files of the user on Android and iOS).</summary>
@@ -153,6 +197,12 @@ public sealed class AppTheme
                     case "accent":
                         t.Accent = c;
                         break;
+                    default:
+                        // a colour of the disassembly (empty or not a colour: that of the default theme)
+                        string dasm = Array.Find(DebuggerColours, w => w.Equals(key, StringComparison.OrdinalIgnoreCase));
+                        if (dasm != null && c != null)
+                            t[dasm] = c;
+                        break;
                 }
             }
         }
@@ -172,8 +222,10 @@ public sealed class AppTheme
             sb.AppendLine("; Caprice Forever .NET: theme of the interface (Fichier > Préférences).");
             sb.AppendLine("; Colours #RRGGBB. Background: the windows; Controls: menus, buttons, status bar; Text: the texts;");
             sb.AppendLine("; Accent: ticked boxes, radio buttons, selections. Empty: the accent colour of the user (of the system).");
+            sb.AppendLine("; Dasm...: the disassembly of the Z80 debugger (labels, comments of the user, automatic comments, addresses,");
+            sb.AppendLine("; bytes, instructions).");
             sb.AppendLine("[Theme]");
-            foreach (string which in Colours)
+            foreach (string which in Colours.Concat(DebuggerColours))
                 sb.AppendLine(which + "=" + HexOrEmpty(this[which]));
             File.WriteAllText(FileOf(Name), sb.ToString());
             return null;
@@ -223,6 +275,12 @@ public sealed class AppTheme
             t.Controls = Parse(c.Controls);
             t.Text = Parse(c.Text);
             t.Accent = Parse(c.Accent);
+            t.DasmLabel = Parse(c.DasmLabel) ?? t.DasmLabel;
+            t.DasmComment = Parse(c.DasmComment) ?? t.DasmComment;
+            t.DasmAuto = Parse(c.DasmAuto) ?? t.DasmAuto;
+            t.DasmAddress = Parse(c.DasmAddress) ?? t.DasmAddress;
+            t.DasmBytes = Parse(c.DasmBytes) ?? t.DasmBytes;
+            t.DasmInstruction = Parse(c.DasmInstruction) ?? t.DasmInstruction;
         }
         return t;
     }
@@ -238,6 +296,12 @@ public sealed class AppTheme
             Controls = NullOrHex(Controls),
             Text = NullOrHex(Text),
             Accent = NullOrHex(Accent),
+            DasmLabel = NullOrHex(DasmLabel),
+            DasmComment = NullOrHex(DasmComment),
+            DasmAuto = NullOrHex(DasmAuto),
+            DasmAddress = NullOrHex(DasmAddress),
+            DasmBytes = NullOrHex(DasmBytes),
+            DasmInstruction = NullOrHex(DasmInstruction),
         };
     }
 
@@ -245,10 +309,28 @@ public sealed class AppTheme
     /// <summary>The theme in use (Apply).</summary>
     public static AppTheme Current { get; private set; } = Default;
 
+    static readonly Dictionary<string, SolidColorBrush> s_dasmBrushes = [];
+
+    /// <summary>
+    /// The brush of a colour of the disassembly (always the same one: its colour changes with the theme, the lines
+    /// shown change with it).
+    /// </summary>
+    public static SolidColorBrush DasmBrush(string which)
+    {
+        if (!s_dasmBrushes.TryGetValue(which, out SolidColorBrush b))
+            s_dasmBrushes[which] = b = new SolidColorBrush(Current.Effective(which));
+        return b;
+    }
+
+    /// <summary>The theme was applied (the debugger draws its lines again).</summary>
+    public static event Action Applied;
+
     /// <summary>Colours of the whole interface (all the windows, at once).</summary>
     public void Apply()
     {
         Current = Clone();
+        foreach (string which in DebuggerColours)
+            DasmBrush(which).Color = Effective(which);
         Application app = Application.Current;
         if (app == null)
             return;
@@ -280,6 +362,7 @@ public sealed class AppTheme
         app.Resources["CfStatusBackground"] = new SolidColorBrush(Mix(C, B, 0.25));
         app.Resources["CfStatusText"] = new SolidColorBrush(Mix(T, B, 0.25));
         app.Resources["CfStatusTextBright"] = new SolidColorBrush(Mix(T, B, 0.12));
+        Applied?.Invoke();
     }
 
     static bool _following;

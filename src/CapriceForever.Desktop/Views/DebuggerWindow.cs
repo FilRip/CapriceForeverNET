@@ -222,6 +222,7 @@ public sealed partial class DebuggerWindow : Window
         };
         ToolTip.SetTip(_dasmAddress, Lang.T("Debugger.AddressOrName"));
         InitAutoComments();
+        InitColours();
         DockPanel dasmPanel = new()
         {
             Children =

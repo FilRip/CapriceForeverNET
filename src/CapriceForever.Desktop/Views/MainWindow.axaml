@@ -199,6 +199,7 @@
       <MenuItem Header="{v:Tr Menu.Tools}">
         <MenuItem Header="{v:Tr Menu.Z80Debugger}" InputGesture="F12" Click="OnDebugger" />
         <MenuItem Header="{v:Tr Menu.BASICDebugger}" Click="OnBasicDebugger" />
+        <MenuItem Header="{v:Tr Menu.Memory}" Click="OnMemory" />
         <MenuItem Header="{v:Tr Menu.Disk}" Click="OnDiskViewer" />
         <MenuItem Header="{v:Tr Menu.Files}" Click="OnFiles" />
         <MenuItem Header="{v:Tr Menu.Disassembler}" Click="OnDisassembler" />

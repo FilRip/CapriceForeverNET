@@ -1236,7 +1236,7 @@ public sealed partial class GraphicsExplorerWindow : Window
                 _status.Text = Lang.F("GraphicsExplorer.Beyond64KBDebuggerShowsMemorySeenZ80", Format(m));
                 return;
             }
-            await _main.OpenDebugger().ShowMemory((ushort)m, Lang.T("GraphicsExplorer.CellMap"), _block);
+            await _main.OpenMemory().ShowMemory((ushort)m, Lang.T("GraphicsExplorer.CellMap"), _block);
             return;
         }
         if (_selectedTile is not int a)
@@ -1249,8 +1249,7 @@ public sealed partial class GraphicsExplorerWindow : Window
             _status.Text = Lang.F("GraphicsExplorer.Beyond64KBDebuggerShowsMemorySeenZ80", Format(a));
             return;
         }
-        DebuggerWindow debugger = _main.OpenDebugger();
-        await debugger.ShowMemory((ushort)a, Lang.T("GraphicsExplorer.Tile3"), _block);
+        await _main.OpenMemory().ShowMemory((ushort)a, Lang.T("GraphicsExplorer.Tile3"), _block);
     }
 
     /// <summary>For the tests: the editor of the tile selected, opened (not modal) and the way to finish it.</summary>

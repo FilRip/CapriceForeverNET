@@ -1,4 +1,4 @@
-// Z80 debugger: disassembly, registers, stack, memory, breakpoints, step by step; the labels and comments of the
+// Z80 debugger: disassembly, registers, stack, breakpoints, step by step (the memory: MemoryWindow, Outils > Mémoire); the labels and comments of the
 // user and the assistant of the disassembly: DebuggerWindow.Annotations.cs.
 // Every access to the machine goes through the emulation thread (EmulatorRunner.InvokeAsync).
 using System;
@@ -39,7 +39,6 @@ public sealed partial class DebuggerWindow : Window
     readonly TextBlock _regInfo = new() { FontFamily = Mono, FontSize = 13 };
     Z80State _lastRegs;
     readonly TextBlock _stack = new() { FontFamily = Mono, FontSize = 13 };
-    readonly MemoryView _memory = new(Mono, 13);
     readonly ListBox _bpList = new() { FontFamily = Mono, FontSize = 12, MinHeight = 80 };
     readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
     readonly Button _runButton = new();
@@ -47,16 +46,12 @@ public sealed partial class DebuggerWindow : Window
     // block of 64 KB shown (0: what the Z80 sees; 1: the RAM from 64 KB...; a ROM: what the Z80 sees with that ROM in
     // its place, mapped or not: CpcMachine.LowerRomBlock, UpperRomBlock), only while paused
     readonly ComboBox _blockBox = new() { MinWidth = 120, ItemsSource = new[] { "0 - 64" }, SelectedIndex = 0, VerticalAlignment = VerticalAlignment.Center };
-    readonly TextBlock _memLabel = Label(Lang.T("Debugger.MemorySeenZ80"));
     int _block;
     int _blocks = 1;
     List<int> _blockCodes = [0];                     // block of each line of _blockBox
     List<(int Block, string Name)> _roms = [];       // the ROMs of the list (name of each one)
     bool _steppingOut, _stopStepOut;      // step out running (by parts), asked to stop
     readonly CheckBox _followPc = new() { Content = Lang.T("Debugger.FollowPC"), IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
-    readonly TextBox _memAddress = new() { Width = 80, Text = "&0000" };
-    readonly TextBox _pokeAddress = new() { Width = 80, Watermark = Lang.T("Debugger.Address") };
-    readonly TextBox _pokeValue = new() { Width = 60, Watermark = Lang.T("Debugger.Byte2") };
     readonly ComboBox _regName = new() { ItemsSource = new[] { "PC", "SP", "AF", "BC", "DE", "HL", "IX", "IY", "AF'", "BC'", "DE'", "HL'" }, SelectedIndex = 0, Width = 80 };
     readonly TextBox _regValue = new() { Width = 80, Watermark = "&0000" };
     readonly ComboBox _bpKind = new() { ItemsSource = new[] { Lang.T("Debugger.Execution"), Lang.T("Debugger.Read"), Lang.T("Debugger.Write") }, SelectedIndex = 0, Width = 110 };
@@ -77,7 +72,6 @@ public sealed partial class DebuggerWindow : Window
     int? _asmAddress;            // address of the line being written, null when not in write mode
 
     ushort _dasmStart;
-    ushort _memStart;
     List<CpcMachine.DasmLine> _lines = [];
     bool _refreshing;
 
@@ -261,46 +255,6 @@ public sealed partial class DebuggerWindow : Window
             },
         };
 
-        // memory
-        _memAddress.KeyDown += async (_, e) =>
-        {
-            if (e.Key == Key.Enter)
-                await MemGoTo();
-        };
-        Button memGo = new() { Content = Lang.T("Debugger.Go") };
-        memGo.Click += async (_, _) => await MemGoTo();
-        Button poke = new() { Content = Lang.T("ActionReplay.Write") };
-        poke.Click += async (_, _) => await Poke();
-        _memory.StartChanged += async start =>
-        {
-            _memStart = start;
-            _memAddress.Text = $"&{start:X4}";
-            await RefreshAsync();
-        };
-        // a byte typed in the dump: written in the order of typing (Post keeps the order)
-        _memory.WriteByte += (address, value) =>
-        {
-            int block = _block;
-            _runner.Post(m => m.PokeBlock(block, address, value));
-        };
-        StackPanel memPanel = new()
-        {
-            Spacing = 4,
-            Children =
-            {
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _memLabel, _memAddress, memGo, _pokeAddress, _pokeValue, poke } },
-                new TextBlock
-                {
-                    Text = Lang.T("Debugger.DoubleClickByteHexadecimalInputText"),
-                    FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left,
-                },
-                new Border { Background = Brushes.Transparent, Child = _memory },
-                _memInfo,
-            },
-        };
-        _memory.AddressPointed += a => ShowMemoryInfo(a ?? _memory.Highlight);
-        ShowMemoryInfo(null);
-
         // breakpoints
         Button addBp = new() { Content = Lang.T("Debugger.Add") };
         addBp.Click += async (_, _) => await AddBreakpoint();
@@ -328,12 +282,10 @@ public sealed partial class DebuggerWindow : Window
         _bpList.DoubleTapped += async (_, _) => await ShowBreakpoint(_bpList.SelectedIndex);
         ToolTip.SetTip(_bpList, Lang.T("Debugger.DoubleClickBreakpointShows"));
 
-        Grid right = new() { RowDefinitions = new RowDefinitions("Auto,Auto,*"), Margin = new Thickness(12, 0, 0, 0) };
-        memPanel.Margin = new Thickness(0, 12);
-        Grid.SetRow(memPanel, 1);
-        Grid.SetRow(bpPanel, 2);
+        Grid right = new() { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(12, 0, 0, 0) };
+        bpPanel.Margin = new Thickness(0, 12, 0, 0);
+        Grid.SetRow(bpPanel, 1);
         right.Children.Add(regPanel);
-        right.Children.Add(memPanel);
         right.Children.Add(bpPanel);
         // the right side keeps its natural width: the disassembly gets everything else (wider window = wider disassembly)
         Grid grid = new() { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(8, 0, 8, 8) };
@@ -376,8 +328,8 @@ public sealed partial class DebuggerWindow : Window
             if (b < 0)
             {
                 // the start of the ROM
-                _dasmStart = _memStart = b == CpcMachine.LowerRomBlock ? (ushort)0x0000 : (ushort)0xC000;
-                _dasmAddress.Text = _memAddress.Text = $"&{_dasmStart:X4}";
+                _dasmStart = b == CpcMachine.LowerRomBlock ? (ushort)0x0000 : (ushort)0xC000;
+                _dasmAddress.Text = $"&{_dasmStart:X4}";
             }
             await RefreshAsync(centerOnPc: b == 0);
         };
@@ -583,7 +535,7 @@ public sealed partial class DebuggerWindow : Window
 
     // ------------------------------------------------------------------ helpers
     /// <summary>Address in hexadecimal: "&1234", "#1234", "$1234", "0x1234" or "1234".</summary>
-    static bool TryParseAddress(string text, out ushort value)
+    public static bool TryParseAddress(string text, out ushort value)
     {
         value = 0;
         if (string.IsNullOrWhiteSpace(text))
@@ -968,12 +920,9 @@ public sealed partial class DebuggerWindow : Window
         _followPc.IsChecked = false;
         _dasmStart = await _runner.InvokeAsync(m => m.DisassemblyStartBefore(address, 6, block));
         _dasmAddress.Text = $"&{address:X4}";
-        if (bp.Kind != BreakpointKind.Execute)
-        {
-            _memStart = (ushort)(address & 0xFFF0);
-            _memory.Highlight = address;
-            _memAddress.Text = $"&{address:X4}";
-        }
+        // a breakpoint on the reads or the writes: the window Mémoire (when it is open) at its address
+        if (bp.Kind != BreakpointKind.Execute && _main.MemoryWindowOpen is MemoryWindow memory)
+            await memory.ShowMemory(address, bp.Description, block);
         await RefreshAsync();
         while (_refreshing)
             await Task.Delay(10);
@@ -1021,35 +970,6 @@ public sealed partial class DebuggerWindow : Window
         await RefreshAsync();
     }
 
-    async Task MemGoTo()
-    {
-        if (!TryAddressOrName(_memAddress.Text, out ushort a))
-        {
-            _status.Text = Lang.T("Debugger.InvalidAddress");
-            return;
-        }
-        _memStart = (ushort)(a & 0xFFF0);
-        _memory.Highlight = a;
-        ShowMemoryInfo(a);
-        await RefreshAsync();
-    }
-
-    async Task Poke()
-    {
-        if (!TryParseAddress(_pokeAddress.Text, out ushort a) || !TryParseAddress(_pokeValue.Text, out ushort v) || v > 0xFF)
-        {
-            _status.Text = Lang.T("Debugger.InvalidAddressByte");
-            return;
-        }
-        int pokeBlock = _block;
-        await _runner.InvokeAsync(m =>
-        {
-            m.PokeBlock(pokeBlock, a, (byte)v);
-            return 0;
-        });
-        await RefreshAsync();
-    }
-
     async Task SetRegister()
     {
         if (!TryParseAddress(_regValue.Text, out ushort v))
@@ -1091,9 +1011,6 @@ public sealed partial class DebuggerWindow : Window
         _fillingBlocks = true;
         _blockBox.SelectedIndex = Math.Max(0, _blockCodes.IndexOf(block));
         _fillingBlocks = false;
-        _memLabel.Text = block == 0 ? Lang.T("Debugger.MemorySeenZ80")
-            : block < 0 ? Lang.F("Debugger.MemoryRom", RomName(block))
-            : Lang.F("Debugger.MemoryRAMKB", block * 64, block * 64 + 64);
     }
 
     string RomName(int block)
@@ -1146,7 +1063,10 @@ public sealed partial class DebuggerWindow : Window
     }
     public (int Block, int Blocks, string[] Items, bool Enabled) BlockStateForTest => (_block, _blocks, (string[])_blockBox.ItemsSource, _blockBox.IsEnabled);
     public List<CpcMachine.DasmLine> LinesForTest => _lines;
-    public string MemoryLabelForTest => _memLabel.Text;
+    /// <summary>For the tests: what the disassembly shows (the memory seen by the Z80, a ROM, a block of the RAM).</summary>
+    public string MemoryLabelForTest => _block == 0 ? Lang.T("Debugger.MemorySeenZ80")
+        : _block < 0 ? Lang.F("Debugger.MemoryRom", RomName(_block))
+        : Lang.F("Debugger.MemoryRAMKB", _block * 64, _block * 64 + 64);
     public string StatusForTest => _status.Text;
     public Task ShowBreakpointForTest(int i) => ShowBreakpoint(i);
     public int SelectedLineForTest => _dasm.SelectedIndex;
@@ -1173,7 +1093,7 @@ public sealed partial class DebuggerWindow : Window
 
     // ------------------------------------------------------------------ refresh
     sealed record Snapshot(Z80State Regs, string Mapping, List<CpcMachine.DasmLine> Lines, ushort DasmStart,
-                           string Stack, byte[] Memory, List<DebugBreakpoint> Breakpoints, int Blocks,
+                           string Stack, List<DebugBreakpoint> Breakpoints, int Blocks,
                            List<(int Block, string Name)> Roms, bool PcInView, List<AnnotatedLine> Annotated,
                            DebugSymbols Symbols);
 
@@ -1231,7 +1151,7 @@ public sealed partial class DebuggerWindow : Window
             int block = _block;
             bool follow = _followPc.IsChecked == true && block == 0;
             centerOnPc &= block == 0;
-            ushort dasmStart = _dasmStart, memStart = _memStart;
+            ushort dasmStart = _dasmStart;
             Dictionary<ushort, string> labels = _notes.Labels(block);
             Dictionary<ushort, string> comments = _notes.FirstCommentLines(block);
             bool french = Lang.Code == "fr";
@@ -1258,17 +1178,14 @@ public sealed partial class DebuggerWindow : Window
                 // a ROM shown: the PC is marked when it runs that ROM (or outside the area of the ROM)
                 bool pcInView = block == 0 || (block < 0 && (!CpcMachine.BlockShowsRomAt(block, r.PC) || m.IsRomOfBlockMapped(block)));
                 // the assistant: names of the addresses, comments (firmware in the RAM, screen of the CRTC)
-                int[] crtc = new int[16];
-                for (int i = 0; i < crtc.Length; i++)
-                    crtc[i] = (int)m.NativeCPCRegister(i);
-                DebugSymbols symbols = new(labels, comments, m.IsBasic10, m.PeekZ80(0xBB5A) == 0xCF, crtc, french);
+                DebugSymbols symbols = DebugSymbols.Of(m, labels, comments, french);
                 Func<ushort, byte> peek = a => m.PeekBlock(block, a);
                 // without the automatic comments: the plain disassembly (no RST read with its address)
                 List<CpcMachine.DasmLine> lines = automatic ? DisassemblyAssistant.Disassemble(a => m.DisassembleLine(a, block), peek, start, DasmLines)
                     : m.Disassemble(start, DasmLines, block);
                 List<AnnotatedLine> annotated = DisassemblyAssistant.Annotate(lines, peek, symbols, pcInView ? r : null, automatic);
                 return new Snapshot(r, m.MappingAt(r.PC), lines, start, sb.ToString(),
-                                    ReadMemory(m, memStart, block), [.. m.Breakpoints], m.RamBlocks, m.DebugRoms(), pcInView,
+                                    [.. m.Breakpoints], m.RamBlocks, m.DebugRoms(), pcInView,
                                     annotated, symbols);
             });
             if (snap == null)
@@ -1330,7 +1247,6 @@ public sealed partial class DebuggerWindow : Window
             ShowRegisters(snap.Regs, snap.Mapping);
             ShowRegisterPointers(snap.Regs);
             _stack.Text = snap.Stack;
-            _memory.SetContent(memStart, snap.Memory);
             _bpList.ItemsSource = _breakpoints.Select(b => b.Description).ToList();
             if (reason != null)
                 _status.Text = $"{reason} : PC = &{snap.Regs.PC:X4} ({snap.Mapping})";
@@ -1338,14 +1254,6 @@ public sealed partial class DebuggerWindow : Window
                 _status.Text = Lang.T("Debugger.Paused");
             UpdateRunButton();
         }
-    }
-
-    static byte[] ReadMemory(CpcMachine m, ushort start, int block)
-    {
-        byte[] bytes = new byte[MemoryView.Lines * 16];
-        for (int i = 0; i < bytes.Length; i++)
-            bytes[i] = m.PeekBlock(block, (ushort)(start + i));
-        return bytes;
     }
 
     // Registers: one cell per register; a double-click selects it in the "Modifier" list below
@@ -1377,15 +1285,15 @@ public sealed partial class DebuggerWindow : Window
                 cell.DoubleTapped += (_, _) => SelectRegister(name);
                 cell.PointerPressed += async (_, e) =>
                 {
-                    // right click: memory at the address held by the register
+                    // right click: the window Mémoire (opened if needed) at the address held by the register
                     if (!e.GetCurrentPoint(cell).Properties.IsRightButtonPressed)
                         return;
                     if (name is "Flags" or "R")
                         return;
                     ushort value = name == "I" ? (ushort)(_lastRegs.I << 8) : RegisterValue(_lastRegs, name);
                     e.Handled = true;
-                    ResetBlock();
-                    await ShowMemoryAt(value, name);
+                    await _main.OpenMemory().ShowMemory(value, name);
+                    _status.Text = Lang.F("Debugger.MemoryAddress", name, value);
                 };
                 Grid.SetRow(cell, row);
                 Grid.SetColumn(cell, col);
@@ -1393,30 +1301,6 @@ public sealed partial class DebuggerWindow : Window
                 _regCells[name] = cell;
             }
         }
-    }
-
-    /// <summary>Shows the memory at an address (from another window: "Voir en mémoire").</summary>
-    public async Task ShowMemory(ushort address, string from, int block = 0)
-    {
-        if (block != 0 && !_runner.Paused)
-        {
-            _status.Text = Lang.F("Debugger.PauseMachineF5SeeRAMKB", block * 64, block * 64 + 64);
-            block = 0;
-        }
-        if (block != _block)
-            SetBlock(block);
-        await ShowMemoryAt(address, from);
-    }
-
-    async Task ShowMemoryAt(ushort address, string from)
-    {
-        _memory.StopEditing();
-        _memStart = (ushort)(address & 0xFFF0);
-        _memAddress.Text = $"&{address:X4}";
-        _memory.Highlight = address;
-        ShowMemoryInfo(address);
-        _status.Text = Lang.F("Debugger.MemoryAddress", from, address);
-        await RefreshAsync();
     }
 
     /// <summary>Selects a register in the "Modifier" list (double-click on the register).</summary>

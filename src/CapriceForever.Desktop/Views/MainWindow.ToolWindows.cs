@@ -19,6 +19,7 @@ public partial class MainWindow
     {
         ["Debogueur"] = () => OpenDebugger(),
         ["DebogueurBasic"] = () => OpenBasicDebugger(),
+        ["Memoire"] = () => OpenMemory(),
         ["Disquette"] = () => OpenDiskViewer(),
         ["Fichiers"] = () => OpenFiles(),
         ["ExplorateurGraphique"] = () => OpenGraphicsExplorer(),

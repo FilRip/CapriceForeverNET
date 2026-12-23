@@ -1,7 +1,7 @@
 // Z80 debugger: the annotations of the disassembly (labels and comments of the user, kept for the session and saved
 // in the folder Debugger: CapriceForever.Core.Debug.DebugAnnotations), the assistant (names of the addresses,
 // comments of the firmware, the hardware, the variables of the system: DisassemblyAssistant), the copy of the lines,
-// what the memory pointed by the mouse or by the registers holds.
+// what the memory pointed by the registers holds.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -46,7 +46,6 @@ public sealed partial class DebuggerWindow
     };
     readonly TextBlock _noteName = new() { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Opacity = 0.8, MaxWidth = 200, TextTrimming = TextTrimming.CharacterEllipsis };
     readonly ComboBox _noteFiles = new() { MinWidth = 150, MaxWidth = 300 };
-    readonly TextBlock _memInfo = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxWidth = 560, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, Opacity = 0.85 };
     readonly TextBlock _regPointers = new() { FontFamily = Mono, FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxWidth = 420, Opacity = 0.85, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
     DebugSymbols _symbols;
     DateTime _lastNoteCheck = DateTime.MinValue;
@@ -303,7 +302,6 @@ public sealed partial class DebuggerWindow
     }
 
     public Task CheckSavedNotesForTest() => CheckSavedNotes(now: true);
-    public string MemoryInfoForTest(ushort address) => AddressInfo(address);
     public string RegisterPointersForTest => _regPointers.Text;
 
     // ------------------------------------------------------------------ the files saved, found again
@@ -405,18 +403,6 @@ public sealed partial class DebuggerWindow
     }
 
     // ------------------------------------------------------------------ what an address holds
-    /// <summary>"&amp;A701 : AMSDOS : numéro d'utilisateur courant" (label of the user, entry of the firmware...).</summary>
-    string AddressInfo(ushort address)
-    {
-        if (_symbols == null)
-            return null;
-        string name = _notes.Get(_block, address)?.Label ?? _symbols.NameAt(address);
-        string what = _symbols.Describe(address);
-        if (name == null && what == null)
-            return null;
-        return $"&{address:X4} : " + string.Join(" - ", new[] { name, what }.Where(s => s != null));
-    }
-
     string PointerInfo(ushort address)
     {
         if (_symbols == null)
@@ -428,12 +414,6 @@ public sealed partial class DebuggerWindow
         if (name == null && what == null)
             return null;
         return $"&{address:X4} : " + string.Join(" - ", new[] { name, what }.Where(s => s != null));
-    }
-
-    void ShowMemoryInfo(ushort? address)
-    {
-        string info = address is ushort a ? AddressInfo(a) : null;
-        _memInfo.Text = info ?? (address is ushort b ? $"&{b:X4}" : Lang.T("Debugger.MemoryInfoHint"));
     }
 
     /// <summary>

@@ -3,6 +3,7 @@
 // label SCREEN, the other bytes are told by their row and column). Made on the emulation thread for a refresh, then
 // read only.
 using System.Collections.Generic;
+using CapriceForever.Core.Host;
 
 namespace CapriceForever.Core.Debug;
 
@@ -32,6 +33,15 @@ public sealed class DebugSymbols
         ScreenWidth = crtc != null && crtc.Count > 13 ? crtc[1] * 2 : 80;
         ScreenRows = crtc != null && crtc.Count > 13 ? crtc[6] : 25;
         ScreenRasters = crtc != null && crtc.Count > 13 ? crtc[9] + 1 : 8;
+    }
+
+    /// <summary>The symbols of a machine (emulation thread): its firmware, its CRTC, with the labels of the user.</summary>
+    public static DebugSymbols Of(CpcMachine m, IReadOnlyDictionary<ushort, string> labels, IReadOnlyDictionary<ushort, string> comments, bool french)
+    {
+        int[] crtc = new int[16];
+        for (int i = 0; i < crtc.Length; i++)
+            crtc[i] = (int)m.NativeCPCRegister(i);
+        return new DebugSymbols(labels, comments, m.IsBasic10, m.PeekZ80(0xBB5A) == 0xCF, crtc, french);
     }
 
     public bool Is464 { get; }

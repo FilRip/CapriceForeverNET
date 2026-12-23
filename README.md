@@ -788,9 +788,18 @@ PING, NTIME, CPMNET...).
   UDP, ping, depuis les ports &FD20-&FD23 comme un pilote, et en BASIC (`OUT &FD20,3:OUT &FD21,0:OUT &FD22,&80:
   PRINT HEX$(INP(&FD23))` affiche 51).
 
+Mémoire (*Outils > Mémoire*, fenêtre à part) : 16 lignes de 16 octets et leur texte, lues 3 fois par seconde.
+La liste « Mémoire : » choisit ce qui est montré : la mémoire vue par le Z80 (« 0 - 64 »), un bloc de 64 Ko de la
+RAM elle-même (6128, extensions, même pendant que le CPC tourne), la ROM basse ou une ROM haute présente (lecture
+seule). *Aller* (une adresse, ou un nom : label du débogueur, entrée du firmware, `SCREEN`), *Écrire* un octet à
+une adresse, double-clic sur un octet : saisie en hexadécimal, dans le texte : saisie de caractères (Tab : changer,
+Entrée/Échap : terminer), molette et flèches pour défiler. Sous les octets : ce que contient l'adresse pointée par
+la souris (label, entrée du firmware, variable du système, place de l'écran). Elle s'ouvre aussi par un clic droit
+sur un registre du débogueur Z80 et par « Voir en mémoire » des autres fenêtres (Action Replay, explorateur
+graphique).
+
 Débogueur Z80 (*Outils > Débogueur Z80*) : désassemblage (désassembleur de l'original) qui suit PC,
-registres et indicateurs (modifiables), pile, mémoire telle que la voit le Z80 (lecture, écriture d'octets),
-points d'arrêt en exécution, lecture ou écriture (liés à la ROM présente à l'adresse), pas à pas (F7),
+registres et indicateurs (modifiables), pile, points d'arrêt en exécution, lecture ou écriture (liés à la ROM présente à l'adresse), pas à pas (F7),
 pas par-dessus les CALL/RST/DJNZ/LDIR (F8), exécution jusqu'au curseur (F4), point d'arrêt sur la ligne (F9,
 ou double-clic pendant l'exécution), continuer/pause (F5), attendre le prochain VBL (F6 : exécution jusqu'au
 début de la synchro verticale du CRTC, l'écran montre l'image dessinée jusque-là). Les points d'arrêt sont
@@ -798,7 +807,7 @@ conservés lors d'un changement de machine. Dans le désassemblage, les flèches
 page, Page précédente/suivante affichent la page d'avant/d'après.
 Liste « Mémoire : » en haut à droite : les blocs de 64 Ko de la RAM (« 0 - 64 » sur un 464, « 0 - 64 » et
 « 64 - 128 » sur un 6128, plus avec une extension de RAM). « 0 - 64 » est la mémoire vue par le Z80 ; les autres
-blocs montrent la RAM elle-même (désassemblage, mémoire, écriture d'octets et assembleur), au choix seulement en
+blocs montrent la RAM elle-même (désassemblage et assembleur), au choix seulement en
 pause : la liste revient à « 0 - 64 » dès que le Z80 tourne (continuer, pas à pas...), puisqu'il ne peut pas
 exécuter de code dans les autres blocs. Pas de PC ni de points d'arrêt dans les autres blocs.
 La même liste propose aussi les ROMs, pour les déboguer : « ROM basse » et chaque ROM haute présente, nommée d'après
@@ -811,6 +820,9 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
   ou en écriture, la mémoire va aussi à l'adresse. Seule la vue change : ni le PC ni les registres ne bougent, et
   *Suivre le PC* se décoche.
 - Recocher *Suivre le PC* ramène tout de suite le désassemblage à l'endroit où le Z80 est arrêté.
+- Clic droit sur un registre : la fenêtre *Mémoire* (ouverte s'il le faut) montre la mémoire à l'adresse qu'il
+  contient (I : I × 256). Un double-clic sur un point d'arrêt en lecture ou en écriture y montre aussi son adresse,
+  quand elle est ouverte.
 - Annotations : Entrée sur une ligne du désassemblage ouvre une zone de saisie sur la ligne. « nom: » en première
   ligne en fait le label de l'adresse (« sousFonction1: »), « nom = &8000 » nomme une autre adresse (une variable :
   les vies du joueur...), le reste est un commentaire, affiché au-dessus de l'instruction (Maj+Entrée : nouvelle
@@ -848,7 +860,7 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
     fait un LDIR (nombre d'octets, source, destination) ;
   - un JR ou un DJNZ vers l'arrière est signalé comme une boucle ; HALT et IM 2 sont expliqués.
 - Sous les registres : ceux qui pointent sur une adresse connue (label, `SCREEN`, variable du système, place de
-  l'écran). Sous la mémoire : ce que contient l'octet pointé par la souris (ou l'adresse choisie).
+  l'écran).
 - Pas sortant (Maj+F8, bouton *Pas sortant*) : exécute jusqu'au retour de la procédure en cours. Le Z80 avance
   instruction par instruction et s'arrête juste après un retour effectué (RET, RET cc pris, RETI, RETN) avec la pile
   au niveau ou au-dessus de celle du moment où l'on a appuyé : les retours des sous-procédures et des interruptions
@@ -875,7 +887,7 @@ informations sur la disquette (fichier, DSK standard ou étendu, pistes et faces
 standard avec le nombre et la taille des secteurs, pistes irrégulières, protection, modifiée ou non), liste des pistes
 (avec la face et le nombre de secteurs), liste des secteurs de la piste dans leur ordre sur la piste (ID, position,
 taille), ID C H R N, ST1 et ST2 du secteur (CRC, données effacées, secteurs faibles), puis ses octets en lignes de 16
-avec leur texte. Comme pour la mémoire du débogueur, un double-clic sur un octet ou sur son texte passe en saisie
+avec leur texte. Comme dans la fenêtre Mémoire, un double-clic sur un octet ou sur son texte passe en saisie
 (hexadécimal ou texte, Tab change de colonne, flèches, Page précédente/suivante, Entrée ou Échap termine) : la
 disquette devient modifiée comme si le CPC l'avait écrite (à enregistrer avec le menu du lecteur), et la
 modification est gardée dans une session SNR 2. La fenêtre est rafraîchie 4 fois par seconde : les écritures du CPC
@@ -951,7 +963,7 @@ La barre de défilement, la molette, Page préc./suiv., les boutons −1 / +1 (u
 d'octets au choix, par exemple 80 pour une ligne de l'écran) et le champ d'adresse (hexadécimal ou décimal)
 déplacent la première tuile. Un clic (ou les flèches) choisit une tuile, dessinée en
 négatif ; on voit son adresse et son numéro, et sous la souris l'adresse et la valeur de l'octet. « Tuile en haut à
-gauche » en fait la première tuile, « Voir en mémoire » ouvre ses octets dans le débogueur. « Surveiller »
+gauche » en fait la première tuile, « Voir en mémoire » ouvre ses octets dans la fenêtre *Mémoire*. « Surveiller »
 redessine à chaque image (sinon « Rafraîchir »). « Enregistrer l'image » (PNG) et « Copier l'image » donnent les
 tuiles sans le quadrillage, un pixel du CPC par point (8 points par octet en largeur, lignes doublées).
 

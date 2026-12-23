@@ -297,7 +297,15 @@ if (Environment.GetEnvironmentVariable("DBGNOTES") is string notesShot)
     Wait(copy);
     Console.WriteLine("Copie :\n" + copy.Result);
     dbg.CaptureRenderedFrame()?.Save(notesShot + "_0591.png");
-    Console.WriteLine("Mémoire &A701 : " + dbg.MemoryInfoForTest(0xA701) + " | &C050 : " + dbg.MemoryInfoForTest(0xC050));
+    // the window Mémoire (Outils > Mémoire, right click on a register of the debugger)
+    MemoryWindow memWin = window.OpenMemory();
+    Pump(500);
+    Wait(memWin.ShowMemory(0xA701, "HL"));
+    Console.WriteLine("Fenêtre Mémoire : " + memWin.StateForTest + " ; &A701 : " + memWin.InfoForTest(0xA701) + " | &C050 : " + memWin.InfoForTest(0xC050));
+    memWin.CaptureRenderedFrame()?.Save(notesShot + "_memoire.png");
+    Wait(memWin.SetBlockForTest(1));
+    Pump(500);
+    Console.WriteLine("Bloc 1 : " + memWin.StateForTest);
     Wait(dbg.NoteForTest(0xBB5A, "affiche:\nnotre routine d'affichage"));
     dbg.CaptureRenderedFrame()?.Save(notesShot + "_bb5a.png");
     Wait(dbg.NoteForTest(0x0000, ""));

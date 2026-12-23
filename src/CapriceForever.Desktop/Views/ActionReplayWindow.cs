@@ -308,7 +308,7 @@ public sealed class ActionReplayWindow : Window
     {
         if (Selected is not int a)
             return;
-        await _main.OpenDebugger().ShowMemory((ushort)a, Lang.T("ActionReplay.ActionReplay2"));
+        await _main.OpenMemory().ShowMemory((ushort)a, Lang.T("ActionReplay.ActionReplay2"));
     }
 
     async Task Poke()

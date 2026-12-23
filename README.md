@@ -877,6 +877,9 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
   commentaires compris). Les lignes choisies et la ligne courante sont gardées par leur adresse : faire défiler
   (molette, barre de défilement) ne les déplace pas ; un Maj+clic choisit depuis la première ligne choisie, même
   sortie de la vue, et Ctrl+C copie aussi les lignes choisies hors de la vue.
+- *Affichage en direct* (à côté de *Point d'arrêt (F9)*, coché par défaut, gardé dans les réglages) : pendant
+  l'exécution, la fenêtre (PC, registres, pile, désassemblage) est remise à jour à chaque image du CPC, comme dans
+  Caprice Forever, au lieu de 3 fois par seconde ; la vitesse de l'émulation ne change pas.
 - Barres de défilement du désassemblage : la verticale parcourt les 64 Ko (flèches : une ligne, clic dans la
   barre : une page, curseur glissé : l'adresse sous lui), l'horizontale montre la fin des lignes longues.
 - Assistant du désassemblage (des règles, pas une IA générative), activé par la case *Activer l'assistant*

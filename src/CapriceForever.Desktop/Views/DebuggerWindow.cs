@@ -33,6 +33,19 @@ public sealed partial class DebuggerWindow : Window
     readonly MainWindow _main;
     readonly List<DebugBreakpoint> _breakpoints = [];   // kept here: reapplied to each new machine
     readonly DispatcherTimer _timer;
+    const int LiveRefreshMs = 20;         // a frame of the CPC (50 Hz); a refresh still running delays the next one
+    const int SlowRefreshMs = 300;
+
+    /// <summary>For the tests: "Affichage en direct" checked or not; the times of the refreshes forgotten.</summary>
+    public void LiveRefreshForTest(bool on)
+    {
+        _liveRefresh.IsChecked = on;
+        _timer.Interval = RefreshInterval;
+    }
+
+    public void ClearTimingsForTest() => _timings.Clear();
+
+    TimeSpan RefreshInterval => TimeSpan.FromMilliseconds(_liveRefresh.IsChecked == true ? LiveRefreshMs : SlowRefreshMs);
     readonly List<(double Total, double Inside)> _timings = [];   // the refreshes: wait + work on the emulation thread (ms)
 
     /// <summary>For the tests: the times of the refreshes (ms): average total, average and max on the emulation thread.</summary>
@@ -65,6 +78,7 @@ public sealed partial class DebuggerWindow : Window
     List<int> _blockCodes = [0];                     // block of each line of _blockBox
     List<(int Block, string Name)> _roms = [];       // the ROMs of the list (name of each one)
     bool _steppingOut, _stopStepOut;      // step out running (by parts), asked to stop
+    readonly CheckBox _liveRefresh = new() { Content = Lang.T("Debugger.LiveRefresh"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
     readonly CheckBox _followPc = new() { Content = Lang.T("Debugger.FollowPC"), IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
     readonly ComboBox _regName = new() { ItemsSource = new[] { "PC", "SP", "AF", "BC", "DE", "HL", "IX", "IY", "AF'", "BC'", "DE'", "HL'" }, SelectedIndex = 0, Width = 80 };
     readonly TextBox _regValue = new() { Width = 80, Watermark = "&0000" };
@@ -120,7 +134,15 @@ public sealed partial class DebuggerWindow : Window
         // the button Pause / Continuer has its text from the start, and follows the state of the machine even
         // when a refresh does not end (machine not started yet, refresh still running)
         UpdateRunButton();
-        _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(300), DispatcherPriority.Background, async (_, _) =>
+        // while the CPC runs: the window shown again at each frame (live) or 3 times per second
+        _liveRefresh.IsChecked = _main.Settings.DebuggerLiveRefresh;
+        ToolTip.SetTip(_liveRefresh, Lang.T("Debugger.LiveRefreshTip"));
+        _liveRefresh.Click += (_, _) =>
+        {
+            _main.Settings.DebuggerLiveRefresh = _liveRefresh.IsChecked == true;
+            _timer.Interval = RefreshInterval;
+        };
+        _timer = new DispatcherTimer(RefreshInterval, DispatcherPriority.Background, async (_, _) =>
         {
             UpdateRunButton();
             if (!_runner.Paused)
@@ -164,6 +186,7 @@ public sealed partial class DebuggerWindow : Window
                 B(Lang.T("Debugger.RunSelectedLineF4"), Lang.T("Debugger.RunsUntilSelectedLineDisassembly"), RunToCursor),
                 B(Lang.T("Debugger.WaitNextVBLF6"), Lang.T("Debugger.RunsUntilStartNextVerticalSyncVSYNC"), RunToVbl),
                 B(Lang.T("Debugger.BreakpointF9"), Lang.T("Debugger.AddsRemovesBreakpointSelectedLine"), ToggleBreakpointAtCursor),
+                _liveRefresh,
                 _status,
             },
         };

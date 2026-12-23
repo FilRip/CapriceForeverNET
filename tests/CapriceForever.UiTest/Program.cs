@@ -301,8 +301,17 @@ if (Environment.GetEnvironmentVariable("DBGSPEED") is not null)
     DebuggerWindow dbg = window.OpenDebugger();
     dbg.Height = 900;
     Pump(1500);
-    Console.WriteLine($"Vitesse avec débogueur : {Measure():F1} %");
+    dbg.LiveRefreshForTest(false);
+    Pump(500);
+    dbg.ClearTimingsForTest();
+    Console.WriteLine($"Vitesse avec débogueur (3 fois par seconde) : {Measure():F1} %");
     Console.WriteLine("Rafraîchissement : " + dbg.RefreshTimingsForTest);
+    dbg.LiveRefreshForTest(true);
+    Pump(500);
+    dbg.ClearTimingsForTest();
+    Console.WriteLine($"Vitesse avec débogueur (en direct) : {Measure():F1} %");
+    Console.WriteLine("Rafraîchissement : " + dbg.RefreshTimingsForTest);
+    dbg.CaptureRenderedFrame()?.Save("/tmp/notes/live.png");
 }
 
 // Débogueur Z80, the annotations (DBGNOTES: the captures): labels and comments written at &0591 (start of the lower

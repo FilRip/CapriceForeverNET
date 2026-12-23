@@ -1,6 +1,6 @@
 // CapriceForever.Core - The Symbiface II besides its mouse (&FD10, in the engine): its clock (SymbifaceRtc, &FD14
 // data, &FD15 register), there when the mouse is used as a Symbiface II mouse (Entrées > Souris comme souris
-// Symbiface). SymbOS needs it to find the board and use its mouse.
+// Symbiface) and with a Cyboard (a Symbiface II with a network). SymbOS needs it to find the board and use its mouse.
 namespace CapriceForever.Core.Host;
 
 public unsafe partial class CpcMachine
@@ -8,13 +8,19 @@ public unsafe partial class CpcMachine
     internal static bool SymbifacePortsActive;
     readonly SymbifaceRtc _symbifaceRtc = new();
 
-    void UpdateSymbifacePorts() => SymbifacePortsActive = _mouseDevice == CpcMouseDevice.Symbiface;
+    void UpdateSymbifacePorts() => SymbifacePortsActive = HasSymbifaceClock;
+
+    /// <summary>The clock of the Symbiface II answers: its mouse is used, or a Cyboard is plugged.</summary>
+    bool HasSymbifaceClock => _mouseDevice == CpcMouseDevice.Symbiface || _settings.Cyboard;
+
+    /// <summary>A Cyboard is plugged (option of the machine): its PS/2 mouse is the Symbiface II mouse.</summary>
+    public bool HasCyboard => _settings.Cyboard;
 
     /// <summary>Write to a port (hook in z80_OUT_handler): the clock.</summary>
     internal static void OnSymbifaceOut(ushort port, byte value)
     {
         CpcMachine m = _running;
-        if (m == null || m._mouseDevice != CpcMouseDevice.Symbiface)
+        if (m == null || !m.HasSymbifaceClock)
             return;
         if (port == 0xFD15)
             m._symbifaceRtc.Select(value);
@@ -22,11 +28,17 @@ public unsafe partial class CpcMachine
             m._symbifaceRtc.Write(value);
     }
 
-    /// <summary>Read of a port (hook in z80_IN_handler): the clock.</summary>
+    /// <summary>Read of a port (hook in z80_IN_handler): the clock; with a Cyboard, the alternate status of its Compact Flash (&amp;FD06).</summary>
     internal static void OnSymbifaceIn(ushort port, byte* value, byte* update)
     {
         CpcMachine m = _running;
-        if (port != 0xFD14 || m == null || m._mouseDevice != CpcMouseDevice.Symbiface)
+        if (port == 0xFD06 && m != null && m._settings.Cyboard && m.NativeCPC->UseXMass != 0)
+        {
+            *value &= m.NativeCPC->IDE->reg_status;
+            (*update)++;
+            return;
+        }
+        if (port != 0xFD14 || m == null || !m.HasSymbifaceClock)
             return;
         *value &= m._symbifaceRtc.Read();
         (*update)++;

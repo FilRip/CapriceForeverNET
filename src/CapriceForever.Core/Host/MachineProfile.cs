@@ -99,6 +99,15 @@ public sealed class MachineProfile
     public bool Net4Cpc { get; set; }
     /// <summary>Network card of the PC used by the Net4CPC (its id); empty: the one of the system.</summary>
     public string Net4CpcNetwork { get; set; } = "";
+    /// <summary>
+    /// Cyboard: a Symbiface II without RAM nor ROM, with an Ethernet module: Compact Flash (IDE, &amp;FD06-&amp;FD0F),
+    /// PS/2 mouse (&amp;FD10), clock (&amp;FD14-&amp;FD15), W5100S (&amp;FD20-&amp;FD23). Not with the X-Mass nor the Net4CPC (same ports).
+    /// </summary>
+    public bool Cyboard { get; set; }
+    /// <summary>Image of the Compact Flash card of the Cyboard: a name (folder "Cyboard" of the settings) or a full path.</summary>
+    public string CyboardCfFile { get; set; } = DefaultCyboardCfFile;
+    /// <summary>Network card of the PC used by the Cyboard (its id); empty: the one of the system.</summary>
+    public string CyboardNetwork { get; set; } = "";
     /// <summary>Techni-Musique speech synthesizer (TMPI).</summary>
     public bool TechniMusique { get; set; }
     /// <summary>PlayCity (two extra AY chips).</summary>
@@ -127,6 +136,7 @@ public sealed class MachineProfile
 
     public const string DefaultXMemFile = "New X-Mem.xmem";        // NewXMEMRomName
     public const string DefaultXMassFile = "New X-Mass.xmass";     // NewXMassFilename
+    public const string DefaultCyboardCfFile = "Compact Flash.img";
     public const string DefaultSharedFolder = "Share";             // DEFAULT_SHARED_DIRECTORY
     public const string DefaultM4Folder = "M4 SD";
     public const string DefaultUsifacFolder = "USIfAC USB";
@@ -149,6 +159,7 @@ public sealed class MachineProfile
 
     public string XMemPath => ResolveData(XMemFile, "X-Mem");
     public string XMassPath => ResolveData(XMassFile, "X-Mass");
+    public string CyboardCfPath => ResolveData(CyboardCfFile, "Cyboard");
     public string SharedPath => ResolveData(SharedFolder, "");
     /// <summary>Full path of the micro SD card of the M4 Board.</summary>
     public string M4Path => ResolveData(M4Folder, "");
@@ -256,6 +267,8 @@ public sealed class MachineProfile
         p.UsifacWifi = Get("Network", "UsifacWifi", "");
         p.Net4Cpc = GetBool("Net4CPC", false);
         p.Net4CpcNetwork = Get("Network", "Net4CPCInterface", "");
+        p.Cyboard = GetBool("Cyboard", false);
+        p.CyboardNetwork = Get("Network", "CyboardInterface", "");
         p.UsifacBluetooth = Get("Network", "UsifacBluetooth", "");
         string module = Get("Network", "UsifacModule", "");
         p.UsifacModule = Enum.TryParse(module, true, out UsifacModuleKind kind) ? kind
@@ -286,6 +299,7 @@ public sealed class MachineProfile
         }
         p.XMemFile = Join(Get("Roms", "XMEMDirectory", ""), Get("Roms", "XMemROM", DefaultXMemFile)) ?? DefaultXMemFile;
         p.XMassFile = Join(Get("Storage", "XMASSDirectory", ""), Get("Storage", "XMassFilename", DefaultXMassFile)) ?? DefaultXMassFile;
+        p.CyboardCfFile = Join(Get("Storage", "CyboardDirectory", ""), Get("Storage", "CyboardFilename", DefaultCyboardCfFile)) ?? DefaultCyboardCfFile;
         string shared = Get("Storage", "SharedDirectory", "").Trim().TrimEnd('\\', '/');
         p.SharedFolder = shared.Length == 0 || shared.Equals("Share", StringComparison.OrdinalIgnoreCase) ? DefaultSharedFolder : shared;
         p.LowerROM = Get("Roms", "LowerROM", DefaultOS);
@@ -355,6 +369,8 @@ public sealed class MachineProfile
         Set("Network", "UsifacBluetooth", UsifacBluetooth ?? "");
         Set("Emulator", "Net4CPC", B(Net4Cpc));
         Set("Network", "Net4CPCInterface", Net4CpcNetwork ?? "");
+        Set("Emulator", "Cyboard", B(Cyboard));
+        Set("Network", "CyboardInterface", CyboardNetwork ?? "");
         Set("Network", "M4Interface", M4Network ?? "");
         Set("Emulator", "TechniMusique", B(TechniMusique));
         Set("Emulator", "PlayCity", B(PlayCity));
@@ -378,6 +394,7 @@ public sealed class MachineProfile
         }
         SetFile("Roms", "XMEMDirectory", "XMemROM", XMemFile);
         SetFile("Storage", "XMASSDirectory", "XMassFilename", XMassFile);
+        SetFile("Storage", "CyboardDirectory", "CyboardFilename", CyboardCfFile);
         Set("Storage", "SharedDirectory", SharedFolder.EndsWith('\\') || SharedFolder.EndsWith('/') ? SharedFolder
             : SharedFolder + (Path.IsPathRooted(SharedFolder) ? Path.DirectorySeparatorChar.ToString() : "\\"));
         if (!string.IsNullOrEmpty(Multiface2ROM) && !Multiface2ROM.Equals(DefaultMultiface2, StringComparison.OrdinalIgnoreCase))
@@ -564,8 +581,10 @@ public sealed class MachineProfile
                 warnings.Add(Lang.F("MachineProfile.XMemDisabledFile", path, (ex is FileNotFoundException or DirectoryNotFoundException ? Lang.T("MachineProfile.NotFoundCreateButtonMachineSettings") : ex.Message)));
             }
         }
-        // X-Mass: its disk image
-        if (XMass)
+        // X-Mass: its disk image (not with the Cyboard: its Compact Flash is on the same ports)
+        if (XMass && Cyboard)
+            warnings.Add(Lang.T("MachineProfile.XMassDisabledCyboard"));
+        else if (XMass)
         {
             string path = XMassPath;
             if (File.Exists(path))
@@ -588,9 +607,22 @@ public sealed class MachineProfile
                 warnings.Add(Lang.F("MachineProfile.M4DisabledFolder", path, ex.Message));
             }
         }
-        // Net4CPC: its network card
-        if (Net4Cpc)
+        // Net4CPC: its network card (not with the Cyboard: its W5100S is on the same ports)
+        if (Net4Cpc && Cyboard)
+            warnings.Add(Lang.T("MachineProfile.Net4CpcDisabledCyboard"));
+        else if (Net4Cpc)
             s.Net4Cpc = Net4CpcNetwork ?? "";
+        // Cyboard: the IDE of the X-Mass for its Compact Flash, the W5100S of the Net4CPC, the clock and the mouse of the Symbiface II
+        if (Cyboard)
+        {
+            s.Cyboard = true;
+            s.Net4Cpc = CyboardNetwork ?? "";
+            string path = CyboardCfPath;
+            if (File.Exists(path))
+                s.XMassPath = path;
+            else
+                warnings.Add(Lang.F("MachineProfile.CyboardNoCard", path));
+        }
         // USIfAC II: its USB key (made if needed)
         if (Usifac)
         {

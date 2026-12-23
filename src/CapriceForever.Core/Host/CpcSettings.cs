@@ -69,4 +69,9 @@ public sealed class CpcSettings
     public string M4Network;
     /// <summary>Net4CPC (W5100S at &amp;FD20-&amp;FD23): id of the network card of the PC used ("": that of the system); null = no Net4CPC.</summary>
     public string Net4Cpc;
+    /// <summary>
+    /// Cyboard (a Symbiface II with a network): its clock (&amp;FD14-&amp;FD15) always there, its mouse (&amp;FD10) the PS/2
+    /// mouse; its Compact Flash is the IDE of the X-Mass (XMassPath), its W5100S the one of the Net4CPC (Net4Cpc).
+    /// </summary>
+    public bool Cyboard;
 }

@@ -125,6 +125,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         SetupM4();
         SetupUsifac();
         SetupNet4Cpc();
+        UpdateSymbifacePorts();
 
         err = Reset();
         if (err != 0)

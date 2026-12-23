@@ -13,7 +13,7 @@ using CapriceForever.Core.Host;
 
 namespace CapriceForever.Desktop.Views;
 
-public sealed class SettingsWindow : Window
+public sealed partial class SettingsWindow : Window
 {
     readonly MachineProfile _p;
     readonly string _romsDir;
@@ -227,7 +227,7 @@ public sealed class SettingsWindow : Window
                             Section(Lang.T("Settings.Machine")), machine,
                             Section(Lang.T("Settings.Disks")), _floppy, _fastFdc,
                             Section(Lang.T("Settings.Memory")), _mem64, _mem256, _silicon, _mem4m,
-                            Section(Lang.T("Settings.Peripherals")), _mf2, mf2, _hacker, hacker, Hint(Lang.T("Settings.HackerHint")), _m4, M4Panel(), _usifac, UsifacPanel(), _net4cpc, Net4CpcPanel(), _tmpi, _speechDk, _speechSsa1, _playCity, _digiblaster,
+                            Section(Lang.T("Settings.Peripherals")), _mf2, mf2, _hacker, hacker, Hint(Lang.T("Settings.HackerHint")), _m4, M4Panel(), _usifac, UsifacPanel(), _net4cpc, Net4CpcPanel(), _cyboard, CyboardPanel(), _tmpi, _speechDk, _speechSsa1, _playCity, _digiblaster,
                             Section(Lang.T("Settings.Rewind")), RewindPanel(),
                             Section(Lang.T("Settings.StorageXMemXMassAlbireo")),
                             ExpansionsPanel(),
@@ -952,6 +952,7 @@ public sealed class SettingsWindow : Window
         _p.XMemFile = Clean(_xmemFile.Text, MachineProfile.DefaultXMemFile);
         _p.XMemSST = _xmemSST.IsChecked == true;
         _p.XMemBoot = _xmemBoot.IsChecked == true;
+        SaveCyboard();
         _p.XMass = _xmass.IsChecked == true;
         _p.XMassFile = Clean(_xmassFile.Text, MachineProfile.DefaultXMassFile);
         _p.Albireo = _albireo.IsChecked == true;

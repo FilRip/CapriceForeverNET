@@ -150,6 +150,16 @@ if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
         Avalonia.Controls.ControlExtensions.BringIntoView(dlg.Net4CpcForTest, new Avalonia.Rect(0, 0, 10, 200));
         Pump(400);
         dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_net4cpc.png"));
+        // the Cyboard: checking it unchecks the Net4CPC (the same ports); its card and its network card under it
+        dlg.CyboardForTest.IsChecked = true;
+        Pump(100);
+        Console.WriteLine($"Cyboard cochée : Net4CPC {dlg.Net4CpcForTest.IsChecked}");
+        Avalonia.Controls.ControlExtensions.BringIntoView(dlg.CyboardForTest, new Avalonia.Rect(0, 0, 10, 260));
+        Pump(400);
+        dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_cyboard.png"));
+        dlg.Net4CpcForTest.IsChecked = true;
+        Pump(100);
+        Console.WriteLine($"Net4CPC recochée : Cyboard {dlg.CyboardForTest.IsChecked}");
     }
     // the row of the cartridge (CPC+), its list of built-in cartridges open
     Button builtIn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.Button>().FirstOrDefault(b => (b.Content as string)?.StartsWith("Intégrée") == true);

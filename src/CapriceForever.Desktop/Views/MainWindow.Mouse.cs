@@ -38,7 +38,17 @@ public partial class MainWindow
     void InitMouse()
     {
         // a new machine (model change...) gets the same device
-        _runner.MachineStarted += m => m.SetMouseDevice(_mouseDevice);
+        _runner.MachineStarted += m =>
+        {
+            m.SetMouseDevice(_mouseDevice);
+            // a Cyboard: its PS/2 mouse is the Symbiface II mouse, the mouse of the PC goes to it (when nothing else has it)
+            if (m.HasCyboard && _mouseDevice == CpcMouseDevice.None)
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    if (_mouseDevice == CpcMouseDevice.None)
+                        SetMouseDevice(CpcMouseDevice.Symbiface);
+                });
+        };
         Screen.PointerMoved += (_, e) =>
         {
             if (_mouseDevice == CpcMouseDevice.None)

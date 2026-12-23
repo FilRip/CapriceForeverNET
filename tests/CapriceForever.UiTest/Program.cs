@@ -272,6 +272,43 @@ if (Environment.GetEnvironmentVariable("DEBUGGER") is string dbgShot)
     Pump(500);
 }
 
+// Débogueur Z80, the annotations (DBGNOTES: the captures): labels and comments written at &0591 (start of the lower
+// ROM) and a name given to &A701; the jumpblock of the firmware named and commented; the lines copied; the file
+// saved, emptied then taken back by itself (its bytes are found in the memory)
+if (Environment.GetEnvironmentVariable("DBGNOTES") is string notesShot)
+{
+    DebuggerWindow dbg = window.OpenDebugger();
+    dbg.Height = 900;
+    Pump(800);
+    void Wait(Task t)
+    {
+        while (!t.IsCompleted)
+            Pump(20);
+        Pump(300);
+    }
+    Wait(dbg.RunCommand(Key.F5));
+    CapriceForever.Core.Debug.DebugAnnotations.Session.Clear();
+    Task<string> n1 = dbg.NoteForTest(0x0591, "demarrage:\nDémarrage de la machine\nuser = &A701");
+    Wait(n1);
+    Console.WriteLine("Annotation : " + n1.Result);
+    Wait(dbg.NoteForTest(0x0597, "; PSG : registre 0"));
+    Wait(dbg.NoteForTest(0x058C, ""));
+    Task<string> copy = dbg.CopyForTest(0, 4);
+    Wait(copy);
+    Console.WriteLine("Copie :\n" + copy.Result);
+    dbg.CaptureRenderedFrame()?.Save(notesShot + "_0591.png");
+    Console.WriteLine("Mémoire &A701 : " + dbg.MemoryInfoForTest(0xA701) + " | &C050 : " + dbg.MemoryInfoForTest(0xC050));
+    Wait(dbg.NoteForTest(0xBB5A, "affiche:\nnotre routine d'affichage"));
+    dbg.CaptureRenderedFrame()?.Save(notesShot + "_bb5a.png");
+    Wait(dbg.NoteForTest(0x0000, ""));
+    dbg.CaptureRenderedFrame()?.Save(notesShot + "_0000.png");
+    string file = CapriceForever.Core.Debug.DebugAnnotations.Session.FilePath;
+    Console.WriteLine("Fichier : " + file + (System.IO.File.Exists(file) ? "\n" + System.IO.File.ReadAllText(file) : " (absent)"));
+    CapriceForever.Core.Debug.DebugAnnotations.Session.Clear();
+    Wait(dbg.CheckSavedNotesForTest());
+    Console.WriteLine("Repris : " + dbg.StatusForTest + " ; " + CapriceForever.Core.Debug.DebugAnnotations.Session.Count + " annotations");
+}
+
 // Débogueur Z80, a ROM chosen in the list "Mémoire" (DBGROM: the captures): ROM 7 (AMSDOS) shown at &C000 while BASIC is
 // mapped, a breakpoint in it (&C006, its start, called at the reset), stop there and steps; then a breakpoint in the
 // lower ROM at &0038 (the interrupts): it stops only when the lower ROM is mapped, not on the RAM at &0038

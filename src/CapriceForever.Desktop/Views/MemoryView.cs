@@ -33,6 +33,8 @@ public sealed partial class MemoryView : Control
     public event Action<ushort, byte> WriteByte;
     /// <summary>The view wants another start address (scrolling, editing past the last line).</summary>
     public event Action<ushort> StartChanged;
+    /// <summary>The byte under the mouse pointer (null: the pointer left the bytes).</summary>
+    public event Action<ushort?> AddressPointed;
 
     public MemoryView(FontFamily font, double fontSize)
     {
@@ -134,6 +136,19 @@ public sealed partial class MemoryView : Control
         _nibble = 0;
         e.Handled = true;
         InvalidateVisual();
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        (int Index, EditMode Mode)? hit = HitTest(e.GetPosition(this));
+        AddressPointed?.Invoke(hit == null ? null : (ushort)(_start + hit.Value.Index));
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        AddressPointed?.Invoke(null);
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)

@@ -811,6 +811,41 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
   ou en écriture, la mémoire va aussi à l'adresse. Seule la vue change : ni le PC ni les registres ne bougent, et
   *Suivre le PC* se décoche.
 - Recocher *Suivre le PC* ramène tout de suite le désassemblage à l'endroit où le Z80 est arrêté.
+- Annotations : Entrée sur une ligne du désassemblage ouvre une zone de saisie sur la ligne. « nom: » en première
+  ligne en fait le label de l'adresse (« sousFonction1: »), « nom = &8000 » nomme une autre adresse (une variable :
+  les vies du joueur...), le reste est un commentaire, affiché au-dessus de l'instruction (Maj+Entrée : nouvelle
+  ligne, Entrée : valider, Échap : annuler, zone vidée : annotation effacée). Partout où l'adresse d'un label est
+  utilisée (CALL, JP, JR, LD...), son nom remplace l'adresse, qui est rappelée entre parenthèses à la fin de
+  l'instruction (`call sousFonction1 (#4000)`), avec la première ligne de son commentaire. Les zones d'adresse
+  (*Aller*, mémoire, points d'arrêt) acceptent aussi un nom : label, entrée du firmware (`TXT_OUTPUT`), `SCREEN`.
+  Les annotations sont gardées pour la session (fermer et rouvrir le débogueur les retrouve) et enregistrées à
+  chaque changement dans le dossier `Debugger` à côté du programme (dans le dossier des réglages s'il ne peut pas
+  y écrire), un fichier par jeu : nommé d'après la disquette du lecteur A, sinon la date. La barre *Annotations*
+  donne le nom du fichier en cours, la liste des fichiers enregistrés, *Charger* et *Nouvelles* (annotations vides,
+  la suivante crée un nouveau fichier). Chaque annotation garde les 4 octets de son adresse : quand le débogueur
+  retrouve en mémoire ceux d'un fichier enregistré (au moins 2 annotations, 85 % identiques), il reprend ce fichier
+  tout seul (débogueur ouvert sans annotations, ou annotations en cours qui ne correspondent plus à la mémoire).
+- Plusieurs lignes : Maj+clic, Ctrl+clic (Ctrl+A : toutes) ; Ctrl+C les copie telles qu'affichées (labels et
+  commentaires compris).
+- Assistant du désassemblage (des règles, pas une IA générative) :
+  - le firmware : quand ses vecteurs sont en RAM, chaque entrée des blocs de sauts (&B900-&BDF7) et des restarts
+    (&0000-&003F) a son nom (`TXT_OUTPUT:`) et une courte description ; un CALL ou un JP vers elle montre le nom
+    et la description. Un RST &08, &10, &18 ou &28 des blocs de sauts est lu avec les 2 octets d'adresse qui le
+    suivent (une seule ligne, `rst #08,#93FE ; LOW JUMP vers #13FE, ROM basse active...`) au lieu d'instructions
+    sans sens ;
+  - les variables du système (AMSDOS, BASIC, firmware, aux adresses du 464 ou du 664/6128) : un accès à leur
+    adresse est commenté (`ld a,(#A701) ; AMSDOS : numéro d'utilisateur courant`) ;
+  - l'écran : le premier octet de la mémoire vidéo (d'après les registres 12 et 13 du CRTC, &C000 par défaut) est
+    le label `SCREEN` ; une adresse de l'écran est donnée par sa ligne, son octet et son trait dans le caractère ;
+  - les entrées-sorties : les registres sont suivis le long des lignes (`ld bc,#7F10` ... `out (c),c`), et le port
+    d'un IN ou d'un OUT est expliqué avec l'octet envoyé : Gate Array (stylo, couleur et son nom, mode et ROM,
+    configuration de la RAM), CRTC (registre choisi et son rôle), sélection de ROM, PPI (port C : PSG, ligne du
+    clavier, moteur de la cassette), moteur des lecteurs, FDC, imprimante ;
+  - sur la ligne du PC, les vraies valeurs des registres : adresse visée par (HL), (IX+d)..., JP (HL), et ce que
+    fait un LDIR (nombre d'octets, source, destination) ;
+  - un JR ou un DJNZ vers l'arrière est signalé comme une boucle ; HALT et IM 2 sont expliqués.
+- Sous les registres : ceux qui pointent sur une adresse connue (label, `SCREEN`, variable du système, place de
+  l'écran). Sous la mémoire : ce que contient l'octet pointé par la souris (ou l'adresse choisie).
 - Pas sortant (Maj+F8, bouton *Pas sortant*) : exécute jusqu'au retour de la procédure en cours. Le Z80 avance
   instruction par instruction et s'arrête juste après un retour effectué (RET, RET cc pris, RETI, RETN) avec la pile
   au niveau ou au-dessus de celle du moment où l'on a appuyé : les retours des sous-procédures et des interruptions

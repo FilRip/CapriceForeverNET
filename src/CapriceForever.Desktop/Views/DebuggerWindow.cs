@@ -1,4 +1,5 @@
-// Z80 debugger: disassembly, registers, stack, memory, breakpoints, step by step.
+// Z80 debugger: disassembly, registers, stack, memory, breakpoints, step by step; the labels and comments of the
+// user and the assistant of the disassembly: DebuggerWindow.Annotations.cs.
 // Every access to the machine goes through the emulation thread (EmulatorRunner.InvokeAsync).
 using System;
 using System.Collections.Generic;
@@ -19,7 +20,7 @@ using CapriceForever.Desktop.Emulation;
 
 namespace CapriceForever.Desktop.Views;
 
-public sealed class DebuggerWindow : Window
+public sealed partial class DebuggerWindow : Window
 {
     // number of disassembled lines: follows the height of the list (window resized)
     int DasmLines = 36;
@@ -31,7 +32,8 @@ public sealed class DebuggerWindow : Window
     readonly List<DebugBreakpoint> _breakpoints = [];   // kept here: reapplied to each new machine
     readonly DispatcherTimer _timer;
 
-    readonly ListBox _dasm = new() { FontFamily = Mono, FontSize = 13, Padding = new Thickness(0, 19, 0, 0) };   // empty line at the top
+    // empty line at the top; several lines chosen with Shift / Ctrl (Ctrl+C copies them)
+    readonly ListBox _dasm = new() { FontFamily = Mono, FontSize = 13, Padding = new Thickness(0, 19, 0, 0), SelectionMode = SelectionMode.Multiple };
     readonly Grid _registers = new() { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto"), HorizontalAlignment = HorizontalAlignment.Left };
     readonly Dictionary<string, TextBlock> _regCells = [];
     readonly TextBlock _regInfo = new() { FontFamily = Mono, FontSize = 13 };
@@ -111,9 +113,14 @@ public sealed class DebuggerWindow : Window
         {
             if (!_runner.Paused)
                 await RefreshAsync();
+            await CheckSavedNotes();
         });
         _timer.Start();
-        Opened += async (_, _) => await RefreshAsync(centerOnPc: true);
+        Opened += async (_, _) =>
+        {
+            await RefreshAsync(centerOnPc: true);
+            await CheckSavedNotes(now: true);
+        };
         AddHandler(KeyDownEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
     }
 
@@ -180,7 +187,14 @@ public sealed class DebuggerWindow : Window
                 StopAssembler();
         };
         _dasmOverlay.Children.Add(_asmInput);
-        _dasmOverlay.SizeChanged += (_, _) => PlaceAssembler();
+        _dasmOverlay.Children.Add(_noteInput);
+        _noteInput.AddHandler(KeyDownEvent, OnNoteKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        _noteInput.LostFocus += async (_, _) => await CommitNote();
+        _dasmOverlay.SizeChanged += (_, _) =>
+        {
+            PlaceAssembler();
+            PlaceNote();
+        };
         _dasm.PointerWheelChanged += async (_, e) =>
         {
             e.Handled = true;
@@ -203,6 +217,7 @@ public sealed class DebuggerWindow : Window
             if (e.Key == Key.Enter)
                 await GoTo();
         };
+        ToolTip.SetTip(_dasmAddress, Lang.T("Debugger.AddressOrName"));
         DockPanel dasmPanel = new()
         {
             Children =
@@ -212,9 +227,10 @@ public sealed class DebuggerWindow : Window
                     Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 0, 4),
                     Children = { Label(Lang.T("Debugger.Disassembly")), _dasmAddress, go, _followPc },
                 }, Avalonia.Controls.Dock.Top),
+                Dock(BuildNotesBar(), Avalonia.Controls.Dock.Top),
                 Dock(new TextBlock
                 {
-                    Text = Lang.T("Debugger.WhenPausedDoubleClickLineEnter"),
+                    Text = Lang.T("Debugger.WhenPausedDoubleClickLineEnter") + "\n" + Lang.T("Debugger.NotesHelp"),
                     FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
                 }, Avalonia.Controls.Dock.Bottom),
                 new Grid { Children = { _dasm, _dasmOverlay } },
@@ -229,7 +245,7 @@ public sealed class DebuggerWindow : Window
             Spacing = 4,
             Children =
             {
-                Label(Lang.T("Debugger.RegistersDoubleClickModify")), _registers, _regInfo,
+                Label(Lang.T("Debugger.RegistersDoubleClickModify")), _registers, _regInfo, _regPointers,
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _regName, _regValue, setReg } },
                 Label(Lang.T("Debugger.Stack")), _stack,
             },
@@ -269,8 +285,11 @@ public sealed class DebuggerWindow : Window
                     FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left,
                 },
                 new Border { Background = Brushes.Transparent, Child = _memory },
+                _memInfo,
             },
         };
+        _memory.AddressPointed += a => ShowMemoryInfo(a ?? _memory.Highlight);
+        ShowMemoryInfo(null);
 
         // breakpoints
         Button addBp = new() { Content = Lang.T("Debugger.Add") };
@@ -412,14 +431,15 @@ public sealed class DebuggerWindow : Window
             _charWidth = new FormattedText("0000000000", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                                            new Typeface(Mono), 13, Brushes.Black).Width / 10;
         // after the longest line, so the original line stays readable
-        int columns = (_dasm.ItemsSource as IEnumerable<string>)?.Max(t => t.Length) ?? 40;
+        int columns = (_dasm.ItemsSource as IEnumerable<string>)?.Max(t => t.Split('\n')[^1].Length) ?? 40;
         double left = origin.Value.X + 6 + (columns + 2) * _charWidth;
         double width = Math.Max(200, _dasmOverlay.Bounds.Width - left - 4);
         left = Math.Max(0, Math.Min(left, _dasmOverlay.Bounds.Width - width - 4));
         Canvas.SetLeft(_asmInput, left);
-        Canvas.SetTop(_asmInput, origin.Value.Y);
+        // the instruction is the last line of the item (under its label and comment)
+        Canvas.SetTop(_asmInput, origin.Value.Y + Math.Max(0, item.Bounds.Height - DasmLineHeight));
         _asmInput.Width = width;
-        _asmInput.Height = Math.Max(DasmLineHeight, item.Bounds.Height);
+        _asmInput.Height = DasmLineHeight;
     }
 
     async Task OnAssemblerKey(KeyEventArgs e)
@@ -775,8 +795,21 @@ public sealed class DebuggerWindow : Window
 
     async Task OnDasmKey(KeyEventArgs e)
     {
+        if (e.Key == Key.C && e.KeyModifiers == KeyModifiers.Control)
+        {
+            e.Handled = true;
+            await CopySelectedLines();
+            return;
+        }
         if (e.KeyModifiers != KeyModifiers.None || _lines.Count == 0)
             return;
+        if (e.Key == Key.Enter)
+        {
+            // Enter: the label and the comment of the line
+            e.Handled = true;
+            StartNote(_dasm.SelectedIndex);
+            return;
+        }
         int index = _dasm.SelectedIndex;
         int last = _lines.Count - 1;
         switch (e.Key)
@@ -885,7 +918,7 @@ public sealed class DebuggerWindow : Window
 
     async Task AddBreakpoint()
     {
-        if (!TryParseAddress(_bpAddress.Text, out ushort address))
+        if (!TryAddressOrName(_bpAddress.Text, out ushort address))
         {
             _status.Text = Lang.T("Debugger.InvalidAddress");
             return;
@@ -968,7 +1001,7 @@ public sealed class DebuggerWindow : Window
 
     async Task GoTo()
     {
-        if (!TryParseAddress(_dasmAddress.Text, out ushort a))
+        if (!TryAddressOrName(_dasmAddress.Text, out ushort a))
         {
             _status.Text = Lang.T("Debugger.InvalidAddress");
             return;
@@ -980,13 +1013,14 @@ public sealed class DebuggerWindow : Window
 
     async Task MemGoTo()
     {
-        if (!TryParseAddress(_memAddress.Text, out ushort a))
+        if (!TryAddressOrName(_memAddress.Text, out ushort a))
         {
             _status.Text = Lang.T("Debugger.InvalidAddress");
             return;
         }
         _memStart = (ushort)(a & 0xFFF0);
         _memory.Highlight = a;
+        ShowMemoryInfo(a);
         await RefreshAsync();
     }
 
@@ -1028,7 +1062,7 @@ public sealed class DebuggerWindow : Window
             {
                 ushort a = start;
                 for (int i = 0; i < lines; i++)
-                    a = (ushort)(a + m.DisassembleLine(a, block).Length);
+                    a = (ushort)(a + DisassemblyAssistant.Line(x => m.DisassembleLine(x, block), x => m.PeekBlock(block, x), a).Length);
                 return a;
             }
             return m.DisassemblyStartBefore(start, -lines, block);
@@ -1128,7 +1162,8 @@ public sealed class DebuggerWindow : Window
     // ------------------------------------------------------------------ refresh
     sealed record Snapshot(Z80State Regs, string Mapping, List<CpcMachine.DasmLine> Lines, ushort DasmStart,
                            string Stack, byte[] Memory, List<DebugBreakpoint> Breakpoints, int Blocks,
-                           List<(int Block, string Name)> Roms, bool PcInView);
+                           List<(int Block, string Name)> Roms, bool PcInView, List<AnnotatedLine> Annotated,
+                           DebugSymbols Symbols);
 
     // a refresh asked while another one runs is done right after it (never lost: breakpoint, step...)
     bool _pendingRefresh, _pendingCenter;
@@ -1185,6 +1220,9 @@ public sealed class DebuggerWindow : Window
             bool follow = _followPc.IsChecked == true && block == 0;
             centerOnPc &= block == 0;
             ushort dasmStart = _dasmStart, memStart = _memStart;
+            Dictionary<ushort, string> labels = _notes.Labels(block);
+            Dictionary<ushort, string> comments = _notes.FirstCommentLines(block);
+            bool french = Lang.Code == "fr";
             Snapshot snap = await _runner.InvokeAsync(m =>
             {
                 Z80State r = m.GetZ80State();
@@ -1206,8 +1244,17 @@ public sealed class DebuggerWindow : Window
                 }
                 // a ROM shown: the PC is marked when it runs that ROM (or outside the area of the ROM)
                 bool pcInView = block == 0 || (block < 0 && (!CpcMachine.BlockShowsRomAt(block, r.PC) || m.IsRomOfBlockMapped(block)));
-                return new Snapshot(r, m.MappingAt(r.PC), m.Disassemble(start, DasmLines, block), start, sb.ToString(),
-                                    ReadMemory(m, memStart, block), [.. m.Breakpoints], m.RamBlocks, m.DebugRoms(), pcInView);
+                // the assistant: names of the addresses, comments (firmware in the RAM, screen of the CRTC)
+                int[] crtc = new int[16];
+                for (int i = 0; i < crtc.Length; i++)
+                    crtc[i] = (int)m.NativeCPCRegister(i);
+                DebugSymbols symbols = new(labels, comments, m.IsBasic10, m.PeekZ80(0xBB5A) == 0xCF, crtc, french);
+                Func<ushort, byte> peek = a => m.PeekBlock(block, a);
+                List<CpcMachine.DasmLine> lines = DisassemblyAssistant.Disassemble(a => m.DisassembleLine(a, block), peek, start, DasmLines);
+                List<AnnotatedLine> annotated = DisassemblyAssistant.Annotate(lines, peek, symbols, pcInView ? r : null);
+                return new Snapshot(r, m.MappingAt(r.PC), lines, start, sb.ToString(),
+                                    ReadMemory(m, memStart, block), [.. m.Breakpoints], m.RamBlocks, m.DebugRoms(), pcInView,
+                                    annotated, symbols);
             });
             if (snap == null)
                 return;
@@ -1218,22 +1265,38 @@ public sealed class DebuggerWindow : Window
                 return;
             }    // block changed meanwhile: again
             _dasmStart = snap.DasmStart;
-            _lines = snap.Lines;
+            _symbols = snap.Symbols;
             // breakpoints and PC: in the memory of the Z80, or in a ROM shown (its breakpoints)
             HashSet<ushort> bpSet = block > 0 ? []
                 : snap.Breakpoints.Where(b => b.Kind == BreakpointKind.Execute && (block == 0 || ShownBy(b, block))).Select(b => b.Address).ToHashSet();
             int selected = _dasm.SelectedIndex;
             // new lines = new containers: the focused line disappears, the focus must stay in the list
             bool hadFocus = _dasm.IsKeyboardFocusWithin;
-            _dasm.ItemsSource = snap.Lines.Select(l =>
-                $"{(bpSet.Contains(l.Address) ? "●" : " ")}{(snap.PcInView && l.Address == snap.Regs.PC ? "▶" : " ")} {l.Address:X4}  {l.Bytes,-12} {l.Text}").ToList();
-            int pcIndex = !snap.PcInView ? -1 : snap.Lines.FindIndex(l => l.Address == snap.Regs.PC);
-            _dasm.SelectedIndex = centerOnPc && pcIndex >= 0 ? pcIndex : Math.Min(selected, snap.Lines.Count - 1);
-            if (hadFocus && !_asmInput.IsFocused)
+            // the items: label, comment of the user and instruction; as many as fit in the height of the list
+            List<string> items = [];
+            List<CpcMachine.DasmLine> shown = [];
+            int height = 0;
+            int pcLine = !snap.PcInView ? -1 : snap.Lines.FindIndex(l => l.Address == snap.Regs.PC);
+            for (int i = 0; i < snap.Lines.Count; i++)
+            {
+                CpcMachine.DasmLine l = snap.Lines[i];
+                string text = LineText(l, snap.Annotated[i], snap.Symbols, block, bpSet.Contains(l.Address), i == pcLine);
+                int rows = text.Count(c => c == '\n') + 1;
+                if (shown.Count > 0 && height + rows > DasmLines && i > pcLine)
+                    break;
+                height += rows;
+                items.Add(text);
+                shown.Add(l);
+            }
+            _lines = shown;
+            _dasm.ItemsSource = items;
+            int pcIndex = pcLine < shown.Count ? pcLine : -1;
+            _dasm.SelectedIndex = centerOnPc && pcIndex >= 0 ? pcIndex : Math.Min(selected, shown.Count - 1);
+            if (hadFocus && !_asmInput.IsFocused && !_noteInput.IsFocused)
                 FocusDasmLine();
             if (_asmAddress is int editing)
             {
-                int i = snap.Lines.FindIndex(l => l.Address == editing);
+                int i = _lines.FindIndex(l => l.Address == editing);
                 if (i < 0 || !_runner.Paused)
                     StopAssembler();
                 else
@@ -1242,7 +1305,15 @@ public sealed class DebuggerWindow : Window
                     PlaceAssembler();
                 }
             }
+            if (_noteAddress is int note)
+            {
+                if (_lines.FindIndex(l => l.Address == note) < 0 || _noteBlock != block)
+                    StopNote();
+                else
+                    PlaceNote();
+            }
             ShowRegisters(snap.Regs, snap.Mapping);
+            ShowRegisterPointers(snap.Regs);
             _stack.Text = snap.Stack;
             _memory.SetContent(memStart, snap.Memory);
             _bpList.ItemsSource = _breakpoints.Select(b => b.Description).ToList();
@@ -1328,6 +1399,7 @@ public sealed class DebuggerWindow : Window
         _memStart = (ushort)(address & 0xFFF0);
         _memAddress.Text = $"&{address:X4}";
         _memory.Highlight = address;
+        ShowMemoryInfo(address);
         _status.Text = Lang.F("Debugger.MemoryAddress", from, address);
         await RefreshAsync();
     }

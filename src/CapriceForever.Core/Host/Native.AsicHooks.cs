@@ -120,3 +120,18 @@ public static unsafe partial class Native
     public static void Net4CpcIn(tNativeCPC* NativeCPC, ushort port, byte* value, byte* update) =>
         CpcMachine.OnNet4CpcIn(port, value, update);
 }
+
+public static unsafe partial class Native
+{
+    /// <summary>A breakpoint on a port exists (CpcMachine.Conditions.cs): the hooks of the ports are called.</summary>
+    public static bool PortBreakpointsActive => CpcMachine.PortBreakpointsActive;
+
+    /// <summary>A port of a breakpoint was reached: IsBreakpointDetected stops the engine before the next instruction.</summary>
+    public static bool PortBreakpointHit => CpcMachine.PortBreakpointHit;
+
+    /// <summary>Write to a port (hook in z80_OUT_handler): a breakpoint on it.</summary>
+    public static void PortBreakpointOut(tNativeCPC* NativeCPC, ushort port, byte value) => CpcMachine.OnPortBreakpoint(port, value, true);
+
+    /// <summary>Read of a port (hook in z80_IN_handler): a breakpoint on it.</summary>
+    public static void PortBreakpointIn(tNativeCPC* NativeCPC, ushort port) => CpcMachine.OnPortBreakpoint(port, 0, false);
+}

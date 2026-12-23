@@ -355,21 +355,6 @@ public sealed unsafe partial class CpcMachine
         return true;
     }
 
-    /// <summary>The engine stopped on a breakpoint: false when it is only an execution breakpoint of a ROM not mapped.</summary>
-    bool IsRealBreakpoint(ushort pc)
-    {
-        if (_tempBreakpoint == pc)
-            return true;
-        foreach (DebugBreakpoint bp in _breakpoints)
-        {
-            if (bp.Kind != BreakpointKind.Execute)
-                return true;        // read / write: as the engine says
-            if (bp.Address == pc && AppliesNow(bp))
-                return true;
-        }
-        return false;
-    }
-
     public void AddBreakpoint(DebugBreakpoint bp)
     {
         if (!_breakpoints.Contains(bp))
@@ -424,8 +409,11 @@ public sealed unsafe partial class CpcMachine
                 case BreakpointKind.Read:
                     b->mem_read = bp.Address;
                     break;
-                default:
+                case BreakpointKind.Write:
                     b->mem_write = bp.Address;
+                    break;
+                default:
+                    // a port: the hooks of the engine (PortBreakpointHit), the entry only keeps the checks on
                     break;
             }
             // lower ROM: always the same; RAM breakpoints are seen whatever the ROM state
@@ -444,6 +432,8 @@ public sealed unsafe partial class CpcMachine
         }
         NativeCPC->Breakpoints = _nativeBreakpoints;
         NativeCPC->nb_breakpoints = (uint)n;
+        PortBreakpointsActive = _breakpoints.Any(b => b.IsPort);
+        ForgetUnusedHits();
     }
 
     void FreeBreakpoints()
@@ -460,8 +450,9 @@ public sealed unsafe partial class CpcMachine
     /// <summary>Called by RunFrame for EC_BREAKPOINT: true = stop the frame here.</summary>
     bool OnBreakpoint()
     {
-        // a breakpoint of a ROM while the RAM (or another ROM) is there: the engine goes on (it does not stop again here)
-        if (!IsRealBreakpoint(NativeCPC->Z80->Regs.PC.UShort.l))
+        // a breakpoint of a ROM while the RAM (or another ROM) is there, a condition false, a pass before the one
+        // asked: the engine goes on (it does not stop again here)
+        if (!ShouldStop(memory: true))
             return false;
         if (_tempBreakpoint.HasValue)
         {
@@ -478,6 +469,7 @@ public sealed unsafe partial class CpcMachine
     {
         tNativeCPC* cpc = NativeCPC;
         ushort pc = cpc->Z80->Regs.PC.UShort.l;
+        ForgetPortHit();
         cpc->step_by_step = 1;
         _running = this;
         try
@@ -542,7 +534,6 @@ public sealed unsafe partial class CpcMachine
     public StepOutResult StepOutPart(ushort startSp, int maxInstructions)
     {
         tNativeCPC* cpc = NativeCPC;
-        HashSet<ushort> executeBreakpoints = _breakpoints.Where(b => b.Kind == BreakpointKind.Execute).Select(b => b.Address).ToHashSet();
         for (int i = 0; i < maxInstructions; i++)
         {
             ushort pc = cpc->Z80->Regs.PC.UShort.l;
@@ -553,7 +544,7 @@ public sealed unsafe partial class CpcMachine
             // a return done (a RET cc not taken leaves SP as it was), with the stack of the current procedure
             if (ret && cpc->Z80->Regs.SP.UShort.l == (ushort)(sp + 2) && (ushort)(sp - startSp) < 0x8000)
                 return StepOutResult.Reached;
-            if (executeBreakpoints.Contains(cpc->Z80->Regs.PC.UShort.l) && IsRealBreakpoint(cpc->Z80->Regs.PC.UShort.l))
+            if (ShouldStop(memory: false))
                 return StepOutResult.Breakpoint;
         }
         return StepOutResult.Running;
@@ -568,7 +559,6 @@ public sealed unsafe partial class CpcMachine
     public VsyncResult RunToVsync()
     {
         tNativeCPC* cpc = NativeCPC;
-        HashSet<ushort> executeBreakpoints = _breakpoints.Where(b => b.Kind == BreakpointKind.Execute).Select(b => b.Address).ToHashSet();
         bool wasInVsync = cpc->CRTC->flag_invsync != 0;
         long startFrame = FrameCount;
         // a frame is about 20000 µs: at least 5000 instructions, never more than 20000
@@ -579,7 +569,7 @@ public sealed unsafe partial class CpcMachine
             if (inVsync && !wasInVsync)
                 return VsyncResult.Reached;
             wasInVsync = inVsync;
-            if (executeBreakpoints.Contains(cpc->Z80->Regs.PC.UShort.l) && IsRealBreakpoint(cpc->Z80->Regs.PC.UShort.l))
+            if (ShouldStop(memory: false))
                 return VsyncResult.Breakpoint;
             if (FrameCount - startFrame > 3)
                 break;

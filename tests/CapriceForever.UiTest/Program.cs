@@ -282,6 +282,43 @@ if (Environment.GetEnvironmentVariable("DBGRUN") is string runShot)
     dbg.CaptureRenderedFrame()?.Save(runShot + ".png");
 }
 
+// Breakpoints that decide (DBGBP): on a port (OUT &F6: the PPI, the keyboard read at each frame), from a pass
+// (interrupt entry &0038, 10th pass), with a condition never true, an unreadable condition
+if (Environment.GetEnvironmentVariable("DBGBP") is string bpShot)
+{
+    DebuggerWindow dbg = window.OpenDebugger();
+    dbg.Height = 900;
+    Pump(2000);
+    void Wait(Task t)
+    {
+        while (!t.IsCompleted)
+            Pump(20);
+        Pump(200);
+    }
+    T WaitFor<T>(Task<T> t)
+    {
+        Wait(t);
+        return t.Result;
+    }
+    Wait(dbg.RunCommand(Key.F5));
+    Console.WriteLine("Condition illisible : " + WaitFor(dbg.AddBreakpointForTest(0, "&0038", "A = = 3", "")));
+    WaitFor(dbg.AddBreakpointForTest(3, "&F6", "", ""));
+    Console.WriteLine("Liste : " + string.Join(" | ", dbg.BreakpointsForTest));
+    Console.WriteLine("Arrêt : " + WaitFor(dbg.RunUntilBreakpointForTest(3000)));
+    Console.WriteLine("Liste : " + string.Join(" | ", dbg.BreakpointsForTest));
+    dbg.CaptureRenderedFrame()?.Save(bpShot + "_port.png");
+    Wait(dbg.ClearBreakpointsForTest());
+    WaitFor(dbg.AddBreakpointForTest(0, "&0038", "", "10"));
+    WaitFor(dbg.AddBreakpointForTest(0, "&B941", "A = &1234", ""));
+    Console.WriteLine("Arrêt : " + WaitFor(dbg.RunUntilBreakpointForTest(3000)));
+    Console.WriteLine("Liste : " + string.Join(" | ", dbg.BreakpointsForTest));
+    Wait(dbg.ClearBreakpointsForTest());
+    WaitFor(dbg.AddBreakpointForTest(4, "&F5", "VAL = 0 OR PORT >= &F500", ""));
+    Console.WriteLine("Arrêt : " + WaitFor(dbg.RunUntilBreakpointForTest(3000)));
+    dbg.CaptureRenderedFrame()?.Save(bpShot + "_cond.png");
+    Wait(dbg.ClearBreakpointsForTest());
+}
+
 // Speed of the emulation with the Débogueur Z80 open while the CPC runs (DBGSPEED): speed without it, with it,
 // and the time a refresh of the debugger takes on the emulation thread
 if (Environment.GetEnvironmentVariable("DBGSPEED") is not null)

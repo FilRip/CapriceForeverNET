@@ -4,5 +4,7 @@ public enum BreakpointKind
 {
     Execute,
     Read,
-    Write
+    Write,
+    PortOut,
+    PortIn
 }

@@ -31,7 +31,8 @@ public sealed partial class DebuggerWindow : Window
 
     readonly EmulatorRunner _runner;
     readonly MainWindow _main;
-    readonly List<DebugBreakpoint> _breakpoints = [];   // kept here: reapplied to each new machine
+    readonly List<DebugBreakpoint> _breakpoints = [];
+    Func<string, int?> _conditionNames;                  // the names of the conditions, given to each new machine   // kept here: reapplied to each new machine
     readonly DispatcherTimer _timer;
     const int LiveRefreshMs = 20;         // a frame of the CPC (50 Hz); a refresh still running delays the next one
     const int SlowRefreshMs = 300;
@@ -82,7 +83,7 @@ public sealed partial class DebuggerWindow : Window
     readonly CheckBox _followPc = new() { Content = Lang.T("Debugger.FollowPC"), IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
     readonly ComboBox _regName = new() { ItemsSource = new[] { "PC", "SP", "AF", "BC", "DE", "HL", "IX", "IY", "AF'", "BC'", "DE'", "HL'" }, SelectedIndex = 0, Width = 80 };
     readonly TextBox _regValue = new() { Width = 80, Watermark = "&0000" };
-    readonly ComboBox _bpKind = new() { ItemsSource = new[] { Lang.T("Debugger.Execution"), Lang.T("Debugger.Read"), Lang.T("Debugger.Write") }, SelectedIndex = 0, Width = 110 };
+    readonly ComboBox _bpKind = new() { ItemsSource = new[] { Lang.T("Debugger.Execution"), Lang.T("Debugger.Read"), Lang.T("Debugger.Write"), Lang.T("Debugger.PortOut"), Lang.T("Debugger.PortIn") }, SelectedIndex = 0, Width = 120 };
     readonly TextBox _bpAddress = new() { Width = 80, Watermark = "&0000" };
 
     // inline assembler: input box to the right of the disassembled line (machine paused)
@@ -352,6 +353,8 @@ public sealed partial class DebuggerWindow : Window
                     Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 0, 4),
                     Children = { _bpKind, _bpAddress, addBp, delBp, clearBp },
                 }, Avalonia.Controls.Dock.Top),
+                // condition and pass (DebuggerWindow.Breakpoints.cs)
+                Dock(BuildBreakpointConditionRow(), Avalonia.Controls.Dock.Top),
                 _bpList,
             },
         };
@@ -652,7 +655,8 @@ public sealed partial class DebuggerWindow : Window
 
     void OnMachineStarted(CpcMachine m)
     {
-        // new machine (model change, snapshot...): same breakpoints
+        // new machine (model change, snapshot...): same breakpoints, same names in their conditions
+        m.ConditionNames = _conditionNames;
         foreach (DebugBreakpoint bp in _breakpoints)
             m.AddBreakpoint(bp);
     }
@@ -664,7 +668,7 @@ public sealed partial class DebuggerWindow : Window
         if (!IsVisible)
             Show();
         Activate();
-        await RefreshAsync(centerOnPc: true, reason: Lang.T("Debugger.StoppedBreakpoint"));
+        await RefreshAsync(centerOnPc: true, reason: await StopReason());
     });
 
     async void OnKey(object sender, KeyEventArgs e)
@@ -987,8 +991,22 @@ public sealed partial class DebuggerWindow : Window
             return;
         }
         BreakpointKind kind = (BreakpointKind)Math.Max(0, _bpKind.SelectedIndex);
-        int block = Math.Min(0, _block);       // a ROM shown: the breakpoint is in that ROM
-        DebugBreakpoint bp = await _runner.InvokeAsync(m => m.CreateBreakpoint(kind, address, block));
+        if (!ReadConditionFields(out string condition, out int pass))
+            return;
+        DebugBreakpoint bp;
+        if (kind is BreakpointKind.PortOut or BreakpointKind.PortIn)
+        {
+            // a port: "&7F" all the ports &7Fxx, "&7F00" that one
+            (ushort port, ushort mask) = PortOf(address);
+            bp = new DebugBreakpoint(kind, port, false, false, 0, condition, pass, mask);
+        }
+        else
+        {
+            int block = Math.Min(0, _block);       // a ROM shown: the breakpoint is in that ROM
+            bp = await _runner.InvokeAsync(m => m.CreateBreakpoint(kind, address, block));
+            if (bp != null)
+                bp = bp with { Condition = condition, HitTarget = pass };
+        }
         if (bp != null && !_breakpoints.Contains(bp))
             _breakpoints.Add(bp);
         await PushBreakpoints();
@@ -1004,6 +1022,12 @@ public sealed partial class DebuggerWindow : Window
         if (i < 0 || i >= _breakpoints.Count)
             return;
         DebugBreakpoint bp = _breakpoints[i];
+        if (bp.IsPort)
+        {
+            // a port: nothing to show in the disassembly
+            _status.Text = bp.Description;
+            return;
+        }
         ushort address = bp.Address;
         int block = 0;
         if (_runner.Paused)
@@ -1052,8 +1076,11 @@ public sealed partial class DebuggerWindow : Window
     async Task PushBreakpoints()
     {
         List<DebugBreakpoint> copy = [.. _breakpoints];
+        Func<string, int?> names = _conditionNames = ConditionNames();
         await _runner.InvokeAsync(m =>
         {
+            m.ConditionNames = names;
+            m.ForgetConditions();
             m.ClearBreakpoints();
             foreach (DebugBreakpoint bp in copy)
                 m.AddBreakpoint(bp);
@@ -1201,7 +1228,7 @@ public sealed partial class DebuggerWindow : Window
     sealed record Snapshot(Z80State Regs, string Mapping, List<CpcMachine.DasmLine> Lines, ushort DasmStart,
                            string Stack, List<DebugBreakpoint> Breakpoints, int Blocks,
                            List<(int Block, string Name)> Roms, bool PcInView, List<AnnotatedLine> Annotated,
-                           DebugSymbols Symbols);
+                           DebugSymbols Symbols, List<int> Hits);
 
     // a refresh asked while another one runs is done right after it (never lost: breakpoint, step...)
     bool _pendingRefresh, _pendingCenter;
@@ -1318,7 +1345,7 @@ public sealed partial class DebuggerWindow : Window
                 List<AnnotatedLine> annotated = DisassemblyAssistant.Annotate(lines, peek, symbols, pcInView ? r : null, automatic);
                 return new Snapshot(r, m.MappingAt(r.PC), lines, start, sb.ToString(),
                                     [.. m.Breakpoints], m.RamBlocks, m.DebugRoms(), pcInView,
-                                    annotated, symbols);
+                                    annotated, symbols, [.. m.Breakpoints.Select(m.HitCount)]);
             }
             if (snap == null)
                 return;
@@ -1393,7 +1420,11 @@ public sealed partial class DebuggerWindow : Window
             _stackScroll.IsEnabled = stackMax > 0;
             _stackScrolling = false;
             // the list of the breakpoints, made again only when it changes (the lines chosen stay chosen)
-            List<string> bps = [.. _breakpoints.Select(b => b.Description)];
+            List<string> bps = [.. _breakpoints.Select(b =>
+            {
+                int k = snap.Breakpoints.IndexOf(b);
+                return BreakpointText(b, k >= 0 && k < snap.Hits.Count ? snap.Hits[k] : 0);
+            })];
             if (_bpList.ItemsSource is not List<string> shownBps || !shownBps.SequenceEqual(bps))
                 _bpList.ItemsSource = bps;
             if (reason != null)

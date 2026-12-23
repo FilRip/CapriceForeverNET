@@ -826,6 +826,17 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
   désassemblage, par adresse, avec la première ligne de leur commentaire (et leur bloc de RAM ou leur ROM quand ce
   n'est pas la mémoire vue par le Z80) : double-clic ou Entrée, le désassemblage va au label ; Suppr efface le
   label (son commentaire reste).
+- Points d'arrêt sur les ports : *Port (OUT)* s'arrête après une écriture vers le port, *Port (IN)* après une
+  lecture. `&7F` vise tous les ports `&7Fxx` (comme le CPC les décode : Gate Array), `&7F00` ce port seul ; la barre
+  d'état dit le port, l'octet écrit et l'adresse de l'instruction (`Port &7F00 écrit (OUT &8D) par l'instruction en
+  &0879`), le PC est sur l'instruction suivante.
+- Condition et passage (ligne sous le type et l'adresse) : un point d'arrêt ne s'arrête que si sa condition est
+  vraie, et seulement à partir du passage donné ; la liste montre ses passages (`— 10 passage(s)`), *Modifier* donne
+  la condition et le passage aux points d'arrêt choisis. Conditions : nombres (`&41`, `#41`, `65`, `%0101`),
+  registres (`A`... `HL`, `IX`, `SP`, `PC`, `IXH`, `AF'`...), `PORT` et `VAL` (le port et l'octet écrit d'un OUT,
+  l'octet de l'adresse pour la mémoire), `PEEK(x)` et `DEEK(x)`, les labels et les noms du firmware, les opérateurs
+  `= <> < <= > >=`, `AND OR NOT`, `& | ^ + -` (un espace après un `&` opérateur : `A & &0F`). Exemples : `A = &41`,
+  `HL >= &C000 AND B <> 0`, `VAL & &C0 = &40` (un OUT vers le Gate Array qui choisit une couleur).
 - Double-clic sur un point d'arrêt de la liste des points d'arrêt : le désassemblage va à son adresse (avec
   quelques lignes au-dessus), dans la ROM concernée si elle n'est pas connectée ; pour un point d'arrêt en lecture
   ou en écriture, la mémoire va aussi à l'adresse. Seule la vue change : ni le PC ni les registres ne bougent, et

@@ -131,5 +131,28 @@ if probe not in text:
     if n != 3:
         sys.exit(f"patches.py: {n} beam detections of the lightguns found in the video engines (3 expected)")
 
+# - Breakpoints of the debugger on the ports (CpcMachine.Conditions.cs): the writes and reads of the ports go to
+#   Native.PortBreakpointOut / PortBreakpointIn when there is one, and IsBreakpointDetected stops the engine before
+#   the next instruction when a port of a breakpoint was reached.
+old = "        if (Net4CpcPortsActive) Net4CpcOut(NativeCPC, port.UShort.l, (byte)val);\n"
+new = old + "        if (PortBreakpointsActive) PortBreakpointOut(NativeCPC, port.UShort.l, (byte)val);\n"
+if new not in text:
+    if old not in text:
+        sys.exit("patches.py: the Net4CPC hook of z80_OUT_handler not found")
+    text = text.replace(old, new, 1)
+old = "        if (Net4CpcPortsActive) Net4CpcIn(NativeCPC, port.UShort.l, &ret_val, &val_update);\n"
+new = old + "        if (PortBreakpointsActive) PortBreakpointIn(NativeCPC, port.UShort.l);\n"
+if new not in text:
+    if old not in text:
+        sys.exit("patches.py: the Net4CPC hook of z80_IN_handler not found")
+    text = text.replace(old, new, 1)
+old = "  public static byte IsBreakpointDetected(tNativeCPC* NativeCPC)\n  {\n    unchecked\n    {\n"
+new = old + "        if (PortBreakpointHit) return 1;\n"
+if new not in text:
+    if old not in text:
+        sys.exit("patches.py: IsBreakpointDetected not found in Native_CPCExecute.g.cs")
+    text = text.replace(old, new, 1)
+
 path.write_text(text, encoding="utf-8")
-print("patches.py: DMA, FDC head, speech, M4, YM, USIfAC, Symbiface, Net4CPC and lightgun hooks in place")
+print("patches.py: DMA, FDC head, speech, M4, YM, USIfAC, Symbiface, Net4CPC, lightgun and port breakpoint hooks in place")
+

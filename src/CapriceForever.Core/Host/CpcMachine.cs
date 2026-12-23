@@ -523,6 +523,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         uint code;
         int guard = 0;
         BreakpointHit = false;
+        ForgetPortHit();           // a port reached by a step before: not a stop now
         _running = this;           // the hooks of the engine (head steps of the FDC) go to this machine
         UpdateDriveMotor();
         // the image of a frame gone back (CpcMachine.Rewind.cs): the frame only, nothing recorded or typed

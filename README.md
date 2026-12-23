@@ -855,6 +855,15 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
   aussi tout seul les textes (au moins 6 caractères, surtout des lettres, terminés par un 0 ou par leur dernier
   caractère + &80 comme dans les ROM du CPC, 12 caractères sans fin), montrés en `db "Ready",#00` ou
   `db "Loadin","g"+#80`, et les octets répétés (8 fois au moins, `ds 23,#C7`), jamais sur la ligne du PC.
+- *Exporter .asm...* (barre des annotations) : écrit une partie du désassemblage dans un fichier source `.asm`
+  à réassembler (RASM, WinAPE). On choisit l'adresse de début, l'adresse de fin (comprise) et le point d'entrée
+  (proposés : la ligne choisie, 256 octets), en hexadécimal ou par un nom, et les commentaires automatiques ou non.
+  Le fichier reprend les lignes comme le débogueur les montre (bloc de mémoire affiché, données `db` / `dw` / `ds`,
+  `rst #08` suivi de son `dw`, octet inconnu en `db`), avec les labels de l'utilisateur, un label `l_XXXX` pour
+  chaque CALL / JP / JR / DJNZ vers une instruction de la zone qui n'en a pas, les noms utilisés dans les
+  instructions, ceux qui sont hors de la zone (firmware, labels extérieurs, `SCREEN`) donnés par `equ`, les
+  commentaires de l'utilisateur au-dessus de leur ligne et ceux de l'assistant en fin de ligne, puis `org` et `run`
+  avec le point d'entrée (son label quand il en a un).
 - Plusieurs lignes : Maj+clic, Ctrl+clic (Ctrl+A : toutes) ; Ctrl+C les copie telles qu'affichées (labels et
   commentaires compris).
 - Assistant du désassemblage (des règles, pas une IA générative), activé par la case *Commentaires automatiques*

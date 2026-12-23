@@ -313,6 +313,16 @@ if (Environment.GetEnvironmentVariable("DBGNOTES") is string notesShot)
     Wait(dbg.NoteForTest(0xBB00, "dw 3"));
     Console.WriteLine("dw 3 :\n" + string.Join("\n", dbg.DasmTextForTest.Take(3)));
     Wait(dbg.NoteForTest(0xBB00, ""));
+    // export .asm: &0580 - &05C0, entry &0591 (the label demarrage)
+    Task<string> asm = dbg.AsmForTest(0x0580, 0x05C0, 0x0591);
+    Wait(asm);
+    Console.WriteLine("Export .asm :\n" + string.Join("\n", asm.Result.Split('\n').Take(30)));
+    AsmExportWindow asmDialog = new(0x0580, 0x067F, 0x0580, true, (string t, out ushort v) => ushort.TryParse(t.TrimStart('&'), System.Globalization.NumberStyles.HexNumber, null, out v));
+    _ = asmDialog.ShowDialog(dbg);
+    Pump(400);
+    asmDialog.CaptureRenderedFrame()?.Save(notesShot + "_asm.png");
+    asmDialog.AcceptForTest("&0580", "&05C0", "&0591");
+    Console.WriteLine("Fenêtre export : " + asmDialog.Result);
     // the tab of the labels, a label shown; the stack; breakpoints removed by Suppr
     dbg.SelectTabForTest(1);
     Pump(300);

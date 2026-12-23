@@ -100,8 +100,11 @@ public sealed partial class DebuggerWindow
         Closed += (_, _) => _notes.Changed -= OnNotesChanged;
         UpdateNoteName();
         // on two lines when the disassembly is narrow (it does not go under the registers)
+        Button export = new() { Content = Lang.T("Debugger.AsmExportMenu") };
+        ToolTip.SetTip(export, Lang.T("Debugger.AsmExportTip"));
+        export.Click += async (_, _) => await ExportAsm();
         WrapPanel bar = new() { Orientation = Avalonia.Layout.Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
-        foreach (Control c in new Control[] { new TextBlock { Text = Lang.T("Debugger.Annotations"), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, _noteName, _noteFiles, load, clear })
+        foreach (Control c in new Control[] { new TextBlock { Text = Lang.T("Debugger.Annotations"), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, _noteName, _noteFiles, load, clear, export })
         {
             c.Margin = new Thickness(0, 2, 6, 2);
             bar.Children.Add(c);
@@ -200,6 +203,66 @@ public sealed partial class DebuggerWindow
         if (comment >= 0)
             Add(inlines, rest[comment..], AppTheme.DasmBrush("DasmAuto"));
     }
+
+    // ------------------------------------------------------------------ export .asm
+    /// <summary>
+    /// "Exporter .asm...": the area chosen (from the selected line, 256 bytes; entry: its start), written as a source
+    /// with the labels, the comments and the data (CapriceForever.Core.Debug.AsmExport).
+    /// </summary>
+    async Task ExportAsm()
+    {
+        ushort first = _dasm.SelectedIndex >= 0 && _dasm.SelectedIndex < _lines.Count ? _lines[_dasm.SelectedIndex].Address : _dasmStart;
+        AsmExportWindow dialog = new(first, (ushort)Math.Min(0xFFFF, first + 0xFF), first, AutoComments, TryAddressOrName) { Icon = Icon };
+        await dialog.ShowDialog(this);
+        if (dialog.Result is not (ushort start, ushort end, ushort entry, bool automatic))
+            return;
+        string text = await AsmText(start, end, entry, automatic);
+        string baseName = _notes.Name ?? "desassemblage";
+        Avalonia.Platform.Storage.IStorageFile file = await StorageProvider.SaveFileAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+        {
+            Title = Lang.T("Debugger.AsmExport"),
+            SuggestedFileName = $"{baseName} {start:X4}-{end:X4}.asm",
+            DefaultExtension = "asm",
+            ShowOverwritePrompt = true,
+            FileTypeChoices = [new Avalonia.Platform.Storage.FilePickerFileType(Lang.T("Disassembler.AsmFiles")) { Patterns = ["*.asm", "*.txt"] }],
+        });
+        string path = file?.LocalPath();
+        if (path == null)
+            return;
+        try
+        {
+            await File.WriteAllTextAsync(path, text.Replace("\n", Environment.NewLine));
+            _status.Text = Lang.F("Debugger.AsmSaved", path);
+        }
+        catch (Exception ex)
+        {
+            _status.Text = ex.Message;
+        }
+    }
+
+    /// <summary>The source of an area (the block shown: memory of the Z80, RAM, ROM).</summary>
+    Task<string> AsmText(ushort start, ushort end, ushort entry, bool automatic)
+    {
+        int block = _block;
+        Dictionary<ushort, string> labels = _notes.Labels(block);
+        Dictionary<ushort, string> firstLines = _notes.FirstCommentLines(block);
+        Dictionary<ushort, string> comments = [];
+        foreach (KeyValuePair<(int Block, ushort Address), DebugAnnotation> p in _notes.Items)
+            if (p.Value.Comment != null && (p.Key.Block == block || (p.Key.Block == 0 && !comments.ContainsKey(p.Key.Address))))
+                comments[p.Key.Address] = p.Value.Comment;
+        Func<ushort, DataDirective?> data = _notes.DataDirectives(block);
+        bool french = Lang.Code == "fr";
+        string title = Lang.F("Debugger.AsmTitle", DateTime.Now.ToString("g", System.Globalization.CultureInfo.CurrentCulture));
+        return _runner.InvokeAsync(m =>
+        {
+            DebugSymbols symbols = DebugSymbols.Of(m, labels, firstLines, french);
+            DasmOptions options = new() { Automatic = automatic, Data = data };
+            return AsmExport.Export(a => m.DisassembleLine(a, block), a => m.PeekBlock(block, a), start, end, entry, options, symbols, labels, comments, title);
+        });
+    }
+
+    /// <summary>For the tests: the source of an area.</summary>
+    public Task<string> AsmForTest(ushort start, ushort end, ushort entry) => AsmText(start, end, entry, AutoComments);
 
     // ------------------------------------------------------------------ the tab of the labels
     readonly ListBox _labelList = new() { FontFamily = Mono, FontSize = 12, MinHeight = 80 };

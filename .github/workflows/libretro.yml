@@ -1,0 +1,112 @@
+# The RetroArch core of Caprice Forever .NET (src/CapriceForever.Libretro): NativeAOT compiles it only for the system
+# it runs on, so each system builds its own on a machine of GitHub:
+#   Windows x64           capriceforever_libretro.dll
+#   Linux x64, arm64      capriceforever_libretro.so     (Ubuntu 22.04: glibc 2.35 and later)
+#   macOS                 capriceforever_libretro.dylib  (universal: Apple Silicon and Intel)
+# Each one in a .zip with capriceforever_libretro.info (the core goes into the "cores" folder of RetroArch, the
+# .info into its "info" folder).
+#   - by hand: Actions > Libretro > Run workflow; the .zip are in the "Artifacts" of the run;
+#   - a tag v* (git tag v1.0 && git push origin v1.0): the .zip are also put in a GitHub release of that name.
+name: Libretro
+
+on:
+  workflow_dispatch:
+  push:
+    tags: [ "v*" ]
+
+permissions:
+  contents: write          # the release of a tag
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  build:
+    name: Build (${{ matrix.rid }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, rid: win-x64, file: capriceforever_libretro.dll }
+          - { os: ubuntu-22.04, rid: linux-x64, file: capriceforever_libretro.so }
+          - { os: ubuntu-22.04-arm, rid: linux-arm64, file: capriceforever_libretro.so }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Compiler and zlib (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+
+      - name: Core (NativeAOT)
+        shell: bash
+        run: dotnet publish src/CapriceForever.Libretro -c Release -r ${{ matrix.rid }} -o out
+
+      - name: Exported functions (Linux)
+        if: runner.os == 'Linux'
+        run: nm -D --defined-only out/${{ matrix.file }} | grep -E " retro_(run|load_game|serialize)$"
+
+      - name: Archive
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp out/${{ matrix.file }} src/CapriceForever.Libretro/capriceforever_libretro.info dist/
+          cd dist
+          if [ "$RUNNER_OS" = "Windows" ]; then 7z a ../capriceforever_libretro-${{ matrix.rid }}.zip *; else zip ../capriceforever_libretro-${{ matrix.rid }}.zip *; fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: capriceforever_libretro-${{ matrix.rid }}
+          path: capriceforever_libretro-${{ matrix.rid }}.zip
+          if-no-files-found: error
+
+  macos:
+    name: Build (osx, universal)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Core (NativeAOT, Apple Silicon and Intel)
+        run: |
+          dotnet publish src/CapriceForever.Libretro -c Release -r osx-arm64 -o out-arm64
+          dotnet publish src/CapriceForever.Libretro -c Release -r osx-x64 -o out-x64
+
+      - name: Universal library
+        run: |
+          mkdir -p dist
+          lipo -create out-arm64/capriceforever_libretro.dylib out-x64/capriceforever_libretro.dylib -output dist/capriceforever_libretro.dylib
+          lipo -info dist/capriceforever_libretro.dylib
+          nm -gU dist/capriceforever_libretro.dylib | grep -E " _retro_(run|load_game|serialize)$"
+          codesign --force --sign - dist/capriceforever_libretro.dylib
+          cp src/CapriceForever.Libretro/capriceforever_libretro.info dist/
+          cd dist && zip ../capriceforever_libretro-osx-universal.zip *
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: capriceforever_libretro-osx-universal
+          path: capriceforever_libretro-osx-universal.zip
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ build, macos ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: zip
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: zip/*.zip

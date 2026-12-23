@@ -212,7 +212,7 @@ public sealed unsafe partial class CpcMachine
         List<RewindRegion> list =
         [
             new((nint)n->pbRAM, (int)n->ram_size * 1024, Array.Empty<(int, int)>()),
-            new((nint)n, sizeof(tNativeCPC), Fields(typeof(tNativeCPC),
+            new((nint)n, sizeof(tNativeCPC), Fields<tNativeCPC>(
                 "paused", "turbo_mode", "wait_for_next_frame", "step_by_step", "SoundVolume", "ScreenType", "ScreenIntensity",
                 "NightModeActive", "ShowBrightSYNC", "Mode2AntiAliasing", "SpeakerStereo", "Speaker16Bits", "SpeakerFreq",
                 "PlayCityStereo", "PlayCity16Bits", "PlayCityFreq", "PlayCityInvert", "Breakpoints", "LastBreakpointPC",
@@ -226,7 +226,7 @@ public sealed unsafe partial class CpcMachine
             new((nint)n->CRTC, sizeof(tCRTC), Array.Empty<(int, int)>()),
             new((nint)n->GateArray, sizeof(tGateArray), Array.Empty<(int, int)>()),
             new((nint)n->PPI, sizeof(tPPI), Array.Empty<(int, int)>()),
-            new((nint)n->PSG, sizeof(tPSG), Fields(typeof(tPSG),
+            new((nint)n->PSG, sizeof(tPSG), Fields<tPSG>(
                 "Level_PP", "Level_AR", "Level_AL", "Level_BR", "Level_BL", "Level_CR", "Level_CL", "Level_PLAYCITY",
                 "pbSndBuffer", "pbSndBufferEnd", "snd_bufferptr", "FilledBufferSize", "SndBufferSize", "buffer_full",
                 "snd_volume", "snd_enabled", "signal_Left_Chan_Ready", "signal_Right_Chan_Ready")),
@@ -257,25 +257,41 @@ public sealed unsafe partial class CpcMachine
             _rwSize += r.Size;
     }
 
-    static (int, int)[] Fields(Type t, params string[] names)
+    // the structures of the engine are blittable (primitive fields, fixed buffers, pointers): their sizes need no
+    // marshalling code (NativeAOT: the libretro core, iOS)
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "blittable structures of the engine")]
+    // Marshal.OffsetOf<T>: the type known when compiling, NativeAOT makes the data it needs (not with OffsetOf(Type))
+    static (int, int)[] Fields<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicFields)] T>(
+        params string[] names) where T : struct
     {
+        Type t = typeof(T);
         List<(int, int)> list = [];
         foreach (string name in names)
         {
             FieldInfo f = t.GetField(name);
             if (f == null)
                 continue;
-            int offset = (int)Marshal.OffsetOf(t, name);
+            int offset = (int)Marshal.OffsetOf<T>(name);
             Type type = f.FieldType;
             int size = type.IsPointer || type.IsFunctionPointer ? IntPtr.Size
                 : f.GetCustomAttributes(typeof(System.Runtime.CompilerServices.FixedBufferAttribute), false) is { Length: > 0 } fb
-                    ? ((System.Runtime.CompilerServices.FixedBufferAttribute)fb[0]).Length * Marshal.SizeOf(((System.Runtime.CompilerServices.FixedBufferAttribute)fb[0]).ElementType)
-                    : Marshal.SizeOf(type.IsEnum ? Enum.GetUnderlyingType(type) : type);
+                    ? ((System.Runtime.CompilerServices.FixedBufferAttribute)fb[0]).Length * SizeOf(((System.Runtime.CompilerServices.FixedBufferAttribute)fb[0]).ElementType)
+                    : SizeOf(type.IsEnum ? Enum.GetUnderlyingType(type) : type);
             list.Add((offset, size));
         }
         list.Sort();
         return [.. list];
     }
+
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "blittable structures of the engine")]
+    static int SizeOf(Type type) => Type.GetTypeCode(type) switch
+    {
+        TypeCode.Byte or TypeCode.SByte or TypeCode.Boolean => 1,
+        TypeCode.Int16 or TypeCode.UInt16 or TypeCode.Char => 2,
+        TypeCode.Int32 or TypeCode.UInt32 or TypeCode.Single => 4,
+        TypeCode.Int64 or TypeCode.UInt64 or TypeCode.Double => 8,
+        _ => type == typeof(IntPtr) || type == typeof(UIntPtr) ? IntPtr.Size : Marshal.SizeOf(type),
+    };
 
     void ReadState(byte[] dst)
     {

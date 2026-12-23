@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The libretro core (RetroArch): a native library made by NativeAOT, which exports the retro_* functions of
+       the libretro API (LibretroCore.cs). The .NET runtime is compiled inside: nothing to install.
+       dotnet publish -c Release -r win-x64 (or linux-x64, osx-x64, osx-arm64)
+       gives capriceforever_libretro.dll (.so, .dylib), to put in the folder "cores" of RetroArch. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>12</LangVersion>
+    <RootNamespace>CapriceForever.Libretro</RootNamespace>
+    <AssemblyName>capriceforever_libretro</AssemblyName>
+    <PublishAot>true</PublishAot>
+    <NativeLib>Shared</NativeLib>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <IlcOptimizationPreference>Speed</IlcOptimizationPreference>
+    <Optimize>true</Optimize>
+    <Version>1.10</Version>
+    <Product>Caprice Forever .NET - core libretro</Product>
+    <Copyright>Code d'origine © Frédéric Coste - Licence GPL v3</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CapriceForever.Core\CapriceForever.Core.csproj" />
+  </ItemGroup>
+</Project>

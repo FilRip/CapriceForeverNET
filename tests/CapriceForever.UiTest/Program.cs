@@ -282,6 +282,29 @@ if (Environment.GetEnvironmentVariable("DBGRUN") is string runShot)
     dbg.CaptureRenderedFrame()?.Save(runShot + ".png");
 }
 
+// Speed of the emulation with the Débogueur Z80 open while the CPC runs (DBGSPEED): speed without it, with it,
+// and the time a refresh of the debugger takes on the emulation thread
+if (Environment.GetEnvironmentVariable("DBGSPEED") is not null)
+{
+    double Measure()
+    {
+        double sum = 0;
+        for (int i = 0; i < 5; i++)
+        {
+            Pump(1000);
+            sum += window.Runner.Speed;
+        }
+        return sum / 5 * 100;
+    }
+    Pump(3000);
+    Console.WriteLine($"Vitesse sans débogueur : {Measure():F1} %");
+    DebuggerWindow dbg = window.OpenDebugger();
+    dbg.Height = 900;
+    Pump(1500);
+    Console.WriteLine($"Vitesse avec débogueur : {Measure():F1} %");
+    Console.WriteLine("Rafraîchissement : " + dbg.RefreshTimingsForTest);
+}
+
 // Débogueur Z80, the annotations (DBGNOTES: the captures): labels and comments written at &0591 (start of the lower
 // ROM) and a name given to &A701; the jumpblock of the firmware named and commented; the lines copied; the file
 // saved, emptied then taken back by itself (its bytes are found in the memory)
@@ -343,6 +366,21 @@ if (Environment.GetEnvironmentVariable("DBGNOTES") is string notesShot)
     dbg.CloseTabForTest(0);
     Pump(200);
     Console.WriteLine("Onglets après fermeture : " + string.Join(" | ", dbg.TabTitlesForTest));
+    // the selection kept by address: a line chosen, the wheel (it stays), Shift + click after scrolling, Ctrl+C
+    Wait(dbg.GoToForTest("&B900"));
+    Wait(dbg.ClickLineForTest(2, false));
+    string Chosen() => string.Join(",", dbg.SelectedAddressesForTest.Select(a => a.ToString("X4")));
+    Console.WriteLine($"Clic : choisies {Chosen()} ; courante {dbg.CursorForTest:X4} ; index {dbg.SelectedLineForTest}");
+    Wait(dbg.WheelForTest(9));
+    Console.WriteLine($"Après la molette : choisies {Chosen()} ; courante {dbg.CursorForTest:X4} ; index {dbg.SelectedLineForTest}");
+    Wait(dbg.ClickLineForTest(1, true));
+    Console.WriteLine($"Maj + clic : {Chosen()} ; courante {dbg.CursorForTest:X4}");
+    Wait(dbg.WheelForTest(30));
+    Task<string> copied = dbg.CopyAllSelectedForTest();
+    Wait(copied);
+    Console.WriteLine("Copie hors de la vue :\n" + copied.Result);
+    Wait(dbg.WheelForTest(-36));
+    dbg.CaptureRenderedFrame()?.Save(notesShot + "_selection.png");
     // Paramètres de l'assistant: all the options, then without the hardware (ports), then nothing but the firmware
     Wait(dbg.ShowLabelForTest(0));
     Console.WriteLine("Assistant complet :\n" + string.Join("\n", dbg.DasmTextForTest.Take(12)));

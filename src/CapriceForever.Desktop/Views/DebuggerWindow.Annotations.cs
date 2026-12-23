@@ -700,18 +700,17 @@ public sealed partial class DebuggerWindow
         return sb.ToString();
     }
 
-    /// <summary>Ctrl+C: the lines chosen (Shift / Ctrl + click), as shown, to the clipboard (the text copied).</summary>
+    /// <summary>Ctrl+C: the lines chosen (Shift / Ctrl + click, even out of view), as shown, to the clipboard (the text copied).</summary>
     async Task<string> CopySelectedLines()
     {
-        if (_dasm.ItemsSource is not IReadOnlyList<string> items)
-            return null;
-        List<int> chosen = [.. _dasm.Selection.SelectedIndexes.Where(i => i >= 0 && i < items.Count).OrderBy(i => i)];
+        // the lines chosen, those out of view too (scrolled away)
+        List<string> chosen = await SelectedTexts();
         if (chosen.Count == 0)
             return null;
         StringBuilder sb = new();
-        foreach (int i in chosen)
+        foreach (string item in chosen)
         {
-            foreach (string line in items[i].Split('\n'))
+            foreach (string line in item.Split('\n'))
             {
                 string l = line.Length >= 2 && (line[0] == '●' || line[1] == '▶') ? "  " + line[2..] : line;
                 sb.Append(l.TrimEnd()).Append(Environment.NewLine);

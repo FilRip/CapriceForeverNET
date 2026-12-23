@@ -874,7 +874,11 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
   commentaires de l'utilisateur au-dessus de leur ligne et ceux de l'assistant en fin de ligne, puis `org` et `run`
   avec le point d'entrée (son label quand il en a un).
 - Plusieurs lignes : Maj+clic, Ctrl+clic (Ctrl+A : toutes) ; Ctrl+C les copie telles qu'affichées (labels et
-  commentaires compris).
+  commentaires compris). Les lignes choisies et la ligne courante sont gardées par leur adresse : faire défiler
+  (molette, barre de défilement) ne les déplace pas ; un Maj+clic choisit depuis la première ligne choisie, même
+  sortie de la vue, et Ctrl+C copie aussi les lignes choisies hors de la vue.
+- Barres de défilement du désassemblage : la verticale parcourt les 64 Ko (flèches : une ligne, clic dans la
+  barre : une page, curseur glissé : l'adresse sous lui), l'horizontale montre la fin des lignes longues.
 - Assistant du désassemblage (des règles, pas une IA générative), activé par la case *Activer l'assistant*
   (à droite de *Suivre le PC*, gardée dans les réglages). Le bouton *Paramètres de l'assistant* (en haut à droite,
   sous *Mémoire :*) choisit ce qu'il fait, une case par option, toutes cochées par défaut et gardées dans les

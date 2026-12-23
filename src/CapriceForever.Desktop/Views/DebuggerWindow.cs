@@ -33,6 +33,11 @@ public sealed partial class DebuggerWindow : Window
     readonly MainWindow _main;
     readonly List<DebugBreakpoint> _breakpoints = [];   // kept here: reapplied to each new machine
     readonly DispatcherTimer _timer;
+    readonly List<(double Total, double Inside)> _timings = [];   // the refreshes: wait + work on the emulation thread (ms)
+
+    /// <summary>For the tests: the times of the refreshes (ms): average total, average and max on the emulation thread.</summary>
+    public string RefreshTimingsForTest => _timings.Count == 0 ? "-"
+        : $"{_timings.Count} ; total moyen {_timings.Average(t => t.Total):F1} ms ; émulation moyen {_timings.Average(t => t.Inside):F1} ms, max {_timings.Max(t => t.Inside):F1} ms";
 
     // empty line at the top; several lines chosen with Shift / Ctrl (Ctrl+C copies them)
     readonly ListBox _dasm = new() { FontFamily = Mono, FontSize = 13, Padding = new Thickness(0, 19, 0, 0), SelectionMode = SelectionMode.Multiple };
@@ -251,7 +256,7 @@ public sealed partial class DebuggerWindow : Window
                     Text = Lang.T("Debugger.WhenPausedDoubleClickLineEnter") + "\n" + Lang.T("Debugger.NotesHelp"),
                     FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
                 }, Avalonia.Controls.Dock.Bottom),
-                new Grid { Children = { _dasm, _dasmOverlay } },
+                BuildDasmView(),
             },
         };
 
@@ -1229,7 +1234,22 @@ public sealed partial class DebuggerWindow : Window
             AssistantOptions assistant = Assistant;
             Func<ushort, DataDirective?> data = _notes.DataDirectives(block);
             int stackOffset = _stackOffset;
+            long asked = System.Diagnostics.Stopwatch.GetTimestamp();
+            long inside = 0;
             Snapshot snap = await _runner.InvokeAsync(m =>
+            {
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                try
+                {
+                    return SnapshotOf(m);
+                }
+                finally
+                {
+                    inside = System.Diagnostics.Stopwatch.GetTimestamp() - t0;
+                }
+            });
+            _timings.Add((System.Diagnostics.Stopwatch.GetElapsedTime(asked).TotalMilliseconds, inside * 1000.0 / System.Diagnostics.Stopwatch.Frequency));
+            Snapshot SnapshotOf(CpcMachine m)
             {
                 Z80State r = m.GetZ80State();
                 ushort start = dasmStart;
@@ -1268,7 +1288,7 @@ public sealed partial class DebuggerWindow : Window
                 return new Snapshot(r, m.MappingAt(r.PC), lines, start, sb.ToString(),
                                     [.. m.Breakpoints], m.RamBlocks, m.DebugRoms(), pcInView,
                                     annotated, symbols);
-            });
+            }
             if (snap == null)
                 return;
             UpdateBlocks(snap.Blocks, snap.Roms);
@@ -1282,7 +1302,6 @@ public sealed partial class DebuggerWindow : Window
             // breakpoints and PC: in the memory of the Z80, or in a ROM shown (its breakpoints)
             HashSet<ushort> bpSet = block > 0 ? []
                 : snap.Breakpoints.Where(b => b.Kind == BreakpointKind.Execute && (block == 0 || ShownBy(b, block))).Select(b => b.Address).ToHashSet();
-            int selected = _dasm.SelectedIndex;
             // new lines = new containers: the focused line disappears, the focus must stay in the list
             bool hadFocus = _dasm.IsKeyboardFocusWithin;
             // the items: label, comment of the user and instruction; as many as fit in the height of the list
@@ -1301,10 +1320,16 @@ public sealed partial class DebuggerWindow : Window
                 items.Add(text);
                 shown.Add(l);
             }
+            // the lines chosen stay where they are (by address): scrolling does not move them (DebuggerWindow.Selection.cs)
+            _restoring = true;
             _lines = shown;
             _dasm.ItemsSource = items;
+            _restoring = false;
             int pcIndex = pcLine < shown.Count ? pcLine : -1;
-            _dasm.SelectedIndex = centerOnPc && pcIndex >= 0 ? pcIndex : Math.Min(selected, shown.Count - 1);
+            if (centerOnPc && pcIndex >= 0)
+                SelectOnly(shown[pcIndex].Address);
+            RestoreSelection();
+            UpdateDasmScroll();
             if (hadFocus && !_asmInput.IsFocused && !_noteInput.IsFocused)
                 FocusDasmLine();
             if (_asmAddress is int editing)

@@ -317,6 +317,9 @@ public sealed unsafe partial class CpcMachine
         return target;
     }
 
+    /// <summary>The cycles of the Z80 since the reset (T-states of the CPC, waits included: a NOP is 4, 1 µs).</summary>
+    public ulong CyclesFromReset => NativeCPC->timer_from_reset;
+
     // ------------------------------------------------------------------ beam of the video
     /// <summary>
     /// Where the video engine is in the image (768 x 272): the pixel of the line (X) and the line (Y, below 0 or from

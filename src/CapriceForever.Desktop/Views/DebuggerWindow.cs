@@ -288,7 +288,11 @@ public sealed partial class DebuggerWindow : Window
                     Text = Lang.T("Debugger.WhenPausedDoubleClickLineEnter") + "\n" + Lang.T("Debugger.NotesHelp"),
                     FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
                 }, Avalonia.Controls.Dock.Bottom),
-                Dock(BuildExportButton(), Avalonia.Controls.Dock.Bottom),
+                // under the disassembly: Exporter .asm on the left, the time since the stop before on the right
+                Dock(new DockPanel
+                {
+                    Children = { Dock(BuildExportButton(), Avalonia.Controls.Dock.Left), _cyclesText },
+                }, Avalonia.Controls.Dock.Bottom),
                 BuildDasmView(),
             },
         };
@@ -1230,7 +1234,7 @@ public sealed partial class DebuggerWindow : Window
     sealed record Snapshot(Z80State Regs, string Mapping, List<CpcMachine.DasmLine> Lines, ushort DasmStart,
                            string Stack, List<DebugBreakpoint> Breakpoints, int Blocks,
                            List<(int Block, string Name)> Roms, bool PcInView, List<AnnotatedLine> Annotated,
-                           DebugSymbols Symbols, List<int> Hits);
+                           DebugSymbols Symbols, List<int> Hits, ulong Cycles);
 
     // a refresh asked while another one runs is done right after it (never lost: breakpoint, step...)
     bool _pendingRefresh, _pendingCenter;
@@ -1347,7 +1351,7 @@ public sealed partial class DebuggerWindow : Window
                 List<AnnotatedLine> annotated = DisassemblyAssistant.Annotate(lines, peek, symbols, pcInView ? r : null, automatic);
                 return new Snapshot(r, m.MappingAt(r.PC), lines, start, sb.ToString(),
                                     [.. m.Breakpoints], m.RamBlocks, m.DebugRoms(), pcInView,
-                                    annotated, symbols, [.. m.Breakpoints.Select(m.HitCount)]);
+                                    annotated, symbols, [.. m.Breakpoints.Select(m.HitCount)], m.CyclesFromReset);
             }
             if (snap == null)
                 return;
@@ -1411,6 +1415,7 @@ public sealed partial class DebuggerWindow : Window
                     PlaceNote();
             }
             ShowRegisters(snap.Regs, snap.Mapping);
+            ShowCycles(snap.Cycles);
             ShowRegisterPointers(snap.Regs);
             _stack.Text = snap.Stack;
             // the scroll bar of the stack: from SP to &FFFF

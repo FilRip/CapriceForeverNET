@@ -332,7 +332,17 @@ if (Environment.GetEnvironmentVariable("DBGBP") is string bpShot)
     WaitFor(dbg.AddBreakpointForTest(0, "&0038", "", "10"));
     WaitFor(dbg.AddBreakpointForTest(0, "&B941", "A = &1234", ""));
     Console.WriteLine("Arrêt : " + WaitFor(dbg.RunUntilBreakpointForTest(3000)));
+    Console.WriteLine("Cycles : " + dbg.CyclesForTest);
     Console.WriteLine("Liste : " + string.Join(" | ", dbg.BreakpointsForTest));
+    // the time of an instruction (step), of what a step over runs
+    Wait(dbg.RunCommand(Key.F7));
+    Console.WriteLine("Pas à pas : " + dbg.CyclesForTest);
+    for (int i = 0; i < 40 && !dbg.DasmTextForTest.Any(l => l.Contains('▶') && l.Contains("call")); i++)
+        Wait(dbg.RunCommand(Key.F7));
+    Console.WriteLine("Ligne du PC : " + dbg.DasmTextForTest.FirstOrDefault(l => l.Contains('▶'))?.Trim());
+    Wait(dbg.RunCommand(Key.F8));
+    Pump(500);
+    Console.WriteLine("Pas par-dessus : " + dbg.CyclesForTest);
     Wait(dbg.ClearBreakpointsForTest());
     WaitFor(dbg.AddBreakpointForTest(4, "&F5", "VAL = 0 OR PORT >= &F500", ""));
     Console.WriteLine("Arrêt : " + WaitFor(dbg.RunUntilBreakpointForTest(3000)));

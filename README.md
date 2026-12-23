@@ -905,6 +905,11 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
 - *Affichage en direct* (à côté de *Point d'arrêt (F9)*, coché par défaut, gardé dans les réglages) : pendant
   l'exécution, la fenêtre (PC, registres, pile, désassemblage) est remise à jour à chaque image du CPC, comme dans
   Caprice Forever, au lieu de 3 fois par seconde ; la vitesse de l'émulation ne change pas.
+- Temps entre deux arrêts : sous le désassemblage, à droite, « Depuis l'arrêt précédent : 3 120 cycles (780 µs) ».
+  À chaque arrêt (point d'arrêt, pause, pas à pas, pas par-dessus, jusqu'à la ligne), les cycles du Z80 depuis
+  l'arrêt d'avant : entre deux points d'arrêt, le temps d'un CALL passé par *Pas par-dessus*, d'une instruction faite
+  par *Pas à pas*. Les cycles sont les T-states du CPC, attentes du Gate Array comprises (un NOP fait 4 cycles), les
+  µs sont donc des NOP. Rien après un reset ou un retour arrière.
 - *Position balayage vidéo* (à côté d'*Affichage en direct*, gardé dans les réglages) : machine en pause, une
   ligne en hauteur et une ligne en largeur traversent toute l'image du CPC et se croisent là où en est le balayage
   vidéo (le point que le moteur dessine ensuite ; l'image montre ce qui est dessiné jusque-là). Elles clignotent en

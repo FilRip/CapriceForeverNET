@@ -49,7 +49,7 @@ jobs:
 
       - name: Exported functions (Linux)
         if: runner.os == 'Linux'
-        run: nm -D --defined-only out/${{ matrix.file }} | grep -E " retro_(run|load_game|serialize)$"
+        run: nm -D --defined-only out/${{ matrix.file }} | grep -E " retro_(run|load_game|serialize)(@@.*)?$"
 
       - name: Archive
         shell: bash

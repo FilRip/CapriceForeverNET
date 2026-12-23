@@ -22,7 +22,7 @@ namespace CapriceForever.Desktop.Views;
 public sealed partial class DebuggerWindow
 {
     const string NoteIndent = "                      ";     // the column of the instructions
-    const string LabelIndent = "   ";
+    const string LabelIndent = "";                    // the labels: on the left edge, before the markers of the lines
 
     readonly DebugAnnotations _notes = DebugAnnotations.Session;
     readonly TextBox _noteInput = new()

@@ -97,13 +97,14 @@ public sealed partial class DebuggerWindow
         _notes.Changed += OnNotesChanged;
         Closed += (_, _) => _notes.Changed -= OnNotesChanged;
         UpdateNoteName();
-        return new StackPanel
+        // on two lines when the disassembly is narrow (it does not go under the registers)
+        WrapPanel bar = new() { Orientation = Avalonia.Layout.Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+        foreach (Control c in new Control[] { new TextBlock { Text = Lang.T("Debugger.Annotations"), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, _noteName, _noteFiles, load, clear })
         {
-            Orientation = Avalonia.Layout.Orientation.Horizontal,
-            Spacing = 6,
-            Margin = new Thickness(0, 0, 0, 4),
-            Children = { new TextBlock { Text = Lang.T("Debugger.Annotations"), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, _noteName, _noteFiles, load, clear },
-        };
+            c.Margin = new Thickness(0, 2, 6, 2);
+            bar.Children.Add(c);
+        }
+        return bar;
     }
 
     void OnNotesChanged() => Dispatcher.UIThread.Post(UpdateNoteName);
@@ -116,6 +117,100 @@ public sealed partial class DebuggerWindow
         string selected = (_noteFiles.SelectedItem as DebugAnnotationFile)?.Path;
         _noteFiles.ItemsSource = files;
         _noteFiles.SelectedItem = files.FirstOrDefault(f => f.Path == selected) ?? files.FirstOrDefault(f => f.Name == _notes.Name) ?? files.FirstOrDefault();
+    }
+
+    // ------------------------------------------------------------------ the tab of the labels
+    readonly ListBox _labelList = new() { FontFamily = Mono, FontSize = 12, MinHeight = 80 };
+    List<(int Block, ushort Address)> _labelKeys = [];
+
+    /// <summary>The tab "Labels": the labels of the user by address (double-click, Enter: there; Suppr: removed).</summary>
+    Control BuildLabelsTab()
+    {
+        _labelList.DoubleTapped += async (_, _) => await ShowLabel(_labelList.SelectedIndex);
+        _labelList.KeyDown += async (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                e.Handled = true;
+                await ShowLabel(_labelList.SelectedIndex);
+            }
+            else if (e.Key == Key.Delete)
+            {
+                e.Handled = true;
+                await RemoveLabel(_labelList.SelectedIndex);
+            }
+        };
+        ToolTip.SetTip(_labelList, Lang.T("Debugger.LabelsHelp"));
+        _notes.Changed += FillLabelsLater;
+        Closed += (_, _) => _notes.Changed -= FillLabelsLater;
+        FillLabels();
+        DockPanel panel = new() { Margin = new Thickness(0, 6, 0, 0) };
+        TextBlock help = new() { Text = Lang.T("Debugger.LabelsHelp"), FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) };
+        DockPanel.SetDock(help, Avalonia.Controls.Dock.Top);
+        panel.Children.Add(help);
+        panel.Children.Add(_labelList);
+        return panel;
+    }
+
+    void FillLabelsLater() => Dispatcher.UIThread.Post(FillLabels);
+
+    /// <summary>"&amp;4000  sousFonction1   ; first line of its comment" (block of the RAM or ROM in front when not 0).</summary>
+    void FillLabels()
+    {
+        List<KeyValuePair<(int Block, ushort Address), DebugAnnotation>> items =
+            [.. _notes.Items.Where(p => p.Value.Label != null).OrderBy(p => p.Key.Block).ThenBy(p => p.Key.Address)];
+        _labelKeys = [.. items.Select(p => p.Key)];
+        _labelList.ItemsSource = items.Count == 0 ? [Lang.T("Debugger.NoLabels")] : items.Select(p =>
+        {
+            string block = p.Key.Block == 0 ? "" : p.Key.Block > 0 ? $"[{p.Key.Block * 64}-{p.Key.Block * 64 + 64}] " : $"[{RomName(p.Key.Block)}] ";
+            string comment = p.Value.Comment?.Split('\n')[0].Trim();
+            return $"{block}&{p.Key.Address:X4}  {p.Value.Label}" + (string.IsNullOrEmpty(comment) ? "" : "   ; " + comment);
+        }).ToList();
+    }
+
+    /// <summary>The disassembly goes to a label (in its block of the RAM or ROM, machine paused for another block).</summary>
+    async Task ShowLabel(int index)
+    {
+        if (index < 0 || index >= _labelKeys.Count)
+            return;
+        (int block, ushort address) = _labelKeys[index];
+        if (block != 0 && !_runner.Paused)
+        {
+            _status.Text = Lang.T("Debugger.PauseMachineF5SeeAnotherPartRAM");
+            return;
+        }
+        if (block != _block)
+            SetBlock(block);
+        _followPc.IsChecked = false;
+        _dasmStart = await _runner.InvokeAsync(m => m.DisassemblyStartBefore(address, 6, block));
+        _dasmAddress.Text = $"&{address:X4}";
+        await RefreshAsync();
+        while (_refreshing)
+            await Task.Delay(10);
+        int line = _lines.FindIndex(l => l.Address == address);
+        if (line >= 0)
+        {
+            _dasm.SelectedIndex = line;
+            FocusDasmLine();
+        }
+        _status.Text = $"&{address:X4} : {_notes.Get(block, address)?.Label}";
+    }
+
+    /// <summary>Suppr in the tab of the labels: the label is removed (its comment stays).</summary>
+    async Task RemoveLabel(int index)
+    {
+        if (index < 0 || index >= _labelKeys.Count)
+            return;
+        (int block, ushort address) = _labelKeys[index];
+        DebugAnnotation a = _notes.Get(block, address);
+        if (a == null)
+            return;
+        string name = a.Label;
+        _notes.Set(block, address, null, a.Comment, a.Fingerprint, null);
+        FillLabels();
+        _labelList.SelectedIndex = Math.Min(index, _labelKeys.Count - 1);
+        _status.Text = Lang.F("Debugger.LabelRemoved", name);
+        await RefreshAsync();
     }
 
     // ------------------------------------------------------------------ editing a note
@@ -302,6 +397,26 @@ public sealed partial class DebuggerWindow
     }
 
     public Task CheckSavedNotesForTest() => CheckSavedNotes(now: true);
+    public IReadOnlyList<string> LabelsForTest => _labelList.ItemsSource as IReadOnlyList<string>;
+    public Task ShowLabelForTest(int index) => ShowLabel(index);
+    public void SelectTabForTest(int index) => _tabs.SelectedIndex = index;
+    public string StackForTest => _stack.Text;
+
+    /// <summary>For the tests: breakpoints added at these addresses, then the first ones chosen and removed (Suppr).</summary>
+    public async Task<int> BreakpointsDeleteForTest(ushort[] addresses, int remove)
+    {
+        foreach (ushort a in addresses)
+            _breakpoints.Add(new DebugBreakpoint(BreakpointKind.Execute, a, false, false, 0));
+        await PushBreakpoints();
+        _bpList.Selection.Clear();
+        for (int i = 0; i < remove; i++)
+            _bpList.Selection.Select(i);
+        _bpList.RaiseEvent(new KeyEventArgs { RoutedEvent = KeyDownEvent, Key = Key.Delete });
+        while (_refreshing)
+            await Task.Delay(10);
+        await Task.Delay(100);
+        return _breakpoints.Count;
+    }
     public string RegisterPointersForTest => _regPointers.Text;
 
     // ------------------------------------------------------------------ the files saved, found again

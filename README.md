@@ -818,6 +818,13 @@ son en-tête (« ROM 0 : BASIC », « ROM 7 : CPM ROM »...). Ces vues sont en l
 une ROM lui est attaché : il n'arrête le Z80 que si cette ROM est connectée à ce moment-là (un point d'arrêt en &0038
 de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
 - Clic droit sur une ligne du désassemblage : pose ou enlève un point d'arrêt (comme F9).
+- La pile est à droite des registres : 10 mots à partir de SP (le nom d'un label quand un mot en est un), avec une
+  barre de défilement (et la molette) pour aller plus loin vers &FFFF.
+- Sous les registres, deux onglets : *Points d'arrêt* et *Labels*. Dans la liste des points d'arrêt, Maj / Ctrl +
+  clic en choisit plusieurs, Suppr (ou *Supprimer*) les supprime. L'onglet *Labels* liste les labels écrits dans le
+  désassemblage, par adresse, avec la première ligne de leur commentaire (et leur bloc de RAM ou leur ROM quand ce
+  n'est pas la mémoire vue par le Z80) : double-clic ou Entrée, le désassemblage va au label ; Suppr efface le
+  label (son commentaire reste).
 - Double-clic sur un point d'arrêt de la liste des points d'arrêt : le désassemblage va à son adresse (avec
   quelques lignes au-dessus), dans la ROM concernée si elle n'est pas connectée ; pour un point d'arrêt en lecture
   ou en écriture, la mémoire va aussi à l'adresse. Seule la vue change : ni le PC ni les registres ne bougent, et

@@ -1,5 +1,6 @@
-// Z80 debugger: disassembly, registers, stack, breakpoints, step by step (the memory: MemoryWindow, Outils > Mémoire); the labels and comments of the
-// user and the assistant of the disassembly: DebuggerWindow.Annotations.cs.
+// Z80 debugger: disassembly, registers, stack (10 lines from SP, scroll bar), tabs of the breakpoints and of the
+// labels, step by step (the memory: MemoryWindow, Outils > Mémoire); the labels and comments of the user and the
+// assistant of the disassembly: DebuggerWindow.Annotations.cs.
 // Every access to the machine goes through the emulation thread (EmulatorRunner.InvokeAsync).
 using System;
 using System.Collections.Generic;
@@ -9,6 +10,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -38,8 +40,15 @@ public sealed partial class DebuggerWindow : Window
     readonly Dictionary<string, TextBlock> _regCells = [];
     readonly TextBlock _regInfo = new() { FontFamily = Mono, FontSize = 13 };
     Z80State _lastRegs;
-    readonly TextBlock _stack = new() { FontFamily = Mono, FontSize = 13 };
-    readonly ListBox _bpList = new() { FontFamily = Mono, FontSize = 12, MinHeight = 80 };
+    readonly TextBlock _stack = new() { FontFamily = Mono, FontSize = 13, MinWidth = 120 };
+    // the stack: StackLines words from SP + 2 * _stackOffset (scroll bar, wheel)
+    const int StackLines = 10;
+    readonly ScrollBar _stackScroll = new() { Orientation = Orientation.Vertical, Minimum = 0, SmallChange = 1, LargeChange = StackLines - 1, ViewportSize = StackLines, AllowAutoHide = false };
+    int _stackOffset;
+    TabControl _tabs;                     // breakpoints, labels
+    bool _stackScrolling;
+    // several breakpoints chosen (Shift / Ctrl): Suppr or Supprimer removes them
+    readonly ListBox _bpList = new() { FontFamily = Mono, FontSize = 12, MinHeight = 80, SelectionMode = SelectionMode.Multiple };
     readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
     readonly Button _runButton = new();
     readonly TextBox _dasmAddress = new() { Width = 80, Watermark = "&0000" };
@@ -244,16 +253,41 @@ public sealed partial class DebuggerWindow : Window
         // registers + stack
         Button setReg = new() { Content = Lang.T("Debugger.Modify") };
         setReg.Click += async (_, _) => await SetRegister();
-        StackPanel regPanel = new()
+        StackPanel regColumn = new()
         {
             Spacing = 4,
             Children =
             {
                 Label(Lang.T("Debugger.RegistersDoubleClickModify")), _registers, _regInfo, _regPointers,
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _regName, _regValue, setReg } },
-                Label(Lang.T("Debugger.Stack")), _stack,
             },
         };
+        // the stack, to the right of the registers: 10 words, a scroll bar to go further from SP
+        _stackScroll.Height = StackLines * 17;
+        _stackScroll.Scroll += async (_, _) =>
+        {
+            if (_stackScrolling)
+                return;
+            _stackOffset = (int)Math.Round(_stackScroll.Value);
+            await RefreshAsync();
+        };
+        _stack.PointerWheelChanged += async (_, e) =>
+        {
+            e.Handled = true;
+            _stackOffset = Math.Max(0, _stackOffset + (e.Delta.Y < 0 ? 2 : -2));
+            await RefreshAsync();
+        };
+        StackPanel stackColumn = new()
+        {
+            Spacing = 4,
+            Margin = new Thickness(18, 0, 0, 0),
+            Children =
+            {
+                Label(Lang.T("Debugger.Stack")),
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { new Border { Background = Brushes.Transparent, Child = _stack }, _stackScroll } },
+            },
+        };
+        StackPanel regPanel = new() { Orientation = Orientation.Horizontal, Children = { regColumn, stackColumn } };
 
         // breakpoints
         Button addBp = new() { Content = Lang.T("Debugger.Add") };
@@ -269,27 +303,46 @@ public sealed partial class DebuggerWindow : Window
         // the list of breakpoints takes the remaining height of the window
         DockPanel bpPanel = new()
         {
+            Margin = new Thickness(0, 6, 0, 0),
             Children =
             {
                 Dock(new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 0, 4),
-                    Children = { Label(Lang.T("Debugger.Breakpoints")), _bpKind, _bpAddress, addBp, delBp, clearBp },
+                    Children = { _bpKind, _bpAddress, addBp, delBp, clearBp },
                 }, Avalonia.Controls.Dock.Top),
                 _bpList,
             },
         };
         _bpList.DoubleTapped += async (_, _) => await ShowBreakpoint(_bpList.SelectedIndex);
-        ToolTip.SetTip(_bpList, Lang.T("Debugger.DoubleClickBreakpointShows"));
+        _bpList.KeyDown += async (_, e) =>
+        {
+            if (e.Key == Key.Delete)
+            {
+                e.Handled = true;
+                await RemoveSelectedBreakpoint();
+            }
+        };
+        ToolTip.SetTip(_bpList, Lang.T("Debugger.DoubleClickBreakpointShows") + "\n" + Lang.T("Debugger.BreakpointsDeleteKey"));
 
+        // tabs: the breakpoints, the labels of the user
+        TabControl tabs = _tabs = new()
+        {
+            Margin = new Thickness(0, 10, 0, 0),
+            ItemsSource = new[]
+            {
+                new TabItem { Header = Lang.T("Debugger.Breakpoints"), FontSize = 14, Content = bpPanel },
+                new TabItem { Header = Lang.T("Debugger.Labels"), FontSize = 14, Content = BuildLabelsTab() },
+            },
+        };
         Grid right = new() { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(12, 0, 0, 0) };
-        bpPanel.Margin = new Thickness(0, 12, 0, 0);
-        Grid.SetRow(bpPanel, 1);
+        Grid.SetRow(tabs, 1);
         right.Children.Add(regPanel);
-        right.Children.Add(bpPanel);
+        right.Children.Add(tabs);
         // the right side keeps its natural width: the disassembly gets everything else (wider window = wider disassembly)
         Grid grid = new() { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(8, 0, 8, 8) };
         grid.ColumnDefinitions[0].MinWidth = 420;
+        dasmPanel.ClipToBounds = true;
         grid.Children.Add(dasmPanel);
         Grid.SetColumn(right, 1);
         grid.Children.Add(right);
@@ -936,12 +989,15 @@ public sealed partial class DebuggerWindow : Window
         _status.Text = bp.Description;
     }
 
+    /// <summary>The breakpoints chosen in the list (several with Shift / Ctrl) are removed (Supprimer, Suppr).</summary>
     async Task RemoveSelectedBreakpoint()
     {
-        int i = _bpList.SelectedIndex;
-        if (i < 0 || i >= _breakpoints.Count)
+        List<int> chosen = [.. _bpList.Selection.SelectedIndexes.Where(i => i >= 0 && i < _breakpoints.Count).OrderByDescending(i => i)];
+        if (chosen.Count == 0)
             return;
-        _breakpoints.RemoveAt(i);
+        foreach (int i in chosen)
+            _breakpoints.RemoveAt(i);
+        _status.Text = Lang.F("Debugger.BreakpointsRemoved", chosen.Count);
         await PushBreakpoints();
     }
 
@@ -1156,6 +1212,7 @@ public sealed partial class DebuggerWindow : Window
             Dictionary<ushort, string> comments = _notes.FirstCommentLines(block);
             bool french = Lang.Code == "fr";
             bool automatic = AutoComments;
+            int stackOffset = _stackOffset;
             Snapshot snap = await _runner.InvokeAsync(m =>
             {
                 Z80State r = m.GetZ80State();
@@ -1168,12 +1225,19 @@ public sealed partial class DebuggerWindow : Window
                     if (centerOnPc || idx < 0 || idx > DasmLines - 6)
                         start = m.DisassemblyStartBefore(r.PC, 6);
                 }
+                // the stack: 10 words from SP + 2 * offset (a word that is a label of the user: its name)
                 StringBuilder sb = new();
-                for (int i = 0; i < 8; i++)
+                int maxOffset = Math.Max(0, (0x10000 - r.SP) / 2 - StackLines);
+                int offset = Math.Min(stackOffset, maxOffset);
+                for (int i = 0; i < StackLines; i++)
                 {
-                    ushort a = (ushort)(r.SP + i * 2);
+                    int k = offset + i;
+                    ushort a = (ushort)(r.SP + k * 2);
                     ushort w = (ushort)(m.PeekZ80(a) | m.PeekZ80((ushort)(a + 1)) << 8);
-                    sb.AppendLine($"{a:X4}  {w:X4}{(i == 0 ? "  <- SP" : "")}");
+                    string name = labels.TryGetValue(w, out string l) ? "  " + l : "";
+                    sb.Append($"{a:X4}  {w:X4}{(k == 0 ? "  <- SP" : "")}{name}");
+                    if (i < StackLines - 1)
+                        sb.Append('\n');
                 }
                 // a ROM shown: the PC is marked when it runs that ROM (or outside the area of the ROM)
                 bool pcInView = block == 0 || (block < 0 && (!CpcMachine.BlockShowsRomAt(block, r.PC) || m.IsRomOfBlockMapped(block)));
@@ -1247,7 +1311,18 @@ public sealed partial class DebuggerWindow : Window
             ShowRegisters(snap.Regs, snap.Mapping);
             ShowRegisterPointers(snap.Regs);
             _stack.Text = snap.Stack;
-            _bpList.ItemsSource = _breakpoints.Select(b => b.Description).ToList();
+            // the scroll bar of the stack: from SP to &FFFF
+            int stackMax = Math.Max(0, (0x10000 - snap.Regs.SP) / 2 - StackLines);
+            _stackOffset = Math.Min(_stackOffset, stackMax);
+            _stackScrolling = true;
+            _stackScroll.Maximum = stackMax;
+            _stackScroll.Value = _stackOffset;
+            _stackScroll.IsEnabled = stackMax > 0;
+            _stackScrolling = false;
+            // the list of the breakpoints, made again only when it changes (the lines chosen stay chosen)
+            List<string> bps = [.. _breakpoints.Select(b => b.Description)];
+            if (_bpList.ItemsSource is not List<string> shownBps || !shownBps.SequenceEqual(bps))
+                _bpList.ItemsSource = bps;
             if (reason != null)
                 _status.Text = $"{reason} : PC = &{snap.Regs.PC:X4} ({snap.Mapping})";
             else if (_runner.Paused && string.IsNullOrEmpty(_status.Text))

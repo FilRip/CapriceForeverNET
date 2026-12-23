@@ -297,6 +297,19 @@ if (Environment.GetEnvironmentVariable("DBGNOTES") is string notesShot)
     Wait(copy);
     Console.WriteLine("Copie :\n" + copy.Result);
     dbg.CaptureRenderedFrame()?.Save(notesShot + "_0591.png");
+    // the tab of the labels, a label shown; the stack; breakpoints removed by Suppr
+    dbg.SelectTabForTest(1);
+    Pump(300);
+    Console.WriteLine("Labels : " + string.Join(" | ", dbg.LabelsForTest));
+    Wait(dbg.ShowLabelForTest(0));
+    dbg.CaptureRenderedFrame()?.Save(notesShot + "_labels.png");
+    Console.WriteLine("Pile :\n" + dbg.StackForTest);
+    dbg.SelectTabForTest(0);
+    Pump(300);
+    Task<int> bpLeft = dbg.BreakpointsDeleteForTest([0x4000, 0x4001, 0x4002], 2);
+    Wait(bpLeft);
+    Console.WriteLine("Points d'arrêt après Suppr de 2 sur 3 : " + bpLeft.Result + " ; " + dbg.StatusForTest);
+    dbg.CaptureRenderedFrame()?.Save(notesShot + "_bp.png");
     // the window Mémoire (Outils > Mémoire, right click on a register of the debugger)
     MemoryWindow memWin = window.OpenMemory();
     Pump(500);

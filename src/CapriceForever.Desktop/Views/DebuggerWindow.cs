@@ -131,6 +131,13 @@ public sealed partial class DebuggerWindow : Window
             },
         });
         Content = BuildLayout();
+        // the symbols of the assistant (symbols/firmware.txt, system_variables.txt): read again, the user may have changed them
+        SymbolFiles.Reload();
+        if (SymbolFiles.Errors.Count > 0)
+        {
+            _status.Text = Lang.F("Debugger.SymbolsErrors", SymbolFiles.Errors.Count, SymbolFiles.Errors[0]);
+            ToolTip.SetTip(_status, string.Join("\n", SymbolFiles.Errors));
+        }
         // the button Pause / Continuer has its text from the start, and follows the state of the machine even
         // when a refresh does not end (machine not started yet, refresh still running)
         UpdateRunButton();

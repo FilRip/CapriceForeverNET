@@ -36,6 +36,9 @@
     <!-- the languages of the interface (Localization/Lang.cs): built in, and copied next to the program by the
          applications (folder "languages", where they can be changed or new ones added) -->
     <EmbeddedResource Include="Languages\*.ini" LogicalName="Languages.%(Filename)%(Extension)" />
+    <!-- the symbols of the assistant of the debugger (Debug/SymbolFiles.cs): built in, and copied next to the
+         program by the applications (folder "symbols", where they can be changed) -->
+    <EmbeddedResource Include="Symbols\*.txt" LogicalName="Symbols.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

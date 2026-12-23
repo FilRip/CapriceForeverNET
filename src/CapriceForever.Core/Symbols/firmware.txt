@@ -1,0 +1,277 @@
+; Caprice Forever .NET - the entries of the firmware for the assistant of the Z80 debugger
+; Les points d'entrée du firmware pour l'assistant du débogueur Z80 (nom dans un CALL / JP, description en commentaire).
+;
+; Une ligne par entrée / one line per entry :
+;   adresse | NOM | description en français | description in English | machines
+; - adresse : &B900, #B900, $B900 ou 0xB900 (hexadécimal) ;
+; - NOM : lettres, chiffres et _ (le nom du guide du firmware SOFT 968) ;
+; - machines (facultatif) : 664+ si l'entrée n'existe que sur le 664, le 6128 et les Plus (pas sur le 464) ;
+; - les colonnes sont séparées par " | " (une barre entourée d'espaces) : une barre collée à un mot (|TAPE) reste du texte ;
+; - les lignes qui commencent par ; sont des commentaires. Une adresse en double : la dernière ligne gagne.
+; Ce fichier est lu à l'ouverture du débogueur : modifiez-le, ajoutez ou supprimez des lignes pour personnaliser l'assistant.
+
+; restarts (low RAM, copied from the lower ROM)
+&0000 | RESET_ENTRY | RST 0 : réinitialisation complète de la machine | RST 0: complete reset of the machine
+&0008 | LOW_JUMP | RST 1 : saut en ROM basse / RAM (adresse de 2 octets après le RST) | RST 1: jump into the lower ROM / RAM (2-byte address after the RST)
+&000B | KL_LOW_PCHL | saut en ROM basse à l'adresse de HL (comme RST 1) | jump into the lower ROM to the address in HL (as RST 1)
+&000E | PCBC_INSTRUCTION | saut à l'adresse de BC | jump to the address in BC
+&0010 | SIDE_CALL | RST 2 : appel d'une ROM voisine (adresse de 2 octets après le RST) | RST 2: call into a sideways ROM (2-byte address after the RST)
+&0013 | KL_SIDE_PCHL | appel d'une ROM voisine à l'adresse de HL | call into a sideways ROM at the address in HL
+&0016 | PCDE_INSTRUCTION | saut à l'adresse de DE | jump to the address in DE
+&0018 | FAR_CALL | RST 3 : appel lointain (adresse d'un bloc de 3 octets après le RST : adresse, ROM) | RST 3: far call (address of a 3-byte block after the RST: address, ROM)
+&001B | KL_FAR_PCHL | appel lointain : adresse dans HL, ROM dans C | far call: address in HL, ROM in C
+&001E | PCHL_INSTRUCTION | saut à l'adresse de HL | jump to the address in HL
+&0020 | RAM_LAM | RST 4 : LD A,(HL) dans la RAM, ROM masquées | RST 4: LD A,(HL) from the RAM, ROMs disabled
+&0023 | KL_FAR_ICALL | appel lointain : HL pointe sur un bloc de 3 octets (adresse, ROM) | far call: HL points to a 3-byte block (address, ROM)
+&0028 | FIRM_JUMP | RST 5 : saut dans le firmware, ROM basse active (adresse de 2 octets après le RST) | RST 5: jump into the firmware, lower ROM on (2-byte address after the RST)
+&0030 | USER_RESTART | RST 6 : libre pour l'utilisateur (par défaut comme RST 0) | RST 6: free for the user (RST 0 by default)
+&0038 | INTERRUPT_ENTRY | RST 7 : entrée des interruptions (clavier, temps, son...) | RST 7: interrupt entry (keyboard, time, sound...)
+&003B | EXT_INTERRUPT | interruption externe (RET par défaut) | external interrupt (RET by default)
+
+; high kernel jumpblock
+&B900 | KL_U_ROM_ENABLE | active la ROM haute ; A = ancien état | enables the upper ROM; A = previous state
+&B903 | KL_U_ROM_DISABLE | désactive la ROM haute ; A = ancien état | disables the upper ROM; A = previous state
+&B906 | KL_L_ROM_ENABLE | active la ROM basse ; A = ancien état | enables the lower ROM; A = previous state
+&B909 | KL_L_ROM_DISABLE | désactive la ROM basse ; A = ancien état | disables the lower ROM; A = previous state
+&B90C | KL_ROM_RESTORE | rétablit l'état des ROM donné par A | restores the state of the ROMs given in A
+&B90F | KL_ROM_SELECT | sélectionne la ROM haute C et l'active ; B = ancien état | selects the upper ROM C and enables it; B = previous state
+&B912 | KL_CURR_SELECTION | A = numéro de la ROM haute sélectionnée | A = number of the selected upper ROM
+&B915 | KL_PROBE_ROM | type et version de la ROM C (A = classe, L = version, H = mark) | type and version of the ROM C (A = class, L = version, H = mark)
+&B918 | KL_ROM_DESELECT | rétablit la ROM haute B et l'état C | restores the upper ROM B and the state C
+&B91B | KL_LDIR | LDIR avec les ROM désactivées | LDIR with the ROMs disabled
+&B91E | KL_LDDR | LDDR avec les ROM désactivées | LDDR with the ROMs disabled
+&B921 | KL_POLL_SYNCHRONOUS | y a-t-il un événement synchrone en attente ? | is there a synchronous event pending? | 664+
+
+; key manager
+&BB00 | KM_INITIALISE | initialise le gestionnaire du clavier | initialises the key manager
+&BB03 | KM_RESET | réinitialise le gestionnaire du clavier (vide le tampon) | resets the key manager (empties the buffer)
+&BB06 | KM_WAIT_CHAR | attend un caractère du clavier ; A = caractère | waits for a character from the keyboard; A = character
+&BB09 | KM_READ_CHAR | lit un caractère s'il y en a un (carry = oui) ; A = caractère | reads a character if there is one (carry = yes); A = character
+&BB0C | KM_CHAR_RETURN | remet le caractère A dans le tampon du clavier | puts the character A back into the keyboard buffer
+&BB0F | KM_SET_EXPAND | définit la chaîne d'une touche d'extension (B = touche, HL = chaîne, C = longueur) | sets the string of an expansion token (B = token, HL = string, C = length)
+&BB12 | KM_GET_EXPAND | lit un caractère d'une chaîne d'extension | reads a character of an expansion string
+&BB15 | KM_EXP_BUFFER | place le tampon des chaînes d'extension (DE = adresse, HL = longueur) | sets the buffer of the expansion strings (DE = address, HL = length)
+&BB18 | KM_WAIT_KEY | attend une touche ; A = code de la touche | waits for a key; A = key code
+&BB1B | KM_READ_KEY | lit une touche s'il y en a une (carry = oui) | reads a key if there is one (carry = yes)
+&BB1E | KM_TEST_KEY | teste si la touche A est enfoncée (NZ = enfoncée) | tests if the key A is pressed (NZ = pressed)
+&BB21 | KM_GET_STATE | état de Shift lock (L) et Caps lock (H) | state of Shift lock (L) and Caps lock (H)
+&BB24 | KM_GET_JOYSTICK | état des joysticks (H = joystick 0, L = joystick 1) | state of the joysticks (H = joystick 0, L = joystick 1)
+&BB27 | KM_SET_TRANSLATE | définit le caractère normal de la touche A (B = caractère) | sets the normal character of the key A (B = character)
+&BB2A | KM_GET_TRANSLATE | caractère normal de la touche A | normal character of the key A
+&BB2D | KM_SET_SHIFT | définit le caractère avec Shift de la touche A | sets the shifted character of the key A
+&BB30 | KM_GET_SHIFT | caractère avec Shift de la touche A | shifted character of the key A
+&BB33 | KM_SET_CONTROL | définit le caractère avec Control de la touche A | sets the control character of the key A
+&BB36 | KM_GET_CONTROL | caractère avec Control de la touche A | control character of the key A
+&BB39 | KM_SET_REPEAT | autorise ou non la répétition de la touche A | allows the key A to repeat or not
+&BB3C | KM_GET_REPEAT | la touche A se répète-t-elle ? | does the key A repeat?
+&BB3F | KM_SET_DELAY | délai et vitesse de répétition (H = délai, L = période) | repeat delay and speed (H = delay, L = period)
+&BB42 | KM_GET_DELAY | délai et vitesse de répétition | repeat delay and speed
+&BB45 | KM_ARM_BREAK | arme l'événement ESC (break) : DE = routine, C = ROM | arms the ESC (break) event: DE = routine, C = ROM
+&BB48 | KM_DISARM_BREAK | désarme l'événement ESC (break) | disarms the ESC (break) event
+&BB4B | KM_BREAK_EVENT | déclenche l'événement ESC (break) | raises the ESC (break) event
+
+; text VDU
+&BB4E | TXT_INITIALISE | initialise l'affichage du texte | initialises the text VDU
+&BB51 | TXT_RESET | réinitialise l'affichage du texte (codes de contrôle) | resets the text VDU (control codes)
+&BB54 | TXT_VDU_ENABLE | autorise l'affichage du texte | allows the text to be shown
+&BB57 | TXT_VDU_DISABLE | interdit l'affichage du texte | prevents the text from being shown
+&BB5A | TXT_OUTPUT | affiche le caractère A (codes de contrôle compris) | outputs the character A (control codes obeyed)
+&BB5D | TXT_WR_CHAR | écrit le caractère A à la position du curseur | writes the character A at the cursor position
+&BB60 | TXT_RD_CHAR | lit le caractère à la position du curseur (A, carry = trouvé) | reads the character at the cursor position (A, carry = found)
+&BB63 | TXT_SET_GRAPHIC | texte au curseur graphique ou non (A) | text at the graphics cursor or not (A)
+&BB66 | TXT_WIN_ENABLE | définit la fenêtre de texte (H, D = colonnes ; L, E = lignes) | sets the text window (H, D = columns; L, E = rows)
+&BB69 | TXT_GET_WINDOW | limites de la fenêtre de texte | limits of the text window
+&BB6C | TXT_CLEAR_WINDOW | efface la fenêtre de texte (CLS) | clears the text window (CLS)
+&BB6F | TXT_SET_COLUMN | place le curseur à la colonne A | moves the cursor to the column A
+&BB72 | TXT_SET_ROW | place le curseur à la ligne A | moves the cursor to the row A
+&BB75 | TXT_SET_CURSOR | place le curseur (H = colonne, L = ligne) : LOCATE | moves the cursor (H = column, L = row): LOCATE
+&BB78 | TXT_GET_CURSOR | position du curseur (H = colonne, L = ligne) | position of the cursor (H = column, L = row)
+&BB7B | TXT_CUR_ENABLE | autorise le curseur (utilisateur) | allows the cursor (user)
+&BB7E | TXT_CUR_DISABLE | interdit le curseur (utilisateur) | prevents the cursor (user)
+&BB81 | TXT_CUR_ON | allume le curseur (système) | turns the cursor on (system)
+&BB84 | TXT_CUR_OFF | éteint le curseur (système) | turns the cursor off (system)
+&BB87 | TXT_VALIDATE | la position (H, L) est-elle dans la fenêtre ? | is the position (H, L) inside the window?
+&BB8A | TXT_PLACE_CURSOR | dessine le curseur | draws the cursor
+&BB8D | TXT_REMOVE_CURSOR | efface le curseur | removes the cursor
+&BB90 | TXT_SET_PEN | choisit le stylo du texte (A) : PEN | sets the text pen (A): PEN
+&BB93 | TXT_GET_PEN | stylo du texte (A) | text pen (A)
+&BB96 | TXT_SET_PAPER | choisit le fond du texte (A) : PAPER | sets the text paper (A): PAPER
+&BB99 | TXT_GET_PAPER | fond du texte (A) | text paper (A)
+&BB9C | TXT_INVERSE | échange stylo et fond | swaps the pen and the paper
+&BB9F | TXT_SET_BACK | fond opaque (A = 0) ou transparent | opaque (A = 0) or transparent background
+&BBA2 | TXT_GET_BACK | fond opaque ou transparent ? | opaque or transparent background?
+&BBA5 | TXT_GET_MATRIX | adresse de la matrice du caractère A (HL) | address of the matrix of the character A (HL)
+&BBA8 | TXT_SET_MATRIX | définit la matrice du caractère A (HL = 8 octets) : SYMBOL | sets the matrix of the character A (HL = 8 bytes): SYMBOL
+&BBAB | TXT_SET_M_TABLE | place la table des caractères redéfinis : SYMBOL AFTER | sets the table of the user characters: SYMBOL AFTER
+&BBAE | TXT_GET_M_TABLE | table des caractères redéfinis | table of the user characters
+&BBB1 | TXT_GET_CONTROLS | adresse de la table des codes de contrôle | address of the table of the control codes
+&BBB4 | TXT_STR_SELECT | choisit le flux (fenêtre) de texte A : #n | selects the text stream (window) A: #n
+&BBB7 | TXT_SWAP_STREAMS | échange les réglages de deux flux (B, C) | swaps the settings of two streams (B, C)
+
+; graphics VDU
+&BBBA | GRA_INITIALISE | initialise l'affichage graphique | initialises the graphics VDU
+&BBBD | GRA_RESET | réinitialise l'affichage graphique | resets the graphics VDU
+&BBC0 | GRA_MOVE_ABSOLUTE | déplace le curseur graphique en (DE, HL) : MOVE | moves the graphics cursor to (DE, HL): MOVE
+&BBC3 | GRA_MOVE_RELATIVE | déplace le curseur graphique de (DE, HL) : MOVER | moves the graphics cursor by (DE, HL): MOVER
+&BBC6 | GRA_ASK_CURSOR | position du curseur graphique (DE, HL) | position of the graphics cursor (DE, HL)
+&BBC9 | GRA_SET_ORIGIN | place l'origine graphique (DE, HL) : ORIGIN | sets the graphics origin (DE, HL): ORIGIN
+&BBCC | GRA_GET_ORIGIN | origine graphique (DE, HL) | graphics origin (DE, HL)
+&BBCF | GRA_WIN_WIDTH | bords gauche et droit de la fenêtre graphique (DE, HL) | left and right edges of the graphics window (DE, HL)
+&BBD2 | GRA_WIN_HEIGHT | bords haut et bas de la fenêtre graphique (DE, HL) | top and bottom edges of the graphics window (DE, HL)
+&BBD5 | GRA_GET_W_WIDTH | bords gauche et droit de la fenêtre graphique | left and right edges of the graphics window
+&BBD8 | GRA_GET_W_HEIGHT | bords haut et bas de la fenêtre graphique | top and bottom edges of the graphics window
+&BBDB | GRA_CLEAR_WINDOW | efface la fenêtre graphique (CLG) | clears the graphics window (CLG)
+&BBDE | GRA_SET_PEN | choisit le stylo graphique (A) | sets the graphics pen (A)
+&BBE1 | GRA_GET_PEN | stylo graphique (A) | graphics pen (A)
+&BBE4 | GRA_SET_PAPER | choisit le fond graphique (A) | sets the graphics paper (A)
+&BBE7 | GRA_GET_PAPER | fond graphique (A) | graphics paper (A)
+&BBEA | GRA_PLOT_ABSOLUTE | allume le point (DE, HL) : PLOT | plots the point (DE, HL): PLOT
+&BBED | GRA_PLOT_RELATIVE | allume le point décalé de (DE, HL) : PLOTR | plots the point offset by (DE, HL): PLOTR
+&BBF0 | GRA_TEST_ABSOLUTE | stylo du point (DE, HL) : TEST | pen of the point (DE, HL): TEST
+&BBF3 | GRA_TEST_RELATIVE | stylo du point décalé de (DE, HL) : TESTR | pen of the point offset by (DE, HL): TESTR
+&BBF6 | GRA_LINE_ABSOLUTE | trace une ligne jusqu'à (DE, HL) : DRAW | draws a line to (DE, HL): DRAW
+&BBF9 | GRA_LINE_RELATIVE | trace une ligne de (DE, HL) : DRAWR | draws a line by (DE, HL): DRAWR
+&BBFC | GRA_WR_CHAR | écrit le caractère A au curseur graphique | writes the character A at the graphics cursor
+
+; screen pack
+&BBFF | SCR_INITIALISE | initialise l'écran (mode 1, couleurs par défaut) | initialises the screen (mode 1, default inks)
+&BC02 | SCR_RESET | réinitialise l'écran (encres, clignotement) | resets the screen (inks, flashing)
+&BC05 | SCR_SET_OFFSET | décalage du début de l'écran (HL) | offset of the start of the screen (HL)
+&BC08 | SCR_SET_BASE | page de la mémoire vidéo (A = octet haut : &C0, &40...) | page of the video memory (A = high byte: &C0, &40...)
+&BC0B | SCR_GET_LOCATION | page (A) et décalage (HL) de l'écran | page (A) and offset (HL) of the screen
+&BC0E | SCR_SET_MODE | change de mode d'écran (A = 0, 1, 2) et l'efface : MODE | changes the screen mode (A = 0, 1, 2) and clears it: MODE
+&BC11 | SCR_GET_MODE | mode d'écran (A) | screen mode (A)
+&BC14 | SCR_CLEAR | efface tout l'écran (encre 0) | clears the whole screen (ink 0)
+&BC17 | SCR_CHAR_LIMITS | dernière colonne (B) et ligne (C) de l'écran | last column (B) and row (C) of the screen
+&BC1A | SCR_CHAR_POSITION | adresse à l'écran du caractère (H = colonne, L = ligne) | screen address of the character (H = column, L = row)
+&BC1D | SCR_DOT_POSITION | adresse à l'écran du point (DE, HL) | screen address of the point (DE, HL)
+&BC20 | SCR_NEXT_BYTE | adresse de l'octet suivant à l'écran (HL) | address of the next byte on the screen (HL)
+&BC23 | SCR_PREV_BYTE | adresse de l'octet précédent à l'écran (HL) | address of the previous byte on the screen (HL)
+&BC26 | SCR_NEXT_LINE | adresse de la ligne suivante à l'écran (HL) | address of the next line on the screen (HL)
+&BC29 | SCR_PREV_LINE | adresse de la ligne précédente à l'écran (HL) | address of the previous line on the screen (HL)
+&BC2C | SCR_INK_ENCODE | octet de l'écran pour le stylo A | screen byte for the pen A
+&BC2F | SCR_INK_DECODE | stylo d'un octet de l'écran (A) | pen of a screen byte (A)
+&BC32 | SCR_SET_INK | couleurs du stylo A (B, C) : INK | inks of the pen A (B, C): INK
+&BC35 | SCR_GET_INK | couleurs du stylo A | inks of the pen A
+&BC38 | SCR_SET_BORDER | couleurs du bord (B, C) : BORDER | inks of the border (B, C): BORDER
+&BC3B | SCR_GET_BORDER | couleurs du bord | inks of the border
+&BC3E | SCR_SET_FLASHING | durées du clignotement (H, L) : SPEED INK | flashing periods (H, L): SPEED INK
+&BC41 | SCR_GET_FLASHING | durées du clignotement | flashing periods
+&BC44 | SCR_FILL_BOX | remplit un rectangle de caractères | fills a box of characters
+&BC47 | SCR_FLOOD_BOX | remplit un rectangle d'octets de l'écran | fills a box of screen bytes
+&BC4A | SCR_CHAR_INVERT | inverse un caractère à l'écran (curseur) | inverts a character on the screen (cursor)
+&BC4D | SCR_HW_ROLL | fait défiler tout l'écran d'une ligne (matériel) | scrolls the whole screen by a line (hardware)
+&BC50 | SCR_SW_ROLL | fait défiler une zone de l'écran (logiciel) | scrolls an area of the screen (software)
+&BC53 | SCR_UNPACK | décompacte une matrice de caractère pour le mode | unpacks a character matrix for the mode
+&BC56 | SCR_REPACK | recompacte un caractère de l'écran en matrice | repacks a character of the screen into a matrix
+&BC59 | SCR_ACCESS | mode d'écriture graphique (A : normal, XOR, AND, OR) | graphics write mode (A: normal, XOR, AND, OR)
+&BC5C | SCR_PIXELS | écrit des points dans un octet de l'écran | writes pixels into a screen byte
+&BC5F | SCR_HORIZONTAL | trace une ligne horizontale | draws a horizontal line
+&BC62 | SCR_VERTICAL | trace une ligne verticale | draws a vertical line
+
+; cassette (and disc) manager
+&BC65 | CAS_INITIALISE | initialise le gestionnaire de cassette | initialises the cassette manager
+&BC68 | CAS_SET_SPEED | vitesse d'écriture de la cassette : SPEED WRITE | cassette write speed: SPEED WRITE
+&BC6B | CAS_NOISY | messages de la cassette ou non (A) | cassette messages or not (A)
+&BC6E | CAS_START_MOTOR | démarre le moteur de la cassette | starts the cassette motor
+&BC71 | CAS_STOP_MOTOR | arrête le moteur de la cassette | stops the cassette motor
+&BC74 | CAS_RESTORE_MOTOR | rétablit l'état du moteur (A) | restores the state of the motor (A)
+&BC77 | CAS_IN_OPEN | ouvre un fichier en lecture (B = longueur, HL = nom, DE = tampon de 2 Ko) | opens a file for reading (B = length, HL = name, DE = 2 KB buffer)
+&BC7A | CAS_IN_CLOSE | ferme le fichier en lecture | closes the input file
+&BC7D | CAS_IN_ABANDON | abandonne le fichier en lecture | abandons the input file
+&BC80 | CAS_IN_CHAR | lit un caractère du fichier (A, carry = lu) | reads a character from the file (A, carry = read)
+&BC83 | CAS_IN_DIRECT | charge tout le fichier à l'adresse HL | loads the whole file at the address HL
+&BC86 | CAS_RETURN | remet le dernier caractère lu | puts back the last character read
+&BC89 | CAS_TEST_EOF | fin du fichier atteinte ? | end of the file reached?
+&BC8C | CAS_OUT_OPEN | ouvre un fichier en écriture (B = longueur, HL = nom, DE = tampon de 2 Ko) | opens a file for writing (B = length, HL = name, DE = 2 KB buffer)
+&BC8F | CAS_OUT_CLOSE | ferme le fichier en écriture | closes the output file
+&BC92 | CAS_OUT_ABANDON | abandonne le fichier en écriture | abandons the output file
+&BC95 | CAS_OUT_CHAR | écrit le caractère A dans le fichier | writes the character A into the file
+&BC98 | CAS_OUT_DIRECT | sauve une zone de la mémoire (HL = début, DE = longueur, BC = exécution, A = type) | saves an area of the memory (HL = start, DE = length, BC = entry, A = type)
+&BC9B | CAS_CATALOG | catalogue de la cassette ou de la disquette (CAT) | catalogue of the tape or the disc (CAT)
+&BC9E | CAS_WRITE | écrit un bloc sur la cassette | writes a block to the tape
+&BCA1 | CAS_READ | lit un bloc de la cassette | reads a block from the tape
+&BCA4 | CAS_CHECK | compare un bloc de la cassette avec la mémoire | compares a block of the tape with the memory
+
+; sound manager
+&BCA7 | SOUND_RESET | réinitialise le son (vide les files) | resets the sound (empties the queues)
+&BCAA | SOUND_QUEUE | ajoute un son (HL = bloc de 9 octets) : SOUND | adds a sound (HL = 9-byte block): SOUND
+&BCAD | SOUND_CHECK | état de la file d'un canal (A = canal) | state of the queue of a channel (A = channel)
+&BCB0 | SOUND_ARM_EVENT | événement quand la file a de la place : ON SQ | event when the queue has room: ON SQ
+&BCB3 | SOUND_RELEASE | libère les sons en attente (A = canaux) : RELEASE | releases the held sounds (A = channels): RELEASE
+&BCB6 | SOUND_HOLD | suspend tous les sons | holds all the sounds
+&BCB9 | SOUND_CONTINUE | reprend les sons suspendus | continues the held sounds
+&BCBC | SOUND_AMPL_ENVELOPE | définit une enveloppe de volume (A, HL) : ENV | sets an amplitude envelope (A, HL): ENV
+&BCBF | SOUND_TONE_ENVELOPE | définit une enveloppe de ton (A, HL) : ENT | sets a tone envelope (A, HL): ENT
+&BCC2 | SOUND_A_ADDRESS | adresse d'une enveloppe de volume | address of an amplitude envelope
+&BCC5 | SOUND_T_ADDRESS | adresse d'une enveloppe de ton | address of a tone envelope
+
+; kernel
+&BCC8 | KL_CHOKE_OFF | réinitialise le noyau (événements, ROM) | resets the kernel (events, ROMs)
+&BCCB | KL_ROM_WALK | initialise les ROM d'arrière-plan (AMSDOS...) | initialises the background ROMs (AMSDOS...)
+&BCCE | KL_INIT_BACK | initialise la ROM d'arrière-plan C | initialises the background ROM C
+&BCD1 | KL_LOG_EXT | ajoute des commandes RSX (BC = table, HL = 4 octets) | logs RSX commands (BC = table, HL = 4 bytes)
+&BCD4 | KL_FIND_COMMAND | cherche une commande RSX (HL = nom) | finds an RSX command (HL = name)
+&BCD7 | KL_NEW_FRAME_FLY | crée un événement à chaque balayage (VBL) | creates an event at each frame flyback (VBL)
+&BCDA | KL_ADD_FRAME_FLY | ajoute un événement de balayage (VBL) | adds a frame flyback event (VBL)
+&BCDD | KL_DEL_FRAME_FLY | retire un événement de balayage (VBL) | removes a frame flyback event (VBL)
+&BCE0 | KL_NEW_FAST_TICKER | crée un événement rapide (1/300 s) | creates a fast ticker event (1/300 s)
+&BCE3 | KL_ADD_FAST_TICKER | ajoute un événement rapide (1/300 s) | adds a fast ticker event (1/300 s)
+&BCE6 | KL_DEL_FAST_TICKER | retire un événement rapide | removes a fast ticker event
+&BCE9 | KL_ADD_TICKER | ajoute un événement chronométré (1/50 s) : AFTER, EVERY | adds a ticker event (1/50 s): AFTER, EVERY
+&BCEC | KL_DEL_TICKER | retire un événement chronométré | removes a ticker event
+&BCEF | KL_INIT_EVENT | initialise un bloc d'événement | initialises an event block
+&BCF2 | KL_EVENT | déclenche un événement | kicks an event
+&BCF5 | KL_SYNC_RESET | vide la file des événements synchrones | clears the synchronous event queue
+&BCF8 | KL_DEL_SYNCHRONOUS | retire un événement synchrone de la file | removes a synchronous event from the queue
+&BCFB | KL_NEXT_SYNC | prochain événement synchrone à traiter | next synchronous event to process
+&BCFE | KL_DO_SYNC | exécute un événement synchrone | runs a synchronous event
+&BD01 | KL_DONE_SYNC | fin de l'exécution d'un événement synchrone | end of the run of a synchronous event
+&BD04 | KL_EVENT_DISABLE | interdit les événements synchrones normaux : DI | disables the normal synchronous events: DI
+&BD07 | KL_EVENT_ENABLE | autorise les événements synchrones normaux : EI | enables the normal synchronous events: EI
+&BD0A | KL_DISARM_EVENT | désarme un événement | disarms an event
+&BD0D | KL_TIME_PLEASE | temps écoulé en 1/300 s (DEHL) : TIME | elapsed time in 1/300 s (DEHL): TIME
+&BD10 | KL_TIME_SET | règle le temps écoulé (DEHL) | sets the elapsed time (DEHL)
+
+; machine pack
+&BD13 | MC_BOOT_PROGRAM | charge et lance un programme (HL = routine de chargement) | loads and runs a program (HL = loading routine)
+&BD16 | MC_START_PROGRAM | lance un programme (HL = adresse, C = ROM) | runs a program (HL = address, C = ROM)
+&BD19 | MC_WAIT_FLYBACK | attend le début du balayage vertical (VBL) : FRAME | waits for the start of the frame flyback (VBL): FRAME
+&BD1C | MC_SET_MODE | change de mode d'écran (A) sans l'effacer | changes the screen mode (A) without clearing it
+&BD1F | MC_SCREEN_OFFSET | page (A) et décalage (HL) de l'écran (CRTC) | page (A) and offset (HL) of the screen (CRTC)
+&BD22 | MC_CLEAR_INKS | toutes les couleurs à la même encre (DE = table) | all the inks to the same colour (DE = table)
+&BD25 | MC_SET_INKS | envoie les 17 couleurs au Gate Array (DE = table) | sends the 17 inks to the Gate Array (DE = table)
+&BD28 | MC_RESET_PRINTER | réinitialise l'imprimante | resets the printer
+&BD2B | MC_PRINT_CHAR | envoie le caractère A à l'imprimante (carry = envoyé) | sends the character A to the printer (carry = sent)
+&BD2E | MC_BUSY_PRINTER | l'imprimante est-elle occupée ? (carry = oui) | is the printer busy? (carry = yes)
+&BD31 | MC_SEND_PRINTER | envoie A à l'imprimante sans attendre | sends A to the printer without waiting
+&BD34 | MC_SOUND_REGISTER | écrit C dans le registre A du PSG (AY-3-8912) | writes C into the register A of the PSG (AY-3-8912)
+&BD37 | JUMP_RESTORE | rétablit tous les vecteurs du firmware | restores all the vectors of the firmware
+&BD3A | KM_SET_LOCKS | règle Caps lock (H) et Shift lock (L) | sets Caps lock (H) and Shift lock (L) | 664+
+&BD3D | KM_FLUSH | vide le tampon du clavier | empties the keyboard buffer | 664+
+&BD40 | TXT_ASK_STATE | état du curseur et de l'affichage du texte | state of the cursor and of the text VDU | 664+
+&BD43 | GRA_DEFAULT | réglages graphiques par défaut | default graphics settings | 664+
+&BD46 | GRA_SET_BACK | fond graphique opaque ou transparent (A) | opaque or transparent graphics background (A) | 664+
+&BD49 | GRA_SET_FIRST | trace le premier point des lignes ou non (A) | plots the first point of the lines or not (A) | 664+
+&BD4C | GRA_SET_LINE_MASK | motif des lignes (A) : MASK | line pattern (A): MASK | 664+
+&BD4F | GRA_FROM_USER | coordonnées utilisateur vers coordonnées de base | user coordinates to base coordinates | 664+
+&BD52 | GRA_FILL | remplit une zone (A = stylo, HL = tampon, DE = longueur) : FILL | fills an area (A = pen, HL = buffer, DE = length): FILL | 664+
+&BD55 | SCR_SET_POSITION | page et décalage de l'écran sans changer le CRTC | page and offset of the screen without changing the CRTC | 664+
+&BD58 | MC_PRINT_TRANSLATION | table de traduction de l'imprimante (HL) | translation table of the printer (HL) | 664+
+&BD5B | KL_BANK_SWITCH | configuration de la RAM (A) : bancs du 6128 | RAM configuration (A): banks of the 6128 | 664+
+
+; indirections
+&BDCD | TXT_DRAW_CURSOR | indirection : dessine le curseur | indirection: draws the cursor
+&BDD0 | TXT_UNDRAW_CURSOR | indirection : efface le curseur | indirection: removes the cursor
+&BDD3 | TXT_WRITE_CHAR | indirection : écrit un caractère à l'écran | indirection: writes a character on the screen
+&BDD6 | TXT_UNWRITE | indirection : lit un caractère de l'écran | indirection: reads a character from the screen
+&BDD9 | TXT_OUT_ACTION | indirection : affiche un caractère ou un code de contrôle | indirection: outputs a character or a control code
+&BDDC | GRA_PLOT | indirection : allume un point | indirection: plots a point
+&BDDF | GRA_TEST | indirection : stylo d'un point | indirection: pen of a point
+&BDE2 | GRA_LINE | indirection : trace une ligne | indirection: draws a line
+&BDE5 | SCR_READ | indirection : lit un point de l'écran | indirection: reads a pixel of the screen
+&BDE8 | SCR_WRITE | indirection : écrit un point à l'écran | indirection: writes a pixel on the screen
+&BDEB | SCR_MODE_CLEAR | indirection : efface l'écran au changement de mode | indirection: clears the screen when the mode changes
+&BDEE | KM_TEST_KEY_I | indirection : teste une touche | indirection: tests a key
+&BDF1 | MC_WAIT_PRINTER | indirection : envoie un caractère à l'imprimante (avec attente) | indirection: sends a character to the printer (waiting)
+&BDF4 | KM_SCAN_KEYS | indirection : lit l'état du clavier | indirection: scans the keyboard | 664+

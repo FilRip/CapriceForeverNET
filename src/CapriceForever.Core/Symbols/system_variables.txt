@@ -1,0 +1,160 @@
+; Caprice Forever .NET - the variables of the system for the assistant of the Z80 debugger
+; Les variables du système en RAM (AMSDOS, BASIC, firmware) pour l'assistant du débogueur Z80 : le commentaire
+; d'une instruction qui lit ou écrit à leur adresse, d'un registre qui pointe dessus, de la fenêtre Mémoire.
+;
+; Une ligne par variable / one line per variable :
+;   adresse 664/6128 | adresse 464 | taille | description en français | description in English
+; - adresses : &A701, #A701, $A701 ou 0xA701 (hexadécimal) ; - : la variable n'existe pas sur cette machine ;
+; - taille : en octets, en décimal (16) ou en hexadécimal (&10) ;
+; - les colonnes sont séparées par " | " (une barre entourée d'espaces) : une barre collée à un mot (|TAPE) reste du texte ;
+; - les lignes qui commencent par ; sont des commentaires. Quand deux variables se recouvrent, la première ligne gagne.
+; Ce fichier est lu à l'ouverture du débogueur : modifiez-le, ajoutez ou supprimez des lignes pour personnaliser l'assistant.
+; Source : "Use of memory by the Operating System" (David Cantrell, 1996).
+
+; AMSDOS
+&A6FC | &A6FC | 4 | AMSDOS : bloc de chaînage des ROM | AMSDOS: ROM chaining block
+&A700 | &A700 | 1 | AMSDOS : lecteur courant (0 = A, 1 = B) | AMSDOS: current drive (0 = A, 1 = B)
+&A701 | &A701 | 1 | AMSDOS : numéro d'utilisateur courant (USER) | AMSDOS: current USER number
+&A708 | &A708 | 1 | AMSDOS : fichier OPENIN (&FF = fermé) | AMSDOS: OPENIN file (&FF = closed)
+&A709 | &A709 | 32 | AMSDOS : entrée du catalogue du fichier lu (OPENIN / LOAD) | AMSDOS: directory entry of the file read (OPENIN / LOAD)
+&A72C | &A72C | 1 | AMSDOS : fichier OPENOUT (&FF = fermé) | AMSDOS: OPENOUT file (&FF = closed)
+&A72D | &A72D | 32 | AMSDOS : entrée du catalogue du fichier écrit (OPENOUT / SAVE) | AMSDOS: directory entry of the file written (OPENOUT / SAVE)
+&A755 | &A755 | 69 | AMSDOS : en-tête du fichier lu (nom, type &A767, adresse &A76A, longueur &A76D, exécution &A76F) | AMSDOS: header of the file read (name, type &A767, address &A76A, length &A76D, entry &A76F)
+&A79F | &A79F | 69 | AMSDOS : en-tête du fichier écrit (nom, type &A7B1, adresse &A7B4, longueur &A7B7, exécution &A7B9) | AMSDOS: header of the file written (name, type &A7B1, address &A7B4, length &A7B7, entry &A7B9)
+&A7E4 | &A7E4 | 128 | AMSDOS : tampon d'un enregistrement (128 octets) | AMSDOS: record buffer (128 bytes)
+&A864 | &A864 | 42 | AMSDOS : vecteurs de la cassette gardés (rétablis par |TAPE) | AMSDOS: saved cassette vectors (restored by |TAPE)
+&A890 | &A890 | 25 | AMSDOS : paramètres de la disquette du lecteur A (XDPB) | AMSDOS: disc parameters of the drive A (XDPB)
+&A8D0 | &A8D0 | 25 | AMSDOS : paramètres de la disquette du lecteur B (XDPB) | AMSDOS: disc parameters of the drive B (XDPB)
+&A930 | &A930 | 128 | AMSDOS : entrées du catalogue lues | AMSDOS: directory entries read
+&A9B0 | &A9B0 | 512 | AMSDOS : tampon du dernier secteur lu | AMSDOS: buffer of the last sector read
+
+; BASIC
+&AC00 | &AC00 | 1 | BASIC : suppression des espaces des lignes (0 = gardés) | BASIC: removal of the spaces of the lines (0 = kept)
+&AC01 | &AC1C | 1 | BASIC : AUTO actif | BASIC: AUTO on
+&AC02 | &AC1D | 2 | BASIC : numéro de ligne d'AUTO | BASIC: line number of AUTO
+&AC04 | &AC1F | 2 | BASIC : pas d'AUTO | BASIC: step of AUTO
+&AC09 | &AC24 | 1 | BASIC : WIDTH | BASIC: WIDTH
+&AC1E | &AC38 | 36 | BASIC : blocs d'événement de ON SQ | BASIC: event blocks of ON SQ
+&AC42 | &AC5C | 72 | BASIC : blocs des chronomètres AFTER / EVERY (0 à 3) | BASIC: blocks of the AFTER / EVERY timers (0 to 3)
+&AC8A | &ACA4 | 256 | BASIC : tampon de la ligne tapée (ou INPUT) | BASIC: buffer of the line typed (or INPUT)
+&AD8C | &ADA6 | 2 | BASIC : adresse de la ligne de l'erreur | BASIC: address of the line of the error
+&AD90 | &ADAA | 1 | BASIC : ERR (numéro de l'erreur) | BASIC: ERR (error number)
+&AD91 | - | 1 | BASIC : DERR (erreur de la disquette) | BASIC: DERR (disc error)
+&AD96 | &ADAF | 2 | BASIC : ligne de ON ERROR GOTO | BASIC: line of ON ERROR GOTO
+&AD99 | &ADB2 | 9 | BASIC : paramètres du SOUND en cours | BASIC: parameters of the current SOUND
+&ADF3 | &AE0C | 26 | BASIC : type par défaut des variables a à z (DEFINT, DEFSTR, DEFREAL) | BASIC: default type of the variables a to z (DEFINT, DEFSTR, DEFREAL)
+&AE15 | &AE2E | 2 | BASIC : adresse de la dernière ligne | BASIC: address of the last line
+&AE17 | &AE30 | 2 | BASIC : pointeur de DATA (READ) | BASIC: DATA pointer (READ)
+&AE19 | &AE32 | 2 | BASIC : sommet de la pile GOSUB / FOR / WHILE | BASIC: top of the GOSUB / FOR / WHILE stack
+&AE1D | &AE36 | 2 | BASIC : ligne en cours d'exécution (0 = mode direct) | BASIC: line being run (0 = direct mode)
+&AE1F | &AE38 | 1 | BASIC : TRON / TROFF | BASIC: TRON / TROFF
+&AE26 | &AE3F | 2 | BASIC : adresse de chargement d'un fichier de la cassette | BASIC: load address of a cassette file
+&AE2C | &AE45 | 1 | BASIC : programme protégé | BASIC: protected program
+&AE5C | &AE79 | 2 | BASIC : ZONE | BASIC: ZONE
+&AE5E | &AE7B | 2 | BASIC : HIMEM (MEMORY) | BASIC: HIMEM (MEMORY)
+&AE64 | &AE81 | 2 | BASIC : fin de la zone basse (octet avant le programme) | BASIC: end of the lower area (byte before the program)
+&AE66 | &AE83 | 2 | BASIC : fin du programme | BASIC: end of the program
+&AE68 | &AE85 | 2 | BASIC : début des variables | BASIC: start of the variables
+&AE6A | &AE87 | 2 | BASIC : début des tableaux | BASIC: start of the arrays
+&AE6C | &AE89 | 2 | BASIC : début de la mémoire libre | BASIC: start of the free memory
+&AE70 | &AE8C | 511 | BASIC : pile GOSUB / FOR / WHILE | BASIC: GOSUB / FOR / WHILE stack
+&B071 | &B08D | 2 | BASIC : fin de la mémoire libre | BASIC: end of the free memory
+&B073 | &B08F | 2 | BASIC : fin des chaînes (HIMEM) | BASIC: end of the strings (HIMEM)
+&B09F | &B0C1 | 1 | BASIC : type de l'accumulateur virtuel (2 entier, 3 chaîne, 5 réel) | BASIC: type of the virtual accumulator (2 integer, 3 string, 5 real)
+&B0A0 | &B0C2 | 5 | BASIC : accumulateur virtuel (calculs) | BASIC: virtual accumulator (maths)
+&B113 | &B8F7 | 1 | BASIC : DEG / RAD (&FF = DEG) | BASIC: DEG / RAD (&FF = DEG)
+
+; cassette
+&B118 | &B800 | 1 | cassette : messages (0 = affichés) | cassette: messages (0 = shown)
+&B11A | &B802 | 1 | cassette : état du fichier lu | cassette: state of the input file
+&B11F | &B807 | 64 | cassette : en-tête du fichier lu | cassette: header of the input file
+&B15F | &B847 | 1 | cassette : état du fichier écrit | cassette: state of the output file
+&B164 | &B84C | 64 | cassette : en-tête du fichier écrit | cassette: header of the output file
+&B1E9 | &B8D1 | 1 | cassette : précompensation (SPEED WRITE) | cassette: precompensation (SPEED WRITE)
+&B1EA | &B8D2 | 1 | cassette : durée d'un demi-zéro (SPEED WRITE) | cassette: half-zero duration (SPEED WRITE)
+
+; sound
+&B1F8 | &B55C | 63 | son : canal A | sound: channel A
+&B237 | &B59B | 63 | son : canal B | sound: channel B
+&B276 | &B5DA | 63 | son : canal C | sound: channel C
+&B2B6 | &B61A | 240 | son : enveloppes de volume ENV 1 à 15 (16 octets chacune) | sound: amplitude envelopes ENV 1 to 15 (16 bytes each)
+&B3A6 | &B70A | 240 | son : enveloppes de ton ENT 1 à 15 (16 octets chacune) | sound: tone envelopes ENT 1 to 15 (16 bytes each)
+
+; keyboard
+&B496 | &B34C | 80 | clavier : table des touches normales | keyboard: normal key table
+&B4E6 | &B39C | 80 | clavier : table des touches avec Shift | keyboard: shifted key table
+&B536 | &B3EC | 80 | clavier : table des touches avec Control | keyboard: control key table
+&B586 | &B43C | 10 | clavier : touches qui se répètent | keyboard: repeating keys
+&B590 | &B446 | 152 | clavier : définitions de KEY (touches d'extension) | keyboard: KEY definitions (expansion tokens)
+&B631 | &B4E7 | 1 | clavier : Shift lock (&FF = actif) | keyboard: Shift lock (&FF = on)
+&B632 | &B4E8 | 1 | clavier : Caps lock (&FF = actif) | keyboard: Caps lock (&FF = on)
+&B633 | &B4E9 | 1 | clavier : période de répétition (SPEED KEY) | keyboard: repeat period (SPEED KEY)
+&B634 | &B4EA | 1 | clavier : délai avant répétition (SPEED KEY) | keyboard: repeat delay (SPEED KEY)
+&B635 | &B4EB | 10 | clavier : état des 10 lignes de la matrice (bit à 0 = touche enfoncée ; ligne 9 = joystick 0) | keyboard: state of the 10 lines of the matrix (bit 0 = key pressed; line 9 = joystick 0)
+&B63F | &B4F5 | 10 | clavier : complément de l'état de la matrice | keyboard: complement of the matrix state
+&B657 | &B50D | 7 | clavier : bloc d'événement du clavier | keyboard: keyboard event block
+&B65E | &B514 | 40 | clavier : tampon des touches (20 touches) | keyboard: key buffer (20 keys)
+
+; graphics, text
+&B693 | &B328 | 2 | graphique : ORIGIN x | graphics: ORIGIN x
+&B695 | &B32A | 2 | graphique : ORIGIN y | graphics: ORIGIN y
+&B697 | &B32C | 2 | graphique : curseur graphique x | graphics: graphics cursor x
+&B699 | &B32E | 2 | graphique : curseur graphique y | graphics: graphics cursor y
+&B69B | &B330 | 8 | graphique : fenêtre graphique (x1, x2, y1, y2) | graphics: graphics window (x1, x2, y1, y2)
+&B6A3 | &B338 | 1 | graphique : GRAPHICS PEN | graphics: GRAPHICS PEN
+&B6A4 | &B339 | 1 | graphique : GRAPHICS PAPER | graphics: GRAPHICS PAPER
+&B6B5 | &B20C | 1 | texte : flux (fenêtre) courant | text: current stream (window)
+&B6B6 | &B20D | 112 | texte : réglages des fenêtres 0 à 7 | text: settings of the windows 0 to 7
+&B726 | &B285 | 1 | texte : ligne du curseur | text: cursor row
+&B727 | &B286 | 1 | texte : colonne du curseur | text: cursor column
+&B729 | &B288 | 4 | texte : fenêtre courante (haut, gauche, bas, droite) | text: current window (top, left, bottom, right)
+&B72D | &B28C | 1 | texte : compteur de défilement | text: scroll count
+&B72E | &B28D | 1 | texte : état du curseur | text: cursor state
+&B72F | &B28F | 1 | texte : PEN courant (codé) | text: current PEN (encoded)
+&B730 | &B290 | 1 | texte : PAPER courant (codé) | text: current PAPER (encoded)
+&B734 | &B294 | 1 | texte : premier caractère redéfini (SYMBOL AFTER) | text: first user character (SYMBOL AFTER)
+&B736 | &B296 | 2 | texte : adresse de la table des caractères redéfinis | text: address of the user character table
+&B763 | &B2C3 | 96 | texte : table des codes de contrôle 0 à 31 | text: table of the control codes 0 to 31
+
+; screen
+&B7C3 | &B1C8 | 1 | écran : MODE | screen: MODE
+&B7C4 | &B1C9 | 2 | écran : décalage du début de l'écran | screen: offset of the start of the screen
+&B7C6 | &B1CB | 1 | écran : page de la mémoire vidéo (octet haut) | screen: page of the video memory (high byte)
+&B7D2 | &B1D7 | 1 | écran : première durée de clignotement (SPEED INK) | screen: first flash period (SPEED INK)
+&B7D3 | &B1D8 | 1 | écran : seconde durée de clignotement (SPEED INK) | screen: second flash period (SPEED INK)
+&B7D4 | &B1D9 | 17 | écran : premières couleurs (matériel) du bord puis des stylos 0 à 15 | screen: first (hardware) inks of the border then of the pens 0 to 15
+&B7E5 | &B1EA | 17 | écran : secondes couleurs (matériel) du bord puis des stylos 0 à 15 | screen: second (hardware) inks of the border then of the pens 0 to 15
+&B804 | - | 1 | imprimante : nombre d'entrées de la table de traduction | printer: number of entries of the translation table
+&B805 | - | 40 | imprimante : table de traduction (écran, imprimante) | printer: translation table (screen, printer)
+
+; kernel
+&B832 | &B105 | 2 | noyau : SP gardé pendant une interruption | kernel: SP saved during an interrupt
+&B834 | &B107 | 112 | noyau : pile des interruptions | kernel: interrupt stack
+&B8B4 | &B187 | 4 | noyau : TIME (1/300 s, octet bas en premier) | kernel: TIME (1/300 s, low byte first)
+&B8BD | &B190 | 2 | noyau : premier bloc chronométré (ticker) | kernel: first ticker block
+&B8BF | &B192 | 1 | noyau : lecture du clavier demandée | kernel: keyboard scan needed
+&B8C0 | &B193 | 2 | noyau : premier bloc d'événement | kernel: first event block
+&B8C3 | &B196 | 16 | noyau : nom de la dernière commande RSX | kernel: name of the last RSX command
+&B8D3 | &B1A6 | 2 | noyau : premier bloc de chaînage des RSX | kernel: first RSX chaining block
+&B8D5 | - | 1 | noyau : configuration de la RAM (bancs) | kernel: RAM configuration (banks)
+&B8D6 | &B1A8 | 1 | noyau : état de la ROM haute | kernel: upper ROM state
+&B8D7 | &B1A9 | 2 | noyau : point d'entrée de la ROM de premier plan | kernel: entry of the foreground ROM
+&B8D9 | &B1AB | 1 | noyau : ROM de premier plan (0 = BASIC) | kernel: foreground ROM (0 = BASIC)
+&B8DA | &B1AC | 32 | noyau : zones de travail (IY) des ROM | kernel: work areas (IY) of the ROMs
+
+; AMSDOS (high)
+&BE40 | &BE40 | 2 | AMSDOS : adresse du bloc des lecteurs | AMSDOS: address of the drive block
+&BE42 | &BE42 | 2 | AMSDOS : adresse des paramètres du lecteur A | AMSDOS: address of the parameters of the drive A
+&BE44 | &BE44 | 2 | AMSDOS : durée de démarrage du moteur (20 ms) | AMSDOS: motor on period (20 ms)
+&BE46 | &BE46 | 2 | AMSDOS : délai d'arrêt du moteur (20 ms) | AMSDOS: motor off period (20 ms)
+&BE48 | &BE48 | 1 | AMSDOS : durée d'écriture | AMSDOS: write current off period
+&BE49 | &BE49 | 1 | AMSDOS : stabilisation de la tête (ms) | AMSDOS: head settle time (ms)
+&BE4A | &BE4A | 1 | AMSDOS : vitesse de déplacement de la tête (ms) | AMSDOS: step rate (ms)
+&BE4F | &BE4F | 1 | AMSDOS : dernière piste | AMSDOS: last track
+&BE51 | &BE51 | 1 | AMSDOS : dernier secteur | AMSDOS: last sector
+&BE5F | &BE5F | 1 | AMSDOS : moteur des lecteurs | AMSDOS: drive motor
+&BE66 | &BE66 | 1 | AMSDOS : nombre d'essais | AMSDOS: number of retries
+&BE67 | &BE67 | 17 | AMSDOS : bloc d'événement (arrêt du moteur) | AMSDOS: event block (motor off)
+&BE78 | &BE78 | 1 | AMSDOS : messages d'erreur (&FF = cachés) | AMSDOS: error messages (&FF = hidden)
+&BE7D | &BE7D | 2 | AMSDOS : adresse de sa zone de travail | AMSDOS: address of its work area
+&BFFF | &BFFF | 1 | pile du système (sommet) | system stack (top)

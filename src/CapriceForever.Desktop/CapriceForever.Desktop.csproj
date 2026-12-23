@@ -42,6 +42,8 @@
   <ItemGroup>
     <!-- the languages of the interface, next to the program (languages/fr.ini, en.ini...) -->
     <Content Include="..\CapriceForever.Core\Languages\*.ini" Link="languages\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- the symbols of the assistant of the Z80 debugger, next to the program (symbols/firmware.txt, system_variables.txt) -->
+    <Content Include="..\CapriceForever.Core\Symbols\*.txt" Link="symbols\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- the themes of the interface (Fichier > Préférences): Themes/Defaut.ini, the colours of the beginning -->
     <Content Include="Themes\*.ini" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

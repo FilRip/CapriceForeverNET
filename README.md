@@ -29,6 +29,7 @@ src/CapriceForever.Core/          Moteur (bibliothèque .NET 8, aucune dépendan
     Net/NetLink.cs                Jeu à deux en réseau : la liaison TCP, l'échange des touches image par image
     Host/CpcMachine.Rewind.cs     Retour arrière : l'état de chaque image, en différences avec la précédente
     Languages/                    fr.ini, en.ini, de.ini, es.ini : tous les textes de l'application
+    Symbols/                      firmware.txt, system_variables.txt : les symboles de l'assistant du débogueur
 src/CapriceForever.Desktop/       Application de bureau Avalonia (Windows, Linux, macOS)
     Views/MainWindow              Fenêtre principale, menus, clavier
     Views/CpcScreen.cs            Affichage de l'écran du CPC
@@ -901,6 +902,13 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
     adresse est commenté (`ld a,(#A701) ; AMSDOS : numéro d'utilisateur courant`) ;
   - l'écran : le premier octet de la mémoire vidéo (d'après les registres 12 et 13 du CRTC, &C000 par défaut) est
     le label `SCREEN` ; une adresse de l'écran est donnée par sa ligne, son octet et son trait dans le caractère ;
+  - les noms et descriptions du firmware et les variables du système viennent de deux fichiers texte du dossier
+    `symbols` à côté du programme : `firmware.txt` (`&BB5A | TXT_OUTPUT | français | English | 664+`, la dernière
+    colonne pour une entrée absente du 464) et `system_variables.txt` (`&A701 | &A701 | 1 | français | English`,
+    adresse 664/6128, adresse 464 ou `-`, taille). Les colonnes sont séparées par ` | `, les lignes qui commencent
+    par `;` sont des commentaires. On peut y ajouter, modifier ou supprimer des lignes pour personnaliser
+    l'assistant : ils sont relus à l'ouverture du débogueur, une ligne illisible est ignorée et signalée dans la
+    barre d'état. Sans le dossier (Android, iOS, RetroArch), ceux intégrés au programme servent ;
   - les entrées-sorties : les registres sont suivis le long des lignes (`ld bc,#7F10` ... `out (c),c`), et le port
     d'un IN ou d'un OUT est expliqué avec l'octet envoyé : Gate Array (stylo, couleur et son nom, mode et ROM,
     configuration de la RAM), CRTC (registre choisi et son rôle), sélection de ROM, PPI (port C : PSG, ligne du

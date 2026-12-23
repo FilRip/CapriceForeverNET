@@ -288,7 +288,7 @@ public sealed partial class DebuggerWindow
         if (a == null)
             return;
         string name = a.Label;
-        _notes.Set(block, address, null, a.Comment, a.Fingerprint, null);
+        _notes.Set(block, address, null, a.Comment, a.Fingerprint, null, a.Data);
         FillLabels();
         _labelList.SelectedIndex = Math.Min(index, _labelKeys.Count - 1);
         _status.Text = Lang.F("Debugger.LabelRemoved", name);
@@ -311,6 +311,8 @@ public sealed partial class DebuggerWindow
             text.Append(a.Label).Append(':');
         if (a?.Comment != null)
             text.Append(text.Length > 0 ? "\n" : "").Append(a.Comment);
+        if (a?.Data != null)
+            text.Append(text.Length > 0 ? "\n" : "").Append(a.Data);
         _noteInput.Text = text.ToString();
         _noteInput.IsVisible = true;
         _dasm.SelectedIndex = index;
@@ -386,10 +388,17 @@ public sealed partial class DebuggerWindow
             string label = null;
             List<string> comment = [];
             List<(string Name, ushort Address)> equs = [];
+            string data = null;
             string[] lines = (_noteInput.Text ?? "").Replace("\r", "").Split('\n');
             for (int i = 0; i < lines.Length; i++)
             {
                 string l = lines[i];
+                // "db 16", "dw 4", "text 12", "code": the data that start at the line
+                if (DebugAnnotations.TryParseData(l, out _, out _))
+                {
+                    data = string.Join(' ', l.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant();
+                    continue;
+                }
                 Match equ = EquLine().Match(l);
                 if (equ.Success && TryParseAddress(equ.Groups[2].Value, out ushort at))
                 {
@@ -416,14 +425,14 @@ public sealed partial class DebuggerWindow
             string suggested = await SuggestedNotesName();
             byte[] print = await Fingerprint(block, (ushort)address);
             bool existed = _notes.Get(block, (ushort)address) != null;
-            _notes.Set(block, (ushort)address, label, text, print, suggested);
+            _notes.Set(block, (ushort)address, label, text, print, suggested, data);
             foreach ((string name, ushort at) in equs)
             {
                 DebugAnnotation old = _notes.Get(0, at);
-                _notes.Set(0, at, name, old?.Comment, await Fingerprint(0, at), suggested);
+                _notes.Set(0, at, name, old?.Comment, await Fingerprint(0, at), suggested, old?.Data);
             }
             StopNote();
-            _status.Text = label != null || text != null || equs.Count > 0 ? Lang.F("Debugger.NoteSaved", address, _notes.Name)
+            _status.Text = label != null || text != null || data != null || equs.Count > 0 ? Lang.F("Debugger.NoteSaved", address, _notes.Name)
                 : existed ? Lang.F("Debugger.NoteRemoved", address) : "";
             await RefreshAsync();
         }

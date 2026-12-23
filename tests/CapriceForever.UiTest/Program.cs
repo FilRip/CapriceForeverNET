@@ -272,6 +272,16 @@ if (Environment.GetEnvironmentVariable("DEBUGGER") is string dbgShot)
     Pump(500);
 }
 
+// Débogueur Z80 opened while the CPC runs (DBGRUN): the button Pause has its text
+if (Environment.GetEnvironmentVariable("DBGRUN") is string runShot)
+{
+    DebuggerWindow dbg = window.OpenDebugger();
+    Pump(2000);
+    Button run = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dbg).OfType<Button>().First();
+    Console.WriteLine($"Bouton : « {run.Content} » ; {dbg.StatusForTest}");
+    dbg.CaptureRenderedFrame()?.Save(runShot + ".png");
+}
+
 // Débogueur Z80, the annotations (DBGNOTES: the captures): labels and comments written at &0591 (start of the lower
 // ROM) and a name given to &A701; the jumpblock of the firmware named and commented; the lines copied; the file
 // saved, emptied then taken back by itself (its bytes are found in the memory)
@@ -297,6 +307,12 @@ if (Environment.GetEnvironmentVariable("DBGNOTES") is string notesShot)
     Wait(copy);
     Console.WriteLine("Copie :\n" + copy.Result);
     dbg.CaptureRenderedFrame()?.Save(notesShot + "_0591.png");
+    // data marked by the user: 9 bytes from &BB00 (db), then 3 words (dw), then back to the code
+    Wait(dbg.NoteForTest(0xBB00, "db 9"));
+    Console.WriteLine("db 9 :\n" + string.Join("\n", dbg.DasmTextForTest.Take(4)));
+    Wait(dbg.NoteForTest(0xBB00, "dw 3"));
+    Console.WriteLine("dw 3 :\n" + string.Join("\n", dbg.DasmTextForTest.Take(3)));
+    Wait(dbg.NoteForTest(0xBB00, ""));
     // the tab of the labels, a label shown; the stack; breakpoints removed by Suppr
     dbg.SelectTabForTest(1);
     Pump(300);

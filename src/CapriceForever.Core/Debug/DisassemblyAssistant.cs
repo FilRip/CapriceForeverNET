@@ -9,6 +9,8 @@
 //   real values at the PC, where the addresses used by (HL), (IX+d), LDIR... are told too.
 // - The restarts of the firmware followed by their address (RST &08, &10, &18, &28 of the jumpblocks) are shown as
 //   one line with that address, instead of the bytes read as instructions.
+// - The data: the bytes marked by the user (db, dw, text) and, with the automatic comments, the texts (ended by 0 or
+//   by their last character + &80) and the repeated bytes (ds) are shown as data (DisassemblyAssistant.Data.cs).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -29,18 +31,7 @@ public static partial class DisassemblyAssistant
     /// when the low RAM jumps to the firmware) is one line with its 2 bytes.
     /// </summary>
     public static List<CpcMachine.DasmLine> Disassemble(Func<ushort, CpcMachine.DasmLine> one, Func<ushort, byte> peek,
-        ushort start, int count)
-    {
-        List<CpcMachine.DasmLine> lines = new(count);
-        ushort a = start;
-        for (int i = 0; i < count; i++)
-        {
-            CpcMachine.DasmLine line = Line(one, peek, a);
-            lines.Add(line);
-            a = (ushort)(a + line.Length);
-        }
-        return lines;
-    }
+        ushort start, int count) => Disassemble(one, peek, start, count, DasmOptions.Default);
 
     /// <summary>One line (see <see cref="Disassemble"/>).</summary>
     public static CpcMachine.DasmLine Line(Func<ushort, CpcMachine.DasmLine> one, Func<ushort, byte> peek, ushort address)

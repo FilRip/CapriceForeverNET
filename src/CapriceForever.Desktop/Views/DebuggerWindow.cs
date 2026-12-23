@@ -112,8 +112,12 @@ public sealed partial class DebuggerWindow : Window
             },
         });
         Content = BuildLayout();
+        // the button Pause / Continuer has its text from the start, and follows the state of the machine even
+        // when a refresh does not end (machine not started yet, refresh still running)
+        UpdateRunButton();
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(300), DispatcherPriority.Background, async (_, _) =>
         {
+            UpdateRunButton();
             if (!_runner.Paused)
                 await RefreshAsync();
             await CheckSavedNotes();
@@ -1044,15 +1048,16 @@ public sealed partial class DebuggerWindow : Window
         ushort start = _dasmStart;
         int block = _block;
         bool automatic = AutoComments;
+        Func<ushort, DataDirective?> data = _notes.DataDirectives(block);
         _dasmStart = await _runner.InvokeAsync(m =>
         {
             if (lines > 0)
             {
-                ushort a = start;
-                for (int i = 0; i < lines; i++)
-                    a = (ushort)(a + (automatic ? DisassemblyAssistant.Line(x => m.DisassembleLine(x, block), x => m.PeekBlock(block, x), a)
-                                                : m.DisassembleLine(a, block)).Length);
-                return a;
+                // the lines as shown (data, restarts of the firmware): those of DisassemblyAssistant.Disassemble
+                DasmOptions options = new() { Automatic = automatic, Data = data, Pc = m.GetZ80State().PC };
+                List<CpcMachine.DasmLine> shown = DisassemblyAssistant.Disassemble(x => m.DisassembleLine(x, block), x => m.PeekBlock(block, x), start, lines, options);
+                CpcMachine.DasmLine last = shown[^1];
+                return (ushort)(last.Address + last.Length);
             }
             return m.DisassemblyStartBefore(start, -lines, block);
         });
@@ -1213,6 +1218,7 @@ public sealed partial class DebuggerWindow : Window
             Dictionary<ushort, string> comments = _notes.FirstCommentLines(block);
             bool french = Lang.Code == "fr";
             bool automatic = AutoComments;
+            Func<ushort, DataDirective?> data = _notes.DataDirectives(block);
             int stackOffset = _stackOffset;
             Snapshot snap = await _runner.InvokeAsync(m =>
             {
@@ -1245,9 +1251,10 @@ public sealed partial class DebuggerWindow : Window
                 // the assistant: names of the addresses, comments (firmware in the RAM, screen of the CRTC)
                 DebugSymbols symbols = DebugSymbols.Of(m, labels, comments, french);
                 Func<ushort, byte> peek = a => m.PeekBlock(block, a);
-                // without the automatic comments: the plain disassembly (no RST read with its address)
-                List<CpcMachine.DasmLine> lines = automatic ? DisassemblyAssistant.Disassemble(a => m.DisassembleLine(a, block), peek, start, DasmLines)
-                    : m.Disassemble(start, DasmLines, block);
+                // the data marked by the user; with the automatic comments: texts, repeated bytes and restarts of the
+                // firmware found by the assistant (never over the PC)
+                DasmOptions options = new() { Automatic = automatic, Data = data, Pc = pcInView ? r.PC : null };
+                List<CpcMachine.DasmLine> lines = DisassemblyAssistant.Disassemble(a => m.DisassembleLine(a, block), peek, start, DasmLines, options);
                 List<AnnotatedLine> annotated = DisassemblyAssistant.Annotate(lines, peek, symbols, pcInView ? r : null, automatic);
                 return new Snapshot(r, m.MappingAt(r.PC), lines, start, sb.ToString(),
                                     [.. m.Breakpoints], m.RamBlocks, m.DebugRoms(), pcInView,

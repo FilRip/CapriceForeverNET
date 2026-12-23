@@ -95,7 +95,8 @@ public static partial class DisassemblyAssistant
                     }
                 case "cp" or "out" or "push" or "nop" or "di" or "ei" or "scf" or "ccf" or "bit":
                     return;
-                case "call" or "jp" or "jr" or "djnz" or "ret" or "reti" or "retn" or "rst" or "halt" or "exx" or "ex":
+                case "call" or "jp" or "jr" or "djnz" or "ret" or "reti" or "retn" or "rst" or "halt" or "exx" or "ex"
+                    or "db" or "dw" or "ds":                  // data: what follows is reached from elsewhere
                     Forget();
                     return;
                 case "ldir" or "lddr" or "ldi" or "ldd" or "cpir" or "cpdr" or "cpi" or "cpd":

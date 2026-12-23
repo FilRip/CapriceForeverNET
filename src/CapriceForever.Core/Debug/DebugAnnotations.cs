@@ -5,8 +5,8 @@
 // its address: a file whose bytes are found again in the memory is the program being debugged (Match), so the
 // debugger can take it back by itself.
 //
-// File (UTF-8): "Name=..." then one line per annotation: block|address|bytes|label|comment ("\n" for a new line,
-// "\\" for "\").
+// File (UTF-8): "Name=...", "Version=2", then one line per annotation: block|address|bytes|label|data|comment ("\n"
+// for a new line, "\\" for "\"); the files of version 1 have no data.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -71,11 +71,12 @@ public sealed partial class DebugAnnotations
     /// Writes the label and the comment of an address (empty: removed); the label leaves the address that had it.
     /// <paramref name="suggestedName"/>: the name of the file when the set has none yet.
     /// </summary>
-    public void Set(int block, ushort address, string label, string comment, byte[] fingerprint, string suggestedName)
+    public void Set(int block, ushort address, string label, string comment, byte[] fingerprint, string suggestedName, string data = null)
     {
         label = string.IsNullOrWhiteSpace(label) ? null : label.Trim();
         comment = string.IsNullOrWhiteSpace(comment) ? null : comment.TrimEnd();
-        if (label == null && comment == null && !_items.ContainsKey((block, address)))
+        data = string.IsNullOrWhiteSpace(data) ? null : data.Trim();
+        if (label == null && comment == null && data == null && !_items.ContainsKey((block, address)))
             return;                                       // nothing to remove
         if (label != null)
         {
@@ -86,10 +87,10 @@ public sealed partial class DebugAnnotations
                     _items.Remove(key);
             }
         }
-        if (label == null && comment == null)
+        if (label == null && comment == null && data == null)
             _items.Remove((block, address));
         else
-            _items[(block, address)] = new DebugAnnotation { Label = label, Comment = comment, Fingerprint = fingerprint };
+            _items[(block, address)] = new DebugAnnotation { Label = label, Comment = comment, Data = data, Fingerprint = fingerprint };
         Name ??= FileName(suggestedName);
         Save();
         Changed?.Invoke();
@@ -117,6 +118,62 @@ public sealed partial class DebugAnnotations
             if (p.Value.Comment != null && (p.Key.Block == 0 || p.Key.Block == block))
                 d[p.Key.Address] = p.Value.Comment.Split('\n')[0].Trim();
         return d;
+    }
+
+    /// <summary>
+    /// The data marked in a block (with those of block 0 for the other ones): the directive that holds an address
+    /// (db, dw, text), or "code" at its address.
+    /// </summary>
+    public Func<ushort, DataDirective?> DataDirectives(int block)
+    {
+        List<DataDirective> list = [];
+        foreach (KeyValuePair<(int Block, ushort Address), DebugAnnotation> p in _items)
+            if ((p.Key.Block == block || p.Key.Block == 0) && TryParseData(p.Value.Data, out string kind, out int length))
+                list.Add(new DataDirective(p.Key.Address, kind == "code" ? 0 : length, kind));
+        if (list.Count == 0)
+            return null;
+        return address =>
+        {
+            foreach (DataDirective d in list)
+                if (d.Kind == "code" ? d.Start == address : d.Contains(address))
+                    return d;
+            return null;
+        };
+    }
+
+    [GeneratedRegex("^\\s*(db|dw|text|code)\\b\\s*(\\S*)\\s*$", RegexOptions.IgnoreCase)]
+    private static partial Regex DataPattern();
+
+    /// <summary>
+    /// A line of data: "db 16", "dw 4" (words), "text 12", "code" (the length in decimal, or in hexadecimal with &amp;,
+    /// #, $ or 0x); "db" alone: 8 bytes, "dw" alone: 1 word.
+    /// </summary>
+    public static bool TryParseData(string text, out string kind, out int length)
+    {
+        kind = null;
+        length = 0;
+        if (string.IsNullOrWhiteSpace(text))
+            return false;
+        Match m = DataPattern().Match(text);
+        if (!m.Success)
+            return false;
+        kind = m.Groups[1].Value.ToLowerInvariant();
+        string n = m.Groups[2].Value;
+        if (kind == "code")
+            return n.Length == 0;
+        if (n.Length == 0)
+            length = kind == "dw" ? 1 : 8;
+        else if (n[0] is '&' or '#' or '$' || n.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+        {
+            string hex = n.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? n[2..] : n[1..];
+            if (!int.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out length))
+                return false;
+        }
+        else if (!int.TryParse(n, NumberStyles.None, CultureInfo.InvariantCulture, out length))
+            return false;
+        if (kind == "dw")
+            length *= 2;                                  // words: 2 bytes each
+        return length > 0 && length <= 0x10000;
     }
 
     /// <summary>The address of a label of the user (null: not found).</summary>
@@ -159,12 +216,14 @@ public sealed partial class DebugAnnotations
             StringBuilder sb = new();
             sb.Append("; Caprice Forever .NET - debugger annotations\n");
             sb.Append("Name=").Append(Name).Append('\n');
+            sb.Append("Version=2\n");
             foreach (KeyValuePair<(int Block, ushort Address), DebugAnnotation> p in _items.OrderBy(p => p.Key.Block).ThenBy(p => p.Key.Address))
             {
                 sb.Append(p.Key.Block.ToString(CultureInfo.InvariantCulture)).Append('|')
                   .Append(p.Key.Address.ToString("X4", CultureInfo.InvariantCulture)).Append('|')
                   .Append(p.Value.Fingerprint == null ? "" : Convert.ToHexString(p.Value.Fingerprint)).Append('|')
                   .Append(p.Value.Label ?? "").Append('|')
+                  .Append(p.Value.Data ?? "").Append('|')
                   .Append(Escape(p.Value.Comment)).Append('\n');
             }
             File.WriteAllText(FilePath, sb.ToString(), new UTF8Encoding(false));
@@ -190,6 +249,7 @@ public sealed partial class DebugAnnotations
     {
         Dictionary<(int Block, ushort Address), DebugAnnotation> items = [];
         name = Path.GetFileNameWithoutExtension(path);
+        int version = 1;
         foreach (string raw in File.ReadAllLines(path, Encoding.UTF8))
         {
             if (raw.StartsWith(';') || raw.Length == 0)
@@ -199,8 +259,16 @@ public sealed partial class DebugAnnotations
                 name = raw[5..];
                 continue;
             }
-            string[] f = raw.Split('|', 5);
-            if (f.Length < 5 || !int.TryParse(f[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int block)
+            if (raw.StartsWith("Version="))
+            {
+                _ = int.TryParse(raw[8..], NumberStyles.Integer, CultureInfo.InvariantCulture, out version);
+                continue;
+            }
+            // version 2: the data before the comment (the last field, which can hold "|")
+            string[] f = raw.Split('|', version >= 2 ? 6 : 5);
+            if (version < 2 && f.Length == 5)
+                f = [f[0], f[1], f[2], f[3], "", f[4]];
+            if (f.Length < 6 || !int.TryParse(f[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int block)
                 || !ushort.TryParse(f[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out ushort address))
                 continue;
             byte[] fingerprint = null;
@@ -211,7 +279,7 @@ public sealed partial class DebugAnnotations
             catch (FormatException)
             {
             }
-            DebugAnnotation a = new() { Label = f[3].Length > 0 ? f[3] : null, Comment = Unescape(f[4]), Fingerprint = fingerprint };
+            DebugAnnotation a = new() { Label = f[3].Length > 0 ? f[3] : null, Data = f[4].Length > 0 ? f[4] : null, Comment = Unescape(f[5]), Fingerprint = fingerprint };
             if (!a.IsEmpty)
                 items[(block, address)] = a;
         }

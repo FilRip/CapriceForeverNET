@@ -847,6 +847,14 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
   la suivante crée un nouveau fichier). Chaque annotation garde les 4 octets de son adresse : quand le débogueur
   retrouve en mémoire ceux d'un fichier enregistré (au moins 2 annotations, 85 % identiques), il reprend ce fichier
   tout seul (débogueur ouvert sans annotations, ou annotations en cours qui ne correspondent plus à la mémoire).
+- Données : une ligne `db 16` dans la zone d'une annotation montre les 16 octets à partir de son adresse comme des
+  octets (`db #3E,#01...`, 8 par ligne), `dw 4` comme 4 mots (`dw #1234...`, 4 par ligne, avec le nom d'un label quand
+  un mot en est un : tables d'adresses), `text 12` comme du texte (`db "Hello",#0D,#0A`) ; la longueur en décimal,
+  ou en hexadécimal avec `&`, `#`, `$` ou `0x` (`db` seul : 8 octets, `dw` seul : un mot). `code` : des instructions
+  à cette adresse (l'assistant n'y cherche pas de données). Avec les *Commentaires automatiques*, l'assistant trouve
+  aussi tout seul les textes (au moins 6 caractères, surtout des lettres, terminés par un 0 ou par leur dernier
+  caractère + &80 comme dans les ROM du CPC, 12 caractères sans fin), montrés en `db "Ready",#00` ou
+  `db "Loadin","g"+#80`, et les octets répétés (8 fois au moins, `ds 23,#C7`), jamais sur la ligne du PC.
 - Plusieurs lignes : Maj+clic, Ctrl+clic (Ctrl+A : toutes) ; Ctrl+C les copie telles qu'affichées (labels et
   commentaires compris).
 - Assistant du désassemblage (des règles, pas une IA générative), activé par la case *Commentaires automatiques*

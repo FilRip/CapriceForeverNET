@@ -617,6 +617,7 @@ public partial class MainWindow : AppWindow
             return;
         ReleaseAllKeys();
         _runner.Post(m => m.Reset());
+        ResumeAfterReset();
         Screen.Focus();
     }
 
@@ -669,6 +670,7 @@ public partial class MainWindow : AppWindow
             StopScript();
         ReleaseAllKeys();
         _runner.Post(m => m.Reset());
+        ResumeAfterReset();
         Screen.Focus();
     }
 
@@ -714,6 +716,15 @@ public partial class MainWindow : AppWindow
         _hardware[component] = w;
         w.Show();
         return w;
+    }
+
+    /// <summary>A reset made during the pause starts the machine again (the CPC is seen starting).</summary>
+    void ResumeAfterReset()
+    {
+        if (!_runner.Paused)
+            return;
+        _runner.RewindDirection = 0;
+        SetPaused(false);
     }
 
     /// <summary>Pause or restart the emulation (debugger).</summary>

@@ -55,12 +55,13 @@ public sealed partial class DebuggerWindow
         Dictionary<ushort, string> firstLines = _notes.FirstCommentLines(block);
         Func<ushort, DataDirective?> data = _notes.DataDirectives(block);
         bool automatic = AutoComments;
+        AssistantOptions assistant = Assistant;
         bool french = Lang.Code == "fr";
         _status.Text = Lang.F("Debugger.RefsSearching", target);
         (List<CrossReference> refs, string name) = await _runner.InvokeAsync(m =>
         {
             DebugSymbols symbols = DebugSymbols.Of(m, labels, firstLines, french);
-            DasmOptions options = new() { Automatic = automatic, Data = data };
+            DasmOptions options = new() { Automatic = automatic, Data = data, Assistant = assistant };
             return (CrossReferences.Find(a => m.DisassembleLine(a, block), a => m.PeekBlock(block, a), target, options), symbols.NameAt(target));
         });
         ShowReferences(block, target, name, refs, labels);

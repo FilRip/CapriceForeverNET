@@ -36,16 +36,22 @@ public sealed class DebugSymbols
     }
 
     /// <summary>The symbols of a machine (emulation thread): its firmware, its CRTC, with the labels of the user.</summary>
-    public static DebugSymbols Of(CpcMachine m, IReadOnlyDictionary<ushort, string> labels, IReadOnlyDictionary<ushort, string> comments, bool french)
+    public static DebugSymbols Of(CpcMachine m, IReadOnlyDictionary<ushort, string> labels, IReadOnlyDictionary<ushort, string> comments, bool french,
+        AssistantOptions assistant = null)
     {
         int[] crtc = new int[16];
         for (int i = 0; i < crtc.Length; i++)
             crtc[i] = (int)m.NativeCPCRegister(i);
-        return new DebugSymbols(labels, comments, m.IsBasic10, m.PeekZ80(0xBB5A) == 0xCF, crtc, french);
+        return new DebugSymbols(labels, comments, m.IsBasic10, m.PeekZ80(0xBB5A) == 0xCF, crtc, french)
+        {
+            Assistant = assistant ?? AssistantOptions.All,
+        };
     }
 
     public bool Is464 { get; }
     public bool Firmware { get; }
+    /// <summary>What the assistant tells: the firmware, the variables of the system and the screen, the hardware.</summary>
+    public AssistantOptions Assistant { get; init; } = AssistantOptions.All;
     public bool French { get; }
     /// <summary>The first byte of the screen (label SCREEN): page of the CRTC (&amp;C000...) plus its offset.</summary>
     public ushort ScreenStart { get; }
@@ -64,9 +70,9 @@ public sealed class DebugSymbols
     {
         if (_labels.TryGetValue(address, out string name))
             return name;
-        if (Firmware && FirmwareCalls.Find(address, Is464) is FirmwareCall call)
+        if (Firmware && Assistant.Firmware && FirmwareCalls.Find(address, Is464) is FirmwareCall call)
             return call.Name;
-        return address == ScreenStart ? ScreenLabel : null;
+        return Assistant.SystemVariables && address == ScreenStart ? ScreenLabel : null;
     }
 
     /// <summary>The label of the user at an address (null: none).</summary>
@@ -76,7 +82,7 @@ public sealed class DebugSymbols
     public string UserComment(ushort address) => _comments.TryGetValue(address, out string text) ? text : null;
 
     /// <summary>The entry of the firmware at an address (when the firmware is in the RAM).</summary>
-    public FirmwareCall? FirmwareAt(ushort address) => Firmware ? FirmwareCalls.Find(address, Is464) : null;
+    public FirmwareCall? FirmwareAt(ushort address) => Firmware && Assistant.Firmware ? FirmwareCalls.Find(address, Is464) : null;
 
     /// <summary>
     /// What an address holds: an entry of the firmware, a variable of the system, a place of the screen; null when
@@ -86,6 +92,8 @@ public sealed class DebugSymbols
     {
         if (FirmwareAt(address) is FirmwareCall call)
             return call.Name.Replace('_', ' ') + " : " + (French ? call.French : call.English);
+        if (!Assistant.SystemVariables)
+            return null;
         if (Firmware && address >= 0xA000 && address < 0xC000
             && SystemVariables.Find(address, Is464, out int offset) is SystemVariable v)
             return (French ? v.French : v.English) + (offset > 0 ? $" (+{offset})" : "");

@@ -399,7 +399,12 @@ public sealed partial class DebuggerWindow : Window
             VerticalAlignment = VerticalAlignment.Top,
             Children = { new TextBlock { Text = Lang.T("Debugger.Memory"), VerticalAlignment = VerticalAlignment.Center }, _blockBox },
         };
-        DockPanel top = new() { Children = { Dock(blockPanel, Avalonia.Controls.Dock.Right), toolbar } };
+        // "Paramètres de l'assistant" under "Mémoire :"
+        Button assistantButton = new() { Content = Lang.T("Debugger.AssistantSettings"), HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 8, 0) };
+        ToolTip.SetTip(assistantButton, Lang.T("Debugger.AssistantSettingsTip"));
+        assistantButton.Click += async (_, _) => await EditAssistant();
+        StackPanel topRight = new() { VerticalAlignment = VerticalAlignment.Top, Children = { blockPanel, assistantButton } };
+        DockPanel top = new() { Children = { Dock(topRight, Avalonia.Controls.Dock.Right), toolbar } };
         return new DockPanel { Children = { Dock(top, Avalonia.Controls.Dock.Top), grid } };
     }
 
@@ -1050,13 +1055,14 @@ public sealed partial class DebuggerWindow : Window
         ushort start = _dasmStart;
         int block = _block;
         bool automatic = AutoComments;
+        AssistantOptions assistant = Assistant;
         Func<ushort, DataDirective?> data = _notes.DataDirectives(block);
         _dasmStart = await _runner.InvokeAsync(m =>
         {
             if (lines > 0)
             {
                 // the lines as shown (data, restarts of the firmware): those of DisassemblyAssistant.Disassemble
-                DasmOptions options = new() { Automatic = automatic, Data = data, Pc = m.GetZ80State().PC };
+                DasmOptions options = new() { Automatic = automatic, Data = data, Pc = m.GetZ80State().PC, Assistant = assistant };
                 List<CpcMachine.DasmLine> shown = DisassemblyAssistant.Disassemble(x => m.DisassembleLine(x, block), x => m.PeekBlock(block, x), start, lines, options);
                 CpcMachine.DasmLine last = shown[^1];
                 return (ushort)(last.Address + last.Length);
@@ -1220,6 +1226,7 @@ public sealed partial class DebuggerWindow : Window
             Dictionary<ushort, string> comments = _notes.FirstCommentLines(block);
             bool french = Lang.Code == "fr";
             bool automatic = AutoComments;
+            AssistantOptions assistant = Assistant;
             Func<ushort, DataDirective?> data = _notes.DataDirectives(block);
             int stackOffset = _stackOffset;
             Snapshot snap = await _runner.InvokeAsync(m =>
@@ -1251,11 +1258,11 @@ public sealed partial class DebuggerWindow : Window
                 // a ROM shown: the PC is marked when it runs that ROM (or outside the area of the ROM)
                 bool pcInView = block == 0 || (block < 0 && (!CpcMachine.BlockShowsRomAt(block, r.PC) || m.IsRomOfBlockMapped(block)));
                 // the assistant: names of the addresses, comments (firmware in the RAM, screen of the CRTC)
-                DebugSymbols symbols = DebugSymbols.Of(m, labels, comments, french);
+                DebugSymbols symbols = DebugSymbols.Of(m, labels, comments, french, assistant);
                 Func<ushort, byte> peek = a => m.PeekBlock(block, a);
                 // the data marked by the user; with the automatic comments: texts, repeated bytes and restarts of the
                 // firmware found by the assistant (never over the PC)
-                DasmOptions options = new() { Automatic = automatic, Data = data, Pc = pcInView ? r.PC : null };
+                DasmOptions options = new() { Automatic = automatic, Data = data, Pc = pcInView ? r.PC : null, Assistant = assistant };
                 List<CpcMachine.DasmLine> lines = DisassemblyAssistant.Disassemble(a => m.DisassembleLine(a, block), peek, start, DasmLines, options);
                 List<AnnotatedLine> annotated = DisassemblyAssistant.Annotate(lines, peek, symbols, pcInView ? r : null, automatic);
                 return new Snapshot(r, m.MappingAt(r.PC), lines, start, sb.ToString(),

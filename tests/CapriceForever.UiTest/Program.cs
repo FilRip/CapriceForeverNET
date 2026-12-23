@@ -343,6 +343,19 @@ if (Environment.GetEnvironmentVariable("DBGNOTES") is string notesShot)
     dbg.CloseTabForTest(0);
     Pump(200);
     Console.WriteLine("Onglets après fermeture : " + string.Join(" | ", dbg.TabTitlesForTest));
+    // Paramètres de l'assistant: all the options, then without the hardware (ports), then nothing but the firmware
+    Wait(dbg.ShowLabelForTest(0));
+    Console.WriteLine("Assistant complet :\n" + string.Join("\n", dbg.DasmTextForTest.Take(12)));
+    Wait(dbg.AssistantForTest(new() { Hardware = false }));
+    Console.WriteLine("Sans matériel :\n" + string.Join("\n", dbg.DasmTextForTest.Take(12)));
+    Wait(dbg.AssistantForTest(new()));
+    dbg.CaptureRenderedFrame()?.Save(notesShot + "_assistant.png");
+    AssistantSettingsWindow assistDialog = new(new() { Texts = false });
+    _ = assistDialog.ShowDialog(dbg);
+    Pump(400);
+    assistDialog.CaptureRenderedFrame()?.Save(notesShot + "_assistant_dlg.png");
+    assistDialog.AcceptForTest(true, false, true, true);
+    Console.WriteLine($"Fenêtre assistant : firmware {assistDialog.Result.Firmware}, système {assistDialog.Result.SystemVariables}, textes {assistDialog.Result.Texts}, matériel {assistDialog.Result.Hardware}");
     dbg.SelectTabForTest(0);
     Pump(300);
     Task<int> bpLeft = dbg.BreakpointsDeleteForTest([0x4000, 0x4001, 0x4002], 2);

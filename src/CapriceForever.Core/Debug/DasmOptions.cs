@@ -12,6 +12,8 @@ public sealed class DasmOptions
     public bool Automatic { get; init; } = true;
     public Func<ushort, DataDirective?> Data { get; init; }
     public ushort? Pc { get; init; }
+    /// <summary>What the assistant does with <see cref="Automatic"/>: texts and repeated bytes (Texts), restarts (Firmware).</summary>
+    public AssistantOptions Assistant { get; init; } = AssistantOptions.All;
 
     public static readonly DasmOptions Default = new();
 }

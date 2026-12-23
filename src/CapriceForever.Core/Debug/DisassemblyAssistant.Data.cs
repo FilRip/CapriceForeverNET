@@ -48,7 +48,8 @@ public static partial class DisassemblyAssistant
         if (directive is DataDirective d && d.Kind != "code" && d.Contains(address))
             return DirectiveLine(peek, address, d);
         bool forcedCode = directive is DataDirective c && c.Kind == "code";
-        if (options.Automatic && !forcedCode)
+        AssistantOptions assistant = options.Assistant ?? AssistantOptions.All;
+        if (options.Automatic && assistant.Texts && !forcedCode)
         {
             int fill = FillRun(peek, address, options.Pc);
             if (fill >= MinFill)
@@ -56,7 +57,7 @@ public static partial class DisassemblyAssistant
             if (TextLine(peek, address, options.Pc, inText) is CpcMachine.DasmLine text)
                 return text;
         }
-        return options.Automatic ? Line(one, peek, address) : one(address);
+        return options.Automatic && assistant.Firmware ? Line(one, peek, address) : one(address);
     }
 
     static bool IsPrintable(byte b) => b >= 0x20 && b < 0x7F;

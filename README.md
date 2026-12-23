@@ -851,8 +851,8 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
   octets (`db #3E,#01...`, 8 par ligne), `dw 4` comme 4 mots (`dw #1234...`, 4 par ligne, avec le nom d'un label quand
   un mot en est un : tables d'adresses), `text 12` comme du texte (`db "Hello",#0D,#0A`) ; la longueur en décimal,
   ou en hexadécimal avec `&`, `#`, `$` ou `0x` (`db` seul : 8 octets, `dw` seul : un mot). `code` : des instructions
-  à cette adresse (l'assistant n'y cherche pas de données). Avec les *Commentaires automatiques*, l'assistant trouve
-  aussi tout seul les textes (au moins 6 caractères, surtout des lettres, terminés par un 0 ou par leur dernier
+  à cette adresse (l'assistant n'y cherche pas de données). Avec l'assistant (option *Reconnaissance des chaînes de
+  caractères et des tableaux d'octets*), il trouve aussi tout seul les textes (au moins 6 caractères, surtout des lettres, terminés par un 0 ou par leur dernier
   caractère + &80 comme dans les ROM du CPC, 12 caractères sans fin), montrés en `db "Ready",#00` ou
   `db "Loadin","g"+#80`, et les octets répétés (8 fois au moins, `ds 23,#C7`), jamais sur la ligne du PC.
 - Références croisées (« Rechercher toutes les références ») : **X** sur une ligne du désassemblage cherche les
@@ -866,7 +866,7 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
   Entrée : le désassemblage y va. Les adresses calculées par le programme (`JP (HL)`, tables) ne sont pas trouvées.
 - *Exporter .asm...* (barre des annotations) : écrit une partie du désassemblage dans un fichier source `.asm`
   à réassembler (RASM, WinAPE). On choisit l'adresse de début, l'adresse de fin (comprise) et le point d'entrée
-  (proposés : la ligne choisie, 256 octets), en hexadécimal ou par un nom, et les commentaires automatiques ou non.
+  (proposés : la ligne choisie, 256 octets), en hexadécimal ou par un nom, et l'assistant ou non.
   Le fichier reprend les lignes comme le débogueur les montre (bloc de mémoire affiché, données `db` / `dw` / `ds`,
   `rst #08` suivi de son `dw`, octet inconnu en `db`), avec les labels de l'utilisateur, un label `l_XXXX` pour
   chaque CALL / JP / JR / DJNZ vers une instruction de la zone qui n'en a pas, les noms utilisés dans les
@@ -875,8 +875,14 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
   avec le point d'entrée (son label quand il en a un).
 - Plusieurs lignes : Maj+clic, Ctrl+clic (Ctrl+A : toutes) ; Ctrl+C les copie telles qu'affichées (labels et
   commentaires compris).
-- Assistant du désassemblage (des règles, pas une IA générative), activé par la case *Commentaires automatiques*
-  (à droite de *Suivre le PC*, gardée dans les réglages). Décochée, le désassemblage ne montre plus que ce que
+- Assistant du désassemblage (des règles, pas une IA générative), activé par la case *Activer l'assistant*
+  (à droite de *Suivre le PC*, gardée dans les réglages). Le bouton *Paramètres de l'assistant* (en haut à droite,
+  sous *Mémoire :*) choisit ce qu'il fait, une case par option, toutes cochées par défaut et gardées dans les
+  réglages : commentaires automatiques sur les appels au firmware (noms, descriptions, RST lus avec leur adresse),
+  sur les références aux variables système (et l'écran, `SCREEN`), reconnaissance des chaînes de caractères et des
+  tableaux d'octets (`db`, `ds`), commentaires automatiques sur le matériel et le code (ports, boucles, JP (HL),
+  LDIR, HALT, IM 2, mémoire pointée au PC). Les labels, commentaires et données de l'utilisateur restent toujours
+  affichés. Décochée, le désassemblage ne montre plus que ce que
   l'utilisateur a écrit : ses labels (et leurs noms dans les CALL, JP...), ses commentaires, et la première ligne
   du commentaire de la cible d'un saut ; les RST du firmware y sont lus comme une seule instruction :
   - le firmware : quand ses vecteurs sont en RAM, chaque entrée des blocs de sauts (&B900-&BDF7) et des restarts

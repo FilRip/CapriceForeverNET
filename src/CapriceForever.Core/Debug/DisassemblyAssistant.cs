@@ -173,10 +173,10 @@ public static partial class DisassemblyAssistant
                             comments.Add(s.French ? call.French : call.English);
                         else if (s.UserComment(to) is string note)
                             comments.Add(note);
-                        if (mnemonic is "jr" or "djnz" && to <= line.Address && line.Address - to < 0x100)
+                        if (s.Assistant.Hardware && mnemonic is "jr" or "djnz" && to <= line.Address && line.Address - to < 0x100)
                             comments.Add(s.Text("boucle", "loop"));
                     }
-                    else if (target is "(hl)" or "(ix)" or "(iy)" && regs is Z80State r)
+                    else if (s.Assistant.Hardware && target is "(hl)" or "(ix)" or "(iy)" && regs is Z80State r)
                     {
                         ushort to2 = target == "(hl)" ? r.HL : target == "(ix)" ? r.IX : r.IY;
                         comments.Add(s.Text("saut en ", "jump to ") + Named(to2, s));
@@ -186,6 +186,8 @@ public static partial class DisassemblyAssistant
             case "rst":
                 if (TryNumber(a, out int vector) && s.FirmwareAt((ushort)vector) is FirmwareCall restart)
                     comments.Add(restart.Name.Replace('_', ' ') + " : " + (s.French ? restart.French : restart.English));
+                return;
+            case "out" or "in" or "halt" or "im" or "ldir" or "lddr" or "ldi" or "ldd" when !s.Assistant.Hardware:
                 return;
             case "out":
                 {
@@ -232,7 +234,7 @@ public static partial class DisassemblyAssistant
                 comments.Add(d);
         }
         // at the PC: the memory reached through a register
-        if (regs is Z80State pc)
+        if (s.Assistant.Hardware && regs is Z80State pc)
         {
             foreach (string op in ops)
             {

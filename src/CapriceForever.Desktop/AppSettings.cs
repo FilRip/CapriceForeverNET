@@ -98,6 +98,11 @@ public sealed class AppSettings
 
     /// <summary>Z80 debugger: the comments of the assistant in the disassembly (unchecked: only those of the user).</summary>
     public bool DebuggerAutoComments { get; set; } = true;
+    /// <summary>Z80 debugger > Paramètres de l'assistant: what the assistant does (firmware, system variables and screen, hardware, texts).</summary>
+    public bool DebuggerAssistFirmware { get; set; } = true;
+    public bool DebuggerAssistSystem { get; set; } = true;
+    public bool DebuggerAssistHardware { get; set; } = true;
+    public bool DebuggerAssistTexts { get; set; } = true;
 
     /// <summary>Window Mémoire: bytes per line, bytes per group (0: no groups).</summary>
     public int MemoryBytesPerLine { get; set; } = 16;

@@ -73,6 +73,36 @@ public sealed partial class DebuggerWindow
 
     bool AutoComments => _autoComments.IsChecked == true;
 
+    /// <summary>What the assistant does (Paramètres de l'assistant), when it is enabled.</summary>
+    AssistantOptions Assistant => new()
+    {
+        Firmware = _main.Settings.DebuggerAssistFirmware,
+        SystemVariables = _main.Settings.DebuggerAssistSystem,
+        Hardware = _main.Settings.DebuggerAssistHardware,
+        Texts = _main.Settings.DebuggerAssistTexts,
+    };
+
+    /// <summary>The window "Paramètres de l'assistant": OK saves the options and shows the disassembly again.</summary>
+    async Task EditAssistant()
+    {
+        AssistantSettingsWindow dialog = new(Assistant) { Icon = Icon };
+        await dialog.ShowDialog(this);
+        if (dialog.Result is AssistantOptions o)
+            await SetAssistant(o);
+    }
+
+    async Task SetAssistant(AssistantOptions o)
+    {
+        _main.Settings.DebuggerAssistFirmware = o.Firmware;
+        _main.Settings.DebuggerAssistSystem = o.SystemVariables;
+        _main.Settings.DebuggerAssistHardware = o.Hardware;
+        _main.Settings.DebuggerAssistTexts = o.Texts;
+        await RefreshAsync();
+    }
+
+    /// <summary>For the tests: the options of the assistant.</summary>
+    public Task AssistantForTest(AssistantOptions o) => SetAssistant(o);
+
     /// <summary>The bar of the annotations (above the disassembly): their name, the files saved, Charger, Nouvelles.</summary>
     Control BuildNotesBar()
     {
@@ -251,12 +281,13 @@ public sealed partial class DebuggerWindow
             if (p.Value.Comment != null && (p.Key.Block == block || (p.Key.Block == 0 && !comments.ContainsKey(p.Key.Address))))
                 comments[p.Key.Address] = p.Value.Comment;
         Func<ushort, DataDirective?> data = _notes.DataDirectives(block);
+        AssistantOptions assistant = Assistant;
         bool french = Lang.Code == "fr";
         string title = Lang.F("Debugger.AsmTitle", DateTime.Now.ToString("g", System.Globalization.CultureInfo.CurrentCulture));
         return _runner.InvokeAsync(m =>
         {
-            DebugSymbols symbols = DebugSymbols.Of(m, labels, firstLines, french);
-            DasmOptions options = new() { Automatic = automatic, Data = data };
+            DebugSymbols symbols = DebugSymbols.Of(m, labels, firstLines, french, assistant);
+            DasmOptions options = new() { Automatic = automatic, Data = data, Assistant = assistant };
             return AsmExport.Export(a => m.DisassembleLine(a, block), a => m.PeekBlock(block, a), start, end, entry, options, symbols, labels, comments, title);
         });
     }

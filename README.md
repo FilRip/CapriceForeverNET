@@ -788,7 +788,10 @@ PING, NTIME, CPMNET...).
   UDP, ping, depuis les ports &FD20-&FD23 comme un pilote, et en BASIC (`OUT &FD20,3:OUT &FD21,0:OUT &FD22,&80:
   PRINT HEX$(INP(&FD23))` affiche 51).
 
-Mémoire (*Outils > Mémoire*, fenêtre à part) : 16 lignes de 16 octets et leur texte, lues 3 fois par seconde.
+Mémoire (*Outils > Mémoire*, fenêtre à part, redimensionnable) : des lignes d'octets et leur texte, lues 3 fois par
+seconde, autant de lignes que la hauteur de la fenêtre en contient, avec une barre de défilement verticale sur les
+64 Ko et une horizontale quand les lignes sont plus larges que la fenêtre. *Octets par ligne* (16 par défaut, de 1
+à 64) et *Groupe* (8 par défaut : deux espaces entre les groupes ; 0 : pas de groupes) sont gardés dans les réglages.
 La liste « Mémoire : » choisit ce qui est montré : la mémoire vue par le Z80 (« 0 - 64 »), un bloc de 64 Ko de la
 RAM elle-même (6128, extensions, même pendant que le CPC tourne), la ROM basse ou une ROM haute présente (lecture
 seule). *Aller* (une adresse, ou un nom : label du débogueur, entrée du firmware, `SCREEN`), *Écrire* un octet à

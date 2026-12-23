@@ -306,6 +306,20 @@ if (Environment.GetEnvironmentVariable("DBGNOTES") is string notesShot)
     Wait(memWin.SetBlockForTest(1));
     Pump(500);
     Console.WriteLine("Bloc 1 : " + memWin.StateForTest);
+    // resized, 8 bytes per line in groups of 4, then 32 bytes per line without groups (horizontal scroll bar)
+    Wait(memWin.SetBlockForTest(0));
+    memWin.Width = 560;
+    memWin.Height = 700;
+    Pump(500);
+    Wait(memWin.LayoutForTest(8, 4));
+    Pump(500);
+    Console.WriteLine("8 / 4 : " + memWin.StateForTest);
+    memWin.CaptureRenderedFrame()?.Save(notesShot + "_memoire_8.png");
+    Wait(memWin.LayoutForTest(32, 0));
+    Pump(500);
+    Console.WriteLine("32 / 0 : " + memWin.StateForTest);
+    memWin.CaptureRenderedFrame()?.Save(notesShot + "_memoire_32.png");
+    Wait(memWin.LayoutForTest(16, 8));
     Wait(dbg.NoteForTest(0xBB5A, "affiche:\nnotre routine d'affichage"));
     dbg.CaptureRenderedFrame()?.Save(notesShot + "_bb5a.png");
     Wait(dbg.NoteForTest(0x0000, ""));

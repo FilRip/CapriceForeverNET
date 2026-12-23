@@ -99,6 +99,10 @@ public sealed class AppSettings
     /// <summary>Z80 debugger: the comments of the assistant in the disassembly (unchecked: only those of the user).</summary>
     public bool DebuggerAutoComments { get; set; } = true;
 
+    /// <summary>Window Mémoire: bytes per line, bytes per group (0: no groups).</summary>
+    public int MemoryBytesPerLine { get; set; } = 16;
+    public int MemoryGroupSize { get; set; } = 8;
+
     /// <summary>Position and size of each window (Views/WindowPlacement.cs), by name.</summary>
     public System.Collections.Generic.Dictionary<string, Views.WindowBounds> Windows { get; set; } = [];
 

@@ -1,5 +1,7 @@
-// Outils > Mémoire: the memory of the CPC (16 lines of 16 bytes and their text), taken out of the Z80 debugger. The
-// list "Mémoire :" chooses what is shown: the memory seen by the Z80, a block of 64 KB of the RAM (6128,
+// Outils > Mémoire: the memory of the CPC (lines of bytes and their text), taken out of the Z80 debugger. The window
+// can be resized: as many lines as its height holds, a vertical scroll bar over the 64 KB, a horizontal one when the
+// lines are wider than the window. "Octets par ligne" (16) and "Groupe" (8: two spaces between the groups; 0: none)
+// are kept in the settings. The list "Mémoire :" chooses what is shown: the memory seen by the Z80, a block of 64 KB of the RAM (6128,
 // extensions), the lower ROM or an upper ROM present (read only). Aller: to an address (or a name: label of the
 // debugger, entry of the firmware, SCREEN); Écrire: a byte at an address; a double-click on a byte writes in
 // hexadecimal, in the text in characters. Under the bytes: what the address pointed by the mouse holds. A right
@@ -11,6 +13,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -27,7 +30,11 @@ public sealed class MemoryWindow : Window
 
     readonly MainWindow _main;
     readonly EmulatorRunner _runner;
-    readonly MemoryView _memory = new(Mono, 13);
+    readonly MemoryView _memory = new(Mono, 13) { AutoLines = true };
+    readonly ScrollBar _vScroll = new() { Orientation = Orientation.Vertical, Minimum = 0, SmallChange = 1, AllowAutoHide = false };
+    readonly NumericUpDown _perLine = new() { Minimum = 1, Maximum = 64, Increment = 1, FormatString = "0", Width = 110, VerticalAlignment = VerticalAlignment.Center };
+    readonly NumericUpDown _perGroup = new() { Minimum = 0, Maximum = 64, Increment = 1, FormatString = "0", Width = 110, VerticalAlignment = VerticalAlignment.Center };
+    bool _scrolling;
     readonly ComboBox _blockBox = new() { MinWidth = 120, ItemsSource = new[] { "0 - 64" }, SelectedIndex = 0, VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock _memLabel = new() { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     readonly TextBox _memAddress = new() { Width = 80, Text = "&0000" };
@@ -50,8 +57,10 @@ public sealed class MemoryWindow : Window
         _runner = runner;
         Title = Lang.T("Memory.Title");
         Icon = main.Icon;
-        SizeToContent = SizeToContent.WidthAndHeight;
-        CanResize = false;
+        Width = 640;
+        Height = 560;
+        MinWidth = 360;
+        MinHeight = 240;
 
         _memAddress.KeyDown += async (_, e) =>
         {
@@ -76,6 +85,41 @@ public sealed class MemoryWindow : Window
             _runner.Post(m => m.PokeBlock(block, address, value));
         };
         _memory.AddressPointed += a => ShowInfo(a ?? _memory.Highlight);
+        _memory.LinesChanged += async () => await RefreshAsync();
+
+        // bytes per line, per group (kept in the settings)
+        _memory.BytesPerLine = main.Settings.MemoryBytesPerLine;
+        _memory.GroupSize = main.Settings.MemoryGroupSize;
+        _perLine.Value = _memory.BytesPerLine;
+        _perGroup.Value = _memory.GroupSize;
+        ToolTip.SetTip(_perGroup, Lang.T("Memory.GroupTip"));
+        _perLine.ValueChanged += async (_, _) =>
+        {
+            int n = (int)(_perLine.Value ?? 16);
+            if (n == _memory.BytesPerLine)
+                return;
+            ushort first = _start;
+            _memory.StopEditing();
+            _memory.BytesPerLine = n;
+            main.Settings.MemoryBytesPerLine = _memory.BytesPerLine;
+            _start = Align(first);
+            await RefreshAsync();
+        };
+        _perGroup.ValueChanged += (_, _) =>
+        {
+            _memory.GroupSize = (int)(_perGroup.Value ?? 8);
+            main.Settings.MemoryGroupSize = _memory.GroupSize;
+        };
+
+        // vertical scroll bar: the lines of the 64 KB (value: first line shown)
+        _vScroll.Scroll += async (_, _) =>
+        {
+            if (_scrolling)
+                return;
+            _start = (ushort)Math.Min(0xFFFF, (int)Math.Round(_vScroll.Value) * _memory.BytesPerLine);
+            _memAddress.Text = $"&{_start:X4}";
+            await RefreshAsync();
+        };
 
         ToolTip.SetTip(_blockBox, Lang.T("Memory.BlockTip") + "\n" + Lang.T("Debugger.RomsInList"));
         _blockBox.SelectionChanged += async (_, _) =>
@@ -98,29 +142,54 @@ public sealed class MemoryWindow : Window
             await RefreshAsync();
         };
 
-        StackPanel panel = new()
+        StackPanel top = new()
         {
             Spacing = 4,
-            Margin = new Thickness(10),
+            Margin = new Thickness(0, 0, 0, 4),
             Children =
             {
-                new StackPanel
+                new WrapPanel
                 {
-                    Orientation = Orientation.Horizontal, Spacing = 6,
-                    Children = { new TextBlock { Text = Lang.T("Debugger.Memory"), VerticalAlignment = VerticalAlignment.Center }, _blockBox, _memLabel },
+                    Orientation = Orientation.Horizontal,
+                    Children =
+                    {
+                        Spaced(new TextBlock { Text = Lang.T("Debugger.Memory"), VerticalAlignment = VerticalAlignment.Center }), Spaced(_blockBox), Spaced(_memLabel),
+                    },
                 },
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _memAddress, go, _pokeAddress, _pokeValue, poke } },
+                new WrapPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Children =
+                    {
+                        Spaced(new TextBlock { Text = Lang.T("Memory.BytesPerLine"), VerticalAlignment = VerticalAlignment.Center }), Spaced(_perLine),
+                        Spaced(new TextBlock { Text = Lang.T("Memory.Group"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) }), Spaced(_perGroup),
+                    },
+                },
+                new WrapPanel { Orientation = Orientation.Horizontal, Children = { Spaced(_memAddress), Spaced(go), Spaced(_pokeAddress), Spaced(_pokeValue), Spaced(poke) } },
                 new TextBlock
                 {
                     Text = Lang.T("Debugger.DoubleClickByteHexadecimalInputText"),
-                    FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left,
+                    FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap,
                 },
-                new Border { Background = Brushes.Transparent, Child = _memory },
-                _info,
-                _status,
             },
         };
-        Content = panel;
+        StackPanel bottom = new() { Spacing = 2, Margin = new Thickness(0, 4, 0, 0), Children = { _info, _status } };
+        _info.MaxWidth = double.PositiveInfinity;
+        _status.MaxWidth = double.PositiveInfinity;
+        // the bytes: horizontal scroll bar when the lines are wider than the window, vertical one over the 64 KB
+        ScrollViewer hScroll = new()
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            AllowAutoHide = false,
+            Content = new Border { Background = Brushes.Transparent, Child = _memory },
+        };
+        DockPanel bytes = new() { Children = { Dock(_vScroll, Avalonia.Controls.Dock.Right), hScroll } };
+        Content = new DockPanel
+        {
+            Margin = new Thickness(10),
+            Children = { Dock(top, Avalonia.Controls.Dock.Top), Dock(bottom, Avalonia.Controls.Dock.Bottom), bytes },
+        };
         SetBlock(0);
         ShowInfo(null);
 
@@ -139,7 +208,7 @@ public sealed class MemoryWindow : Window
         if (block != _block)
             SetBlock(_blockCodes.Contains(block) || block == 0 ? block : 0);
         _memory.StopEditing();
-        _start = (ushort)(address & 0xFFF0);
+        _start = Align(address);
         _memAddress.Text = $"&{address:X4}";
         _memory.Highlight = address;
         _status.Text = Lang.F("Debugger.MemoryAddress", from, address);
@@ -154,7 +223,7 @@ public sealed class MemoryWindow : Window
             _status.Text = Lang.T("Debugger.InvalidAddress");
             return;
         }
-        _start = (ushort)(a & 0xFFF0);
+        _start = Align(a);
         _memory.Highlight = a;
         _status.Text = "";
         await RefreshAsync();
@@ -217,20 +286,22 @@ public sealed class MemoryWindow : Window
         {
             int block = _block;
             ushort start = _start;
+            int count = _memory.ByteCount;
             Dictionary<ushort, string> labels = DebugAnnotations.Session.Labels(Math.Max(0, block));
             Dictionary<ushort, string> comments = DebugAnnotations.Session.FirstCommentLines(Math.Max(0, block));
             bool french = Lang.Code == "fr";
             (byte[] bytes, int blocks, List<(int, string)> roms, DebugSymbols symbols) = await _runner.InvokeAsync(m =>
             {
-                byte[] b = new byte[MemoryView.Lines * 16];
+                byte[] b = new byte[count];
                 for (int i = 0; i < b.Length; i++)
                     b[i] = m.PeekBlock(block, (ushort)(start + i));
                 return (b, m.RamBlocks, m.DebugRoms(), DebugSymbols.Of(m, labels, comments, french));
             });
             _symbols = symbols;
             UpdateBlocks(blocks, roms);
-            if (block == _block && start == _start)
+            if (block == _block && start == _start && count == _memory.ByteCount)
                 _memory.SetContent(start, bytes);
+            UpdateScrollBar();
         }
         catch (Exception)
         {
@@ -240,6 +311,34 @@ public sealed class MemoryWindow : Window
         {
             _refreshing = false;
         }
+    }
+
+    /// <summary>The start of the line of an address: lines of N bytes from &amp;0000.</summary>
+    ushort Align(ushort address) => (ushort)(address - address % _memory.BytesPerLine);
+
+    /// <summary>The vertical scroll bar follows the first line shown (and the number of lines).</summary>
+    void UpdateScrollBar()
+    {
+        int perLine = _memory.BytesPerLine;
+        int totalLines = (0x10000 + perLine - 1) / perLine;
+        _scrolling = true;
+        _vScroll.ViewportSize = _memory.Lines;
+        _vScroll.LargeChange = Math.Max(1, _memory.Lines - 1);
+        _vScroll.Maximum = Math.Max(0, totalLines - _memory.Lines);
+        _vScroll.Value = Math.Min(_vScroll.Maximum, _start / perLine);
+        _scrolling = false;
+    }
+
+    static Control Spaced(Control c)
+    {
+        c.Margin = new Thickness(c.Margin.Left, 2, 6, 2);
+        return c;
+    }
+
+    static Control Dock(Control c, Avalonia.Controls.Dock dock)
+    {
+        DockPanel.SetDock(c, dock);
+        return c;
     }
 
     /// <summary>What the address holds: label of the user, entry of the firmware, variable of the system, screen.</summary>
@@ -295,7 +394,14 @@ public sealed class MemoryWindow : Window
         return _info.Text;
     }
 
-    public (int Block, ushort Start, ushort? Highlight, string Label) StateForTest => (_block, _start, _memory.Highlight, _memLabel.Text);
+    public (int Block, ushort Start, ushort? Highlight, string Label, int Lines, int PerLine) StateForTest => (_block, _start, _memory.Highlight, _memLabel.Text, _memory.Lines, _memory.BytesPerLine);
+
+    public async Task LayoutForTest(int perLine, int group)
+    {
+        _perLine.Value = perLine;
+        _perGroup.Value = group;
+        await RefreshAsync();
+    }
 
     public async Task SetBlockForTest(int block)
     {

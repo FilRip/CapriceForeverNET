@@ -1,5 +1,6 @@
-// Memory dump of the debugger: 16 lines of 16 bytes (hexadecimal + text), with an edit mode.
-// Double-click on a byte: hexadecimal input from this byte; double-click in the text part: text input.
+// Memory dump (window Mémoire): lines of bytes (hexadecimal + text), 16 bytes per line in groups of 8 by default
+// (BytesPerLine, GroupSize: groups separated by two spaces), as many lines as the height holds (AutoLines), with an
+// edit mode. Double-click on a byte: hexadecimal input from this byte; double-click in the text part: text input.
 // Enter or Escape leaves the edit mode.
 using System;
 using System.Globalization;
@@ -12,16 +13,16 @@ namespace CapriceForever.Desktop.Views;
 
 public sealed partial class MemoryView : Control
 {
-    public const int Lines = 16;
+    public const int DefaultLines = 16;
     const int FirstByteColumn = 6;                    // "0000  "
-    const int TextColumn = FirstByteColumn + 16 * 3 + 2;
 
     readonly Typeface _typeface;
     readonly double _fontSize;
     double _charWidth, _lineHeight;
 
     ushort _start;
-    readonly byte[] _bytes = new byte[Lines * 16];
+    byte[] _bytes = new byte[DefaultLines * 16];
+    int _lines = DefaultLines, _bytesPerLine = 16, _groupSize = 8;
     EditMode _mode;
     ushort _editAddress;
     int _nibble;                                      // 0 = high digit, 1 = low digit
@@ -35,6 +36,48 @@ public sealed partial class MemoryView : Control
     public event Action<ushort> StartChanged;
     /// <summary>The byte under the mouse pointer (null: the pointer left the bytes).</summary>
     public event Action<ushort?> AddressPointed;
+    /// <summary>The number of lines changed (AutoLines: another height): the bytes to read are not the same.</summary>
+    public event Action LinesChanged;
+
+    /// <summary>Lines shown (16 by default; with AutoLines: those the height holds).</summary>
+    public int Lines => _lines;
+
+    /// <summary>The number of lines follows the height given to the view (a window that can be resized).</summary>
+    public bool AutoLines { get; set; }
+
+    /// <summary>Bytes of a line (1 to 64).</summary>
+    public int BytesPerLine
+    {
+        get => _bytesPerLine;
+        set
+        {
+            value = Math.Clamp(value, 1, 64);
+            if (value == _bytesPerLine)
+                return;
+            _bytesPerLine = value;
+            _bytes = new byte[_lines * _bytesPerLine];
+            InvalidateMeasure();
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>Bytes of a group (0: no groups); two spaces between the groups.</summary>
+    public int GroupSize
+    {
+        get => _groupSize;
+        set
+        {
+            value = Math.Max(0, value);
+            if (value == _groupSize)
+                return;
+            _groupSize = value;
+            InvalidateMeasure();
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>Number of bytes shown (lines x bytes per line).</summary>
+    public int ByteCount => _lines * _bytesPerLine;
 
     public MemoryView(FontFamily font, double fontSize)
     {
@@ -53,18 +96,39 @@ public sealed partial class MemoryView : Control
     FormattedText Text(string s, IBrush brush = null) =>
         new(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, _typeface, _fontSize, brush ?? Brushes.White);
 
-    /// <summary>New content (256 bytes from <paramref name="start"/>).</summary>
+    /// <summary>New content (<see cref="ByteCount"/> bytes from <paramref name="start"/>).</summary>
     public void SetContent(ushort start, ReadOnlySpan<byte> bytes)
     {
         _start = start;
+        Array.Clear(_bytes);
         bytes[..Math.Min(bytes.Length, _bytes.Length)].CopyTo(_bytes);
         InvalidateVisual();
     }
 
     protected override Size MeasureOverride(Size availableSize) =>
-        new((TextColumn + 16 + 1) * _charWidth, Lines * _lineHeight + 2);
+        new((TextColumn + _bytesPerLine + 1) * _charWidth,
+            AutoLines && !double.IsInfinity(availableSize.Height) ? availableSize.Height : _lines * _lineHeight + 2);
 
-    static int ByteColumn(int i) => FirstByteColumn + i * 3 + (i >= 8 ? 1 : 0);
+    /// <summary>AutoLines: as many lines as the height holds.</summary>
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if (!AutoLines || _lineHeight <= 0)
+            return;
+        int lines = Math.Max(1, (int)((e.NewSize.Height - 2) / _lineHeight));
+        if (lines == _lines)
+            return;
+        _lines = lines;
+        _bytes = new byte[_lines * _bytesPerLine];
+        InvalidateMeasure();
+        InvalidateVisual();
+        LinesChanged?.Invoke();
+    }
+
+    /// <summary>Column of a byte of a line: 3 characters each, one more between two groups (two spaces).</summary>
+    int ByteColumn(int i) => FirstByteColumn + i * 3 + (_groupSize > 0 ? i / _groupSize : 0);
+
+    int TextColumn => ByteColumn(_bytesPerLine - 1) + 2 + 2;
 
     public override void Render(DrawingContext context)
     {
@@ -72,17 +136,18 @@ public sealed partial class MemoryView : Control
         IImmutableSolidColorBrush foreground = Brushes.White;
         SolidColorBrush editBrush = new(Color.FromRgb(0x26, 0x5E, 0xA8));
         Pen highlightPen = new(Brushes.Orange, 1);
-        for (int line = 0; line < Lines; line++)
+        int textColumn = TextColumn;
+        for (int line = 0; line < _lines; line++)
         {
             double y = line * _lineHeight;
-            ushort lineAddress = (ushort)(_start + line * 16);
+            ushort lineAddress = (ushort)(_start + line * _bytesPerLine);
             context.DrawText(Text(lineAddress.ToString("X4")), new Point(0, y));
-            for (int i = 0; i < 16; i++)
+            for (int i = 0; i < _bytesPerLine; i++)
             {
                 ushort a = (ushort)(lineAddress + i);
-                byte b = _bytes[line * 16 + i];
+                byte b = _bytes[line * _bytesPerLine + i];
                 double xHex = ByteColumn(i) * _charWidth;
-                double xText = (TextColumn + i) * _charWidth;
+                double xText = (textColumn + i) * _charWidth;
                 if (_mode != EditMode.None && a == _editAddress)
                 {
                     // edited byte: highlighted in the active part, framed in the other one
@@ -110,15 +175,15 @@ public sealed partial class MemoryView : Control
     (int Index, EditMode Mode)? HitTest(Point p)
     {
         int line = (int)(p.Y / _lineHeight);
-        if (line < 0 || line >= Lines)
+        if (line < 0 || line >= _lines)
             return null;
         double col = p.X / _charWidth;
-        for (int i = 0; i < 16; i++)
+        for (int i = 0; i < _bytesPerLine; i++)
             if (col >= ByteColumn(i) - 0.5 && col < ByteColumn(i) + 2.5)
-                return (line * 16 + i, EditMode.Hex);
+                return (line * _bytesPerLine + i, EditMode.Hex);
         int t = (int)Math.Floor(col) - TextColumn;
-        if (t >= 0 && t < 16)
-            return (line * 16 + t, EditMode.Text);
+        if (t >= 0 && t < _bytesPerLine)
+            return (line * _bytesPerLine + t, EditMode.Text);
         return null;
     }
 
@@ -155,7 +220,7 @@ public sealed partial class MemoryView : Control
     {
         base.OnPointerWheelChanged(e);
         e.Handled = true;
-        StartChanged?.Invoke((ushort)(_start + (e.Delta.Y < 0 ? 0x40 : -0x40)));
+        StartChanged?.Invoke((ushort)(_start + (e.Delta.Y < 0 ? 4 : -4) * _bytesPerLine));
     }
 
     protected override void OnLostFocus(Avalonia.Interactivity.RoutedEventArgs e)
@@ -176,11 +241,11 @@ public sealed partial class MemoryView : Control
     {
         _editAddress = (ushort)address;
         int offset = (ushort)(_editAddress - _start);
-        // keep the edited byte visible
+        // keep the edited byte visible (the lines keep their start: whole lines before or after)
         if (offset >= 0x8000)
-            StartChanged?.Invoke((ushort)(_editAddress & 0xFFF0));                     // before the view
-        else if (offset >= Lines * 16)
-            StartChanged?.Invoke((ushort)((_editAddress - (Lines - 1) * 16) & 0xFFF0));  // after
+            StartChanged?.Invoke((ushort)(_start - (0x10000 - offset + _bytesPerLine - 1) / _bytesPerLine * _bytesPerLine));   // before the view
+        else if (offset >= _lines * _bytesPerLine)
+            StartChanged?.Invoke((ushort)(_start + (offset / _bytesPerLine - (_lines - 1)) * _bytesPerLine));                // after
         InvalidateVisual();
     }
 
@@ -233,11 +298,11 @@ public sealed partial class MemoryView : Control
                 e.Handled = true;
                 return;
             case Key.Up:
-                MoveTo(_editAddress - 16);
+                MoveTo(_editAddress - _bytesPerLine);
                 e.Handled = true;
                 return;
             case Key.Down:
-                MoveTo(_editAddress + 16);
+                MoveTo(_editAddress + _bytesPerLine);
                 e.Handled = true;
                 return;
             case Key.Back:

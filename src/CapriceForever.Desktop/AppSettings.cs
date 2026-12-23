@@ -102,6 +102,8 @@ public sealed class AppSettings
     public bool DebuggerLiveRefresh { get; set; } = true;
     /// <summary>Z80 debugger: the beam of the video shown over the image of the CPC while the machine is paused.</summary>
     public bool DebuggerShowBeam { get; set; }
+    /// <summary>Z80 debugger, tab Espions: the watches as typed (an address or a name).</summary>
+    public System.Collections.Generic.List<string> DebuggerWatches { get; set; } = [];
     /// <summary>Z80 debugger > Paramètres de l'assistant: what the assistant does (firmware, system variables and screen, hardware, texts).</summary>
     public bool DebuggerAssistFirmware { get; set; } = true;
     public bool DebuggerAssistSystem { get; set; } = true;

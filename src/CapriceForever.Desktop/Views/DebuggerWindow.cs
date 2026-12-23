@@ -378,6 +378,7 @@ public sealed partial class DebuggerWindow : Window
             {
                 new TabItem { Header = Lang.T("Debugger.Breakpoints"), FontSize = 14, Content = bpPanel },
                 new TabItem { Header = Lang.T("Debugger.Labels"), FontSize = 14, Content = BuildLabelsTab() },
+                new TabItem { Header = Lang.T("Debugger.Watches"), FontSize = 14, Content = BuildWatchesTab() },
             },
         };
         Grid right = new() { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(12, 0, 0, 0) };
@@ -1434,6 +1435,7 @@ public sealed partial class DebuggerWindow : Window
                 _status.Text = Lang.T("Debugger.Paused");
             UpdateRunButton();
             await UpdateBeam();
+            await RefreshWatches();
         }
     }
 

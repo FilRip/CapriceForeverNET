@@ -826,6 +826,12 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
   désassemblage, par adresse, avec la première ligne de leur commentaire (et leur bloc de RAM ou leur ROM quand ce
   n'est pas la mémoire vue par le Z80) : double-clic ou Entrée, le désassemblage va au label ; Suppr efface le
   label (son commentaire reste).
+- Onglet *Espions* (après *Labels*) : une ligne par adresse espionnée, en trois colonnes : son nom (label,
+  firmware, `SCREEN`) et son adresse, ses 2 octets et le mot qu'ils forment, ses 16 octets en texte (`.` pour un
+  octet non affichable), lus dans la mémoire vue par le Z80 et relus à chaque rafraîchissement (pause, pas à pas,
+  point d'arrêt). La dernière ligne est toujours vide : un clic, une adresse ou un nom, Entrée, et l'espion est
+  ajouté (Échap efface la saisie). Suppr retire les espions choisis (Maj / Ctrl + clic : plusieurs). Les espions
+  sont gardés dans les réglages.
 - Points d'arrêt sur les ports : *Port (OUT)* s'arrête après une écriture vers le port, *Port (IN)* après une
   lecture. `&7F` vise tous les ports `&7Fxx` (comme le CPC les décode : Gate Array), `&7F00` ce port seul ; la barre
   d'état dit le port, l'octet écrit et l'adresse de l'instruction (`Port &7F00 écrit (OUT &8D) par l'instruction en

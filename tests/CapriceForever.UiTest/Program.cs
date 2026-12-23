@@ -448,6 +448,20 @@ if (Environment.GetEnvironmentVariable("DBGNOTES") is string notesShot)
     Console.WriteLine("Copie hors de la vue :\n" + copied.Result);
     Wait(dbg.WheelForTest(-36));
     dbg.CaptureRenderedFrame()?.Save(notesShot + "_selection.png");
+    // the tab Espions: a label, an address, a name unknown (refused), SCREEN; one removed (Suppr)
+    dbg.SelectWatchesTabForTest();
+    Wait(dbg.AddWatchForTest("user"));
+    Wait(dbg.AddWatchForTest("&BB5A"));
+    Wait(dbg.AddWatchForTest("zzz"));
+    Console.WriteLine("Espion inconnu : " + dbg.StatusForTest);
+    Wait(dbg.AddWatchForTest("SCREEN"));
+    Wait(dbg.AddWatchForTest("&B4C1"));
+    Console.WriteLine("Espions :\n" + string.Join("\n", dbg.WatchesForTest));
+    dbg.CaptureRenderedFrame()?.Save(notesShot + "_espions.png");
+    Wait(dbg.RemoveWatchForTest(1));
+    Console.WriteLine("Après Suppr :\n" + string.Join("\n", dbg.WatchesForTest));
+    while (dbg.WatchesForTest.Count > 0)
+        Wait(dbg.RemoveWatchForTest(0));
     // Paramètres de l'assistant: all the options, then without the hardware (ports), then nothing but the firmware
     Wait(dbg.ShowLabelForTest(0));
     Console.WriteLine("Assistant complet :\n" + string.Join("\n", dbg.DasmTextForTest.Take(12)));

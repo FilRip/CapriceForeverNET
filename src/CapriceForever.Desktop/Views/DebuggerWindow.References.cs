@@ -18,7 +18,7 @@ namespace CapriceForever.Desktop.Views;
 
 public sealed partial class DebuggerWindow
 {
-    const int FixedTabs = 4;              // breakpoints, labels, watches, traces: never closed
+    const int FixedTabs = 5;              // breakpoints, labels, watches, traces, call stack: never closed
     const int RoutineMax = 0x400;         // a reference is "in" a label up to 1 KB after it
 
     /// <summary>X / Shift+X in the disassembly: the references of the line or of its operand.</summary>

@@ -384,6 +384,7 @@ public sealed partial class DebuggerWindow : Window
                 new TabItem { Header = Lang.T("Debugger.Labels"), FontSize = 14, Content = BuildLabelsTab() },
                 new TabItem { Header = Lang.T("Debugger.Watches"), FontSize = 14, Content = BuildWatchesTab() },
                 new TabItem { Header = Lang.T("Debugger.Traces"), FontSize = 14, Content = BuildTracesTab() },
+                new TabItem { Header = Lang.T("Debugger.CallStack"), FontSize = 14, Content = BuildCallStackTab() },
             },
         };
         Grid right = new() { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(12, 0, 0, 0) };
@@ -1464,6 +1465,7 @@ public sealed partial class DebuggerWindow : Window
             await UpdateBeam();
             await RefreshWatches();
             await RefreshTraces();
+            await RefreshCallStack();
         }
     }
 

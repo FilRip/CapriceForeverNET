@@ -891,6 +891,15 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
   entrée du firmware). Une ligne marque chaque interruption prise (`── interruption : saut en &0038 ──`), la dernière
   ligne donne la prochaine instruction (le PC). Le texte est en lecture seule, on peut le sélectionner et le copier
   (Ctrl+C, ou *Copier tout*) ; *Actualiser* le relit après un pas à pas ou un nouvel arrêt.
+- Onglet *Pile d'appels* (après *Traces*) : la chaîne des appels en cours, retrouvée dans la pile du Z80 (les 128
+  mots à partir de SP ; arrêt à &C000 quand la pile est en dessous, l'écran est au-delà). Un mot qui suit un
+  `CALL nn` / `CALL cc,nn`, ou un RST du firmware suivi de son adresse (`RST #08` LOW JUMP, `#10` SIDE CALL, `#18`
+  FAR CALL, `#28` FIRM JUMP), est pris pour une adresse de retour ; les autres (PUSH, données) sont ignorés. En haut
+  la routine en cours (le PC, « dans afficheScore »), puis une ligne par appel : l'adresse et l'instruction de
+  l'appel, la routine appelée (`→ TXT_OUTPUT`, avec les labels et les noms du firmware), la routine qui appelle, la
+  place de l'adresse de retour dans la pile (`&BFF6 (SP+0)`). Double-clic ou Entrée : le désassemblage va à la ligne
+  de l'appel (au PC pour la première). Les appels sont probables : un mot de données peut ressembler à une adresse
+  de retour, et une interruption ne laisse pas de CALL devant la sienne.
 - Double-clic sur un point d'arrêt de la liste des points d'arrêt : le désassemblage va à son adresse (avec
   quelques lignes au-dessus), dans la ROM concernée si elle n'est pas connectée ; pour un point d'arrêt en lecture
   ou en écriture, la mémoire va aussi à l'adresse. Seule la vue change : ni le PC ni les registres ne bougent, et

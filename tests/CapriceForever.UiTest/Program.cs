@@ -402,6 +402,19 @@ if (Environment.GetEnvironmentVariable("DBGBP") is string bpShot)
     foreach (string line in historyLines.Take(3).Concat(historyLines.TakeLast(9)))
         Console.WriteLine("  " + line.TrimEnd());
     File.WriteAllText(bpShot + "_history.txt", history);
+    // the call stack: a stop in a routine called from BASIC (a breakpoint in TXT_OUTPUT, &BB5A, typed key)
+    Wait(dbg.ClearBreakpointsForTest());
+    WaitFor(dbg.AddBreakpointForTest(0, "&BB5A", "", ""));
+    window.Runner.Post(m => m.AutoType("A"));
+    Console.WriteLine("Arrêt : " + WaitFor(dbg.RunUntilBreakpointForTest(3000)));
+    Pump(500);
+    foreach (string line in dbg.CallStackForTest)
+        Console.WriteLine("  " + line.TrimEnd());
+    Console.WriteLine("Double-clic sur la ligne 2 : &" + WaitFor(dbg.GoToCallForTest(1)).ToString("X4"));
+    dbg.SelectTabForTest(4);
+    Pump(300);
+    dbg.CaptureRenderedFrame()?.Save(bpShot + "_callstack.png");
+    Wait(dbg.ClearBreakpointsForTest());
     Wait(dbg.ClearBreakpointsForTest());
 }
 
@@ -494,7 +507,7 @@ if (Environment.GetEnvironmentVariable("DBGNOTES") is string notesShot)
     Wait(dbg.FindReferencesForTest(0x0591));
     Console.WriteLine("Onglets : " + string.Join(" | ", dbg.TabTitlesForTest));
     dbg.CaptureRenderedFrame()?.Save(notesShot + "_refs.png");
-    dbg.CloseTabForTest(2);
+    dbg.CloseTabForTest(5);
     dbg.CloseTabForTest(0);
     Pump(200);
     Console.WriteLine("Onglets après fermeture : " + string.Join(" | ", dbg.TabTitlesForTest));

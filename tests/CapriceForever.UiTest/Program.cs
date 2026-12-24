@@ -2977,6 +2977,12 @@ if (Environment.GetEnvironmentVariable("TOUCH") is string touchShot)
     Pump(500);
     Console.WriteLine("820x660 : " + window.KeyboardPlacementForTest);
     CpcVirtualKeyboard kb = window.VirtualKeyboardForTest;
+    // a phone in portrait (Android, iOS): the keyboard below the screen with the pad and the cursors under the main block
+    Window phone = new() { Width = 400, Height = 270, Content = new CpcVirtualKeyboard { Stacked = true, Layout = 1 } };
+    phone.Show();
+    Pump(300);
+    phone.CaptureRenderedFrame()?.Save(touchShot + "_phone_portrait.png");
+    phone.Close();
     foreach (string label in new[] { "b", "o", "r", "d", "e", "r", "" })
     {
         if (!kb.TapForTest(label))

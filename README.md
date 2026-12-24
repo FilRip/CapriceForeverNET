@@ -1582,7 +1582,9 @@ Particularités :
   d'arrêt affiche le menu et les onglets.
 - **Garder l'aspect ratio** : coché par défaut, comme sur PC. Décoché, l'écran du CPC prend toute la place,
   moins celle du menu et des onglets quand ils sont affichés.
-- **Clavier visuel du CPC** : affiché par défaut (*Entrées > Afficher le clavier visuel du CPC*).
+- **Clavier visuel du CPC** : affiché par défaut (*Entrées > Afficher le clavier visuel du CPC*). En portrait aussi, le
+  pavé f0 à f9 et les flèches sont sous le bloc principal (comme en paysage) : les touches sont plus grandes que si
+  les trois blocs se partageaient la largeur du téléphone.
 - **Fichiers** : les boîtes d'ouverture sont celles d'Android (téléphone, carte SD, Google Drive...). L'émulateur
   travaille sur une copie dans son dossier, et ce que le CPC écrit (disquette modifiée, snapshot, enregistrement)
   est recopié dans le fichier choisi. Les disquettes insérées le sont à nouveau au démarrage suivant.

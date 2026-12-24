@@ -341,7 +341,9 @@ public partial class MainWindow : IMobileWindowHost
             return;
         }
         bool portrait = h > w;
-        VirtualKeyboard.Stacked = !portrait;
+        // the pad (f0 to f9) and the cursors under the main block, below the screen too: the keys are bigger than
+        // with the blocks side by side on the width of a phone
+        VirtualKeyboard.Stacked = true;
         DockPanel.SetDock(_mobileDock, portrait ? Dock.Bottom : Dock.Right);
         double tabs = _tabStripScroll.IsVisible ? 34 : 0, pad = 8;
         // the status bar is below the screen of the CPC: the screen has that much less

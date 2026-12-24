@@ -1,6 +1,7 @@
 // Visual keyboard of the CPC (Entrées > Afficher le clavier visuel du CPC): the keys of the CPC 6128 (main block,
 // numeric pad f0 to f9, cursor keys), labelled in the language of the machine (CpcKeyboardLayouts). Below the screen
-// the blocks are side by side (Wide); at its right, the pad and the cursors are under the main block (Stacked).
+// of a computer the blocks are side by side (Wide); at its right, and always on Android and iOS, the pad and the
+// cursors are under the main block (Stacked).
 // A key is held as long as the finger (or the mouse) stays on it, so the CPC repeats it as on the real keyboard.
 // SHIFT and CONTROL are latched by a tap (shown lit, the labels follow) until the next key is released; a second
 // tap releases them. A big ▶ key (1 key wide, 3 high: Machine > Afficher raccourcis pour voir le menu et le clavier)

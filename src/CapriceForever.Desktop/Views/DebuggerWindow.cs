@@ -268,18 +268,18 @@ public sealed partial class DebuggerWindow : Window
         {
             Children =
             {
-                // "Commentaires automatiques" on the right of the line of "Suivre le PC"
-                Dock(new DockPanel
+                // "Activer l'assistant" after "Suivre le PC" (on the next line when the disassembly is narrow)
+                Dock(new WrapPanel
                 {
                     Margin = new Thickness(0, 0, 0, 4),
                     Children =
                     {
-                        Dock(_autoComments, Avalonia.Controls.Dock.Right),
                         new StackPanel
                         {
-                            Orientation = Orientation.Horizontal, Spacing = 6,
+                            Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 18, 0),
                             Children = { Label(Lang.T("Debugger.Disassembly")), _dasmAddress, go, _followPc },
                         },
+                        _autoComments,
                     },
                 }, Avalonia.Controls.Dock.Top),
                 Dock(BuildNotesBar(), Avalonia.Controls.Dock.Top),
@@ -385,6 +385,7 @@ public sealed partial class DebuggerWindow : Window
                 new TabItem { Header = Lang.T("Debugger.Watches"), FontSize = 14, Content = BuildWatchesTab() },
                 new TabItem { Header = Lang.T("Debugger.Traces"), FontSize = 14, Content = BuildTracesTab() },
                 new TabItem { Header = Lang.T("Debugger.CallStack"), FontSize = 14, Content = BuildCallStackTab() },
+                new TabItem { Header = Lang.T("Debugger.Coverage"), FontSize = 14, Content = BuildCoverageTab() },
             },
         };
         Grid right = new() { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(12, 0, 0, 0) };
@@ -1146,7 +1147,7 @@ public sealed partial class DebuggerWindow : Window
             if (lines > 0)
             {
                 // the lines as shown (data, restarts of the firmware): those of DisassemblyAssistant.Disassemble
-                DasmOptions options = new() { Automatic = automatic, Data = data, Pc = m.GetZ80State().PC, Assistant = assistant };
+                DasmOptions options = new() { Automatic = automatic, Data = data, Pc = m.GetZ80State().PC, Assistant = assistant, Executed = ExecutedOf(m, block, assistant) };
                 List<CpcMachine.DasmLine> shown = DisassemblyAssistant.Disassemble(x => m.DisassembleLine(x, block), x => m.PeekBlock(block, x), start, lines, options);
                 CpcMachine.DasmLine last = shown[^1];
                 return (ushort)(last.Address + last.Length);
@@ -1249,7 +1250,7 @@ public sealed partial class DebuggerWindow : Window
     sealed record Snapshot(Z80State Regs, string Mapping, List<CpcMachine.DasmLine> Lines, ushort DasmStart,
                            string Stack, List<DebugBreakpoint> Breakpoints, int Blocks,
                            List<(int Block, string Name)> Roms, bool PcInView, List<AnnotatedLine> Annotated,
-                           DebugSymbols Symbols, List<int> Hits, ulong Cycles);
+                           DebugSymbols Symbols, List<int> Hits, ulong Cycles, List<char> Heat);
 
     // a refresh asked while another one runs is done right after it (never lost: breakpoint, step...)
     bool _pendingRefresh, _pendingCenter;
@@ -1310,6 +1311,7 @@ public sealed partial class DebuggerWindow : Window
             Dictionary<ushort, string> comments = _notes.FirstCommentLines(block);
             bool french = Lang.Code == "fr";
             bool automatic = AutoComments;
+            bool heat = _main.Settings.DebuggerShowHeat;
             AssistantOptions assistant = Assistant;
             Func<ushort, DataDirective?> data = _notes.DataDirectives(block);
             int stackOffset = _stackOffset;
@@ -1361,12 +1363,13 @@ public sealed partial class DebuggerWindow : Window
                 Func<ushort, byte> peek = a => m.PeekBlock(block, a);
                 // the data marked by the user; with the automatic comments: texts, repeated bytes and restarts of the
                 // firmware found by the assistant (never over the PC)
-                DasmOptions options = new() { Automatic = automatic, Data = data, Pc = pcInView ? r.PC : null, Assistant = assistant };
+                DasmOptions options = new() { Automatic = automatic, Data = data, Pc = pcInView ? r.PC : null, Assistant = assistant, Executed = ExecutedOf(m, block, assistant) };
                 List<CpcMachine.DasmLine> lines = DisassemblyAssistant.Disassemble(a => m.DisassembleLine(a, block), peek, start, DasmLines, options);
                 List<AnnotatedLine> annotated = DisassemblyAssistant.Annotate(lines, peek, symbols, pcInView ? r : null, automatic);
                 return new Snapshot(r, m.MappingAt(r.PC), lines, start, sb.ToString(),
                                     [.. m.Breakpoints], m.RamBlocks, m.DebugRoms(), pcInView,
-                                    annotated, symbols, [.. m.Breakpoints.Select(m.HitCount)], m.CyclesFromReset);
+                                    annotated, symbols, [.. m.Breakpoints.Select(m.HitCount)], m.CyclesFromReset,
+                                    heat ? [.. lines.Select(l => HeatOf(m.CoverageAt(block, l.Address), m.CoverageCycles))] : null);
             }
             if (snap == null)
                 return;
@@ -1391,7 +1394,8 @@ public sealed partial class DebuggerWindow : Window
             for (int i = 0; i < snap.Lines.Count; i++)
             {
                 CpcMachine.DasmLine l = snap.Lines[i];
-                string text = LineText(l, snap.Annotated[i], snap.Symbols, block, bpSet.Contains(l.Address), i == pcLine, automatic);
+                string text = LineText(l, snap.Annotated[i], snap.Symbols, block, bpSet.Contains(l.Address), i == pcLine, automatic,
+                                       snap.Heat != null && i < snap.Heat.Count ? snap.Heat[i] : ' ');
                 int rows = text.Count(c => c == '\n') + 1;
                 if (shown.Count > 0 && height + rows > DasmLines && i > pcLine)
                     break;
@@ -1466,6 +1470,7 @@ public sealed partial class DebuggerWindow : Window
             await RefreshWatches();
             await RefreshTraces();
             await RefreshCallStack();
+            await RefreshCoverage();
         }
     }
 

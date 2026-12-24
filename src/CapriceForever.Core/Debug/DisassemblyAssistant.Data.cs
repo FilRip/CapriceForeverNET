@@ -47,17 +47,48 @@ public static partial class DisassemblyAssistant
         DataDirective? directive = options.Data?.Invoke(address);
         if (directive is DataDirective d && d.Kind != "code" && d.Contains(address))
             return DirectiveLine(peek, address, d);
-        bool forcedCode = directive is DataDirective c && c.Kind == "code";
+        // the code coverage: an instruction that ran is code, whatever its bytes look like
+        Func<ushort, bool> executed = options.Executed;
+        bool ran = executed?.Invoke(address) == true;
+        bool forcedCode = (directive is DataDirective c && c.Kind == "code") || ran;
         AssistantOptions assistant = options.Assistant ?? AssistantOptions.All;
         if (options.Automatic && assistant.Texts && !forcedCode)
         {
-            int fill = FillRun(peek, address, options.Pc);
+            int fill = Math.Min(FillRun(peek, address, options.Pc), FirstExecuted(executed, address, MaxFill));
             if (fill >= MinFill)
                 return FillLine(peek, address, fill);
-            if (TextLine(peek, address, options.Pc, inText) is CpcMachine.DasmLine text)
+            if (TextLine(peek, address, options.Pc, inText) is CpcMachine.DasmLine text && FirstExecuted(executed, address, text.Length) >= text.Length)
                 return text;
         }
-        return options.Automatic && assistant.Firmware ? Line(one, peek, address) : one(address);
+        CpcMachine.DasmLine line = options.Automatic && assistant.Firmware ? Line(one, peek, address) : one(address);
+        // an instruction that would cover the start of one that ran: the bytes before it are data (the
+        // disassembly goes on in step with the code that ran)
+        if (!ran && executed != null && line.Length > 1)
+        {
+            int next = FirstExecuted(executed, address, line.Length);
+            if (next < line.Length)
+                return Data(peek, address, next, "db   " + ByteOperands(peek, address, next));
+        }
+        return line;
+    }
+
+    /// <summary>The first byte after <paramref name="address"/> (1 to <paramref name="length"/> - 1) where an instruction ran; <paramref name="length"/>: none.</summary>
+    static int FirstExecuted(Func<ushort, bool> executed, ushort address, int length)
+    {
+        if (executed == null)
+            return length;
+        for (int i = 1; i < length && address + i <= 0xFFFF; i++)
+            if (executed((ushort)(address + i)))
+                return i;
+        return length;
+    }
+
+    static string ByteOperands(Func<ushort, byte> peek, ushort address, int length)
+    {
+        List<string> items = [];
+        for (int i = 0; i < length; i++)
+            items.Add($"#{peek((ushort)(address + i)):X2}");
+        return string.Join(",", items);
     }
 
     static bool IsPrintable(byte b) => b >= 0x20 && b < 0x7F;

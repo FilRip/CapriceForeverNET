@@ -415,6 +415,39 @@ if (Environment.GetEnvironmentVariable("DBGBP") is string bpShot)
     Pump(300);
     dbg.CaptureRenderedFrame()?.Save(bpShot + "_callstack.png");
     Wait(dbg.ClearBreakpointsForTest());
+    // code coverage: a loop whose bytes look like a text ("ABCDEFG",0: ld b,c ... nop, jr back): data for the
+    // assistant before it runs, code once it ran; then the routines of the firmware by time
+    Wait(dbg.ResetCoverageForTest());
+    Wait(window.Runner.InvokeAsync(m =>
+    {
+        byte[] loop = [0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x00, 0x18, 0xF6];
+        for (int i = 0; i < loop.Length; i++)
+            m.PokeZ80((ushort)(0x8000 + i), loop[i]);
+        return 0;
+    }));
+    Wait(dbg.GoToForTest("&8000"));
+    Console.WriteLine("Avant exécution : " + string.Join(" | ", dbg.DasmTextForTest.Where(l => l.Contains("800")).Take(3).Select(l => l.Split('\n')[^1].Trim())));
+    Wait(window.Runner.InvokeAsync(m =>
+    {
+        ushort pc = m.GetZ80State().PC;
+        m.SetRegister("PC", 0x8000);
+        for (int i = 0; i < 100; i++)
+            m.StepInstruction();
+        m.SetRegister("PC", pc);
+        return 0;
+    }));
+    Wait(dbg.GoToForTest("&8000"));
+    Console.WriteLine("Après exécution : " + string.Join(" | ", dbg.DasmTextForTest.Where(l => l.Contains("800")).Take(9).Select(l => l.Split('\n')[^1].Trim())));
+    Wait(dbg.RunCommand(Key.F5));
+    Pump(1500);
+    Wait(dbg.RunCommand(Key.F5));
+    dbg.SelectTabForTest(5);
+    Pump(300);
+    foreach (string line in WaitFor(dbg.CoverageForTest()).Take(7))
+        Console.WriteLine("  " + line);
+    Console.WriteLine("Double-clic sur la 1re routine : &" + WaitFor(dbg.GoToRoutineForTest(0)).ToString("X4"));
+    Pump(300);
+    dbg.CaptureRenderedFrame()?.Save(bpShot + "_coverage.png");
     Wait(dbg.ClearBreakpointsForTest());
 }
 
@@ -507,7 +540,7 @@ if (Environment.GetEnvironmentVariable("DBGNOTES") is string notesShot)
     Wait(dbg.FindReferencesForTest(0x0591));
     Console.WriteLine("Onglets : " + string.Join(" | ", dbg.TabTitlesForTest));
     dbg.CaptureRenderedFrame()?.Save(notesShot + "_refs.png");
-    dbg.CloseTabForTest(5);
+    dbg.CloseTabForTest(6);
     dbg.CloseTabForTest(0);
     Pump(200);
     Console.WriteLine("Onglets après fermeture : " + string.Join(" | ", dbg.TabTitlesForTest));

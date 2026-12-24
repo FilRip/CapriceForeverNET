@@ -14,6 +14,8 @@ public sealed class DasmOptions
     public ushort? Pc { get; init; }
     /// <summary>What the assistant does with <see cref="Automatic"/>: texts and repeated bytes (Texts), restarts (Firmware).</summary>
     public AssistantOptions Assistant { get; init; } = AssistantOptions.All;
+    /// <summary>The code coverage: an instruction started at this address and ran (null: not known).</summary>
+    public Func<ushort, bool> Executed { get; init; }
 
     public static readonly DasmOptions Default = new();
 }

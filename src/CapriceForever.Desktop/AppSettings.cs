@@ -109,6 +109,8 @@ public sealed class AppSettings
     public bool DebuggerAssistSystem { get; set; } = true;
     public bool DebuggerAssistHardware { get; set; } = true;
     public bool DebuggerAssistTexts { get; set; } = true;
+    public bool DebuggerAssistCoverage { get; set; } = true;
+    public bool DebuggerShowHeat { get; set; } = true;
 
     /// <summary>Window Mémoire: bytes per line, bytes per group (0: no groups).</summary>
     public int MemoryBytesPerLine { get; set; } = 16;

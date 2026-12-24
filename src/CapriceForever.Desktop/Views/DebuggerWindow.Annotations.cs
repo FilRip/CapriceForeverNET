@@ -80,6 +80,7 @@ public sealed partial class DebuggerWindow
         SystemVariables = _main.Settings.DebuggerAssistSystem,
         Hardware = _main.Settings.DebuggerAssistHardware,
         Texts = _main.Settings.DebuggerAssistTexts,
+        Coverage = _main.Settings.DebuggerAssistCoverage,
     };
 
     /// <summary>The window "Paramètres de l'assistant": OK saves the options and shows the disassembly again.</summary>
@@ -97,6 +98,7 @@ public sealed partial class DebuggerWindow
         _main.Settings.DebuggerAssistSystem = o.SystemVariables;
         _main.Settings.DebuggerAssistHardware = o.Hardware;
         _main.Settings.DebuggerAssistTexts = o.Texts;
+        _main.Settings.DebuggerAssistCoverage = o.Coverage;
         await RefreshAsync();
     }
 
@@ -220,7 +222,7 @@ public sealed partial class DebuggerWindow
         }
         Add(inlines, line[..1], BreakpointBrush);
         Add(inlines, line[1..2], PcBrush);
-        Add(inlines, line[2..3], AppTheme.DasmBrush("DasmInstruction"));
+        Add(inlines, line[2..3], HeatBrush(line[2]) ?? AppTheme.DasmBrush("DasmInstruction"));
         Add(inlines, line[3..7], AppTheme.DasmBrush("DasmAddress"));
         int text = Math.Min(22, line.Length);
         Add(inlines, line[7..text], AppTheme.DasmBrush("DasmBytes"));
@@ -292,7 +294,7 @@ public sealed partial class DebuggerWindow
         return _runner.InvokeAsync(m =>
         {
             DebugSymbols symbols = DebugSymbols.Of(m, labels, firstLines, french, assistant);
-            DasmOptions options = new() { Automatic = automatic, Data = data, Assistant = assistant };
+            DasmOptions options = new() { Automatic = automatic, Data = data, Assistant = assistant, Executed = ExecutedOf(m, block, assistant) };
             return AsmExport.Export(a => m.DisassembleLine(a, block), a => m.PeekBlock(block, a), start, end, entry, options, symbols, labels, comments, title);
         });
     }
@@ -685,7 +687,7 @@ public sealed partial class DebuggerWindow
     /// The text of a line of the list: its label (of the user; of the firmware, SCREEN with the automatic comments),
     /// the comment of the user, then the instruction with the names of its addresses and the comment of the assistant.
     /// </summary>
-    string LineText(CpcMachine.DasmLine l, AnnotatedLine annotated, DebugSymbols symbols, int block, bool breakpoint, bool pc, bool automatic)
+    string LineText(CpcMachine.DasmLine l, AnnotatedLine annotated, DebugSymbols symbols, int block, bool breakpoint, bool pc, bool automatic, char heat = ' ')
     {
         StringBuilder sb = new();
         DebugAnnotation note = _notes.Get(block, l.Address);
@@ -698,7 +700,7 @@ public sealed partial class DebuggerWindow
             sb.Append('\n');
         }
         sb.Append(DisassemblyAssistant.CommentLines(note?.Comment, NoteIndent));
-        sb.Append(breakpoint ? "●" : " ").Append(pc ? "▶" : " ").Append(' ').Append(l.Address.ToString("X4")).Append("  ")
+        sb.Append(breakpoint ? "●" : " ").Append(pc ? "▶" : " ").Append(heat).Append(l.Address.ToString("X4")).Append("  ")
           .Append(l.Bytes.PadRight(12)).Append(' ').Append(annotated.Text ?? l.Text);
         if (annotated.Comment != null)
             sb.Append("   ; ").Append(annotated.Comment);
@@ -717,7 +719,7 @@ public sealed partial class DebuggerWindow
         {
             foreach (string line in item.Split('\n'))
             {
-                string l = line.Length >= 2 && (line[0] == '●' || line[1] == '▶') ? "  " + line[2..] : line;
+                string l = line.Length >= 3 && (line[0] == '●' || line[1] == '▶' || IsHeat(line[2])) ? "   " + line[3..] : line;
                 sb.Append(l.TrimEnd()).Append(Environment.NewLine);
             }
         }

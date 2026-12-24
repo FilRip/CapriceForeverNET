@@ -18,7 +18,7 @@ namespace CapriceForever.Desktop.Views;
 
 public sealed partial class DebuggerWindow
 {
-    const int FixedTabs = 5;              // breakpoints, labels, watches, traces, call stack: never closed
+    const int FixedTabs = 6;              // breakpoints, labels, watches, traces, call stack, coverage: never closed
     const int RoutineMax = 0x400;         // a reference is "in" a label up to 1 KB after it
 
     /// <summary>X / Shift+X in the disassembly: the references of the line or of its operand.</summary>
@@ -61,7 +61,7 @@ public sealed partial class DebuggerWindow
         (List<CrossReference> refs, string name) = await _runner.InvokeAsync(m =>
         {
             DebugSymbols symbols = DebugSymbols.Of(m, labels, firstLines, french);
-            DasmOptions options = new() { Automatic = automatic, Data = data, Assistant = assistant };
+            DasmOptions options = new() { Automatic = automatic, Data = data, Assistant = assistant, Executed = ExecutedOf(m, block, assistant) };
             return (CrossReferences.Find(a => m.DisassembleLine(a, block), a => m.PeekBlock(block, a), target, options), symbols.NameAt(target));
         });
         ShowReferences(block, target, name, refs, labels);

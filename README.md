@@ -900,6 +900,20 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
   place de l'adresse de retour dans la pile (`&BFF6 (SP+0)`). Double-clic ou Entrée : le désassemblage va à la ligne
   de l'appel (au PC pour la première). Les appels sont probables : un mot de données peut ressembler à une adresse
   de retour, et une interruption ne laisse pas de CALL devant la sienne.
+- Couverture de code : tant que le débogueur est ouvert, chaque instruction exécutée est marquée, avec le nombre de
+  fois où elle a tourné et ses cycles, par page de la mémoire (banc de RAM, ROM : la même adresse peut être de la RAM
+  ou une ROM). Le désassemblage montre la chaleur de chaque ligne exécutée juste avant l'adresse : `░` exécutée, `▒`
+  au moins 0,01 % du temps, `▓` au moins 0,1 %, `█` au moins 1 %. Avec l'option *Couverture de code : les octets
+  exécutés sont du code* des *Paramètres de l'assistant* (cochée par défaut), une instruction exécutée n'est jamais
+  prise pour des données (ni `db`, ni texte, ni `ds`), et le désassemblage se recale sur elle : les octets d'avant
+  qui la chevaucheraient deviennent des `db`. Le reste est désassemblé comme avant : la reconnaissance des données
+  par l'assistant ne devine plus que là où le code n'a pas tourné.
+- Onglet *Couverture* (après *Pile d'appels*) : la carte de chaleur des routines de la mémoire affichée, de celle qui
+  prend le plus de temps à celle qui en prend le moins (part du temps, cycles, instructions exécutées et nombre
+  d'exécutions). Une routine commence à une adresse appelée par un CALL ou un RST, ou nommée (labels, firmware) ; ses
+  cycles sont ceux de ses instructions, sans les routines qu'elle appelle. Double-clic ou Entrée : le désassemblage
+  va à la routine. *Réinitialiser* oublie la couverture et les temps (pour mesurer une seule partie d'un programme),
+  *Chaleur dans le désassemblage* montre ou cache la colonne de chaleur.
 - Double-clic sur un point d'arrêt de la liste des points d'arrêt : le désassemblage va à son adresse (avec
   quelques lignes au-dessus), dans la ROM concernée si elle n'est pas connectée ; pour un point d'arrêt en lecture
   ou en écriture, la mémoire va aussi à l'adresse. Seule la vue change : ni le PC ni les registres ne bougent, et

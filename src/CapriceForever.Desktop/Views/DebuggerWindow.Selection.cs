@@ -202,7 +202,7 @@ public sealed partial class DebuggerWindow
         bool french = Lang.Code == "fr";
         return _runner.InvokeAsync(m =>
         {
-            DasmOptions options = new() { Automatic = automatic, Data = data, Pc = m.GetZ80State().PC, Assistant = assistant };
+            DasmOptions options = new() { Automatic = automatic, Data = data, Pc = m.GetZ80State().PC, Assistant = assistant, Executed = ExecutedOf(m, block, assistant) };
             List<CpcMachine.DasmLine> lines = [];
             int a = from;
             while (a <= to && lines.Count < 0x10000)

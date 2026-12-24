@@ -1469,6 +1469,12 @@ workflow*, ou par un tag `v*` qui met aussi les fichiers dans une release) compi
 GitHub : Windows x64 (`.dll`), Linux x64 et arm64 (`.so`, Ubuntu 22.04 : glibc 2.35 ou plus récente), macOS
 universel Apple Silicon et Intel (`.dylib`). Chacun dans un `.zip` avec le fichier `.info`.
 
+`.gitlab-ci.yml` (à la racine) : un brouillon de recette pour le serveur de compilation de libretro
+(git.libretro.com), à discuter avec l'équipe libretro pour que le core soit proposé par le *Online Updater* de
+RetroArch. Le core ne se compile pas avec make comme les autres : chaque job installe le SDK .NET 8 et fait le
+`dotnet publish`, sur une machine du système visé (Linux x64 et arm64, Windows x64, macOS universel ; les tags des
+machines arm64, Windows et macOS sont à demander à l'équipe libretro).
+
 Copier aussi `src/CapriceForever.Libretro/capriceforever_libretro.info` dans le dossier `info` de RetroArch : sans
 lui, RetroArch croit que le core ne sait pas sauvegarder son état et refuse les sauvegardes d'état, le rembobinage
 et le run-ahead (ou activer *Réglages > Cœurs > Ignorer les capacités de sauvegarde instantanée du cœur*). Si

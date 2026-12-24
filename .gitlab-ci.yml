@@ -1,0 +1,99 @@
+# DESCRIPTION: GitLab CI/CD for libretro (NOT FOR GitLab-proper)
+#
+# DRAFT, to discuss with the libretro team before it is used on git.libretro.com.
+#
+# The core of Caprice Forever .NET (src/CapriceForever.Libretro) is C# compiled to a native library by NativeAOT.
+# It does not build with make and a C compiler like the other cores, so the jobs below do not use the templates of
+# libretro-infrastructure/ci-templates: each one installs the .NET 8 SDK and runs "dotnet publish". NativeAOT only
+# compiles for the system it runs on, so each platform needs a runner of that system:
+#   Linux x64       capriceforever_libretro.so     (any Docker runner)
+#   Linux arm64     capriceforever_libretro.so     (an arm64 runner: the tag is to be given by the libretro team)
+#   Windows x64     capriceforever_libretro.dll    (a Windows runner with the Visual Studio C++ build tools)
+#   macOS           capriceforever_libretro.dylib  (a macOS runner; universal: Apple Silicon and Intel)
+# Not possible with NativeAOT on .NET 8: 32-bit systems, consoles, iOS/tvOS, Android (a shared library loaded by
+# RetroArch). As in the templates, each job leaves ${CORENAME}_libretro.<ext> at the root as its artifact.
+
+variables:
+  CORENAME: capriceforever
+  PROJECT: src/CapriceForever.Libretro
+  DOTNET_CHANNEL: "8.0"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+
+stages:
+  - build-shared
+
+# ------------------------------------------------------------------------------------------------------- Linux
+# Ubuntu 22.04: glibc 2.35, the same as the GitHub workflow (.github/workflows/libretro.yml). An older image gives a
+# library that runs on older systems: NativeAOT needs clang and zlib, and a glibc the .NET 8 SDK supports.
+.libretro-linux-dotnet:
+  stage: build-shared
+  image: ubuntu:22.04
+  before_script:
+    - apt-get update
+    - apt-get install -y --no-install-recommends ca-certificates curl clang zlib1g-dev binutils libicu70
+    - curl -sSL https://dot.net/v1/dotnet-install.sh -o dotnet-install.sh
+    - bash dotnet-install.sh --channel "$DOTNET_CHANNEL" --install-dir "$HOME/.dotnet"
+    - export PATH="$HOME/.dotnet:$PATH"
+  script:
+    - dotnet publish "$PROJECT" -c Release -r "$RID" -o out
+    # the functions of the libretro API are exported
+    - nm -D --defined-only out/${CORENAME}_libretro.so | grep -E " retro_(run|load_game|serialize)(@@.*)?$"
+    - mv out/${CORENAME}_libretro.so ${CORENAME}_libretro.so
+  artifacts:
+    paths:
+      - ${CORENAME}_libretro.so
+    expire_in: 1 month
+
+libretro-build-linux-x64:
+  extends: .libretro-linux-dotnet
+  variables:
+    RID: linux-x64
+
+libretro-build-linux-arm64:
+  extends: .libretro-linux-dotnet
+  variables:
+    RID: linux-arm64
+  tags:
+    - aarch64            # TODO: the tag of an arm64 runner of the libretro infrastructure
+
+# ----------------------------------------------------------------------------------------------------- Windows
+libretro-build-windows-x64:
+  stage: build-shared
+  tags:
+    - windows            # TODO: the tag of a Windows runner with the Visual Studio C++ build tools (link.exe)
+  variables:
+    RID: win-x64
+  before_script:
+    - Invoke-WebRequest -Uri https://dot.net/v1/dotnet-install.ps1 -OutFile dotnet-install.ps1
+    - ./dotnet-install.ps1 -Channel $env:DOTNET_CHANNEL -InstallDir "$env:USERPROFILE\.dotnet"
+    - $env:PATH = "$env:USERPROFILE\.dotnet;$env:PATH"
+  script:
+    - dotnet publish $env:PROJECT -c Release -r $env:RID -o out
+    - Move-Item "out\$($env:CORENAME)_libretro.dll" "$($env:CORENAME)_libretro.dll"
+  artifacts:
+    paths:
+      - ${CORENAME}_libretro.dll
+    expire_in: 1 month
+
+# ------------------------------------------------------------------------------------------------------- macOS
+libretro-build-osx-universal:
+  stage: build-shared
+  tags:
+    - macos              # TODO: the tag of a macOS runner of the libretro infrastructure (Xcode command line tools)
+  before_script:
+    - curl -sSL https://dot.net/v1/dotnet-install.sh -o dotnet-install.sh
+    - bash dotnet-install.sh --channel "$DOTNET_CHANNEL" --install-dir "$HOME/.dotnet"
+    - export PATH="$HOME/.dotnet:$PATH"
+  script:
+    - dotnet publish "$PROJECT" -c Release -r osx-arm64 -o out-arm64
+    - dotnet publish "$PROJECT" -c Release -r osx-x64 -o out-x64
+    - lipo -create out-arm64/${CORENAME}_libretro.dylib out-x64/${CORENAME}_libretro.dylib -output ${CORENAME}_libretro.dylib
+    - lipo -info ${CORENAME}_libretro.dylib
+    - nm -gU ${CORENAME}_libretro.dylib | grep -E " _retro_(run|load_game|serialize)$"
+    - codesign --force --sign - ${CORENAME}_libretro.dylib
+  artifacts:
+    paths:
+      - ${CORENAME}_libretro.dylib
+    expire_in: 1 month

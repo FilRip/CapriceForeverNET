@@ -64,9 +64,10 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Height over the visual keyboard: the bar of the rewind and the button A ↔ B under it (with their margins).
+    /// Height over and under the visual keys: the bar of the rewind and the button A ↔ B under it, the button of the
+    /// keyboard of the phone under the keys (Android, iOS), with their margins.
     /// </summary>
-    const double KeyboardRewindBarHeight = 42 + 32;
+    double KeyboardRewindBarHeight => 42 + 32 + (PhoneKeyboardButton.IsVisible ? 36 : 0);
 
     static string KeyName(PhysicalKey k) => k == PhysicalKey.None ? Lang.T("Settings.NoKey") : KeyboardMapper.Name(k);
 

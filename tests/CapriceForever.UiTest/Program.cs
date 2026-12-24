@@ -2983,6 +2983,23 @@ if (Environment.GetEnvironmentVariable("TOUCH") is string touchShot)
     Pump(300);
     phone.CaptureRenderedFrame()?.Save(touchShot + "_phone_portrait.png");
     phone.Close();
+    // the keyboard of the phone (button hidden on a PC): what the box gets after its 8 spaces goes to the CPC, a space
+    // taken away is DEL
+    Console.WriteLine("Bouton clavier du téléphone (PC) : " + window.PhoneKeyboardButtonShownForTest);
+    const string sentinel = "        ";
+    window.PhoneKeyboardForTest();
+    Pump(300);
+    foreach (string t in new[] { sentinel + "print", sentinel + " 6*7x", sentinel[1..], sentinel + "\n", sentinel + "é" })
+    {
+        window.PhoneTextForTest(t);
+        Pump(100);
+    }
+    Console.WriteLine("Clavier du téléphone : " + window.PhoneTypedForTest);
+    Console.WriteLine("Focus : " + window.PhoneInputFocusedForTest + ", clavier visuel : " + window.SettingsForTest.VirtualKeyboard);
+    Pump(5000);
+    window.CaptureRenderedFrame()?.Save(touchShot + "_phone_typed.png");
+    window.ShowVirtualKeyboard(true);
+    Pump(300);
     foreach (string label in new[] { "b", "o", "r", "d", "e", "r", "" })
     {
         if (!kb.TapForTest(label))

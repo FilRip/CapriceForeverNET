@@ -164,6 +164,21 @@ public sealed unsafe partial class CpcMachine
         _autoTypeState = 1;
     }
 
+    /// <summary>
+    /// Types a text after the one being typed (the keyboard of the phone: each character as it comes, none lost when
+    /// they come faster than the CPC takes them); <see cref="AutoTypeDel"/> = DEL.
+    /// </summary>
+    public void TypeMore(string text)
+    {
+        foreach (char c in text)
+            _autoType.Enqueue(c == '\n' ? '\r' : c);
+        if (_autoTypeState == 0 && _autoType.Count > 0)
+        {
+            _autoTypeDelay = 1;
+            _autoTypeState = 1;
+        }
+    }
+
     public bool IsAutoTyping => _autoTypeState != 0;
 
     /// <summary>Characters still to type.</summary>
@@ -175,12 +190,7 @@ public sealed unsafe partial class CpcMachine
         if (_autoTypeState == 0)
             return;
         if (_autoTypeState == 2)
-        {
-            if (_autoTypeChar == AutoTypeF1)
-                ReleaseMatrixKey(0x15);
-            else
-                AsciiKeyUp(_autoTypeChar);
-        }
+            AutoTypeKey(_autoTypeChar, false);
         _autoType.Clear();
         ReleaseMatrixKey(Native.CPC_KBD_SHIFT);
         ReleaseMatrixKey(Native.CPC_KBD_CTRL);
@@ -250,6 +260,25 @@ public sealed unsafe partial class CpcMachine
     public const char AutoTypeShortPause = '\uE002';
     /// <summary>Auto-type: key f1 (on the CPC+ start menu, f1 = BASIC).</summary>
     public const char AutoTypeF1 = '\uE001';
+    /// <summary>Auto-type: key DEL (the delete key of the keyboard of the phone).</summary>
+    public const char AutoTypeDel = '\uE003';
+
+    /// <summary>A key of the auto-type pressed or released: f1, DEL (by their place in the matrix) or a character.</summary>
+    void AutoTypeKey(char c, bool down)
+    {
+        byte matrix = c == AutoTypeF1 ? (byte)0x15 : c == AutoTypeDel ? (byte)0x97 : (byte)0;
+        if (matrix != 0)
+        {
+            if (down)
+                PressMatrixKey(matrix);
+            else
+                ReleaseMatrixKey(matrix);
+        }
+        else if (down)
+            AsciiKeyDown(c);
+        else
+            AsciiKeyUp(c);
+    }
     /// <summary>Prefix that leaves the CPC+ start menu for BASIC (empty on a classic CPC).</summary>
     public string AutoTypeStartBasic => IsPlus ? $"{AutoTypeF1}{AutoTypePause}" : "";
 
@@ -278,18 +307,12 @@ public sealed unsafe partial class CpcMachine
                     _autoTypeDelay = 15;
                     return;
                 }
-                if (_autoTypeChar == AutoTypeF1)
-                    PressMatrixKey(0x15);
-                else
-                    AsciiKeyDown(_autoTypeChar);
+                AutoTypeKey(_autoTypeChar, true);
                 _autoTypeDelay = AutoTypePressFrames;
                 _autoTypeState = 2;
                 break;
             case 2: // release
-                if (_autoTypeChar == AutoTypeF1)
-                    ReleaseMatrixKey(0x15);
-                else
-                    AsciiKeyUp(_autoTypeChar);
+                AutoTypeKey(_autoTypeChar, false);
                 _autoTypeDelay = AutoTypeReleaseFrames;
                 _autoTypeState = 1;
                 break;

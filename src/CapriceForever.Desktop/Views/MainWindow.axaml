@@ -336,11 +336,18 @@
           <Button x:Name="KbSwapDisksButton" DockPanel.Dock="Top" HorizontalAlignment="Center" Padding="16,2" MinHeight="0"
                   Height="28" Margin="0,0,0,4" Focusable="False" Content="A ↔ B" Click="OnSwapDisks"
                   ToolTip.Tip="{v:Tr Main.SwapDisks}" />
+          <!-- under the keyboard (Android, iOS): the keyboard of the phone instead of this one (MainWindow.PhoneKeyboard.cs) -->
+          <Button x:Name="PhoneKeyboardButton" DockPanel.Dock="Bottom" HorizontalAlignment="Center" Padding="16,2" MinHeight="0"
+                  Height="30" Margin="0,4,0,2" Focusable="False" IsVisible="False" Click="OnPhoneKeyboard"
+                  Content="{v:Tr Main.PhoneKeyboard}" ToolTip.Tip="{v:Tr Main.PhoneKeyboardTip}" />
           <v:CpcVirtualKeyboard x:Name="VirtualKeyboard" />
         </DockPanel>
       </Border>
       <Panel>
         <v:CpcScreen x:Name="Screen" />
+        <!-- invisible: has the focus while the keyboard of the phone is shown, its text goes to the CPC -->
+        <TextBox x:Name="PhoneKeyboardInput" Width="4" Height="4" MinWidth="0" MinHeight="0" Padding="0" Opacity="0"
+                 HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" AcceptsReturn="True" />
         <v:TouchJoystick x:Name="TouchJoystickPad" IsVisible="False" />
         <!-- ▶ over the screen when the menu and the keyboard are hidden (by ◀ or, on Android, the Back key): shows them -->
         <Border x:Name="ShowChromeButton" IsVisible="False" HorizontalAlignment="Right" VerticalAlignment="Center"

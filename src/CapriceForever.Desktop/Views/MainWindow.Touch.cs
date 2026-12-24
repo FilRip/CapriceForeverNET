@@ -17,6 +17,7 @@ public partial class MainWindow
 
     void InitTouch()
     {
+        InitPhoneKeyboard();
         // keys of the visual keyboard and the touch joystick go to the CPC
         VirtualKeyboard.CpcKeyDown += code => _runner.Post(m => m.PressMatrixKey(code));
         VirtualKeyboard.CpcKeyUp += code => _runner.Post(m => m.ReleaseMatrixKey(code));

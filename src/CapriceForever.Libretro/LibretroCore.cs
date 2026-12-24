@@ -43,7 +43,8 @@ public static unsafe partial class LibretroCore
 
     // strings given to RetroArch: kept for the life of the library
     static readonly byte* LibraryName = Utf8("Caprice Forever");
-    static readonly byte* LibraryVersion = Utf8("1.10");
+    // the version of the core: the one of its csproj (<Version>), "2.0"
+    static readonly byte* LibraryVersion = Utf8(VersionText());
     static readonly byte* Extensions = Utf8("dsk|m3u|sna|cpr|cdt");
 
     static byte* Utf8(string s)
@@ -52,6 +53,13 @@ public static unsafe partial class LibretroCore
         byte* p = (byte*)NativeMemory.Alloc((nuint)bytes.Length);
         bytes.AsSpan().CopyTo(new Span<byte>(p, bytes.Length));
         return p;
+    }
+
+    /// <summary>"2.0": major and minor of the version of the assembly (AssemblyVersion of the csproj).</summary>
+    static string VersionText()
+    {
+        Version v = typeof(LibretroCore).Assembly.GetName().Version ?? new Version(0, 0);
+        return $"{v.Major}.{v.Minor}";
     }
 
     static string FromUtf8(byte* s) => s == null ? null : Marshal.PtrToStringUTF8((IntPtr)s);

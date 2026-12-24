@@ -331,7 +331,7 @@ public sealed partial class DebuggerWindow : Window
             Children =
             {
                 Label(Lang.T("Debugger.Stack")),
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { new Border { Background = Brushes.Transparent, Child = _stack }, _stackScroll } },
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { new Border { Background = Brushes.Transparent, Child = _stack }, _stackScroll, BuildHistoryButton() } },
             },
         };
         StackPanel regPanel = new() { Orientation = Orientation.Horizontal, Children = { regColumn, stackColumn } };

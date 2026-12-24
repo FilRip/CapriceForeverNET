@@ -153,6 +153,14 @@ if new not in text:
         sys.exit("patches.py: IsBreakpointDetected not found in Native_CPCExecute.g.cs")
     text = text.replace(old, new, 1)
 
+# - Execution history of the debugger (CpcMachine.History.cs): before each instruction, Native.RecordExecution
+#   keeps its address, its bytes and the registers while the debugger is open.
+if "RecordExecution(NativeCPC)" not in text:
+    text, n = re.subn(r"(?m)^([ \t]*)Z80->Regs\.PrevPC\.(?:UShort\.)?l = Z80->Regs\.PC\.(?:UShort\.)?l;",
+                      lambda m: f"{m.group(1)}if (ExecutionHistoryActive) RecordExecution(NativeCPC);\n{m.group(0)}", text)
+    if n != 1:
+        sys.exit(f"patches.py: {n} instruction fetches found in Native_CPCExecute.g.cs (1 expected)")
+
 path.write_text(text, encoding="utf-8")
-print("patches.py: DMA, FDC head, speech, M4, YM, USIfAC, Symbiface, Net4CPC, lightgun and port breakpoint hooks in place")
+print("patches.py: DMA, FDC head, speech, M4, YM, USIfAC, Symbiface, Net4CPC, lightgun, port breakpoint and execution history hooks in place")
 

@@ -727,6 +727,8 @@ public static unsafe partial class Native
                 }
                 else
                 {
+                    if (ExecutionHistoryActive)
+                        RecordExecution(NativeCPC);
                     Z80->Regs.PrevPC.UShort.l = Z80->Regs.PC.UShort.l;
                     bOpCode = NativeCPC->Z80ReadMemPtr(NativeCPC, ((uint)((Z80->Regs.PC.UShort.l)++)));
                     Z80->iCycleCount = ((int)(Z80->cc_op[bOpCode]));

@@ -134,4 +134,10 @@ public static unsafe partial class Native
 
     /// <summary>Read of a port (hook in z80_IN_handler): a breakpoint on it.</summary>
     public static void PortBreakpointIn(tNativeCPC* NativeCPC, ushort port) => CpcMachine.OnPortBreakpoint(port, 0, false);
+
+    /// <summary>The execution history of the debugger is kept (CpcMachine.History.cs).</summary>
+    public static bool ExecutionHistoryActive => CpcMachine.ExecutionHistoryActive;
+
+    /// <summary>Before an instruction (hook in Native_CPCExecute): it goes to the execution history.</summary>
+    public static void RecordExecution(tNativeCPC* NativeCPC) => CpcMachine.RecordExecution(NativeCPC);
 }

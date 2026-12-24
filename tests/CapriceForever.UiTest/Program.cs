@@ -391,6 +391,17 @@ if (Environment.GetEnvironmentVariable("DBGBP") is string bpShot)
     WaitFor(dbg.AddBreakpointForTest(0, "&0038", "", "", "A={A}"));
     Console.WriteLine("Même adresse ajoutée : " + string.Join(" | ", dbg.BreakpointsForTest));
     Console.WriteLine("Trace décochée : " + string.Join(" | ", WaitFor(dbg.TraceSelectedForTest(0, false, "A={A}"))));
+    // the execution history: the last instructions before the stop (here the breakpoint &0038, the interrupt)
+    Console.WriteLine("Arrêt : " + WaitFor(dbg.RunUntilBreakpointForTest(3000)));
+    string history = WaitFor(dbg.HistoryForTest(keepOpen: true));
+    Pump(800);
+    dbg.HistoryWindowForTest?.CaptureRenderedFrame()?.Save(bpShot + "_history.png");
+    dbg.HistoryWindowForTest?.Close();
+    string[] historyLines = history.Split('\n');
+    Console.WriteLine($"Historique : {historyLines.Length} lignes");
+    foreach (string line in historyLines.Take(3).Concat(historyLines.TakeLast(9)))
+        Console.WriteLine("  " + line.TrimEnd());
+    File.WriteAllText(bpShot + "_history.txt", history);
     Wait(dbg.ClearBreakpointsForTest());
 }
 

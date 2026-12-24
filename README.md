@@ -882,6 +882,15 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
   message à Entrée ou en quittant la zone), sans *Modifier* ; sans point d'arrêt choisi, ils vont au prochain point
   d'arrêt ajouté (*Ajouter*, F9, clic droit dans le désassemblage). *Ajouter* sur un point d'arrêt qui existe déjà au
   même endroit le remplace (nouvelle condition, passage, trace) au lieu d'en créer un second.
+- Bouton *Historique d'exécution* (à droite de la pile) : tant que le débogueur est ouvert, les 16 384 dernières
+  instructions exécutées par le Z80 sont gardées ; le bouton les montre dans une fenêtre, de la plus ancienne à la
+  dernière avant l'arrêt (« comment est-on arrivé là ? »). Une ligne par instruction : sa place avant l'arrêt (-1 : la
+  dernière), les cycles depuis le reset, l'adresse, les octets et l'instruction (désassemblée depuis ses octets tels
+  qu'ils étaient quand elle a été exécutée : un code qui se modifie ou une ROM déconnectée depuis restent justes), les
+  registres AF BC DE HL IX IY SP avant elle, et les noms (label de l'adresse, `→ KM_READ_KEY` pour l'appel d'une
+  entrée du firmware). Une ligne marque chaque interruption prise (`── interruption : saut en &0038 ──`), la dernière
+  ligne donne la prochaine instruction (le PC). Le texte est en lecture seule, on peut le sélectionner et le copier
+  (Ctrl+C, ou *Copier tout*) ; *Actualiser* le relit après un pas à pas ou un nouvel arrêt.
 - Double-clic sur un point d'arrêt de la liste des points d'arrêt : le désassemblage va à son adresse (avec
   quelques lignes au-dessus), dans la ROM concernée si elle n'est pas connectée ; pour un point d'arrêt en lecture
   ou en écriture, la mémoire va aussi à l'adresse. Seule la vue change : ni le PC ni les registres ne bougent, et

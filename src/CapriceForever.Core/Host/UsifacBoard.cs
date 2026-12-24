@@ -132,7 +132,7 @@ public sealed class UsifacBoard : IDisposable
         SaveEeprom();
     }
 
-    /// <summary>The ROM of the board (16 KB: its program, the EEPROM at &FC00 is that of the PIC).</summary>
+    /// <summary>The ROM of the board (16 KB: its program, the EEPROM at &amp;FC00 is that of the PIC).</summary>
     public static byte[] Rom
     {
         get
@@ -410,7 +410,7 @@ public sealed class UsifacBoard : IDisposable
         return value;
     }
 
-    /// <summary>OUT &DFxx (selection of an upper ROM), seen by the PIC.</summary>
+    /// <summary>OUT &amp;DFxx (selection of an upper ROM), seen by the PIC.</summary>
     byte SelectRom(byte value)
     {
         if (_disableBoard == 100)
@@ -425,7 +425,7 @@ public sealed class UsifacBoard : IDisposable
         return value;
     }
 
-    /// <summary>OUT &FBD1: the commands of the PIC.</summary>
+    /// <summary>OUT &amp;FBD1: the commands of the PIC.</summary>
     void Control(byte value)
     {
         switch (value)
@@ -636,7 +636,7 @@ public sealed class UsifacBoard : IDisposable
         }
     }
 
-    /// <summary>Image slot 1-4 (OUT &FBD1,70-73, the button of the board): the image of the FDC emulation changes.</summary>
+    /// <summary>Image slot 1-4 (OUT &amp;FBD1,70-73, the button of the board): the image of the FDC emulation changes.</summary>
     void SelectImage(byte slot)
     {
         _imgPos = slot;
@@ -775,7 +775,7 @@ public sealed class UsifacBoard : IDisposable
         return false;
     }
 
-    /// <summary>|STAT (OUT &FBD1,30): the state of the board into the receive buffer.</summary>
+    /// <summary>|STAT (OUT &amp;FBD1,30): the state of the board into the receive buffer.</summary>
     void Report()
     {
         string speed = _serSpeed switch
@@ -816,7 +816,7 @@ public sealed class UsifacBoard : IDisposable
         AddLine();
     }
 
-    /// <summary>|SMG (OUT &FBD1,31): the 4 image slots into the receive buffer.</summary>
+    /// <summary>|SMG (OUT &amp;FBD1,31): the 4 image slots into the receive buffer.</summary>
     void ImageSlotReport()
     {
         for (int slot = 1; slot <= 4; slot++)
@@ -869,7 +869,7 @@ public sealed class UsifacBoard : IDisposable
 
     // ------------------------------------------------------------------ ROM
     /// <summary>
-    /// A read of the CPU in the ROM of the board (ROM_READ_CODE of the PIC): <paramref name="address"/> from &C000. The
+    /// A read of the CPU in the ROM of the board (ROM_READ_CODE of the PIC): <paramref name="address"/> from &amp;C000. The
     /// PIC follows the reads: some addresses switch the table it serves (pieces of code, games...).
     /// </summary>
     public byte ReadRom(int address)

@@ -64,6 +64,13 @@
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.23" />
     <!-- the gamepads of the PC (SDL): not on Android, the code finds no SDL and goes without -->
     <PackageReference Include="Silk.NET.SDL" Version="2.23.0" />
+    <!-- SkiaSharp 3 instead of the 2.88.9 of Avalonia 11: its native libraries (libSkiaSharp.so, libHarfBuzzSharp.so)
+         are aligned on 16 KB pages (phones with 16 KB memory pages, Android 15+, required by Google Play); they
+         still run on the phones with 4 KB pages (minimum API 21) -->
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Android" Version="3.119.4" />
+    <PackageReference Include="HarfBuzzSharp" Version="8.3.1.5" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Android" Version="8.3.1.5" />
   </ItemGroup>
 
   <ItemGroup>

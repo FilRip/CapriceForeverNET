@@ -84,7 +84,9 @@ public class MainActivity : AvaloniaMainActivity<App>
             window.Attributes.LayoutInDisplayCutoutMode = LayoutInDisplayCutoutMode.ShortEdges;
         if (OperatingSystem.IsAndroidVersionAtLeast(30))
         {
-            window.SetDecorFitsSystemWindows(false);
+            // Android 15 and later: the application draws under the bars by itself (edge-to-edge, the call is obsolete)
+            if (!OperatingSystem.IsAndroidVersionAtLeast(35))
+                window.SetDecorFitsSystemWindows(false);
             IWindowInsetsController controller = window.InsetsController;
             if (controller == null)
                 return;

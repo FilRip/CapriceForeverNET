@@ -10,7 +10,7 @@ public sealed unsafe partial class CpcMachine
     /// <summary>A byte of the RAM of the CPC (bank 0, not the ROMs: *(NativeCPC->pbRAM + address)).</summary>
     public byte PeekRam(int address) => NativeCPC->pbRAM[address & 0xFFFF];
 
-    /// <summary>Key of the matrix pressed (code (line << 4) | bit, as PRESS_KEY).</summary>
+    /// <summary>Key of the matrix pressed (code (line &lt;&lt; 4) | bit, as PRESS_KEY).</summary>
     public bool IsMatrixKeyPressed(int code) =>
         (code >> 4) < Native.NATIVECPC_KEYBOARD_MATRIX_NBLINES && (NativeCPC->keyboard_matrix[code >> 4] & (1 << (code & 7))) == 0;
 
@@ -143,7 +143,7 @@ public sealed unsafe partial class CpcMachine
         return ms.ToArray();
     }
 
-    /// <summary>Samples of a tape as PPI data: one byte per sample at 44100 Hz, &80 (high) or &00 (low).</summary>
+    /// <summary>Samples of a tape as PPI data: one byte per sample at 44100 Hz, &amp;80 (high) or &amp;00 (low).</summary>
     public static byte[] TapeSamplesToPpi(byte[] samples)
     {
         byte[] data = new byte[samples.Length];

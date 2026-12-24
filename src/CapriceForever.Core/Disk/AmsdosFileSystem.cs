@@ -277,7 +277,7 @@ public sealed class AmsdosFileSystem
 
     /// <summary>
     /// The bytes of the file: with its AMSDOS header (128 bytes) and the length it gives, or without it (the data
-    /// only); a file without header (ASCII) ends at its &1A.
+    /// only); a file without header (ASCII) ends at its &amp;1A.
     /// </summary>
     public byte[] ReadFile(AmsdosFile file, bool keepHeader)
     {
@@ -326,7 +326,7 @@ public sealed class AmsdosFileSystem
     public AmsdosFile Find(int user, string name, string ext) =>
         Files.FirstOrDefault(f => f.User == user && f.Name == name && f.Extension == (ext ?? ""));
 
-    /// <summary>Deletes a file (its entries get the user &E5, as ERA does).</summary>
+    /// <summary>Deletes a file (its entries get the user &amp;E5, as ERA does).</summary>
     public void Delete(AmsdosFile file)
     {
         if (_disk.WriteProtected)

@@ -20,7 +20,7 @@ public static class BlankDisk
     static readonly byte[] SystemIds = [0x41, 0x46, 0x42, 0x47, 0x43, 0x48, 0x44, 0x49, 0x45];
     static readonly byte[] RomdosD10Ids = [0x11, 0x16, 0x12, 0x17, 0x13, 0x18, 0x14, 0x19, 0x15, 0x1A];
 
-    /// <summary>DSK image of a new disk, formatted (all the sectors filled with &E5, empty catalogue).</summary>
+    /// <summary>DSK image of a new disk, formatted (all the sectors filled with &amp;E5, empty catalogue).</summary>
     public static byte[] Create(BlankDiskFormat format)
     {
         bool d10 = format == BlankDiskFormat.RomdosD10;

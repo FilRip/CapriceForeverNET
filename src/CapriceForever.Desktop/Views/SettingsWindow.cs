@@ -666,7 +666,7 @@ public sealed partial class SettingsWindow : Window
         _expansionMessage.IsVisible = !string.IsNullOrEmpty(text);
     }
 
-    /// <summary>TEmulator::CreateNewXMEMROM: a blank flash (512 Ko at &FF).</summary>
+    /// <summary>TEmulator::CreateNewXMEMROM: a blank flash (512 Ko at &amp;FF).</summary>
     async Task CreateXMem()
     {
         string path = await PickNewDataFile(Lang.T("Settings.CreateXMemFile"), "X-Mem", _xmemFile.Text, ".xmem", "X-Mem (*.xmem)");

@@ -1545,6 +1545,12 @@ d'avance (AOT, LLVM). Les réglages étant lus par réflexion (JSON), le code n'
 (ReadyToRun) : il est compilé au démarrage. CoreCLR n'existe pas en ARM 32 bits : les très vieux téléphones sont
 exclus.
 
+Pages mémoire de 16 Ko (téléphones récents, Android 15 et plus, exigé par Google Play) : le projet Android remplace
+le SkiaSharp 2.88.9 d'Avalonia 11 par SkiaSharp 3.119.4 et HarfBuzzSharp 8.3.1.5, dont les bibliothèques natives
+(`libSkiaSharp.so`, `libHarfBuzzSharp.so`) sont alignées sur 16 Ko ; elles marchent aussi sur les téléphones à pages
+de 4 Ko (API 21 minimum : Android 7 reste le minimum de l'application). Le build signale par l'avertissement XA0141
+toute bibliothèque qui ne le serait pas.
+
 Pour publier :
 ```
 packaging\android\build.cmd              .apk signé avec la clé de débogage de .NET, sans mot de passe

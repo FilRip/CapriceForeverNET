@@ -17,7 +17,7 @@ public static class MediaArchive
 
     public static string Combine(string archive, string entry) => archive + Separator + entry;
 
-    /// <summary>Splits "<archive>|<entry>"; false for an ordinary file.</summary>
+    /// <summary>Splits "&lt;archive&gt;|&lt;entry&gt;"; false for an ordinary file.</summary>
     public static bool TrySplit(string path, out string archive, out string entry)
     {
         int i = path?.IndexOf(Separator) ?? -1;

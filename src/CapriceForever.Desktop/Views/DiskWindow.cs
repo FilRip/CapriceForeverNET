@@ -460,8 +460,8 @@ public sealed class DiskWindow : Window
     }
 
     /// <summary>
-    /// The list of the sectors of the track chosen: by ID (&C1, &C2...), or in the order they are on the track
-    /// (Ordre physique: &C1, &C6, &C2... for an interleaved format). <paramref name="select"/>: the index on the track
+    /// The list of the sectors of the track chosen: by ID (&amp;C1, &amp;C2...), or in the order they are on the track
+    /// (Ordre physique: &amp;C1, &amp;C6, &amp;C2... for an interleaved format). <paramref name="select"/>: the index on the track
     /// (physical order) of the sector to choose, -1 for the first line.
     /// </summary>
     void FillSectors(int select)

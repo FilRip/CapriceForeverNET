@@ -645,7 +645,7 @@ public sealed partial class DebuggerWindow : Window
     static TextBlock Label(string t) => new() { Text = t, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
 
     // ------------------------------------------------------------------ helpers
-    /// <summary>Address in hexadecimal: "&1234", "#1234", "$1234", "0x1234" or "1234".</summary>
+    /// <summary>Address in hexadecimal: "&amp;1234", "#1234", "$1234", "0x1234" or "1234".</summary>
     public static bool TryParseAddress(string text, out ushort value)
     {
         value = 0;

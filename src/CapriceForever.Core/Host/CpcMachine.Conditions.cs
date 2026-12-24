@@ -21,6 +21,9 @@ public sealed unsafe partial class CpcMachine
     (BreakpointKind Kind, ushort Port, byte Value, ushort Pc)? _portHit;
     readonly Dictionary<DebugBreakpoint, int> _hits = [];
     readonly Dictionary<string, BreakpointCondition> _conditions = [];
+    readonly Dictionary<string, TraceMessage> _traceMessages = [];
+    readonly List<string> _traces = [];
+    const int MaxTraces = 20000;             // the lines kept until the debugger takes them (the oldest go)
 
     /// <summary>The names a condition can use (labels of the user, entries of the firmware): set by the debugger.</summary>
     public Func<string, int?> ConditionNames { get; set; }
@@ -34,7 +37,19 @@ public sealed unsafe partial class CpcMachine
     public void ResetHits() => _hits.Clear();
 
     /// <summary>The conditions are read again (the names they use may have changed).</summary>
-    public void ForgetConditions() => _conditions.Clear();
+    public void ForgetConditions()
+    {
+        _conditions.Clear();
+        _traceMessages.Clear();
+    }
+
+    /// <summary>The lines written by the breakpoints that trace since the last call (the debugger shows them).</summary>
+    public List<string> TakeTraces()
+    {
+        List<string> lines = [.. _traces];
+        _traces.Clear();
+        return lines;
+    }
 
     void ForgetPortHit()
     {
@@ -109,15 +124,26 @@ public sealed unsafe partial class CpcMachine
                     value = p.Value;
                     break;
             }
+            ConditionContext context = null;
             if (!string.IsNullOrWhiteSpace(bp.Condition) && Condition(bp.Condition) is BreakpointCondition condition)
             {
                 regs ??= GetZ80State();
-                ConditionContext context = new() { Regs = regs.Value, Peek = PeekZ80, Port = portNumber, Value = value };
+                context = new() { Regs = regs.Value, Peek = PeekZ80, Port = portNumber, Value = value };
                 if (!condition.IsTrue(context))
                     continue;
             }
             int passes = _hits[bp] = HitCount(bp) + 1;
-            if (passes < bp.HitTarget || stop)
+            if (passes < bp.HitTarget)
+                continue;
+            if (bp.Trace)
+            {
+                // a trace: a line, the machine goes on
+                regs ??= GetZ80State();
+                context ??= new() { Regs = regs.Value, Peek = PeekZ80, Port = portNumber, Value = value };
+                AddTrace(bp, context, port?.Pc ?? pc);
+                continue;
+            }
+            if (stop)
                 continue;
             stop = true;
             LastStop = bp.IsPort && port is { } hit
@@ -125,6 +151,18 @@ public sealed unsafe partial class CpcMachine
                 : bp.Description;
         }
         return stop;
+    }
+
+    /// <summary>A line of the traces: the time (cycles since the reset), the address of the instruction, the message.</summary>
+    void AddTrace(DebugBreakpoint bp, ConditionContext context, ushort pc)
+    {
+        string key = bp.TraceMessage ?? "";
+        if (!_traceMessages.TryGetValue(key, out TraceMessage message))
+            _traceMessages[key] = message = TraceMessage.Parse(key, ConditionNames, out _);
+        string text = message?.Format(context) ?? key;
+        if (_traces.Count >= MaxTraces)
+            _traces.RemoveRange(0, MaxTraces / 10);
+        _traces.Add($"{NativeCPC->timer_from_reset,12}  &{pc:X4}  {text}");
     }
 
     /// <summary>The condition read once (null: it cannot be read, the breakpoint stops as if it had none).</summary>

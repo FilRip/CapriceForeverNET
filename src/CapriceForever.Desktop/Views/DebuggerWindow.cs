@@ -383,6 +383,7 @@ public sealed partial class DebuggerWindow : Window
                 new TabItem { Header = Lang.T("Debugger.Breakpoints"), FontSize = 14, Content = bpPanel },
                 new TabItem { Header = Lang.T("Debugger.Labels"), FontSize = 14, Content = BuildLabelsTab() },
                 new TabItem { Header = Lang.T("Debugger.Watches"), FontSize = 14, Content = BuildWatchesTab() },
+                new TabItem { Header = Lang.T("Debugger.Traces"), FontSize = 14, Content = BuildTracesTab() },
             },
         };
         Grid right = new() { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(12, 0, 0, 0) };
@@ -964,7 +965,13 @@ public sealed partial class DebuggerWindow : Window
         if (existing != null)
             _breakpoints.Remove(existing);
         else
-            _breakpoints.Add(await _runner.InvokeAsync(m => m.CreateBreakpoint(BreakpointKind.Execute, address, block)));
+        {
+            // the case Trace ticked: the new breakpoint traces (with the message typed)
+            DebugBreakpoint bp = await _runner.InvokeAsync(m => m.CreateBreakpoint(BreakpointKind.Execute, address, block));
+            if (_bpTrace.IsChecked == true && ReadTraceFields(out bool trace, out string message))
+                bp = bp with { Trace = trace, TraceMessage = message };
+            _breakpoints.Add(bp);
+        }
         await PushBreakpoints();
         _dasm.SelectedIndex = index;
     }
@@ -997,24 +1004,31 @@ public sealed partial class DebuggerWindow : Window
             return;
         }
         BreakpointKind kind = (BreakpointKind)Math.Max(0, _bpKind.SelectedIndex);
-        if (!ReadConditionFields(out string condition, out int pass))
+        if (!ReadConditionFields(out string condition, out int pass) || !ReadTraceFields(out bool trace, out string message))
             return;
         DebugBreakpoint bp;
         if (kind is BreakpointKind.PortOut or BreakpointKind.PortIn)
         {
             // a port: "&7F" all the ports &7Fxx, "&7F00" that one
             (ushort port, ushort mask) = PortOf(address);
-            bp = new DebugBreakpoint(kind, port, false, false, 0, condition, pass, mask);
+            bp = new DebugBreakpoint(kind, port, false, false, 0, condition, pass, mask, trace, message);
         }
         else
         {
             int block = Math.Min(0, _block);       // a ROM shown: the breakpoint is in that ROM
             bp = await _runner.InvokeAsync(m => m.CreateBreakpoint(kind, address, block));
             if (bp != null)
-                bp = bp with { Condition = condition, HitTarget = pass };
+                bp = bp with { Condition = condition, HitTarget = pass, Trace = trace, TraceMessage = message };
         }
-        if (bp != null && !_breakpoints.Contains(bp))
-            _breakpoints.Add(bp);
+        if (bp != null)
+        {
+            // the same place: the breakpoint there takes the new condition, pass and trace
+            int same = _breakpoints.FindIndex(b => SamePlace(b, bp));
+            if (same >= 0)
+                _breakpoints[same] = bp;
+            else
+                _breakpoints.Add(bp);
+        }
         await PushBreakpoints();
     }
 
@@ -1433,7 +1447,15 @@ public sealed partial class DebuggerWindow : Window
                 return BreakpointText(b, k >= 0 && k < snap.Hits.Count ? snap.Hits[k] : 0);
             })];
             if (_bpList.ItemsSource is not List<string> shownBps || !shownBps.SequenceEqual(bps))
+            {
+                // the passes change (a trace while the CPC runs): the same breakpoints stay chosen
+                List<int> chosen = _bpList.ItemsSource is List<string> old && old.Count == bps.Count
+                    ? [.. _bpList.Selection.SelectedIndexes.Where(i => i >= 0 && i < bps.Count)]
+                    : [];
                 _bpList.ItemsSource = bps;
+                if (chosen.Count > 0)
+                    RestoreBreakpointSelection(chosen);
+            }
             if (reason != null)
                 _status.Text = $"{reason} : PC = &{snap.Regs.PC:X4} ({snap.Mapping})";
             else if (_runner.Paused && string.IsNullOrEmpty(_status.Text))
@@ -1441,6 +1463,7 @@ public sealed partial class DebuggerWindow : Window
             UpdateRunButton();
             await UpdateBeam();
             await RefreshWatches();
+            await RefreshTraces();
         }
     }
 

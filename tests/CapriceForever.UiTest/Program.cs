@@ -358,6 +358,40 @@ if (Environment.GetEnvironmentVariable("DBGBP") is string bpShot)
     Console.WriteLine("Arrêt : " + WaitFor(dbg.RunUntilBreakpointForTest(3000)));
     dbg.CaptureRenderedFrame()?.Save(bpShot + "_cond.png");
     Wait(dbg.ClearBreakpointsForTest());
+    // traces: a breakpoint that writes (registers, bytes and words of the memory, a label) and does not stop
+    Console.WriteLine("Trace illisible : " + WaitFor(dbg.AddBreakpointForTest(0, "&0038", "", "", "A={A} {[&C000")));
+    WaitFor(dbg.AddBreakpointForTest(0, "&0038", "", "", "A={A} HL={HL} SP={SP} [&B8FF]={[&B8FF]} [[SP]]={[[SP]]} B={B:d} {{ok}} {[KM_READ_CHAR]}"));
+    WaitFor(dbg.AddBreakpointForTest(3, "&F6", "", "", ""));
+    Console.WriteLine("Liste : " + string.Join(" | ", dbg.BreakpointsForTest));
+    dbg.ClearTracesForTest();
+    Wait(dbg.RunCommand(Key.F5));
+    Pump(1000);
+    Wait(dbg.RunCommand(Key.F5));
+    Wait(dbg.RefreshTracesForTest());
+    List<string> traces = dbg.TracesForTest;
+    Console.WriteLine($"Traces : {traces.Count} lignes");
+    foreach (string line in traces.Take(4))
+        Console.WriteLine("  " + line);
+    dbg.SelectTabForTest(3);
+    Pump(300);
+    dbg.CaptureRenderedFrame()?.Save(bpShot + "_traces.png");
+    dbg.SelectTabForTest(0);
+    Pump(300);
+    dbg.CaptureRenderedFrame()?.Save(bpShot + "_tracebp.png");
+    // a breakpoint already there (F9) given a trace by the case and the message only (no "Modifier"), then the same
+    // place added again with the fields: replaced, not doubled
+    Wait(dbg.ClearBreakpointsForTest());
+    WaitFor(dbg.AddBreakpointForTest(0, "&0038", "", ""));
+    Console.WriteLine("Trace par la case : " + string.Join(" | ", WaitFor(dbg.TraceSelectedForTest(0, true, "HL={HL} (HL)={[[HL]]}"))));
+    dbg.ClearTracesForTest();
+    Console.WriteLine("Arrêt (aucun attendu) : « " + WaitFor(dbg.RunUntilBreakpointForTest(1000)) + " »");
+    Wait(dbg.RunCommand(Key.F5));
+    Wait(dbg.RefreshTracesForTest());
+    Console.WriteLine($"Traces : {dbg.TracesForTest.Count} lignes, " + dbg.TracesForTest.FirstOrDefault());
+    WaitFor(dbg.AddBreakpointForTest(0, "&0038", "", "", "A={A}"));
+    Console.WriteLine("Même adresse ajoutée : " + string.Join(" | ", dbg.BreakpointsForTest));
+    Console.WriteLine("Trace décochée : " + string.Join(" | ", WaitFor(dbg.TraceSelectedForTest(0, false, "A={A}"))));
+    Wait(dbg.ClearBreakpointsForTest());
 }
 
 // Speed of the emulation with the Débogueur Z80 open while the CPC runs (DBGSPEED): speed without it, with it,

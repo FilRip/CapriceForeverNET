@@ -30,6 +30,19 @@ public sealed class BreakpointCondition
         }
     }
 
+    /// <summary>The value of the expression for this context (0 when it cannot be computed).</summary>
+    public int Evaluate(ConditionContext c)
+    {
+        try
+        {
+            return _eval(c);
+        }
+        catch (Exception)
+        {
+            return 0;
+        }
+    }
+
     /// <summary>Reads a condition; null with <paramref name="error"/> when it cannot be read.</summary>
     public static BreakpointCondition Parse(string text, Func<string, int?> names, out string error)
     {

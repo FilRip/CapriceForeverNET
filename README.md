@@ -868,6 +868,20 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
   l'octet de l'adresse pour la mémoire), `PEEK(x)` et `DEEK(x)`, les labels et les noms du firmware, les opérateurs
   `= <> < <= > >=`, `AND OR NOT`, `& | ^ + -` (un espace après un `&` opérateur : `A & &0F`). Exemples : `A = &41`,
   `HL >= &C000 AND B <> 0`, `VAL & &C0 = &40` (un OUT vers le Gate Array qui choisit une couleur).
+- Traces (case *Trace (sans arrêt)* sous la condition) : le point d'arrêt ne s'arrête plus, il écrit une ligne dans
+  l'onglet *Traces* (après *Espions*) à chaque passage où sa condition est vraie (et à partir du passage donné), et
+  la machine continue. Chaque ligne donne les cycles depuis le reset, l'adresse de l'instruction et le message, où
+  les valeurs entre accolades sont calculées à chaque passage : un registre (`{A}`, `{HL}`, `{IX}`, `{SP}`...),
+  l'octet à une adresse ou à un label (`{[&C000]}`, `{[vies]}`, `{[KM_READ_CHAR]}`), le mot qui y est
+  (`{[[&BE00]]}`, `{[[HL]]}` : le mot pointé par HL), ou toute expression des conditions (`{PEEK(IX+2)}`, `{VAL}`,
+  `{PORT}`, `{HL+2}`). En hexadécimal par défaut (2 chiffres pour un octet, 4 pour un registre 16 bits ou un mot) ;
+  `{[vies]:d}` en décimal, `{A:c}` en caractère, `{{` et `}}` pour des accolades. Message vide : tous les registres.
+  Exemple : `A={A} HL={HL} vies={[vies]:d}`. L'onglet garde les 20 000 dernières lignes ; *Effacer*, *Copier* (les
+  lignes choisies, ou toutes), *Suivre les dernières lignes*. Avec *Affichage en direct*, les traces arrivent pendant
+  que le CPC tourne. La case et le message s'appliquent tout de suite aux points d'arrêt choisis dans la liste (le
+  message à Entrée ou en quittant la zone), sans *Modifier* ; sans point d'arrêt choisi, ils vont au prochain point
+  d'arrêt ajouté (*Ajouter*, F9, clic droit dans le désassemblage). *Ajouter* sur un point d'arrêt qui existe déjà au
+  même endroit le remplace (nouvelle condition, passage, trace) au lieu d'en créer un second.
 - Double-clic sur un point d'arrêt de la liste des points d'arrêt : le désassemblage va à son adresse (avec
   quelques lignes au-dessus), dans la ROM concernée si elle n'est pas connectée ; pour un point d'arrêt en lecture
   ou en écriture, la mémoire va aussi à l'adresse. Seule la vue change : ni le PC ni les registres ne bougent, et

@@ -173,11 +173,13 @@ Les boîtes de dialogue (réglages, préférences, vitesse, conversion de casset
 rouvertes. Le clavier reste à la fenêtre principale. Avec `/HideAll` sur la ligne de commande, l'émulateur démarre
 sans elles, et elles reviendront au démarrage suivant.
 
-Machines : *Machine > Modèle / profil* propose les modèles intégrés et les profils `.ini` de Caprice Forever
-trouvés dans le dossier `Settings` voisin du dossier `Roms` choisi dans les préférences (pour `...\Caprice
-Forever\Roms`, `...\Caprice Forever\Settings` ; 464/664/6128 UK, FR, SP, avec ou sans DDI-1 et 64 Ko, et les
-464 Plus et 6128 Plus), dans le sous-menu *Profils de Caprice Forever (dossier Settings)*. Sans dossier `Roms`
-(ROMs intégrées seulement), ce sous-menu n'apparaît pas. *Machine > Réglages de la machine* (F4) : modèle, marque (Amstrad, Schneider, Orion…), type de CRTC
+Machines : *Machine > Modèle / profil* propose les modèles intégrés et les profils `.ini` de Caprice Forever,
+dans le sous-menu *Profils de Caprice Forever (dossier Settings)*. Les 18 profils de Caprice Forever (464 et 6128
+UK, FR, SP, le 464 avec ou sans DDI-1 et 64 Ko, les 464 Plus et 6128 Plus) sont fournis dans le dossier `Settings`
+à côté du programme (`src/CapriceForever.Desktop/Settings`, copié à la compilation) : c'est le dossier des profils
+par défaut. Un autre se choisit dans *Fichier > Préférences* (*Dossier des profils (Settings)* ; *Par défaut* y
+revient). Sans dossier `Settings` à côté du programme (Android, iOS), c'est celui voisin du dossier `Roms` choisi
+dans les préférences, comme dans l'original (pour `...\Caprice Forever\Roms`, `...\Caprice Forever\Settings`). *Machine > Réglages de la machine* (F4) : modèle, marque (Amstrad, Schneider, Orion…), type de CRTC
 0 à 4, lecteur de disquette, extensions mémoire, ROM basse et ROMs hautes. Les profils s'ouvrent et
 s'enregistrent au format `.ini` d'origine (les clés non gérées sont conservées).
 

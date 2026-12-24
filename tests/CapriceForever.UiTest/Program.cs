@@ -458,6 +458,31 @@ if (Environment.GetEnvironmentVariable("DBGBP") is string bpShot)
     heatPrefs.CaptureRenderedFrame()?.Save(bpShot + "_heat_prefs.png");
     heatPrefs.OkForTest();
     Pump(800);
+    // the folder of the profiles (.ini): another one with one profile, then the default one again ("Settings" next to the ROMs)
+    string ProfilesMenu()
+    {
+        MenuItem models = (MenuItem)typeof(MainWindow).GetField("ModelsMenu", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(window);
+        MenuItem sub = models.Items.OfType<MenuItem>().FirstOrDefault(i => i.Items.Count > 0);
+        return sub == null ? "aucun" : sub.Items.Count + " (" + string.Join(", ", sub.Items.OfType<MenuItem>().Take(3).Select(i => i.Header)) + ")";
+    }
+    string otherProfiles = Path.Combine(Path.GetTempPath(), "cf_profiles_test");
+    Directory.CreateDirectory(otherProfiles);
+    File.Copy(Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(window.SettingsForTest.RomsDirectory)), "Settings", "6128 PLUS UK.ini"), Path.Combine(otherProfiles, "Mon 6128 Plus.ini"), true);
+    Console.WriteLine("Profils (défaut) : " + ProfilesMenu());
+    foreach (string folder in new[] { otherProfiles, "" })
+    {
+        typeof(MainWindow).GetMethod("OnPreferences", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+            .Invoke(window, new object[] { null, null });
+        Pump(800);
+        PreferencesWindow profilePrefs = window.OwnedWindows.OfType<PreferencesWindow>().Last();
+        if (folder.Length > 0)
+            profilePrefs.CaptureRenderedFrame()?.Save(bpShot + "_profiles_prefs.png");
+        profilePrefs.SetProfilesFolderForTest(folder);
+        profilePrefs.OkForTest();
+        Pump(800);
+        Console.WriteLine($"Profils ({(folder.Length > 0 ? "autre dossier" : "retour au défaut")}) : {ProfilesMenu()}, réglage « {window.SettingsForTest.ProfilesDirectory} »");
+    }
+    Directory.Delete(otherProfiles, true);
     Console.WriteLine($"Seuils : {window.SettingsForTest.DebuggerHeatWarm} {window.SettingsForTest.DebuggerHeatHot} {window.SettingsForTest.DebuggerHeatHottest}");
     Console.WriteLine("Chaleur (0,5 / 1 / 5 %) : " + string.Concat(dbg.DasmTextForTest.Select(l => l.Split('\n')[^1]).Where(l => l.Length > 2).Select(l => l[2])));
     window.SettingsForTest.DebuggerHeatWarm = 0.01;

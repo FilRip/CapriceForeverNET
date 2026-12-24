@@ -46,6 +46,8 @@
     <Content Include="..\CapriceForever.Core\Symbols\*.txt" Link="symbols\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- the themes of the interface (Fichier > Préférences): Themes/Defaut.ini, the colours of the beginning -->
     <Content Include="Themes\*.ini" CopyToOutputDirectory="PreserveNewest" />
+    <!-- the profiles of the machines (.ini of Caprice Forever: model, ROMs, cards), next to the program: Settings/ -->
+    <Content Include="Settings\*.ini" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

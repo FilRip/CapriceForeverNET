@@ -1,4 +1,4 @@
-// Application preferences: folders of the ROMs and of the snapshots (quick saves), faster loading, theme of the
+// Application preferences: folders of the ROMs, of the profiles of the machines (.ini) and of the snapshots (quick saves), faster loading, theme of the
 // interface (its colours, the themes of the Themes folder: AppTheme.cs), the heat of the code coverage of the Z80
 // debugger (the shares of the time from which a line is ▒, ▓, █).
 using System;
@@ -18,12 +18,16 @@ public sealed class PreferencesWindow : Window
 {
     readonly TextBox _roms = new();
     readonly TextBox _snapshots = new();
+    readonly TextBox _profiles = new();
+    readonly string _defaultProfiles;
     readonly string _defaultSnapshots;
     readonly CheckBox _turboDisk = new() { Content = Lang.T("Preferences.MaximumSpeedDuringDiskAccesses") };
     readonly CheckBox _turboTape = new() { Content = Lang.T("Preferences.MaximumSpeedWhileTapeLoading") };
 
     public bool Accepted { get; private set; }
     public string RomsDirectory { get; private set; }
+    /// <summary>Null = default folder ("Settings" next to the program, or next to the ROMs folder).</summary>
+    public string ProfilesDirectory { get; private set; }
     /// <summary>Null = default folder ("Snap" next to the executable).</summary>
     public string SnapshotsDirectory { get; private set; }
     public bool AutoTurboDisk { get; private set; }
@@ -47,7 +51,7 @@ public sealed class PreferencesWindow : Window
     readonly TextBlock _themeStatus = new() { TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.8 };
     bool _loadingTheme;
 
-    public PreferencesWindow(string roms, string snapshots, string defaultSnapshots, bool turboDisk, bool turboTape, AppTheme theme,
+    public PreferencesWindow(string roms, string profiles, string defaultProfiles, string snapshots, string defaultSnapshots, bool turboDisk, bool turboTape, AppTheme theme,
         (double Warm, double Hot, double Hottest) heat)
     {
         _heatWarm.Value = (decimal)heat.Warm;
@@ -58,6 +62,8 @@ public sealed class PreferencesWindow : Window
         _turboDisk.IsChecked = turboDisk;
         _turboTape.IsChecked = turboTape;
         _defaultSnapshots = defaultSnapshots;
+        _defaultProfiles = defaultProfiles;
+        _profiles.Text = profiles ?? "";
         Title = Lang.T("Preferences.Preferences");
         Width = 680;
         SizeToContent = SizeToContent.Height;
@@ -66,9 +72,19 @@ public sealed class PreferencesWindow : Window
         _roms.Text = roms ?? "";
         _snapshots.Text = string.IsNullOrWhiteSpace(snapshots) ? defaultSnapshots : snapshots;
 
-        Grid grid = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto") };
+        Grid grid = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto") };
         AddRow(grid, 0, Lang.T("Preferences.ROMsFolder"), _roms, null);
-        AddRow(grid, 1, Lang.T("Preferences.SnapshotsFolder"), _snapshots, defaultSnapshots);
+        // the profiles of the machines (.ini: model, ROMs, expansion cards...), by default "Settings" next to the program
+        AddRow(grid, 1, Lang.T("Preferences.ProfilesFolder"), _profiles, defaultProfiles ?? "");
+        TextBlock profilesHelp = new()
+        {
+            Text = Lang.T("Preferences.ProfilesFolderHelp"),
+            TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.8, Margin = new Thickness(0, 0, 0, 6),
+        };
+        Grid.SetRow(profilesHelp, 2);
+        Grid.SetColumnSpan(profilesHelp, 4);
+        grid.Children.Add(profilesHelp);
+        AddRow(grid, 3, Lang.T("Preferences.SnapshotsFolder"), _snapshots, defaultSnapshots);
         TextBlock help = new()
         {
             Text = Lang.T("Preferences.QuickSavesF3SaveShiftF3ReloadAreKept") +
@@ -78,7 +94,7 @@ public sealed class PreferencesWindow : Window
             Opacity = 0.8,
             Margin = new Thickness(0, 6, 0, 0),
         };
-        Grid.SetRow(help, 2);
+        Grid.SetRow(help, 4);
         Grid.SetColumnSpan(help, 4);
         grid.Children.Add(help);
 
@@ -90,6 +106,8 @@ public sealed class PreferencesWindow : Window
             RomsDirectory = string.IsNullOrWhiteSpace(_roms.Text) ? null : _roms.Text.Trim();
             string snap = _snapshots.Text?.Trim();
             SnapshotsDirectory = string.IsNullOrEmpty(snap) || PathEquals(snap, _defaultSnapshots) ? null : snap;
+            string profilesDir = _profiles.Text?.Trim();
+            ProfilesDirectory = string.IsNullOrEmpty(profilesDir) || (_defaultProfiles != null && PathEquals(profilesDir, _defaultProfiles)) ? null : profilesDir;
             AutoTurboDisk = _turboDisk.IsChecked == true;
             AutoTurboTape = _turboTape.IsChecked == true;
             ChosenTheme = _theme.Clone();
@@ -108,9 +126,10 @@ public sealed class PreferencesWindow : Window
                 _startTheme.Apply();
         };
 
-        Content = new StackPanel
+        // the preferences in a scrolling area (a small screen), OK and Annuler always under it
+        StackPanel content = new()
         {
-            Margin = new Thickness(16),
+            Margin = new Thickness(16, 16, 16, 0),
             Spacing = 12,
             Children =
             {
@@ -129,9 +148,19 @@ public sealed class PreferencesWindow : Window
                 ThemePanel(),
                 new TextBlock { Text = Lang.T("Preferences.Heat"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) },
                 HeatPanel(),
-                new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { ok, cancel } },
             },
         };
+        StackPanel buttons = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Margin = new Thickness(16, 12, 16, 16), Children = { ok, cancel } };
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        Content = new DockPanel { Children = { buttons, new ScrollViewer { Content = content, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } } };
+#if !MOBILE
+        // no taller than the screen (its working area: without the task bar)
+        Opened += (_, _) =>
+        {
+            if (Screens.ScreenFromWindow(this) is { } screen)
+                MaxHeight = screen.WorkingArea.Height / screen.Scaling - 40;
+        };
+#endif
     }
 
     // ------------------------------------------------------------------ heat of the code coverage
@@ -168,6 +197,8 @@ public sealed class PreferencesWindow : Window
             },
         };
     }
+
+    public void SetProfilesFolderForTest(string folder) => _profiles.Text = folder;
 
     public void SetHeatForTest(double warm, double hot, double hottest)
     {

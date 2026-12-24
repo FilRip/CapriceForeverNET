@@ -236,14 +236,29 @@ public partial class MainWindow : AppWindow
 
     public async void ChangeModel(MachineProfile profile) => await ApplyProfile(profile.Clone());
 
-    /// <summary>Folder of the .ini profiles: "Settings" next to the ROMs folder.</summary>
+    /// <summary>Folder of the .ini profiles: the one chosen in Fichier > Préférences, or the default one (DefaultProfilesDirectory).</summary>
     string ProfilesDirectory
     {
         get
         {
-            DirectoryInfo parent = _settings.RomsDirectory == null ? null : Directory.GetParent(Path.TrimEndingDirectorySeparator(_settings.RomsDirectory));
-            string dir = parent == null ? null : Path.Combine(parent.FullName, "Settings");
+            string dir = !string.IsNullOrWhiteSpace(_settings.ProfilesDirectory) ? _settings.ProfilesDirectory : DefaultProfilesDirectory;
             return dir != null && Directory.Exists(dir) ? dir : null;
+        }
+    }
+
+    /// <summary>
+    /// The folder of the profiles by default: "Settings" next to the program (the profiles of Caprice Forever given
+    /// with it); without it (Android, iOS), "Settings" next to the ROMs folder, as the original; null: neither.
+    /// </summary>
+    string DefaultProfilesDirectory
+    {
+        get
+        {
+            string withProgram = Path.Combine(AppContext.BaseDirectory, "Settings");
+            if (Directory.Exists(withProgram))
+                return withProgram;
+            DirectoryInfo parent = _settings.RomsDirectory == null ? null : Directory.GetParent(Path.TrimEndingDirectorySeparator(_settings.RomsDirectory));
+            return parent == null ? null : Path.Combine(parent.FullName, "Settings");
         }
     }
 

@@ -15,6 +15,8 @@ public sealed class AppSettings
     /// <summary>Current machine profile (built-in or .ini).</summary>
     public Core.Host.MachineProfile Profile { get; set; }
     public string RomsDirectory { get; set; }
+    /// <summary>Folder of the .ini profiles of the machines; null: "Settings" next to the program (or next to the ROMs folder).</summary>
+    public string ProfilesDirectory { get; set; }
     /// <summary>Tool windows open when the emulator was closed (keys of WindowPlacement), opened again at the start.</summary>
     public List<string> OpenWindows { get; set; }
     /// <summary>Audio output (Son > Mixage); null = default output of the system.</summary>

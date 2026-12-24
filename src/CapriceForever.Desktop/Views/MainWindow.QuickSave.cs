@@ -243,9 +243,12 @@ public partial class MainWindow
         await Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(dir));
     }
 
+    /// <summary>The folder of the profiles shown in the Préférences: the one chosen, or the default one.</summary>
+    string ProfilesDirectoryShown => !string.IsNullOrWhiteSpace(_settings.ProfilesDirectory) ? _settings.ProfilesDirectory : DefaultProfilesDirectory;
+
     async void OnPreferences(object s, RoutedEventArgs e)
     {
-        PreferencesWindow dlg = new(_settings.RomsDirectory, _settings.SnapshotsDirectory, DefaultSnapshotsDirectory,
+        PreferencesWindow dlg = new(_settings.RomsDirectory, ProfilesDirectoryShown, DefaultProfilesDirectory, _settings.SnapshotsDirectory, DefaultSnapshotsDirectory,
             _settings.AutoTurboDisk, _settings.AutoTurboTape, AppTheme.Current,
             (_settings.DebuggerHeatWarm, _settings.DebuggerHeatHot, _settings.DebuggerHeatHottest))
         {
@@ -268,6 +271,12 @@ public partial class MainWindow
         string error = EnsureSnapshotsDirectory();
         if (error != null)
             ShowMessage("Snapshots", error);
+        // the folder of the profiles: the menu Machine made again with its .ini (null: next to the ROMs folder)
+        if (dlg.ProfilesDirectory != _settings.ProfilesDirectory)
+        {
+            _settings.ProfilesDirectory = dlg.ProfilesDirectory;
+            BuildProfilesMenu();
+        }
         if (dlg.RomsDirectory != _settings.RomsDirectory)
         {
             _settings.RomsDirectory = dlg.RomsDirectory;

@@ -8,7 +8,7 @@ Et très utile Comme JavaCPC Desktop, très fun.
 Pourquoi ce portage ? Parce que, grand fan de cette machine (toujouts en possession d'un 6128 et d'un 6128+), ancien programmeur (surtout de demos, fanzines, et de petits jeux gratuits. Seul un seul "grand" jeu a été réalisé par mes soins : "Banlieu" (oui, sans le 'e' à la fin) sur 2 faces, malheureusement introuvable maintenant, sans doute car pas assez distribué)
 je voulais surtout apporter des modifications, mais n'étant pas un grand fan du C++, et le code source publique de l'original "Caprice Forever" étant incomplet, je l'ai donc converti en C# pour y apporter des modifications personnelles et peut être deux-trois corrections et facilité son portage sur différentes machines récentes
 
-Une version Amiga 680x0 et une version Core pour RetroArch sera planifiée
+Une version Amiga 680x0 sera planifiée.
 
 Voyez les pages wiki pour de la documentation sur cet émulateur https://github.com/FilRip/CapriceForeverNET/wiki
 

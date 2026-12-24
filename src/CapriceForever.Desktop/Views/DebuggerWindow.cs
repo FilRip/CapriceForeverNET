@@ -1312,6 +1312,7 @@ public sealed partial class DebuggerWindow : Window
             bool french = Lang.Code == "fr";
             bool automatic = AutoComments;
             bool heat = _main.Settings.DebuggerShowHeat;
+            (double Warm, double Hot, double Hottest) heatLevels = HeatLevels;
             AssistantOptions assistant = Assistant;
             Func<ushort, DataDirective?> data = _notes.DataDirectives(block);
             int stackOffset = _stackOffset;
@@ -1369,7 +1370,7 @@ public sealed partial class DebuggerWindow : Window
                 return new Snapshot(r, m.MappingAt(r.PC), lines, start, sb.ToString(),
                                     [.. m.Breakpoints], m.RamBlocks, m.DebugRoms(), pcInView,
                                     annotated, symbols, [.. m.Breakpoints.Select(m.HitCount)], m.CyclesFromReset,
-                                    heat ? [.. lines.Select(l => HeatOf(m.CoverageAt(block, l.Address), m.CoverageCycles))] : null);
+                                    heat ? [.. lines.Select(l => HeatOf(m.CoverageAt(block, l.Address), m.CoverageCycles, heatLevels))] : null);
             }
             if (snap == null)
                 return;

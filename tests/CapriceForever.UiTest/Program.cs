@@ -448,6 +448,21 @@ if (Environment.GetEnvironmentVariable("DBGBP") is string bpShot)
     Console.WriteLine("Double-clic sur la 1re routine : &" + WaitFor(dbg.GoToRoutineForTest(0)).ToString("X4"));
     Pump(300);
     dbg.CaptureRenderedFrame()?.Save(bpShot + "_coverage.png");
+    // the shares of the time of the heat (Préférences): from 5 % for █, the lines of the firmware cool down
+    Console.WriteLine("Chaleur (défaut) : " + string.Concat(dbg.DasmTextForTest.Select(l => l.Split('\n')[^1]).Where(l => l.Length > 2).Select(l => l[2])));
+    typeof(MainWindow).GetMethod("OnPreferences", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+        .Invoke(window, new object[] { null, null });
+    Pump(800);
+    PreferencesWindow heatPrefs = window.OwnedWindows.OfType<PreferencesWindow>().Last();
+    heatPrefs.SetHeatForTest(5, 1, 0.5);
+    heatPrefs.CaptureRenderedFrame()?.Save(bpShot + "_heat_prefs.png");
+    heatPrefs.OkForTest();
+    Pump(800);
+    Console.WriteLine($"Seuils : {window.SettingsForTest.DebuggerHeatWarm} {window.SettingsForTest.DebuggerHeatHot} {window.SettingsForTest.DebuggerHeatHottest}");
+    Console.WriteLine("Chaleur (0,5 / 1 / 5 %) : " + string.Concat(dbg.DasmTextForTest.Select(l => l.Split('\n')[^1]).Where(l => l.Length > 2).Select(l => l[2])));
+    window.SettingsForTest.DebuggerHeatWarm = 0.01;
+    window.SettingsForTest.DebuggerHeatHot = 0.1;
+    window.SettingsForTest.DebuggerHeatHottest = 1.0;
     Wait(dbg.ClearBreakpointsForTest());
 }
 

@@ -246,7 +246,8 @@ public partial class MainWindow
     async void OnPreferences(object s, RoutedEventArgs e)
     {
         PreferencesWindow dlg = new(_settings.RomsDirectory, _settings.SnapshotsDirectory, DefaultSnapshotsDirectory,
-            _settings.AutoTurboDisk, _settings.AutoTurboTape, AppTheme.Current)
+            _settings.AutoTurboDisk, _settings.AutoTurboTape, AppTheme.Current,
+            (_settings.DebuggerHeatWarm, _settings.DebuggerHeatHot, _settings.DebuggerHeatHottest))
         {
             Icon = Icon
         };
@@ -256,6 +257,10 @@ public partial class MainWindow
             return;
         _runner.AutoTurboDisk = _settings.AutoTurboDisk = dlg.AutoTurboDisk;
         _runner.AutoTurboTape = _settings.AutoTurboTape = dlg.AutoTurboTape;
+        // the heat of the code coverage (Débogueur Z80)
+        (_settings.DebuggerHeatWarm, _settings.DebuggerHeatHot, _settings.DebuggerHeatHottest) = dlg.HeatLevels;
+        if (_debugger != null)
+            await _debugger.HeatLevelsChanged();
         // the theme of the interface (already applied while it was chosen)
         dlg.ChosenTheme.Apply();
         dlg.ChosenTheme.ToSettings(_settings);

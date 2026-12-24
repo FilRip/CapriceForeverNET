@@ -903,7 +903,8 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
 - Couverture de code : tant que le débogueur est ouvert, chaque instruction exécutée est marquée, avec le nombre de
   fois où elle a tourné et ses cycles, par page de la mémoire (banc de RAM, ROM : la même adresse peut être de la RAM
   ou une ROM). Le désassemblage montre la chaleur de chaque ligne exécutée juste avant l'adresse : `░` exécutée, `▒`
-  au moins 0,01 % du temps, `▓` au moins 0,1 %, `█` au moins 1 %. Avec l'option *Couverture de code : les octets
+  au moins 0,01 % du temps, `▓` au moins 0,1 %, `█` au moins 1 % (ces trois seuils se règlent dans *Fichier >
+  Préférences*, rubrique *Couverture de code du débogueur Z80* ; ils sont remis dans l'ordre croissant). Avec l'option *Couverture de code : les octets
   exécutés sont du code* des *Paramètres de l'assistant* (cochée par défaut), une instruction exécutée n'est jamais
   prise pour des données (ni `db`, ni texte, ni `ds`), et le désassemblage se recale sur elle : les octets d'avant
   qui la chevaucheraient deviennent des `db`. Le reste est désassemblé comme avant : la reconnaissance des données

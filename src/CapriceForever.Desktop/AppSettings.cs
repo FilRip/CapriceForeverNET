@@ -111,6 +111,10 @@ public sealed class AppSettings
     public bool DebuggerAssistTexts { get; set; } = true;
     public bool DebuggerAssistCoverage { get; set; } = true;
     public bool DebuggerShowHeat { get; set; } = true;
+    /// <summary>Shares of the time (%) from which a line of the disassembly is ▒, ▓, █ (code coverage).</summary>
+    public double DebuggerHeatWarm { get; set; } = 0.01;
+    public double DebuggerHeatHot { get; set; } = 0.1;
+    public double DebuggerHeatHottest { get; set; } = 1.0;
 
     /// <summary>Window Mémoire: bytes per line, bytes per group (0: no groups).</summary>
     public int MemoryBytesPerLine { get; set; } = 16;

@@ -1,5 +1,6 @@
 // Application preferences: folders of the ROMs and of the snapshots (quick saves), faster loading, theme of the
-// interface (its colours, the themes of the Themes folder: AppTheme.cs).
+// interface (its colours, the themes of the Themes folder: AppTheme.cs), the heat of the code coverage of the Z80
+// debugger (the shares of the time from which a line is ▒, ▓, █).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -29,6 +30,12 @@ public sealed class PreferencesWindow : Window
     public bool AutoTurboTape { get; private set; }
     /// <summary>OK: the theme chosen (its colours, perhaps not saved).</summary>
     public AppTheme ChosenTheme { get; private set; }
+    /// <summary>OK: the shares of the time (%) of ▒ ▓ █ in the disassembly (in increasing order).</summary>
+    public (double Warm, double Hot, double Hottest) HeatLevels { get; private set; }
+
+    readonly NumericUpDown _heatWarm = HeatBox();
+    readonly NumericUpDown _heatHot = HeatBox();
+    readonly NumericUpDown _heatHottest = HeatBox();
 
     readonly AppTheme _startTheme;
     AppTheme _theme;
@@ -40,8 +47,12 @@ public sealed class PreferencesWindow : Window
     readonly TextBlock _themeStatus = new() { TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.8 };
     bool _loadingTheme;
 
-    public PreferencesWindow(string roms, string snapshots, string defaultSnapshots, bool turboDisk, bool turboTape, AppTheme theme)
+    public PreferencesWindow(string roms, string snapshots, string defaultSnapshots, bool turboDisk, bool turboTape, AppTheme theme,
+        (double Warm, double Hot, double Hottest) heat)
     {
+        _heatWarm.Value = (decimal)heat.Warm;
+        _heatHot.Value = (decimal)heat.Hot;
+        _heatHottest.Value = (decimal)heat.Hottest;
         _startTheme = (theme ?? AppTheme.Default).Clone();
         _theme = _startTheme.Clone();
         _turboDisk.IsChecked = turboDisk;
@@ -82,6 +93,9 @@ public sealed class PreferencesWindow : Window
             AutoTurboDisk = _turboDisk.IsChecked == true;
             AutoTurboTape = _turboTape.IsChecked == true;
             ChosenTheme = _theme.Clone();
+            double[] levels = [(double)(_heatWarm.Value ?? 0), (double)(_heatHot.Value ?? 0), (double)(_heatHottest.Value ?? 0)];
+            Array.Sort(levels);
+            HeatLevels = (levels[0], levels[1], levels[2]);
             Accepted = true;
             Close();
         }
@@ -113,9 +127,53 @@ public sealed class PreferencesWindow : Window
                 },
                 new TextBlock { Text = Lang.T("Preferences.Theme"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) },
                 ThemePanel(),
+                new TextBlock { Text = Lang.T("Preferences.Heat"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) },
+                HeatPanel(),
                 new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { ok, cancel } },
             },
         };
+    }
+
+    // ------------------------------------------------------------------ heat of the code coverage
+    static NumericUpDown HeatBox() => new()
+    {
+        Minimum = 0, Maximum = 100, Increment = 0.01m, FormatString = "0.###", Width = 115, VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    /// <summary>The three shares of the time, each after its character in its colour (those of the disassembly).</summary>
+    Control HeatPanel()
+    {
+        StackPanel row = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+        void Add(char c, IBrush brush, NumericUpDown box, bool first)
+        {
+            row.Children.Add(new TextBlock
+            {
+                Text = c.ToString(), Foreground = brush, FontFamily = new FontFamily("monospace"), FontSize = 16,
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(first ? 0 : 18, 0, 0, 0),
+            });
+            row.Children.Add(new TextBlock { Text = Lang.T("Preferences.HeatFrom"), VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(box);
+            row.Children.Add(new TextBlock { Text = "%", VerticalAlignment = VerticalAlignment.Center });
+        }
+        Add('▒', DebuggerWindow.HeatWarm, _heatWarm, true);
+        Add('▓', DebuggerWindow.HeatHot, _heatHot, false);
+        Add('█', DebuggerWindow.HeatHottest, _heatHottest, false);
+        return new StackPanel
+        {
+            Spacing = 6,
+            Children =
+            {
+                row,
+                new TextBlock { Text = Lang.T("Preferences.HeatHelp"), TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.8 },
+            },
+        };
+    }
+
+    public void SetHeatForTest(double warm, double hot, double hottest)
+    {
+        _heatWarm.Value = (decimal)warm;
+        _heatHot.Value = (decimal)hot;
+        _heatHottest.Value = (decimal)hottest;
     }
 
     // ------------------------------------------------------------------ theme

@@ -1,6 +1,7 @@
 // Z80 debugger: the code coverage (CapriceForever.Core.Host.CpcMachine.Coverage.cs). While the debugger is open, each
 // instruction that runs is marked with its cycles. The disassembly shows the heat of each line that ran in the
-// column before the address (░ ran, ▒ ≥ 0.01 % of the time, ▓ ≥ 0.1 %, █ ≥ 1 %), and with the option of the
+// column before the address (░ ran, ▒ ▓ █ from shares of the time set in Fichier > Préférences: 0.01 %, 0.1 %, 1 %
+// by default), and with the option of the
 // assistant "Couverture de code" the bytes that ran are code (never data, the disassembly goes in step with them).
 // The tab "Couverture": the routines that took the most time (heat map), Réinitialiser.
 using System;
@@ -20,10 +21,10 @@ public sealed partial class DebuggerWindow
 {
     const int MaxHeatRoutines = 300;
 
-    static readonly IBrush HeatRan = new SolidColorBrush(Color.FromRgb(0x4F, 0x9D, 0xDE));
-    static readonly IBrush HeatWarm = new SolidColorBrush(Color.FromRgb(0x5F, 0xC8, 0x5F));
-    static readonly IBrush HeatHot = new SolidColorBrush(Color.FromRgb(0xF0, 0xA0, 0x30));
-    static readonly IBrush HeatHottest = new SolidColorBrush(Color.FromRgb(0xFF, 0x40, 0x40));
+    internal static readonly IBrush HeatRan = new SolidColorBrush(Color.FromRgb(0x4F, 0x9D, 0xDE));
+    internal static readonly IBrush HeatWarm = new SolidColorBrush(Color.FromRgb(0x5F, 0xC8, 0x5F));
+    internal static readonly IBrush HeatHot = new SolidColorBrush(Color.FromRgb(0xF0, 0xA0, 0x30));
+    internal static readonly IBrush HeatHottest = new SolidColorBrush(Color.FromRgb(0xFF, 0x40, 0x40));
 
     readonly ListBox _heatList = new() { FontFamily = Mono, FontSize = 12, MinHeight = 80 };
     readonly TextBlock _coverageSummary = new() { FontSize = 12, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap };
@@ -35,13 +36,33 @@ public sealed partial class DebuggerWindow
     static Func<ushort, bool> ExecutedOf(CpcMachine m, int block, AssistantOptions assistant) =>
         assistant?.Coverage == true ? a => m.ExecutedAt(block, a) : null;
 
-    /// <summary>The heat of a line: ' ' never ran, ░ ran, ▒ ≥ 0.01 % of the time, ▓ ≥ 0.1 %, █ ≥ 1 %.</summary>
-    static char HeatOf((int Count, long Cycles, bool Entry) c, long total)
+    /// <summary>The shares of the time (%) of ▒ ▓ █ (Fichier > Préférences).</summary>
+    (double Warm, double Hot, double Hottest) HeatLevels => (_main.Settings.DebuggerHeatWarm, _main.Settings.DebuggerHeatHot, _main.Settings.DebuggerHeatHottest);
+
+    /// <summary>The heat of a line: ' ' never ran, ░ ran, ▒ ▓ █ from the shares of the time (%) of <paramref name="levels"/>.</summary>
+    static char HeatOf((int Count, long Cycles, bool Entry) c, long total, (double Warm, double Hot, double Hottest) levels)
     {
         if (c.Count == 0)
             return ' ';
-        double share = total > 0 ? (double)c.Cycles / total : 0;
-        return share >= 0.01 ? '█' : share >= 0.001 ? '▓' : share >= 0.0001 ? '▒' : '░';
+        double percent = total > 0 ? 100.0 * c.Cycles / total : 0;
+        return percent >= levels.Hottest ? '█' : percent >= levels.Hot ? '▓' : percent >= levels.Warm ? '▒' : '░';
+    }
+
+    /// <summary>The shares of the time changed (Préférences): the disassembly and the help shown again.</summary>
+    public async Task HeatLevelsChanged()
+    {
+        ShowHeatHelp();
+        await RefreshAsync();
+    }
+
+    TextBlock _coverageHelp;
+
+    void ShowHeatHelp()
+    {
+        (double warm, double hot, double hottest) = HeatLevels;
+        ToolTip.SetTip(_showHeat, Lang.F("Debugger.CoverageShowHeatTip", warm, hot, hottest));
+        if (_coverageHelp != null)
+            _coverageHelp.Text = Lang.F("Debugger.CoverageHelp", warm, hot, hottest);
     }
 
     static bool IsHeat(char c) => c is '░' or '▒' or '▓' or '█';
@@ -59,7 +80,6 @@ public sealed partial class DebuggerWindow
     Control BuildCoverageTab()
     {
         _showHeat.IsChecked = _main.Settings.DebuggerShowHeat;
-        ToolTip.SetTip(_showHeat, Lang.T("Debugger.CoverageShowHeatTip"));
         _showHeat.Click += async (_, _) =>
         {
             _main.Settings.DebuggerShowHeat = _showHeat.IsChecked == true;
@@ -92,7 +112,8 @@ public sealed partial class DebuggerWindow
         };
         _showHeat.VerticalAlignment = VerticalAlignment.Center;
         StackPanel buttons = new() { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 0, 4), Children = { reset, refresh, _showHeat } };
-        TextBlock help = new() { Text = Lang.T("Debugger.CoverageHelp"), FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4), MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left };
+        TextBlock help = _coverageHelp = new() { FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4), MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left };
+        ShowHeatHelp();
         DockPanel panel = new() { Margin = new Thickness(0, 6, 0, 0) };
         DockPanel.SetDock(help, Avalonia.Controls.Dock.Top);
         DockPanel.SetDock(buttons, Avalonia.Controls.Dock.Top);

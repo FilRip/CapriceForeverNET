@@ -1065,6 +1065,12 @@ l'octet de départ jusqu'au clic, Ctrl+clic ajoute une autre plage (ou retire un
 étend la sélection au clavier, Ctrl+A sélectionne tout le secteur, Échap l'annule. Ctrl+C ou un clic droit
 (*Copier*) met la sélection dans le presse-papiers : les valeurs en hexadécimal (`5A 4F 52`) si la sélection a été
 faite dans la colonne hexadécimale, le texte si elle a été faite dans la colonne texte ; une ligne par plage.
+Coller : Ctrl+V ou clic droit (*Coller*). Le presse-papiers est lu en hexadécimal (`C3 00 BE`, `C300BE`, `&C3,&00`,
+`0xC3`, sur une ou plusieurs lignes) si le curseur est dans la colonne hexadécimale, comme du texte dans la colonne
+texte. Il est collé à l'octet en saisie, sinon au premier octet sélectionné ou au dernier octet cliqué. Une question
+demande comment : *Insérer* ajoute les octets à cet endroit et décale ceux qui suivent (le secteur garde sa taille :
+ses derniers octets sont perdus) ; *Remplacer* remplace autant d'octets que le presse-papiers en contient, à partir
+de cet endroit, sans rien décaler. Les octets collés sont sélectionnés, et la disquette devient modifiée.
 Case *Ordre physique* (décochée par défaut) : cochée, les secteurs sont listés dans leur ordre sur la piste ;
 décochée, triés par ID. Des boutons `<` et `>` de part et d'autre des listes passent à la piste ou au secteur
 d'avant ou d'après ; ceux des secteurs passent d'une piste à l'autre et sautent les pistes non formatées.

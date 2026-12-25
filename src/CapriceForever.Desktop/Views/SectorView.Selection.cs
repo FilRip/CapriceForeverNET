@@ -1,7 +1,7 @@
 // Selection in the bytes of a sector, as in a text editor: click, drag, Shift+click (from the anchor),
 // Ctrl+click (another range; on a selected byte: removes it), Ctrl+A, Shift+arrows. Ctrl+C or the context menu
 // (right click) copies the selection: the hexadecimal values ("C3 00 BE") when it was made in the hexadecimal
-// column, the text when it was made in the text column; one line per range.
+// column, the text when it was made in the text column; one line per range. Paste: SectorView.Paste.cs.
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -42,6 +42,7 @@ public sealed partial class SectorView
             _selectAllItem.IsEnabled = _bytes.Length > 0;
         };
         ContextMenu = menu;
+        InitPaste(menu);
     }
 
     /// <summary>The selection is kept when the same sector is refreshed, cleared otherwise.</summary>
@@ -195,7 +196,7 @@ public sealed partial class SectorView
         }
     }
 
-    /// <summary>Ctrl+C, Ctrl+A, Escape, Shift+arrows (out of the edit mode). True when handled.</summary>
+    /// <summary>Ctrl+C, Ctrl+A, Ctrl+V, Escape, Shift+arrows (out of the edit mode). True when handled.</summary>
     bool SelectionKey(KeyEventArgs e)
     {
         bool ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
@@ -207,6 +208,11 @@ public sealed partial class SectorView
         if (ctrl && e.Key == Key.A)
         {
             SelectAll();
+            return true;
+        }
+        if (ctrl && e.Key == Key.V)
+        {
+            PasteRequested?.Invoke();
             return true;
         }
         if (_mode != EditMode.None)

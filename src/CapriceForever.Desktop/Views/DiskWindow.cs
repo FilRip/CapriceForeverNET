@@ -1,7 +1,7 @@
 // Outils > Disquette: the content of the disk in drive A or B, sector by sector. Information on the disk
 // (file, DSK format, tracks, sides, organisation), a list of the tracks, a list of the sectors of the track,
 // then the bytes of the sector with their text, which can be changed by a double-click as in the memory of the
-// debugger, and selected and copied (Ctrl+C, right click). Refreshed 4 times a second: the writes of the CPC are
+// debugger, and selected, copied and pasted (Ctrl+C, Ctrl+V, right click). Refreshed 4 times a second: the writes of the CPC are
 // seen at once.
 using System;
 using System.Collections.Generic;
@@ -12,6 +12,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Avalonia.Threading;
 using CapriceForever.Core.Host;
@@ -104,6 +105,7 @@ public sealed class DiskWindow : Window
             FillSectors(index);
         };
         _view.WriteByte += OnWriteByte;
+        _view.PasteRequested += async () => await Paste();
         _view.LineVisible += (top, height) =>
         {
             top += 4;                                // padding of the border
@@ -292,6 +294,78 @@ public sealed class DiskWindow : Window
         _filling = false;
         FillSectors(index);
         _ = RefreshAsync();
+    }
+
+    /// <summary>
+    /// Ctrl+V or Coller in the bytes: the clipboard (hexadecimal values or text, after the column of the cursor)
+    /// inserted at the cursor or replacing the bytes from there, as the user chooses; written in the sector.
+    /// </summary>
+    async Task Paste()
+    {
+        (int track, int side, int index) = _shown;
+        if (track < 0 || _view.ByteCount == 0)
+            return;
+        string text = Clipboard == null ? null : await Clipboard.TryGetTextAsync();
+        if (string.IsNullOrEmpty(text))
+        {
+            await Ask(Lang.T("SectorView.Paste"), Lang.T("Disk.PasteEmpty"), "OK");
+            return;
+        }
+        (int offset, SectorView.EditMode column) = _view.PasteTarget;
+        (byte[] bytes, string error) = SectorView.ParsePaste(text, column);
+        if (bytes == null || bytes.Length == 0)
+        {
+            await Ask(Lang.T("SectorView.Paste"), column == SectorView.EditMode.Text
+                ? Lang.F("Disk.CharacterDoesNotExistCPC", error)
+                : Lang.F("Disk.PasteNotHex", error ?? ""), "OK");
+            return;
+        }
+        int size = _view.ByteCount, fit = Math.Min(bytes.Length, size - offset);
+        int answer = PasteChoiceForTest ?? await Ask(Lang.T("SectorView.Paste"),
+            Lang.F("Disk.PasteQuestion", bytes.Length, column == SectorView.EditMode.Text ? Lang.T("Disk.Text") : Lang.T("Disk.Hex"), offset, fit),
+            Lang.T("Disk.PasteInsert"), Lang.T("Disk.PasteReplace"), Lang.T("Main.Cancel"));
+        if ((answer != 0 && answer != 1) || _shown != (track, side, index))
+            return;
+        DiskDrive drive = _drive;
+        byte[] sector = await _runner.InvokeAsync(m => m.ReadDiskSector(drive, track, side, index));
+        if (sector == null)
+            return;
+        byte[] result = SectorView.Pasted(sector, bytes, offset, answer == 0);
+        await _runner.InvokeAsync(m => m.WriteDiskSector(drive, track, side, index, result));
+        _view.ShowPasted(result, offset, fit, column);
+    }
+
+    /// <summary>For the tests: the answer to Insérer / Remplacer (0 / 1) without the dialog.</summary>
+    public int? PasteChoiceForTest { get; set; }
+
+    /// <summary>Dialog with buttons; the index of the button clicked (-1 when closed).</summary>
+    Task<int> Ask(string title, string text, params string[] buttons)
+    {
+        TaskCompletionSource<int> tcs = new();
+        StackPanel row = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Margin = new Thickness(0, 16, 0, 0) };
+        Window dlg = new()
+        {
+            Icon = Icon,
+            Title = title,
+            CanResize = false,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new StackPanel { Margin = new Thickness(20), MaxWidth = 520, Children = { new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, row } },
+        };
+        for (int i = 0; i < buttons.Length; i++)
+        {
+            int index = i;
+            Button b = new() { Content = buttons[i], MinWidth = 90 };
+            b.Click += (_, _) =>
+            {
+                tcs.TrySetResult(index);
+                dlg.Close();
+            };
+            row.Children.Add(b);
+        }
+        dlg.Closed += (_, _) => tcs.TrySetResult(-1);
+        dlg.ShowDialog(this);
+        return tcs.Task;
     }
 
     void OnWriteByte(int offset, byte value)

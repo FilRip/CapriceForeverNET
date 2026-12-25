@@ -4224,10 +4224,41 @@ if (Environment.GetEnvironmentVariable("DISKVIEW") is string diskShot)
     dw.KeyPress(Key.C, RawInputModifiers.Control, PhysicalKey.C, "c");
     dw.KeyRelease(Key.C, RawInputModifiers.Control, PhysicalKey.C, "c");
     Pump(200);
-    Task<string> clip = dw.Clipboard?.GetTextAsync() ?? Task.FromResult<string>(null);
+    Task<string> clip = dw.Clipboard != null ? Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(dw.Clipboard) : Task.FromResult<string>(null);
     while (!clip.IsCompleted)
         Pump(5);
     Console.WriteLine($"Presse-papier : {(clip.Result ?? "(vide)").Length} caractères, début « {(clip.Result ?? "").Split('\n')[0][..Math.Min(20, (clip.Result ?? "").Length)]} »");
+    // paste: "41 42 43" in the hexadecimal column at &0001, replace then insert; "XY" in the text column, insert
+    async Task<string> PasteAt(Point p, string clipText, int choice)
+    {
+        dw.MouseDown(p, MouseButton.Left);
+        dw.MouseUp(p, MouseButton.Left);
+        await dw.Clipboard.SetTextAsync(clipText);
+        dw.PasteChoiceForTest = choice;
+        dw.KeyPress(Key.V, RawInputModifiers.Control, PhysicalKey.V, "v");
+        dw.KeyRelease(Key.V, RawInputModifiers.Control, PhysicalKey.V, "v");
+        return "";
+    }
+    string SectorStart()
+    {
+        Task<byte[]> r = window.Runner.InvokeAsync(m => m.ReadDiskSector(CapriceForever.Core.Host.DiskDrive.A, 0, 0, 0));
+        while (!r.IsCompleted)
+            Pump(5);
+        return BitConverter.ToString(r.Result, 0, 14).Replace("-", " ") + " ... fin " + BitConverter.ToString(r.Result, 508, 4).Replace("-", " ");
+    }
+    if (dw.Clipboard != null)
+    {
+        Console.WriteLine($"Avant collage  : {SectorStart()}");
+        foreach ((Point at, string clipText, int choice, string what) in new[] { (Hex(1), "41 42 43", 1, "remplacer (hexa)"), (Hex(1), "&61,0x62", 0, "insérer (hexa)"), (Txt(0), "XY", 0, "insérer (texte)") })
+        {
+            Task t = PasteAt(at, clipText, choice);
+            for (int k = 0; k < 60 && !t.IsCompleted; k++)
+                Pump(10);
+            Pump(400);
+            Console.WriteLine($"Coller {what} « {clipText} » : {SectorStart()} ; sélection : {sv.SelectionText().Replace(Environment.NewLine, " | ")}");
+        }
+        dw.CaptureRenderedFrame()?.Save(diskShot + "_paste.png");
+    }
 }
 
 if (Environment.GetEnvironmentVariable("MOUSEDEV") is string mouseShot)

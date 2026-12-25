@@ -705,10 +705,11 @@ public sealed unsafe partial class CpcMachine
         z->Regs.R = (byte)(sh[0x19] & 0x7F);
         z->Regs.Rb7 = (byte)(sh[0x19] & 0x80);
         z->Regs.I = sh[0x1A];
-        if (sh[0x1B] != 0)
-            z->Regs.IFF1 = Native.Pflag;
-        if (sh[0x1C] != 0)
-            z->Regs.IFF2 = Native.Pflag;
+        // both ways: a snapshot taken under DI must not keep the interrupts of the machine it is loaded into
+        z->Regs.IFF1 = sh[0x1B] != 0 ? (byte)Native.Pflag : (byte)0;
+        z->Regs.IFF2 = sh[0x1C] != 0 ? (byte)Native.Pflag : (byte)0;
+        z->Regs.HALT = 0;
+        z->Regs.EI_issued = 0;
         z->Regs.IX.UChar.h = sh[0x1E];
         z->Regs.IX.UChar.l = sh[0x1D];
         z->Regs.IY.UChar.h = sh[0x20];

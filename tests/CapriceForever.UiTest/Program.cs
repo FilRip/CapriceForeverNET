@@ -338,6 +338,25 @@ if (Environment.GetEnvironmentVariable("DBGBP") is string bpShot)
     Console.WriteLine("Balayage 1200 instructions plus loin : " + WaitFor(dbg.BeamForTest(true, true)));
     window.CaptureRenderedFrame()?.Save(bpShot + "_beam_steps.png");
     WaitFor(dbg.BeamForTest(false, false));
+    // "<<" and ">>": 1200 instructions after the start of the frame, "<<" goes back to it, then to the frame
+    // before; ">>" comes forward again, up to the last state kept; disabled while the CPC runs
+    ushort Pc() => WaitFor(window.Runner.InvokeAsync(m => m.GetZ80State().PC));
+    Console.WriteLine($"Rembobinage, boutons en pause : {WaitFor(dbg.RewindButtonsForTest())} ; PC &{Pc():X4}");
+    for (int i = 0; i < 3; i++)
+        Console.WriteLine($"<< : {WaitFor(dbg.RewindStepForTest(-1))} ; PC &{Pc():X4} ; {dbg.StatusForTest} ; historique {WaitFor(window.Runner.InvokeAsync(m => m.GetHistory().Count))}");
+    for (int i = 0; i < 3; i++)
+        Console.WriteLine($">> : {WaitFor(dbg.RewindStepForTest(1))} ; PC &{Pc():X4} ; {dbg.StatusForTest}");
+    window.CaptureRenderedFrame()?.Save(bpShot + "_rewind_forward_end.png");
+    Wait(dbg.RunCommand(Key.F5));
+    Pump(300);
+    Console.WriteLine($"Boutons en marche : {WaitFor(dbg.RewindButtonsForTest())}");
+    Wait(dbg.RunCommand(Key.F5));
+    Console.WriteLine($"Boutons après la pause : {WaitFor(dbg.RewindButtonsForTest())}");
+    Console.WriteLine($"<< après la pause : {WaitFor(dbg.RewindStepForTest(-1))} ; {dbg.StatusForTest}");
+    dbg.CaptureRenderedFrame()?.Save(bpShot + "_rewind_debugger.png");
+    Wait(dbg.RunCommand(Key.F5));
+    Pump(300);
+    Wait(dbg.RunCommand(Key.F5));
     Wait(dbg.ClearBreakpointsForTest());
     WaitFor(dbg.AddBreakpointForTest(0, "&0038", "", "10"));
     WaitFor(dbg.AddBreakpointForTest(0, "&B941", "A = &1234", ""));

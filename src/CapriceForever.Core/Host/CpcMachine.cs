@@ -550,7 +550,8 @@ public sealed unsafe partial class CpcMachine : IDisposable
             if ((code & Native.EC_ERROR_MASK) != 0)
                 break;
             // debugger: stop in the middle of the frame (the next RunFrame goes on from there)
-            if ((code & Native.EC_BREAKPOINT) != 0 && OnBreakpoint())
+            // (not in the image of a frame gone back: its breakpoints, traces and passes were met when it ran)
+            if ((code & Native.EC_BREAKPOINT) != 0 && !_rwRendering && OnBreakpoint())
                 return code;
         }
         while ((code & Native.EC_FRAME_COMPLETE) == 0 && ++guard < 100000);

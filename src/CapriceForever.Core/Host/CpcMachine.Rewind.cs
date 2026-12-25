@@ -155,6 +155,58 @@ public sealed unsafe partial class CpcMachine
         DropForward();
     }
 
+    /// <summary>
+    /// The debugger ("<<", ">>"): one state kept back (-1) or forward (1). Back: when the machine ran since the
+    /// state of the position (stopped in the middle of a frame, steps), to that state first, then to the frame
+    /// before. The image of the state drawn again; the execution history forgotten (it was after the state).
+    /// Returns true when the machine moved.
+    /// </summary>
+    public bool RewindStep(int direction)
+    {
+        if (!RewindCanStep(direction))
+            return false;
+        if (direction < 0 && MovedSincePosition())
+            RenderRewindPosition();
+        else if (RewindMove(direction < 0 ? -1 : 1) == 0)
+            return false;
+        ClearHistory();
+        return true;
+    }
+
+    /// <summary>One state kept back (-1) or forward (1) exists (RewindStep).</summary>
+    public bool RewindCanStep(int direction)
+    {
+        if (_rwCur == null || NativeCPC == null)
+            return false;
+        if (direction > 0)
+            return _rwPos < _rwCount;
+        return _rwPos > 0 || MovedSincePosition();
+    }
+
+    /// <summary>The machine is no longer in the state of the position: it ran since it was kept or put back.</summary>
+    bool MovedSincePosition()
+    {
+        ReadState(_rwTmp);
+        int at = 0;
+        foreach (RewindRegion r in _rwRegions)
+        {
+            // the parts kept from the host (settings, debugger) are not compared: they are never put back
+            int from = 0;
+            foreach ((int offset, int length) in r.Keep)
+            {
+                if (offset > from && !SameState(at + from, offset - from))
+                    return true;
+                from = Math.Max(from, offset + length);
+            }
+            if (from < r.Size && !SameState(at + from, r.Size - from))
+                return true;
+            at += r.Size;
+        }
+        return false;
+    }
+
+    bool SameState(int at, int length) => _rwCur.AsSpan(at, length).SequenceEqual(_rwTmp.AsSpan(at, length));
+
     void DropForward()
     {
         int cap = _rwDeltas.Length;

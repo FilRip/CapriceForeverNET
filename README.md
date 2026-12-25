@@ -985,6 +985,13 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
   fin d'une image : le balayage est alors une trentaine de lignes au-dessus de l'image (environ 900 instructions
   avant la première ligne affichée). Le pixel vient de la position horizontale du moniteur du CRTC (16 pixels par
   caractère), connue aussi sur les lignes non dessinées. Rien pendant l'exécution.
+- Boutons *<<* et *>>* (à droite de *Position balayage vidéo*), machine en pause : un état du retour arrière en
+  arrière ou en avant, soit une image (1/50 s). Arrêté au milieu d'une image (point d'arrêt, pas à pas), *<<*
+  revient d'abord au début de cette image. *>>* réavance jusqu'au dernier état gardé. La barre d'état du débogueur
+  donne la position (images et secondes avant le dernier état gardé), celle de la fenêtre principale aussi ; F5
+  relance la machine depuis là (ce qui venait après est oublié). L'image du CPC est redessinée sans déclencher les
+  points d'arrêt ni les traces ; l'historique d'exécution est effacé. Désactivés pendant l'exécution, quand il n'y
+  a pas d'état de ce côté, ou quand le retour arrière n'est pas possible (voir *Retour arrière*).
 - Barres de défilement du désassemblage : la verticale parcourt les 64 Ko (flèches : une ligne, clic dans la
   barre : une page, curseur glissé : l'adresse sous lui), l'horizontale montre la fin des lignes longues.
 - Assistant du désassemblage (des règles, pas une IA générative), activé par la case *Activer l'assistant*
@@ -1240,6 +1247,7 @@ différences avec l'image précédente (souvent moins de 1 Ko par image : 5 minu
 - La touche pour réavancer (PageDown), maintenue, revient vers le présent si on est allé trop loin.
 - La touche Pause relance la machine depuis l'image affichée ; tout ce qui venait après est oublié.
 - Les boutons ◀◀ et ▶▶ de la barre d'état, maintenus, font de même (souris ou doigt, pour les téléphones).
+- Dans le débogueur, les boutons *<<* et *>>* avancent ou reculent d'une seule image (voir *Débogueur Z80*).
 
 La durée gardée (0 : pas de retour arrière, 300 secondes par défaut, jusqu'à une heure) et les trois touches (reculer,
 réavancer, pause) se choisissent dans *Paramètres de la machine* (F4). Les touches choisies ne vont plus au CPC. Pas

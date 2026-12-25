@@ -669,6 +669,19 @@ public sealed unsafe class EmulatorRunner : IDisposable
         RewindFramesForward = 0;
     }
 
+    /// <summary>
+    /// The debugger, paused (emulation thread: InvokeAsync): one state of the rewind back (-1) or forward (1)
+    /// (CpcMachine.RewindStep), its image shown. True when the machine moved.
+    /// </summary>
+    public bool RewindStep(int direction)
+    {
+        if (_machine == null || RewindBlocked || TapeRecording || !_machine.RewindStep(direction))
+            return false;
+        RewindFramesForward = _machine.RewindFramesForward;
+        PublishFrame();
+        return true;
+    }
+
     /// <summary>Frames kept before the position (seconds that can be gone back).</summary>
     public int RewindFramesBack => _machine?.RewindFramesBack ?? 0;
 

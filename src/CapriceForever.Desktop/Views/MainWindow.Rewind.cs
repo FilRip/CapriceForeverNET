@@ -132,6 +132,13 @@ public partial class MainWindow
         return null;
     }
 
+    /// <summary>Why the debugger cannot go back or forward ("<<", ">>") now (null: it can).</summary>
+    internal string DebuggerRewindBlockReason() =>
+        RewindBlockReason() ?? ((_profile?.RewindSeconds ?? 0) == 0 ? Lang.T("Main.RewindOff") : null);
+
+    /// <summary>The debugger moved in the rewind: the status bar shows the position.</summary>
+    internal void RewindMovedByDebugger() => UpdateStatus();
+
     /// <summary>Back (-1) or forward (1), as long as the key (or the button) is held.</summary>
     public void StartRewind(int direction)
     {

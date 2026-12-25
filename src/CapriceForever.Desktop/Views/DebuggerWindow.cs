@@ -1244,6 +1244,7 @@ public sealed partial class DebuggerWindow : Window
     {
         _runButton.Content = _runner.Paused ? Lang.T("Debugger.ContinueF5") : Lang.T("Debugger.PauseF5");
         _blockBox.IsEnabled = _runner.Paused;
+        _ = UpdateRewindButtons();
     }
 
     // ------------------------------------------------------------------ refresh
@@ -1296,6 +1297,8 @@ public sealed partial class DebuggerWindow : Window
             _pendingDone?.TrySetResult();
             _pendingDone = null;
         }
+        // a step, a breakpoint: the state of the machine changed ("<<" after it goes to the start of its frame)
+        await UpdateRewindButtons();
     }
 
     async Task DoRefreshAsync(bool centerOnPc, string reason)

@@ -40,7 +40,7 @@ public sealed partial class DebuggerWindow
             _beamTimer.Stop();
             _main.Screen.ShowBeam(null, false);
         };
-        return new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { _beamCheck, _beamText } };
+        return new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { _beamCheck, BuildRewindButtons(), _beamText } };
     }
 
     /// <summary>The beam over the image when the box is checked and the machine paused; nothing otherwise.</summary>

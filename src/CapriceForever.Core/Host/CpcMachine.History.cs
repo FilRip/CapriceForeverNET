@@ -51,7 +51,8 @@ public sealed unsafe partial class CpcMachine
     internal static void RecordExecution(tNativeCPC* cpc)
     {
         CpcMachine m = _running;
-        if (m == null)
+        // the image of a frame gone back (CpcMachine.Rewind.cs): not executed by the program
+        if (m == null || m._rwRendering)
             return;
         tZ80Regs* r = &cpc->Z80->Regs;
         ushort pc = r->PC.UShort.l;

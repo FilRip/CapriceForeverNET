@@ -67,7 +67,7 @@ public sealed unsafe partial class CpcMachine
     internal static void OnPortBreakpoint(ushort port, byte value, bool isOut)
     {
         CpcMachine m = _running;
-        if (m == null || m._portHit != null)
+        if (m == null || m._portHit != null || m._rwRendering)
             return;
         BreakpointKind kind = isOut ? BreakpointKind.PortOut : BreakpointKind.PortIn;
         foreach (DebugBreakpoint bp in m._breakpoints)

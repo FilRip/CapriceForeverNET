@@ -1,6 +1,6 @@
 # Caprice Forever .NET
 
-Portage en C# (.NET 8, .NET 11) de **Caprice Forever**, l'émulateur Amstrad CPC 464/664/6128 et CPC+ de Frédéric Coste.
+Portage en C# (.NET 10, .NET 11) de **Caprice Forever**, l'émulateur Amstrad CPC 464/664/6128 et CPC+ de Frédéric Coste.
 Avec quelques ajouts. Le code d'origine est sous licence GPL v3, ce portage aussi (voir `LICENSE`).
 Notez ausi que j'a obté pour Caprice Forever car il s'agit, pour moi, du meilleur de tous. C'est plus un hommage. Sans vouloir être méchant avec les autres, il en existe de très bon, c'est une simple appréciation personnelle.
 Et très utile Comme JavaCPC Desktop, très fun.
@@ -20,7 +20,7 @@ Merci de me supporter par don, Thank you to support me please :
 
 ```
 CapriceForever.sln
-src/CapriceForever.Core/          Moteur (bibliothèque .NET 8, aucune dépendance)
+src/CapriceForever.Core/          Moteur (bibliothèque .NET 10, aucune dépendance)
     Generated/                    Code C traduit automatiquement (ne pas modifier à la main)
     Runtime/                      Fonctions de support (mémoire, maths, champs de bits)
     Host/CpcMachine.cs            Pilotage du moteur (portage des parties moteur de TEmulator.cpp)
@@ -1392,7 +1392,8 @@ Les fichiers langues pour allemand et espagnol ont été générés par une IA. 
 
 ## Compiler et tester
 
-Prérequis : SDK .NET 8.
+Prérequis : SDK .NET 10 (ou plus récent). Le programme démarre avec le runtime .NET 10, ou à défaut avec un
+runtime plus récent (.NET 11...) : `RollForward` vaut `Major` dans `CapriceForever.Desktop.csproj`.
 
 ```
 dotnet build -c Release
@@ -1495,7 +1496,7 @@ dotnet publish src/CapriceForever.Libretro -c Release -r linux-x64    # capricef
 NativeAOT compile pour le système où il tourne (pas de version Windows depuis Linux, ni l'inverse). Sous Windows il
 lui faut l'éditeur de liens de Visual Studio : charge de travail « Développement Desktop en C++ » (Visual Studio
 2022 ou ses Build Tools) ; sous Linux, clang et zlib. Le fichier se trouve dans
-`bin/Release/net8.0/<rid>/publish/` ; seul `capriceforever_libretro.dll` (ou `.so`) est à copier dans le dossier
+`bin/Release/net10.0/<rid>/publish/` ; seul `capriceforever_libretro.dll` (ou `.so`) est à copier dans le dossier
 `cores` de RetroArch (les fichiers `.pdb`/`.dbg` sont les symboles de débogage, `libSystem.IO.Ports.Native` n'est
 pas utilisé par le core).
 
@@ -1506,7 +1507,7 @@ universel Apple Silicon et Intel (`.dylib`). Chacun dans un `.zip` avec le fichi
 
 `.gitlab-ci.yml` (à la racine) : un brouillon de recette pour le serveur de compilation de libretro
 (git.libretro.com), à discuter avec l'équipe libretro pour que le core soit proposé par le *Online Updater* de
-RetroArch. Le core ne se compile pas avec make comme les autres : chaque job installe le SDK .NET 8 et fait le
+RetroArch. Le core ne se compile pas avec make comme les autres : chaque job installe le SDK .NET 10 et fait le
 `dotnet publish`, sur une machine du système visé (Linux x64 et arm64, Windows x64, macOS universel ; les tags des
 machines arm64, Windows et macOS sont à demander à l'équipe libretro).
 
@@ -1571,7 +1572,8 @@ téléphone branché ou un émulateur. Android 7 ou plus récent, processeur 64 
 Android du PC).
 
 Le projet vise la version de .NET du SDK installé (`net$(BundledNETCoreAppTargetFrameworkVersion)-android`), et non
-.NET 8 comme le PC, dont la charge android n'est plus prise en charge (erreur NETSDK1202). **Il faut le SDK .NET 11
+.NET 10 comme le PC (la charge android de .NET 8, elle, n'est plus prise en charge : erreur NETSDK1202).
+**Il faut le SDK .NET 11
 ou plus récent** : à partir de .NET 11, le code tourne sur CoreCLR, le moteur du PC, et le Z80 va à pleine vitesse ;
 avec .NET 10 et avant, c'est le moteur Mono, et l'émulation plafonne vers 30 % de la vitesse réelle, même compilée
 d'avance (AOT, LLVM). Les réglages étant lus par réflexion (JSON), le code n'est pas élagué, donc pas précompilé

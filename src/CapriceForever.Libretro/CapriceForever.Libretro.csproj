@@ -5,7 +5,7 @@
        dotnet publish -c Release -r win-x64 (or linux-x64, osx-x64, osx-arm64)
        gives capriceforever_libretro.dll (.so, .dylib), to put in the folder "cores" of RetroArch. -->
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <OutputType>Library</OutputType>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>

@@ -1071,6 +1071,9 @@ texte. Il est collé à l'octet en saisie, sinon au premier octet sélectionné 
 demande comment : *Insérer* ajoute les octets à cet endroit et décale ceux qui suivent (le secteur garde sa taille :
 ses derniers octets sont perdus) ; *Remplacer* remplace autant d'octets que le presse-papiers en contient, à partir
 de cet endroit, sans rien décaler. Les octets collés sont sélectionnés, et la disquette devient modifiée.
+Supprimer : Suppr ou clic droit (*Supprimer*), après confirmation, retire les octets sélectionnés (une ou plusieurs
+plages) ; ceux qui suivent sont décalés vers le début et, le secteur gardant sa taille, il est complété à la fin par
+autant d'octets &00.
 Case *Ordre physique* (décochée par défaut) : cochée, les secteurs sont listés dans leur ordre sur la piste ;
 décochée, triés par ID. Des boutons `<` et `>` de part et d'autre des listes passent à la piste ou au secteur
 d'avant ou d'après ; ceux des secteurs passent d'une piste à l'autre et sautent les pistes non formatées.

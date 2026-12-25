@@ -1,7 +1,7 @@
 // Outils > Disquette: the content of the disk in drive A or B, sector by sector. Information on the disk
 // (file, DSK format, tracks, sides, organisation), a list of the tracks, a list of the sectors of the track,
 // then the bytes of the sector with their text, which can be changed by a double-click as in the memory of the
-// debugger, and selected, copied and pasted (Ctrl+C, Ctrl+V, right click). Refreshed 4 times a second: the writes of the CPC are
+// debugger, and selected, copied, pasted and deleted (Ctrl+C, Ctrl+V, Del, right click). Refreshed 4 times a second: the writes of the CPC are
 // seen at once.
 using System;
 using System.Collections.Generic;
@@ -106,6 +106,7 @@ public sealed class DiskWindow : Window
         };
         _view.WriteByte += OnWriteByte;
         _view.PasteRequested += async () => await Paste();
+        _view.DeleteRequested += async () => await DeleteSelection();
         _view.LineVisible += (top, height) =>
         {
             top += 4;                                // padding of the border
@@ -334,6 +335,33 @@ public sealed class DiskWindow : Window
         await _runner.InvokeAsync(m => m.WriteDiskSector(drive, track, side, index, result));
         _view.ShowPasted(result, offset, fit, column);
     }
+
+    /// <summary>
+    /// Del or Supprimer: the selected bytes taken away after a confirmation; the next bytes move back and the
+    /// sector, which keeps its size, ends with as many &amp;00.
+    /// </summary>
+    async Task DeleteSelection()
+    {
+        (int track, int side, int index) = _shown;
+        int count = _view.SelectedCount;
+        if (track < 0 || count == 0)
+            return;
+        bool[] mask = _view.SelectionMask;
+        int answer = DeleteConfirmForTest ?? await Ask(Lang.T("SectorView.Delete"), Lang.F("Disk.DeleteQuestion", count),
+            Lang.T("SectorView.Delete"), Lang.T("Main.Cancel"));
+        if (answer != 0 || _shown != (track, side, index))
+            return;
+        DiskDrive drive = _drive;
+        byte[] sector = await _runner.InvokeAsync(m => m.ReadDiskSector(drive, track, side, index));
+        if (sector == null)
+            return;
+        byte[] result = SectorView.Deleted(sector, mask);
+        await _runner.InvokeAsync(m => m.WriteDiskSector(drive, track, side, index, result));
+        _view.ShowDeleted(result, Array.IndexOf(mask, true));
+    }
+
+    /// <summary>For the tests: the answer to the confirmation of Supprimer (0 = yes) without the dialog.</summary>
+    public int? DeleteConfirmForTest { get; set; }
 
     /// <summary>For the tests: the answer to Insérer / Remplacer (0 / 1) without the dialog.</summary>
     public int? PasteChoiceForTest { get; set; }

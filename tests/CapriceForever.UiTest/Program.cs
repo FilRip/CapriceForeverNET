@@ -4258,6 +4258,18 @@ if (Environment.GetEnvironmentVariable("DISKVIEW") is string diskShot)
             Console.WriteLine($"Coller {what} « {clipText} » : {SectorStart()} ; sélection : {sv.SelectionText().Replace(Environment.NewLine, " | ")}");
         }
         dw.CaptureRenderedFrame()?.Save(diskShot + "_paste.png");
+        // Del: bytes 1 and 2, then 5 (Ctrl+click), deleted after the confirmation
+        dw.MouseDown(Hex(1), MouseButton.Left);
+        dw.MouseUp(Hex(1), MouseButton.Left);
+        dw.MouseDown(Hex(2), MouseButton.Left, RawInputModifiers.Shift);
+        dw.MouseUp(Hex(2), MouseButton.Left, RawInputModifiers.Shift);
+        dw.MouseDown(Hex(5), MouseButton.Left, RawInputModifiers.Control);
+        dw.MouseUp(Hex(5), MouseButton.Left, RawInputModifiers.Control);
+        dw.DeleteConfirmForTest = 0;
+        dw.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+        dw.KeyRelease(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+        Pump(600);
+        Console.WriteLine($"Suppr (octets 1, 2 et 5) : {SectorStart()}");
     }
 }
 

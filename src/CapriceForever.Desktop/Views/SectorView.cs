@@ -1,6 +1,7 @@
 // Bytes of a disk sector (Outils > Disquette): lines of 16 bytes (offset, hexadecimal, text), as the memory of
 // the debugger, with the same edit mode. Double-click on a byte: hexadecimal input from this byte;
 // double-click in the text part: text input. Tab switches between both, Enter or Escape leaves the edit mode.
+// Selection and copy: SectorView.Selection.cs.
 using System;
 using System.Globalization;
 using Avalonia;
@@ -37,6 +38,7 @@ public sealed partial class SectorView : Control
         FormattedText probe = Text("0");
         _charWidth = probe.WidthIncludingTrailingWhitespace;
         _lineHeight = Math.Ceiling(probe.Height);
+        InitSelection();
     }
 
     public bool IsEditing => _mode != EditMode.None;
@@ -68,6 +70,7 @@ public sealed partial class SectorView : Control
             _mode = EditMode.None;
         if (!sameSector)
             _found = -1;
+        ResetSelection(sameSector && !resized);
         if (resized)
             InvalidateMeasure();
         InvalidateVisual();
@@ -100,6 +103,7 @@ public sealed partial class SectorView : Control
                 byte b = _bytes[o];
                 double xHex = ByteColumn(i) * _charWidth;
                 double xText = (TextColumn + i) * _charWidth;
+                RenderSelection(context, o, xHex, xText, y);
                 if (_found >= 0 && o >= _found && o < _found + _foundLength)
                 {
                     context.FillRectangle(foundBrush, new Rect(xHex - _charWidth / 2, y, 3 * _charWidth, _lineHeight));
@@ -145,10 +149,15 @@ public sealed partial class SectorView : Control
         base.OnPointerPressed(e);
         Focus();
         if (e.ClickCount < 2)
+        {
+            if (SelectionPressed(e))
+                e.Handled = true;
             return;
+        }
         (int Offset, EditMode Mode)? hit = HitTest(e.GetPosition(this));
         if (hit == null)
             return;
+        ClearSelection();
         _mode = hit.Value.Mode;
         _edit = hit.Value.Offset;
         _nibble = 0;
@@ -189,6 +198,11 @@ public sealed partial class SectorView : Control
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        if (SelectionKey(e))
+        {
+            e.Handled = true;
+            return;
+        }
         if (_mode == EditMode.None)
             return;
         switch (e.Key)

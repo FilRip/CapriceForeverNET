@@ -4191,6 +4191,43 @@ if (Environment.GetEnvironmentVariable("DISKVIEW") is string diskShot)
         if (q == "CD ?? BB")
             dw.CaptureRenderedFrame()?.Save(diskShot + "_search.png");
     }
+    // selection: click + Shift+click in the hexadecimal column, Ctrl+click in another place; then in the text column
+    dw.SelectSector(0, 0, 0);
+    Pump(600);
+    sv = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dw).OfType<CapriceForever.Desktop.Views.SectorView>().First();
+    Point Hex(int o) => sv.TranslatePoint(new Point((6 + (o % 16) * 3 + (o % 16 >= 8 ? 1 : 0) + 0.5) * cw, (o / 16 + 0.5) * lh), dw).Value;
+    Point Txt(int o) => sv.TranslatePoint(new Point((6 + 48 + 2 + (o % 16) + 0.5) * cw, (o / 16 + 0.5) * lh), dw).Value;
+    dw.MouseDown(Hex(1), MouseButton.Left);
+    dw.MouseUp(Hex(1), MouseButton.Left);
+    dw.MouseDown(Hex(4), MouseButton.Left, RawInputModifiers.Shift);
+    dw.MouseUp(Hex(4), MouseButton.Left, RawInputModifiers.Shift);
+    dw.MouseDown(Hex(18), MouseButton.Left, RawInputModifiers.Control);
+    dw.MouseUp(Hex(18), MouseButton.Left, RawInputModifiers.Control);
+    Pump(300);
+    dw.CaptureRenderedFrame()?.Save(diskShot + "_selhex.png");
+    Console.WriteLine($"Sélection hexa : {sv.SelectionText().Replace(Environment.NewLine, " | ")}");
+    // drag in the text column
+    dw.MouseDown(Txt(1), MouseButton.Left);
+    dw.MouseMove(Txt(5));
+    dw.MouseMove(Txt(8));
+    dw.MouseUp(Txt(8), MouseButton.Left);
+    Pump(300);
+    dw.CaptureRenderedFrame()?.Save(diskShot + "_seltext.png");
+    Console.WriteLine($"Sélection texte : {sv.SelectionText().Replace(Environment.NewLine, " | ")}");
+    // Ctrl+click on a selected byte takes it away; Shift+Right extends
+    dw.MouseDown(Txt(4), MouseButton.Left, RawInputModifiers.Control);
+    dw.MouseUp(Txt(4), MouseButton.Left, RawInputModifiers.Control);
+    Console.WriteLine($"Sans l'octet 4 : {sv.SelectionText().Replace(Environment.NewLine, " | ")}");
+    dw.KeyPress(Key.A, RawInputModifiers.Control, PhysicalKey.A, "a");
+    dw.KeyRelease(Key.A, RawInputModifiers.Control, PhysicalKey.A, "a");
+    Console.WriteLine($"Ctrl+A : {sv.SelectionText().Length} caractères");
+    dw.KeyPress(Key.C, RawInputModifiers.Control, PhysicalKey.C, "c");
+    dw.KeyRelease(Key.C, RawInputModifiers.Control, PhysicalKey.C, "c");
+    Pump(200);
+    Task<string> clip = dw.Clipboard?.GetTextAsync() ?? Task.FromResult<string>(null);
+    while (!clip.IsCompleted)
+        Pump(5);
+    Console.WriteLine($"Presse-papier : {(clip.Result ?? "(vide)").Length} caractères, début « {(clip.Result ?? "").Split('\n')[0][..Math.Min(20, (clip.Result ?? "").Length)]} »");
 }
 
 if (Environment.GetEnvironmentVariable("MOUSEDEV") is string mouseShot)

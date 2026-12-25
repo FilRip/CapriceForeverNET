@@ -1,7 +1,8 @@
 // Outils > Disquette: the content of the disk in drive A or B, sector by sector. Information on the disk
 // (file, DSK format, tracks, sides, organisation), a list of the tracks, a list of the sectors of the track,
 // then the bytes of the sector with their text, which can be changed by a double-click as in the memory of the
-// debugger. Refreshed 4 times a second: the writes of the CPC are seen at once.
+// debugger, and selected and copied (Ctrl+C, right click). Refreshed 4 times a second: the writes of the CPC are
+// seen at once.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -216,7 +217,8 @@ public sealed class DiskWindow : Window
         TextBlock hint = new()
         {
             Text = Lang.T("Disk.DoubleClickByteTextModificationTab")
-                 + Lang.T("Disk.DiskBecomesModifiedAsIfCPCHadWritten"),
+                 + Lang.T("Disk.DiskBecomesModifiedAsIfCPCHadWritten")
+                 + " " + Lang.T("Disk.SelectionCopy"),
             Foreground = Dim,
             FontSize = 11,
             TextWrapping = TextWrapping.Wrap,

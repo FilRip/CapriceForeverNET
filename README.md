@@ -1060,6 +1060,11 @@ avec leur texte. Comme dans la fenêtre Mémoire, un double-clic sur un octet ou
 disquette devient modifiée comme si le CPC l'avait écrite (à enregistrer avec le menu du lecteur), et la
 modification est gardée dans une session SNR 2. La fenêtre est rafraîchie 4 fois par seconde : les écritures du CPC
 s'y voient tout de suite.
+Sélection et copie, comme dans un éditeur de texte : un clic sélectionne un octet, glisser une plage, Maj+clic va de
+l'octet de départ jusqu'au clic, Ctrl+clic ajoute une autre plage (ou retire un octet déjà sélectionné), Maj+flèches
+étend la sélection au clavier, Ctrl+A sélectionne tout le secteur, Échap l'annule. Ctrl+C ou un clic droit
+(*Copier*) met la sélection dans le presse-papiers : les valeurs en hexadécimal (`5A 4F 52`) si la sélection a été
+faite dans la colonne hexadécimale, le texte si elle a été faite dans la colonne texte ; une ligne par plage.
 Case *Ordre physique* (décochée par défaut) : cochée, les secteurs sont listés dans leur ordre sur la piste ;
 décochée, triés par ID. Des boutons `<` et `>` de part et d'autre des listes passent à la piste ou au secteur
 d'avant ou d'après ; ceux des secteurs passent d'une piste à l'autre et sautent les pistes non formatées.

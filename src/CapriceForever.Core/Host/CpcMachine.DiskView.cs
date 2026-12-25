@@ -3,6 +3,7 @@
 // as if the CPC had written it; it is saved by Enregistrer la disquette, and recorded in an SNR 2 session).
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace CapriceForever.Core.Host;
 
@@ -113,6 +114,41 @@ public sealed unsafe partial class CpcMachine
         byte[] data = new byte[sector->data_size];
         new ReadOnlySpan<byte>(sector->data, data.Length).CopyTo(data);
         return data;
+    }
+
+    /// <summary>
+    /// The bytes of a sector to disassemble or to list (Outils > Disquette): without the AMSDOS header when the sector
+    /// starts with one (its checksum is right); the whole file when the sector is the first one of a file of the
+    /// catalogue. Null when the sector does not exist.
+    /// </summary>
+    public SectorContent ReadSectorContent(DiskDrive d, int track, int side, int index)
+    {
+        byte[] raw = ReadDiskSector(d, track, side, index);
+        if (raw == null)
+            return null;
+        DiskTrackInfo info = GetDiskInfo(d)?.TrackList.FirstOrDefault(x => x.Track == track && x.Side == side);
+        byte id = info != null && index < info.Sectors.Length ? info.Sectors[index].R : (byte)0;
+        Disk.AmsdosHeader header = raw.Length >= 128 ? Disk.AmsdosHeader.Read(raw) : null;
+        if (header == null)
+            return new SectorContent(raw, raw, null, null, 1, id);
+        Disk.AmsdosFileSystem fs = null;
+        try
+        {
+            fs = OpenFileSystem(d, DetectAmsdosFormat(d));
+        }
+        catch (Exception)
+        {
+            // not an AMSDOS disk: the sector alone
+        }
+        byte[] sector = raw[128..(128 + Math.Min(header.Length, raw.Length - 128))];
+        Disk.AmsdosFile file = fs?.FileStartingAt(track, side, id);
+        if (file != null)
+        {
+            byte[] whole = fs.ReadFile(file, false);
+            int size = Math.Max(1, raw.Length);
+            return new SectorContent(whole, sector, header, file.FullName, (file.Records * 128 + size - 1) / size, id);
+        }
+        return new SectorContent(sector, sector, header, null, 1, id);
     }
 
     tSector* GetSector(DiskDrive d, int track, int side, int index)

@@ -18,6 +18,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 
 namespace CapriceForever.Core.Host;
@@ -61,6 +62,21 @@ public static class BasicInspector
         Array.Copy(c, 0, f, 0x70, c.Length);
         return f;
     }
+
+    static readonly HashSet<string> Keywords = BuildKeywords();
+
+    static HashSet<string> BuildKeywords()
+    {
+        HashSet<string> k = new(StringComparer.Ordinal);
+        foreach (string t in Tokens.Concat(Functions))
+            if (!string.IsNullOrEmpty(t) && char.IsLetter(t[0]))
+                foreach (string w in t.Split(' '))
+                    k.Add(w);
+        return k;
+    }
+
+    /// <summary>A word of BASIC (instruction, function or operator in letters: PRINT, CHR$, AND...), upper case.</summary>
+    public static bool IsKeyword(string word) => Keywords.Contains(word);
 
     // tokens followed by a space (when not followed by the end of the line, ':', ' ', '"' or '-')
     static readonly HashSet<int> Instructions =
@@ -171,7 +187,8 @@ public static class BasicInspector
         while (address < end && guard++ < 1024)
         {
             byte t = peek(address++ & 0xFFFF);
-            if (t == 0 && !inString)
+            // the 0 of the end of the line, also after a string without its closing quote (LOAD "file)
+            if (t == 0 && (!inString || address >= end))
                 break;
             byte next = peek(address & 0xFFFF);
             if (inString)

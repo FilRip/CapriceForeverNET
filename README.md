@@ -1074,6 +1074,17 @@ de cet endroit, sans rien décaler. Les octets collés sont sélectionnés, et l
 Supprimer : Suppr ou clic droit (*Supprimer*), après confirmation, retire les octets sélectionnés (une ou plusieurs
 plages) ; ceux qui suivent sont décalés vers le début et, le secteur gardant sa taille, il est complété à la fin par
 autant d'octets &00.
+Boutons *Désassembler* et *Lire le BASIC* (à droite de l'ID du secteur) : le contenu du secteur s'ouvre dans une
+nouvelle fenêtre, en texte non modifiable qu'on sélectionne et copie (Ctrl+C, Ctrl+A, clic droit, ou bouton
+*Tout copier*), avec les couleurs du thème (Fichier > Préférences : adresses, octets, instructions, commentaires ;
+en BASIC, numéros de ligne, mots du BASIC, chaînes et REM). Si le secteur commence par un en-tête AMSDOS (somme de
+contrôle juste), l'en-tête n'est pas désassemblé et donne l'adresse de début, le type et l'adresse d'exécution ; si
+c'est le premier secteur d'un fichier du catalogue, la case *Tout le fichier* (cochée) prend le fichier entier,
+décochée ce secteur seulement. *Désassembler* : adresse de début modifiable, et la même case *Activer l'assistant*
+(avec *Paramètres de l'assistant*) que dans le débogueur, les octets étant placés dans la mémoire du CPC (restarts
+du firmware, variables système, écran, matériel). *Lire le BASIC* : les lignes du programme comme LIST les
+afficherait ; un fichier qui n'est pas du BASIC, un BASIC protégé (chiffré) ou des octets qui ne ressemblent pas à
+un programme sont signalés, et une dernière ligne qui continue dans le secteur suivant est indiquée.
 Case *Ordre physique* (décochée par défaut) : cochée, les secteurs sont listés dans leur ordre sur la piste ;
 décochée, triés par ID. Des boutons `<` et `>` de part et d'autre des listes passent à la piste ou au secteur
 d'avant ou d'après ; ceux des secteurs passent d'une piste à l'autre et sautent les pistes non formatées.

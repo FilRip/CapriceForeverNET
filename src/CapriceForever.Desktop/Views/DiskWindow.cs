@@ -2,7 +2,7 @@
 // (file, DSK format, tracks, sides, organisation), a list of the tracks, a list of the sectors of the track,
 // then the bytes of the sector with their text, which can be changed by a double-click as in the memory of the
 // debugger, and selected, copied, pasted and deleted (Ctrl+C, Ctrl+V, Del, right click). Refreshed 4 times a second: the writes of the CPC are
-// seen at once.
+// seen at once. Désassembler and Lire le BASIC show the bytes of the sector in a new window (ListingWindow).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -38,6 +38,9 @@ public sealed class DiskWindow : Window
     readonly Button _prevSector = NavButton("<", "Disk.PreviousSector"), _nextSector = NavButton(">", "Disk.NextSector");
     readonly TextBlock _sectorInfo = new() { FontFamily = Mono, FontSize = 12, Margin = new Thickness(0, 8, 0, 4), TextWrapping = TextWrapping.Wrap };
     readonly SectorView _view = new(Mono, 13);
+    readonly Button _disassemble = new() { Content = Lang.T("Disassembler.Disassemble") };
+    readonly Button _listBasic = new() { Content = Lang.T("Disk.ListBasic") };
+    readonly MainWindow _main;
     readonly ScrollViewer _scroll;
     readonly DispatcherTimer _timer;
 
@@ -68,6 +71,7 @@ public sealed class DiskWindow : Window
 
     public DiskWindow(MainWindow main, EmulatorRunner runner)
     {
+        _main = main;
         _runner = runner;
         Title = Lang.T("Main.Disk2");
         Icon = main.Icon;
@@ -227,7 +231,24 @@ public sealed class DiskWindow : Window
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 6, 0, 0),
         };
-        StackPanel top = new() { Children = { drives, _searchPanel, _info, lists, _sectorInfo } };
+        // Désassembler, Lire le BASIC: the bytes of the sector in a window (ListingWindow)
+        _disassemble.Click += async (_, _) => await OpenListing(false);
+        _listBasic.Click += async (_, _) => await OpenListing(true);
+        ToolTip.SetTip(_disassemble, Lang.T("Disk.DisassembleTip"));
+        ToolTip.SetTip(_listBasic, Lang.T("Disk.ListBasicTip"));
+        StackPanel listingButtons = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(8, 0, 0, 4),
+            Children = { _disassemble, _listBasic },
+        };
+        DockPanel sectorRow = new();
+        DockPanel.SetDock(listingButtons, Dock.Right);
+        sectorRow.Children.Add(listingButtons);
+        sectorRow.Children.Add(_sectorInfo);
+        StackPanel top = new() { Children = { drives, _searchPanel, _info, lists, sectorRow } };
         DockPanel root = new() { Margin = new Thickness(12) };
         DockPanel.SetDock(top, Dock.Top);
         DockPanel.SetDock(hint, Dock.Bottom);
@@ -296,6 +317,28 @@ public sealed class DiskWindow : Window
         FillSectors(index);
         _ = RefreshAsync();
     }
+
+    /// <summary>
+    /// Désassembler / Lire le BASIC: the bytes of the sector shown (without its AMSDOS header; the whole file when it
+    /// is the first sector of a file of the catalogue) in a new window.
+    /// </summary>
+    async Task<ListingWindow> OpenListing(bool basic)
+    {
+        (int track, int side, int index) = _shown;
+        if (track < 0)
+            return null;
+        DiskDrive drive = _drive;
+        SectorContent content = await _runner.InvokeAsync(m => m.ReadSectorContent(drive, track, side, index));
+        if (content == null)
+            return null;
+        string source = Lang.F("Listing.Source", drive, track, side, content.Id);
+        ListingWindow window = new(_main, _runner, content, source, basic);
+        window.Show(this);
+        return window;
+    }
+
+    /// <summary>For the tests: Désassembler (false) or Lire le BASIC (true).</summary>
+    public Task<ListingWindow> OpenListingForTest(bool basic) => OpenListing(basic);
 
     /// <summary>
     /// Ctrl+V or Coller in the bytes: the clipboard (hexadecimal values or text, after the column of the cursor)

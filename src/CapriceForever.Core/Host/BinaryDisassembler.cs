@@ -62,4 +62,33 @@ public static unsafe class BinaryDisassembler
         }
         return lines;
     }
+
+    /// <summary>
+    /// One instruction at <paramref name="address"/> of a whole memory of 64 KB (<paramref name="memory"/>: 65536
+    /// bytes), for the assistant (Outils > Disquette > Désassembler: the bytes of the sector in the memory of the CPC).
+    /// </summary>
+    public static CpcMachine.DasmLine DisassembleAt(byte[] memory, ushort address)
+    {
+        t_data = memory;
+        t_origin = 0;
+        try
+        {
+            TZ80dasmParam p = default;
+            p.NativeCPC = (tNativeCPC*)1;
+            p.ReadFunction = &Read;
+            p.StartAddress = 0;
+            p.DummyZ80 = 1;
+            uint next = Native.Z80dasmDecodeInstruction(address, &p);
+            int size = (int)((next - address) & 0xFFFF);
+            if (size <= 0 || size > 4)
+                size = 1;
+            return new CpcMachine.DasmLine(address, size,
+                Marshal.PtrToStringAnsi((nint)p.MachineCode)?.Trim() ?? "",
+                Marshal.PtrToStringAnsi((nint)p.Instruction)?.Trim() ?? "");
+        }
+        finally
+        {
+            t_data = null;
+        }
+    }
 }

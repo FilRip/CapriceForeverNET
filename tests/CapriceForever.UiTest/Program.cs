@@ -4271,6 +4271,86 @@ if (Environment.GetEnvironmentVariable("DISKVIEW") is string diskShot)
         Pump(600);
         Console.WriteLine($"Suppr (octets 1, 2 et 5) : {SectorStart()}");
     }
+    // Désassembler / Lire le BASIC: the first sector of a BASIC file and of a binary file of the catalogue
+    // (the disk again: the catalogue was changed by the tests above)
+    Task<int> again = window.Runner.InvokeAsync(m =>
+    {
+        string other = Environment.GetEnvironmentVariable("DISKVIEW_DSK2") ?? Environment.GetEnvironmentVariable("DISKVIEW_DSK");
+        m.InsertDisk(CapriceForever.Core.Host.DiskDrive.A, System.IO.File.ReadAllBytes(other), System.IO.Path.GetFileName(other));
+        return 0;
+    });
+    while (!again.IsCompleted)
+        Pump(5);
+    Task<List<(string Name, byte Type, int Track, int Side, int Index)>> files = window.Runner.InvokeAsync(m =>
+    {
+        List<(string, byte, int, int, int)> found = [];
+        CapriceForever.Core.Disk.AmsdosFileSystem fs = m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.A, m.DetectAmsdosFormat(CapriceForever.Core.Host.DiskDrive.A));
+        CapriceForever.Core.Host.DiskInfo info = m.GetDiskInfo(CapriceForever.Core.Host.DiskDrive.A);
+        foreach (CapriceForever.Core.Disk.AmsdosFile f in fs.Files)
+        {
+            CapriceForever.Core.Disk.AmsdosHeader h = fs.ReadHeader(f);
+            if (h == null || f.Blocks.Count == 0)
+                continue;
+            int n = f.Blocks[0] * (fs.BlockSize / 512);
+            int logical = fs.ReservedTracks + n / fs.SectorsPerTrack;
+            int track = logical / fs.Sides, side = logical % fs.Sides;
+            byte id = (byte)(fs.FirstSectorId + n % fs.SectorsPerTrack);
+            CapriceForever.Core.Host.DiskTrackInfo t = info.TrackList.First(x => x.Track == track && x.Side == side);
+            found.Add((f.FullName, h.Type, track, side, Array.FindIndex(t.Sectors, x => x.R == id)));
+        }
+        return found;
+    });
+    while (!files.IsCompleted)
+        Pump(5);
+    Console.WriteLine("Fichiers : " + string.Join(", ", files.Result.Select(f => $"{f.Name} type {f.Type} piste {f.Track} index {f.Index}")));
+    foreach ((string name, byte type, int track, int side, int index) in files.Result.Where(f => f.Type == 0).Take(2).Concat(files.Result.Where(f => f.Type != 0).Take(1)))
+    {
+        dw.SelectSector(track, side, index);
+        Pump(600);
+        foreach (bool basic in new[] { false, true })
+        {
+            Task<ListingWindow> open = dw.OpenListingForTest(basic);
+            while (!open.IsCompleted)
+                Pump(5);
+            ListingWindow lw = open.Result;
+            Pump(1500);
+            string[] listing = lw.TextForTest.Split('\n');
+            Console.WriteLine($"--- {lw.Title} ({name}) : {lw.StatusForTest}");
+            foreach (string l in listing.Take(basic ? 30 : 14))
+                Console.WriteLine("    " + l);
+            if (!basic)
+            {
+                lw.CaptureRenderedFrame()?.Save(diskShot + $"_asm_{name}.png");
+                Task off = lw.SetAssistantForTest(false);
+                while (!off.IsCompleted)
+                    Pump(5);
+                Console.WriteLine("  sans assistant : " + lw.TextForTest.Split('\n').Skip(5).FirstOrDefault(l => l.Length > 0));
+                Task org = lw.SetOriginForTest("&4000");
+                while (!org.IsCompleted)
+                    Pump(5);
+                Console.WriteLine("  origine &4000 : " + lw.StatusForTest);
+            }
+            else
+            {
+                lw.CaptureRenderedFrame()?.Save(diskShot + $"_basic_{name}.png");
+                Task one = lw.SetWholeFileForTest(false);
+                while (!one.IsCompleted)
+                    Pump(5);
+                string[] part = lw.TextForTest.TrimEnd('\n').Split('\n');
+                Console.WriteLine($"  ce secteur seulement : {lw.StatusForTest} | {part[1]} | {part[^2]} | {part[^1]}");
+            }
+            lw.Close();
+        }
+    }
+    // a sector without header in the middle of a file
+    dw.SelectSector(5, 0, 3);
+    Pump(600);
+    Task<ListingWindow> mid = dw.OpenListingForTest(true);
+    while (!mid.IsCompleted)
+        Pump(5);
+    Pump(800);
+    Console.WriteLine("Secteur sans en-tête, BASIC : " + mid.Result.StatusForTest + " | " + string.Join(" / ", mid.Result.TextForTest.Split('\n').Skip(3).Take(3)));
+    mid.Result.Close();
 }
 
 if (Environment.GetEnvironmentVariable("MOUSEDEV") is string mouseShot)

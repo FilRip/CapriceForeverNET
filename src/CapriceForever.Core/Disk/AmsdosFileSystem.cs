@@ -232,6 +232,15 @@ public sealed class AmsdosFileSystem
         return (logical / Sides, logical % Sides, (byte)(FirstSectorId + n % SectorsPerTrack));
     }
 
+    /// <summary>The file whose first sector is this one (track, side, ID), null when none starts there.</summary>
+    public AmsdosFile FileStartingAt(int track, int side, byte id)
+    {
+        foreach (AmsdosFile f in Files)
+            if (f.Blocks.Count > 0 && Sector(f.Blocks[0] * SectorsPerBlock) == (track, side, id))
+                return f;
+        return null;
+    }
+
     /// <summary>The block <paramref name="i"/> of the entry <paramref name="e"/> (1 or 2 bytes).</summary>
     int EntryBlock(int e, int i) => WideBlocks
         ? _directory[e * 32 + 16 + i * 2] | _directory[e * 32 + 17 + i * 2] << 8

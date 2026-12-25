@@ -1,7 +1,8 @@
 // Z80 debugger: "<<" and ">>" next to "Position balayage vidéo". While the machine is paused, one state kept by the
 // rewind (CpcMachine.Rewind.cs: one per frame) back or forward again; stopped in the middle of a frame (breakpoint,
 // steps), "<<" goes first to the start of that frame. Disabled while the CPC runs, when there is no state on that
-// side, or when the rewind cannot be used (off in the machine settings, network game, recording...).
+// side, or when the rewind cannot be used (off in the machine settings, network game, recording...). Keys:
+// Ctrl+F7 ("<<"), Ctrl+F8 (">>").
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;

@@ -985,7 +985,7 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
   fin d'une image : le balayage est alors une trentaine de lignes au-dessus de l'image (environ 900 instructions
   avant la première ligne affichée). Le pixel vient de la position horizontale du moniteur du CRTC (16 pixels par
   caractère), connue aussi sur les lignes non dessinées. Rien pendant l'exécution.
-- Boutons *<<* et *>>* (à droite de *Position balayage vidéo*), machine en pause : un état du retour arrière en
+- Boutons *<<* (Ctrl+F7) et *>>* (Ctrl+F8) (à droite de *Position balayage vidéo*), machine en pause : un état du retour arrière en
   arrière ou en avant, soit une image (1/50 s). Arrêté au milieu d'une image (point d'arrêt, pas à pas), *<<*
   revient d'abord au début de cette image. *>>* réavance jusqu'au dernier état gardé. La barre d'état du débogueur
   donne la position (images et secondes avant le dernier état gardé), celle de la fenêtre principale aussi ; F5

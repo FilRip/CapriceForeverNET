@@ -693,12 +693,15 @@ public sealed partial class DebuggerWindow : Window
     /// <summary>While a step out runs, only F5 and the step out (to stop it) are accepted.</summary>
     Task Command(Func<Task> action) => _steppingOut && action != ToggleRun && action != StepOut ? Task.CompletedTask : action();
 
-    /// <summary>Runs the command of a debugger key (F4, F5, F6, F7, F8, Shift+F8, F9).</summary>
+    /// <summary>Runs the command of a debugger key (F4, F5, F6, F7, F8, Shift+F8, F9, Ctrl+F7, Ctrl+F8).</summary>
     public Task RunCommand(Key key, KeyModifiers modifiers = KeyModifiers.None) => CommandFor(key, modifiers) is Func<Task> action ? Command(action) : Task.CompletedTask;
 
     Func<Task> CommandFor(Key key, KeyModifiers modifiers) => key switch
     {
         Key.F8 when modifiers.HasFlag(KeyModifiers.Shift) => StepOut,
+        // "<<" and ">>": one state of the rewind back or forward (DebuggerWindow.Rewind.cs)
+        Key.F7 when modifiers.HasFlag(KeyModifiers.Control) => RewindBack,
+        Key.F8 when modifiers.HasFlag(KeyModifiers.Control) => RewindForward,
         Key.F5 => ToggleRun,
         Key.F7 => StepInto,
         Key.F8 => StepOver,

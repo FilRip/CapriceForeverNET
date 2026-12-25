@@ -346,6 +346,11 @@ if (Environment.GetEnvironmentVariable("DBGBP") is string bpShot)
         Console.WriteLine($"<< : {WaitFor(dbg.RewindStepForTest(-1))} ; PC &{Pc():X4} ; {dbg.StatusForTest} ; historique {WaitFor(window.Runner.InvokeAsync(m => m.GetHistory().Count))}");
     for (int i = 0; i < 3; i++)
         Console.WriteLine($">> : {WaitFor(dbg.RewindStepForTest(1))} ; PC &{Pc():X4} ; {dbg.StatusForTest}");
+    // the keys: Ctrl+F7 back, Ctrl+F8 forward
+    Wait(dbg.RunCommand(Key.F7, KeyModifiers.Control));
+    Console.WriteLine($"Ctrl+F7 : PC &{Pc():X4} ; {dbg.StatusForTest}");
+    Wait(dbg.RunCommand(Key.F8, KeyModifiers.Control));
+    Console.WriteLine($"Ctrl+F8 : PC &{Pc():X4} ; {dbg.StatusForTest}");
     window.CaptureRenderedFrame()?.Save(bpShot + "_rewind_forward_end.png");
     Wait(dbg.RunCommand(Key.F5));
     Pump(300);

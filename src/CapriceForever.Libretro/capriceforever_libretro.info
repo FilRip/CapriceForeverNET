@@ -6,7 +6,7 @@ corename = "Caprice Forever"
 supported_extensions = "dsk|m3u|sna|cpr|cdt"
 license = "GPLv3"
 permissions = ""
-display_version = "2.0"
+display_version = "2.1"
 
 # Hardware Information
 manufacturer = "Amstrad"

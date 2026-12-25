@@ -138,7 +138,7 @@ paramètre inconnu est signalé.
 Versions : celle de l'application (propriétés de `CapriceForever.exe`, `<Version>` de
 `src/CapriceForever.Desktop/CapriceForever.Desktop.csproj`) et celle du moteur (propriétés de
 `CapriceForever.Core.dll`, `<Version>` de `src/CapriceForever.Core/CapriceForever.Core.csproj`), indépendantes, toutes
-deux en 2.0 ; *Aide > À propos* affiche les deux.
+deux en 2.1 ; *Aide > À propos* affiche les deux.
 
 Les ROMs standard sont **intégrées** à l'application, comme dans l'original (ressources `ROMCPC464_FR`,
 `ROMCPC6128_SP`, `ROMAMSDOS`… copiées de `CapriceForEveryone\Resources\Amstrad ROMs`) : « Default OS »,

@@ -1083,8 +1083,9 @@ c'est le premier secteur d'un fichier du catalogue, la case *Tout le fichier* (c
 décochée ce secteur seulement. *Désassembler* : adresse de début modifiable, et la même case *Activer l'assistant*
 (avec *Paramètres de l'assistant*) que dans le débogueur, les octets étant placés dans la mémoire du CPC (restarts
 du firmware, variables système, écran, matériel). *Lire le BASIC* : les lignes du programme comme LIST les
-afficherait ; un fichier qui n'est pas du BASIC, un BASIC protégé (chiffré) ou des octets qui ne ressemblent pas à
-un programme sont signalés, et une dernière ligne qui continue dans le secteur suivant est indiquée.
+afficherait ; un BASIC protégé (`SAVE "x",P`, chiffré sur la disquette) est déchiffré comme dans le Débogueur
+BASIC ; un fichier qui n'est pas du BASIC ou des octets qui ne ressemblent pas à un programme sont signalés, et une
+dernière ligne qui continue dans le secteur suivant est indiquée.
 Case *Ordre physique* (décochée par défaut) : cochée, les secteurs sont listés dans leur ordre sur la piste ;
 décochée, triés par ID. Des boutons `<` et `>` de part et d'autre des listes passent à la piste ou au secteur
 d'avant ou d'après ; ceux des secteurs passent d'une piste à l'autre et sautent les pistes non formatées.

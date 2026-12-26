@@ -4285,6 +4285,16 @@ if (Environment.GetEnvironmentVariable("DISKVIEW") is string diskShot)
     {
         List<(string, byte, int, int, int)> found = [];
         CapriceForever.Core.Disk.AmsdosFileSystem fs = m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.A, m.DetectAmsdosFormat(CapriceForever.Core.Host.DiskDrive.A));
+        // a protected copy of a BASIC program (SAVE "PROT",P: header type 1, data encrypted as BASIC writes it)
+        CapriceForever.Core.Disk.AmsdosFile basicFile = fs.Files.FirstOrDefault(f => f.Extension == "BAS" && fs.ReadHeader(f) is { } bh && bh.Type == 0 && bh.Length > 600);
+        if (basicFile != null)
+        {
+            CapriceForever.Core.Disk.AmsdosHeader bh = fs.ReadHeader(basicFile);
+            byte[] plain = fs.ReadFile(basicFile, false);
+            byte[] file = [.. CapriceForever.Core.Disk.AmsdosHeader.Create("PROT", "BAS", 1, plain.Length, bh.Load, 0), .. CapriceForever.Core.Disk.TapeToDisk.ProtectForDisk(plain)];
+            fs.Write(0, "PROT", "BAS", file);
+            fs = m.OpenFileSystem(CapriceForever.Core.Host.DiskDrive.A, m.DetectAmsdosFormat(CapriceForever.Core.Host.DiskDrive.A));
+        }
         CapriceForever.Core.Host.DiskInfo info = m.GetDiskInfo(CapriceForever.Core.Host.DiskDrive.A);
         foreach (CapriceForever.Core.Disk.AmsdosFile f in fs.Files)
         {
@@ -4303,7 +4313,7 @@ if (Environment.GetEnvironmentVariable("DISKVIEW") is string diskShot)
     while (!files.IsCompleted)
         Pump(5);
     Console.WriteLine("Fichiers : " + string.Join(", ", files.Result.Select(f => $"{f.Name} type {f.Type} piste {f.Track} index {f.Index}")));
-    foreach ((string name, byte type, int track, int side, int index) in files.Result.Where(f => f.Type == 0).Take(2).Concat(files.Result.Where(f => f.Type != 0).Take(1)))
+    foreach ((string name, byte type, int track, int side, int index) in files.Result.Where(f => f.Type == 0).Take(2).Concat(files.Result.Where(f => f.Type == 1).Take(1)).Concat(files.Result.Where(f => f.Type > 1).Take(1)))
     {
         dw.SelectSector(track, side, index);
         Pump(600);

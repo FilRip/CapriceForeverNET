@@ -278,14 +278,16 @@ public sealed class ListingWindow : Window
             _status.Text = Lang.F("Listing.NotBasic", h.TypeName)[2..];
             return lines;
         }
-        if (h != null && (h.Type & 1) != 0)
-        {
-            lines.Add(Comment(Lang.T("Listing.ProtectedBasic")));
-            _status.Text = Lang.T("Listing.ProtectedBasic")[2..];
-            return lines;
-        }
         // the program is loaded at &0170: the line pointers of the program (&1D) are addresses there
         byte[] data = Bytes;
+        bool deciphered = h != null && (h.Type & 1) != 0;
+        if (deciphered)
+        {
+            // a protected program (SAVE "x",P) is encrypted on the disk: the XOR of BASIC deciphers it (records of 128
+            // bytes from the start of the data, as in Débogueur BASIC)
+            data = TapeToDisk.ProtectForDisk(data);
+            lines.Add(Comment(Lang.T("Listing.ProtectedBasic")));
+        }
         const int Start = 0x0170;
         byte Peek(int a) => a - Start >= 0 && a - Start < data.Length ? data[a - Start] : (byte)0;
         List<BasicLine> program = BasicInspector.ListProgram(Peek, charset, Start);
@@ -318,7 +320,7 @@ public sealed class ListingWindow : Window
         }
         if (cut)
             lines.Add(Comment(Lang.T("Listing.BasicCut")));
-        _status.Text = Lang.F("Listing.BasicDone", count);
+        _status.Text = Lang.F("Listing.BasicDone", count) + (deciphered ? " " + Lang.T("Listing.ProtectedStatus") : "");
         return lines;
     }
 

@@ -34,9 +34,12 @@ for rid in "$@"; do
     if command -v codesign >/dev/null 2>&1 && command -v hdiutil >/dev/null 2>&1; then
         # ad hoc signature (needed by the Macs with Apple Silicon). Every file of Contents/MacOS is taken by codesign
         # for code, the .dll of .NET too (their signature goes in extended attributes): each one is signed, the
-        # program last, then the bundle (as in the guide of Avalonia for macOS). No timestamp (--timestamp=none): an
-        # ad hoc signature has no use for one, and asking the server of Apple fails when the clock of the runner is
-        # off ("timestamps differ by ... seconds - check your system clock")
+        # program last, then the bundle (as in the guide of Avalonia for macOS). The signatures of Microsoft that come
+        # with the runtime (libclrgc.dylib...) are removed first: codesign compares the signed time and the timestamp
+        # of the one it replaces, and stops when they differ by more than 3 minutes ("timestamps differ by 182 seconds
+        # - check your system clock", the same each time: it is in the file, not the clock of the runner). No
+        # timestamp either (--timestamp=none): an ad hoc signature has no use for one
+        find "$app/Contents/MacOS" -type f -exec sh -c 'for f; do codesign --remove-signature "$f" 2>/dev/null || true; done' sh {} +
         find "$app/Contents/MacOS" -type f ! -name CapriceForever -print0 | xargs -0 -n 50 codesign --force --timestamp=none --sign -
         codesign --force --timestamp=none --sign - "$app/Contents/MacOS/CapriceForever"
         codesign --force --timestamp=none --sign - "$app"

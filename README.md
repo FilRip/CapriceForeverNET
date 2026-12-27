@@ -1147,6 +1147,12 @@ sprites, polices et décors d'un jeu (onglet « Tiles » de l'original). Réglag
   Studio (239 octets : mode, 16 stylos et bordure ; écrit avec un en-tête AMSDOS, adresse &8809 ; lu avec ou sans) ;
   le chargement choisit aussi le mode du fichier. L'animation des couleurs n'est pas reprise : la première image
   seulement, et les 12 images sont écrites avec la même couleur ;
+- Couleurs changées pendant l'image (raster : une palette pour le haut de l'écran, une autre pour le bas) : la liste
+  à côté de « Couleurs du CPC » propose « Couleurs actuelles » ou chaque partie de l'écran (« Lignes 0 à 173 »,
+  « Lignes 174 à 271 »...), lignes de l'image affichée. Le bouton « ⌖ Viser » attend un clic sur l'écran du CPC
+  (curseur en croix, Échap pour annuler ; le clic ne va pas au CPC) : il prend les couleurs de la partie visée et
+  affiche la ligne et l'adresse de l'octet montré à cet endroit (mesurée pendant l'image suivante, comme pour le crayon
+  optique : juste en overscan ou avec des changements du CRTC) ;
 - Adressage : linéaire (les octets d'une tuile se suivent ligne après ligne, les tuiles se suivent colonne après
   colonne) ou écran (lignes d'une tuile espacées de &800, comme l'écran du CPC : 40 × 25 tuiles depuis &C000) ;
 - Accès : lue par le Z80, écrite par le Z80 (ROM et banques de RAM du moment), ou RAM directe ;
@@ -1196,7 +1202,7 @@ toute seule en pause, à chaque pas du débogueur.
 Composants (*Outils*) : une fenêtre par circuit, rafraîchie 5 fois par seconde, les valeurs qui viennent de
 changer en orange (pratique en pas à pas) :
 - CRTC 6845 : registres R0-R17 (boutons − et + pour changer R0-R15 d'un cran à la volée), type, adresse de l'écran, fréquence de l'image, compteurs (HCC, VCC, VLC), synchros ;
-- Gate Array : mode, ROM basse/haute, configuration RAM, mémoire vue par le Z80, compteur d'interruptions, encres (clic sur une couleur : choix parmi les 27 couleurs du CPC, appliqué à la volée ; sous BASIC les tables de couleurs du firmware suivent, comme avec INK) ;
+- Gate Array : mode, ROM basse/haute, configuration RAM, mémoire vue par le Z80, compteur d'interruptions, encres (clic sur une couleur : choix parmi les 27 couleurs du CPC, appliqué à la volée ; sous BASIC les tables de couleurs du firmware suivent, comme avec INK). Un programme qui change ses couleurs pendant l'image (raster) a en plus une section par partie de l'écran (« Couleurs, lignes 0 à 173 », « lignes 174 à 271 »...), notées tant que la fenêtre est ouverte ; « ⌖ Viser l'écran » puis un clic sur l'écran du CPC montre la ligne, l'adresse de l'octet affiché là et marque la palette de cette partie (◄ point visé) ;
 - PPI 8255 : ports A, B, C et contrôle, détail des bits (VBL, marque, 50/60 Hz, moteur, PSG...) ;
 - PSG AY-3-8912 : registres, fréquence, mixeur et volume de chaque voie, bruit, enveloppe ; bouton devant chaque voie
   pour la couper ou l'activer (dans le son de l'émulateur, toutes réactivées à la fermeture de la fenêtre) et

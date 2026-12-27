@@ -60,6 +60,11 @@ public sealed class HardwareWindow : Window
 
     public HardwareComponent Component => _component;
 
+    Button _pickButton;
+
+    /// <summary>For the tests: a click on the target (Gate Array).</summary>
+    public void ClickPickScreenForTest() => _pickButton?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+
     public HardwareWindow(MainWindow main, EmulatorRunner runner, HardwareComponent component)
     {
         _runner = runner;
@@ -73,7 +78,31 @@ public sealed class HardwareWindow : Window
             HardwareComponent.Fdc => 560,
             _ => 760,
         };
-        Content = new ScrollViewer { Content = _content, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        ScrollViewer scroll = new() { Content = _content, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        if (component == HardwareComponent.GateArray)
+        {
+            // the target: a click on the screen of the CPC shows which colours are those of the point clicked
+            Button target = new() { Content = Lang.T("Hardware.PickScreen"), Margin = new Thickness(12, 8, 12, 0) };
+            _pickButton = target;
+            ToolTip.SetTip(target, Lang.T("Hardware.PickScreenTip"));
+            target.Click += (_, _) => main.BeginScreenPick(pick =>
+            {
+                _runner.Post(m => m.MarkScreenPick(pick));
+                Dispatcher.UIThread.Post(async () =>
+                {
+                    Activate();
+                    await RefreshAsync();
+                });
+            });
+            DockPanel dock = new();
+            DockPanel.SetDock(target, Dock.Top);
+            target.HorizontalAlignment = HorizontalAlignment.Left;
+            dock.Children.Add(target);
+            dock.Children.Add(scroll);
+            Content = dock;
+        }
+        else
+            Content = scroll;
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Background, async (_, _) => await RefreshAsync());
         Opened += async (_, _) =>
         {
@@ -81,6 +110,12 @@ public sealed class HardwareWindow : Window
             _timer.Start();
         };
         Closed += (_, _) => _timer.Stop();
+        if (component == HardwareComponent.GateArray)
+        {
+            // the colours given during the frame are noted while the window is open (a palette per part of the screen)
+            _runner.Post(m => m.WatchPaletteLines(true));
+            Closed += (_, _) => _runner.Post(m => m.WatchPaletteLines(false));
+        }
         if (component is HardwareComponent.Psg or HardwareComponent.Asic)
         {
             _vuTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(40), DispatcherPriority.Background, async (_, _) => await UpdateVuMeters());

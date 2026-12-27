@@ -4492,6 +4492,66 @@ if (Environment.GetEnvironmentVariable("PSGVU") is string vuShot)
     Console.WriteLine("Après fermeture : A coupée = " + lv.Result);
 }
 
+// Colours changed during the frame (PALLINES: the captures; PALLINES_DSK: a disk whose program changes its inks
+// by raster): the Gate Array window shows a palette per part of the screen, the graphics explorer chooses one
+if (Environment.GetEnvironmentVariable("PALLINES") is string palShot)
+{
+    Task t = window.OpenAndRun(Environment.GetEnvironmentVariable("PALLINES_DSK"));
+    while (!t.IsCompleted)
+        Pump(10);
+    if (Environment.GetEnvironmentVariable("PALLINES_RUN") is string run)
+    {
+        Pump(4000);
+        window.Runner.Post(m => m.AutoType(run + "\r"));
+    }
+    Pump(15000);
+    HardwareWindow w = window.OpenHardware(CapriceForever.Core.Host.HardwareComponent.GateArray);
+    Pump(1500);
+    Task<string> r = window.Runner.InvokeAsync(m => string.Join(" | ", m.PaletteSpans().Select(s => $"{s.FirstLine}-{s.LastLine}: {string.Join(" ", s.Hw.Select(h => h.ToString("X2")))}")));
+    while (!r.IsCompleted)
+        Pump(5);
+    Console.WriteLine("Parties : " + r.Result);
+    Task<string> titles = window.Runner.InvokeAsync(m => string.Join(" / ", m.GetHardwareInfo(CapriceForever.Core.Host.HardwareComponent.GateArray).Select(s => s.Title)));
+    while (!titles.IsCompleted)
+        Pump(5);
+    Console.WriteLine("Sections : " + titles.Result);
+    // the target of the Gate Array window: a point in the scene, then one in the bottom of the screen
+    foreach (double y in new[] { 0.4, 0.95 })
+    {
+        w.ClickPickScreenForTest();
+        Pump(100);
+        window.PickScreenForTest(0.5, y);
+        Pump(600);
+        Task<string> marked = window.Runner.InvokeAsync(m => string.Join(" | ", m.GetHardwareInfo(CapriceForever.Core.Host.HardwareComponent.GateArray)
+            .Where(s => s.Title.Contains(CapriceForever.Core.Localization.Lang.T("Hardware.ColoursPicked")) || s.Title == CapriceForever.Core.Localization.Lang.T("Hardware.PickedPoint"))
+            .Select(s => s.Title + (s.Rows.Count == 2 ? ": " + string.Join(", ", s.Rows.Select(x => x.Value + " " + x.Detail)) : ""))));
+        while (!marked.IsCompleted)
+            Pump(5);
+        Console.WriteLine($"Visé {y} : {marked.Result}");
+    }
+    w.CaptureRenderedFrame()?.Save(palShot);
+    window.CaptureRenderedFrame()?.Save(palShot.Replace(".png", "_ecran.png"));
+    GraphicsExplorerWindow ge = window.OpenGraphicsExplorer();
+    Pump(1500);
+    ComboBox lines = ge.GetVisualDescendants().OfType<ComboBox>().First(c => c.Items.Count > 0 && c.Items[0] as string == CapriceForever.Core.Localization.Lang.T("GraphicsExplorer.PaletteLinesNow"));
+    Console.WriteLine("Choix : " + string.Join(" / ", lines.Items.Cast<string>()));
+    lines.SelectedIndex = 1;
+    Pump(800);
+    // its target: a point of the bottom of the screen takes the colours there
+    ge.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == CapriceForever.Core.Localization.Lang.T("GraphicsExplorer.PickScreen")).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    Pump(100);
+    window.PickScreenForTest(0.5, 0.95);
+    Pump(800);
+    Console.WriteLine("Explorateur après la cible : " + lines.SelectedItem + " ; " + string.Join(" ", ge.GetVisualDescendants().OfType<TextBlock>().Select(x => x.Text).Where(x => x != null && x.Contains('&'))));
+    ge.CaptureRenderedFrame()?.Save(palShot.Replace(".png", "_explorateur_bas.png"));
+    lines.SelectedIndex = 1;
+    Pump(800);
+    ge.CaptureRenderedFrame()?.Save(palShot.Replace(".png", "_explorateur.png"));
+    ge.Close();
+    w.Close();
+    Pump(300);
+}
+
 if (Environment.GetEnvironmentVariable("INKS") is string inkShot)
 {
     HardwareWindow w = window.OpenHardware(CapriceForever.Core.Host.HardwareComponent.GateArray);

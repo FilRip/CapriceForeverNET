@@ -123,8 +123,11 @@ public static unsafe partial class Native
 
 public static unsafe partial class Native
 {
-    /// <summary>A breakpoint on a port exists (CpcMachine.Conditions.cs): the hooks of the ports are called.</summary>
-    public static bool PortBreakpointsActive => CpcMachine.PortBreakpointsActive;
+    /// <summary>
+    /// A breakpoint on a port exists (CpcMachine.Conditions.cs), or a window notes the palettes of the lines
+    /// (CpcMachine.PaletteLines.cs): the hooks of the ports are called.
+    /// </summary>
+    public static bool PortBreakpointsActive => CpcMachine.PortBreakpointsActive || CpcMachine.PaletteLinesActive;
 
     /// <summary>A port of a breakpoint was reached: IsBreakpointDetected stops the engine before the next instruction.</summary>
     public static bool PortBreakpointHit => CpcMachine.PortBreakpointHit;

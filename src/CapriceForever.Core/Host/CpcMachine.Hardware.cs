@@ -254,7 +254,36 @@ public unsafe partial class CpcMachine
                 Ink = i
             });
         }
-        return [new("Configuration", config), new(Lang.T("Debugger.MemorySeenZ802"), mapping), new(Lang.T("Hardware.Interrupts"), interrupts), new(Lang.T("Hardware.Colours"), inks)];
+        List<HardwareSection> sections = [new("Configuration", config), new(Lang.T("Debugger.MemorySeenZ802"), mapping), new(Lang.T("Hardware.Interrupts"), interrupts), new(Lang.T("Hardware.Colours"), inks)];
+        if (_markedPick is ScreenPick pick)
+        {
+            // the point clicked with the target: its line, its address, and which colours below are its own
+            List<PaletteSpan> now = PaletteSpans();
+            string colours = now.Count > 1 && now.FindIndex(s => pick.Line >= s.FirstLine && pick.Line <= s.LastLine) is int k and >= 0
+                ? Lang.F("Hardware.PickedColoursLines", now[k].FirstLine, now[k].LastLine) : Lang.T("Hardware.PickedColoursAll");
+            sections.Insert(3, new(Lang.T("Hardware.PickedPoint"),
+            [
+                new(Lang.T("Hardware.PickedLine"), $"{pick.Line}", colours),
+                new(Lang.T("Hardware.PickedAddress"), pick.Address >= 0 ? $"&{pick.Address:X4}" : "-", pick.Address >= 0 ? Lang.T("Hardware.PickedAddressTip") : Lang.T("Hardware.PickedBorder")),
+            ]));
+        }
+        // inks changed during the frame (raster): the palette of each part of the screen, read only
+        List<PaletteSpan> spans = PaletteSpans();
+        if (spans.Count > 1)
+        {
+            foreach (PaletteSpan span in spans)
+            {
+                List<HardwareRow> rows = [];
+                for (int i = 0; i < 17; i++)
+                {
+                    int hw = span.Hw[i];
+                    rows.Add(new(i == 16 ? Lang.T("Hardware.Border") : Lang.F("Hardware.Pen", i), $"&{hw:X2}", Lang.F("Hardware.HardwareColourINK", hw, HardwareToFirmware[hw]), HardwareColors[hw]));
+                }
+                bool picked = _markedPick is ScreenPick p && p.Line >= span.FirstLine && p.Line <= span.LastLine;
+                sections.Add(new(Lang.F("Hardware.ColoursLines", span.FirstLine, span.LastLine) + (picked ? "  " + Lang.T("Hardware.ColoursPicked") : ""), rows));
+            }
+        }
+        return sections;
     }
 
     // ------------------------------------------------------------------ PPI 8255

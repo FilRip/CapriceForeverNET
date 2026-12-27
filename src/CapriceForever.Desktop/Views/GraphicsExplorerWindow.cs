@@ -498,7 +498,13 @@ public sealed partial class GraphicsExplorerWindow : Window
             AutoSize();
             Refresh();
         }, DispatcherPriority.Loaded);
-        Closed += (_, _) => _timer.Stop();
+        // the colours given during the frame are noted while the window is open (choice of the lines)
+        _runner.Post(m => m.WatchPaletteLines(true));
+        Closed += (_, _) =>
+        {
+            _timer.Stop();
+            _runner.Post(m => m.WatchPaletteLines(false));
+        };
         ShowAddress();
     }
 
@@ -627,23 +633,26 @@ public sealed partial class GraphicsExplorerWindow : Window
         MapIndexing indexing = (MapIndexing)Math.Max(0, _indexing.SelectedIndex);
         int block = _block;
         byte[] buffer = _buffer;
+        int span = PaletteSpanIndex;
         _runner.InvokeAsync(m =>
         {
             int blocks = Blocks(m, buffer);
+            (int[] Rgb, int[] Hw, int Border) colours = m.PaletteOfSpan(span);
             int b = block < blocks ? block : 0;
             (Func<int, byte> read, int sourceMax) = Reader(m, memory, b, buffer);
             int max = Math.Max(0, sourceMax);
             int top = Math.Clamp(topLeft, 0, max);
             GraphicsMap map = preview ? GraphicsReader.ReadMap(read, sourceMax, layout, first, tiles, start, revX, revY, indexing) : null;
-            return (Data: map?.Data ?? GraphicsReader.ReadTiles(read, sourceMax, layout, top), Map: map, Pens: m.GetPenColours(), Mode: m.ScreenMode,
-                    Max: max, Top: top, Blocks: blocks, Hw: m.GetPenHardwareColours(), Border: m.BorderHardwareColour);
+            return (Data: map?.Data ?? GraphicsReader.ReadTiles(read, sourceMax, layout, top), Map: map, Pens: colours.Rgb, Mode: m.ScreenMode,
+                    Max: max, Top: top, Blocks: blocks, Hw: colours.Hw, Border: colours.Border, Spans: m.PaletteSpans());
         }).ContinueWith(t => Dispatcher.UIThread.Post(() =>
         {
             _busy = false;
             if (t.IsCompletedSuccessfully && t.Result.Data != null)
             {
-                (short[] Data, GraphicsMap Map, int[] Pens, int Mode, int Max, int Top, int Blocks, int[] Hw, int Border) r = t.Result;
+                (short[] Data, GraphicsMap Map, int[] Pens, int Mode, int Max, int Top, int Blocks, int[] Hw, int Border, List<PaletteSpan> Spans) r = t.Result;
                 UpdateBlocks(r.Blocks);
+                ShowPaletteLines(r.Spans);
                 _data = r.Data;
                 CpcColours(r.Pens, r.Hw, r.Border);
                 _max = r.Max;
@@ -1285,6 +1294,7 @@ public sealed partial class GraphicsExplorerWindow : Window
         GraphicsMemory memory = Memory;
         int block = _block;
         byte[] buffer = _buffer;
+        int span = PaletteSpanIndex;
         (byte[] Bytes, int[] Pens, int[] Hw) r = await _runner.InvokeAsync(m =>
         {
             (Func<int, byte> read, int max) = Reader(m, memory, block, buffer);
@@ -1295,7 +1305,8 @@ public sealed partial class GraphicsExplorerWindow : Window
                     int a = layout.ByteAddress(tile, x, y);
                     bytes[y * layout.TileX + x] = a <= max ? read(a) : (byte)0;
                 }
-            return (Bytes: bytes, Pens: m.GetPenColours(), Hw: m.GetPenHardwareColours());
+            (int[] Rgb, int[] Hw, int Border) colours = m.PaletteOfSpan(span);
+            return (Bytes: bytes, Pens: colours.Rgb, Hw: colours.Hw);
         });
         if (r.Bytes == null)
         {

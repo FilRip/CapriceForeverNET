@@ -63,11 +63,16 @@ public sealed unsafe partial class CpcMachine
             _hits.Remove(bp);
     }
 
-    /// <summary>A port reached by the Z80 (hooks of the engine): noted when a breakpoint is on it.</summary>
+    /// <summary>A port reached by the Z80 (hooks of the engine): noted when a breakpoint is on it (and the colours
+    /// given to the Gate Array, for the palettes of the lines).</summary>
     internal static void OnPortBreakpoint(ushort port, byte value, bool isOut)
     {
         CpcMachine m = _running;
-        if (m == null || m._portHit != null || m._rwRendering)
+        if (m == null)
+            return;
+        if (PaletteLinesActive && isOut && !m._rwRendering)
+            m.NotePaletteChange(port, value);
+        if (!PortBreakpointsActive || m._portHit != null || m._rwRendering)
             return;
         BreakpointKind kind = isOut ? BreakpointKind.PortOut : BreakpointKind.PortIn;
         foreach (DebugBreakpoint bp in m._breakpoints)

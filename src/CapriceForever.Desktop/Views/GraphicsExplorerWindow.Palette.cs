@@ -13,6 +13,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using CapriceForever.Core.Host;
 using CapriceForever.Core.Imaging;
 
@@ -25,6 +26,46 @@ public sealed partial class GraphicsExplorerWindow
     bool _ownPalette;                        // the colours chosen (else those of the CPC)
     readonly Border[] _swatches = new Border[16];
     readonly TextBlock _paletteInfo = new() { Foreground = Dim, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
+
+    // the colours of which part of the screen: of now, or of the lines before / after a change of the inks (raster)
+    readonly ComboBox _paletteLines = new() { MinWidth = 150, Margin = new Thickness(4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+    bool _fillingLines;
+
+    /// <summary>The part of the screen chosen for the colours: -1 for the colours of now.</summary>
+    int PaletteSpanIndex => _paletteLines.SelectedIndex - 1;
+
+    /// <summary>The parts of the screen with their own colours (in the list): kept, the choice too while it exists.</summary>
+    void ShowPaletteLines(List<PaletteSpan> spans)
+    {
+        List<string> items = [Lang.T("GraphicsExplorer.PaletteLinesNow")];
+        if (spans.Count > 1)
+            items.AddRange(spans.Select(s => Lang.F("GraphicsExplorer.PaletteLinesSpan", s.FirstLine, s.LastLine)));
+        if (items.SequenceEqual(_paletteLines.Items.Cast<string>()))
+            return;
+        _fillingLines = true;
+        int index = _paletteLines.SelectedIndex;
+        _paletteLines.Items.Clear();
+        foreach (string item in items)
+            _paletteLines.Items.Add(item);
+        _paletteLines.SelectedIndex = index < items.Count ? Math.Max(0, index) : 0;
+        _fillingLines = false;
+    }
+
+    string _pickInfo;
+
+    /// <summary>A point clicked on the screen with the target: the colours of its part of the screen, its address.</summary>
+    void ShowPick(ScreenPick pick)
+    {
+        Activate();
+        _ownPalette = false;
+        _pickInfo = pick.Address >= 0 ? Lang.F("GraphicsExplorer.PickedAddress", pick.Line, pick.Address) : Lang.F("GraphicsExplorer.PickedLine", pick.Line);
+        if (pick.Span >= 0 && pick.Span + 1 < _paletteLines.Items.Count)
+            _paletteLines.SelectedIndex = pick.Span + 1;
+        else
+            _paletteLines.SelectedIndex = 0;
+        ShowPalette();
+        Refresh();
+    }
 
     static readonly FilePickerFileType PalType = new(Lang.T("GraphicsExplorer.PalFiles")) { Patterns = ["*.pal", "*.PAL"] };
 
@@ -63,9 +104,26 @@ public sealed partial class GraphicsExplorerWindow
         ToolTip.SetTip(load, Lang.T("GraphicsExplorer.LoadPalTip"));
         ToolTip.SetTip(save, Lang.T("GraphicsExplorer.SavePalTip"));
         cpc.Click += (_, _) => UseCpcColours();
+        ToolTip.SetTip(_paletteLines, Lang.T("GraphicsExplorer.PaletteLinesTip"));
+        _paletteLines.Items.Add(Lang.T("GraphicsExplorer.PaletteLinesNow"));
+        _paletteLines.SelectedIndex = 0;
+        _paletteLines.SelectionChanged += (_, _) =>
+        {
+            if (_fillingLines)
+                return;
+            _ownPalette = false;
+            if (_paletteLines.SelectedIndex <= 0)
+                _pickInfo = null;
+            Refresh();
+        };
         load.Click += async (_, _) => await LoadPal();
         save.Click += async (_, _) => await SavePal();
         row.Children.Add(cpc);
+        row.Children.Add(_paletteLines);
+        Button target = new() { Content = Lang.T("GraphicsExplorer.PickScreen") };
+        ToolTip.SetTip(target, Lang.T("GraphicsExplorer.PickScreenTip"));
+        target.Click += (_, _) => _main.BeginScreenPick(pick => Dispatcher.UIThread.Post(() => ShowPick(pick)));
+        row.Children.Add(target);
         row.Children.Add(load);
         row.Children.Add(save);
         row.Children.Add(_paletteInfo);
@@ -133,7 +191,8 @@ public sealed partial class GraphicsExplorerWindow
                 t.Foreground = (color.R * 299 + color.G * 587 + color.B * 114) / 1000 > 128 ? Brushes.Black : Brushes.White;
             ToolTip.SetTip(s, Lang.F("GraphicsExplorer.PenTip", i, CpcMachine.HardwareToFirmware[_hw[i] & 31], _hw[i] & 31));
         }
-        _paletteInfo.Text = Lang.T(_ownPalette ? "GraphicsExplorer.PaletteOwn" : "GraphicsExplorer.PaletteCpc");
+        _paletteInfo.Text = Lang.T(_ownPalette ? "GraphicsExplorer.PaletteOwn" : "GraphicsExplorer.PaletteCpc")
+            + (!_ownPalette && _pickInfo != null ? "  " + _pickInfo : "");
     }
 
     async Task LoadPal()

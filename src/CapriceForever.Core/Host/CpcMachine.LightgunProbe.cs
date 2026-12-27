@@ -28,6 +28,7 @@ public unsafe partial class CpcMachine
     int[] _probeCount = [];
     int[,] _probeEnd = new int[0, 0];
     uint[,] _probeMa = new uint[0, 0], _probeChar = new uint[0, 0], _probeStart = new uint[0, 0];
+    uint[] _probeRa = [];                 // the raster line of the CRTC (in the character row) of each line watched
 
     /// <summary>The pixel aimed at in the image (768 x 272); -1: none.</summary>
     void SetLightgunProbe(int x, int y)
@@ -56,19 +57,22 @@ public unsafe partial class CpcMachine
         m._probeMa[line, n] = crtc->addr + crtc->char_count;
         m._probeChar[line, n] = crtc->char_count;
         m._probeStart[line, n] = crtc->start_addr;
+        m._probeRa[line] = crtc->raster_count;
         m._probeCount[line] = n + 1;
     }
 
     /// <summary>Before a frame: the lines watched by the engine.</summary>
     void StartLightgunProbe()
     {
-        if (_probeX < 0 || !IsAimingDevice)
+        bool aiming = _probeX >= 0 && IsAimingDevice;
+        if (!aiming && _pickY < 0)
         {
             Native.LightgunProbeTop = Native.LightgunProbeBottom = -1;
             return;
         }
-        _probeTop = System.Math.Max(0, _probeY - ProbeRadius);
-        _probeBottom = System.Math.Min(Native.CPC_VISIBLE_SCR_HEIGHT - 1, _probeY + ProbeRadius);
+        // a point of the screen picked (CpcMachine.ScreenPick.cs): its line, when no device aims
+        _probeTop = aiming ? System.Math.Max(0, _probeY - ProbeRadius) : _pickY;
+        _probeBottom = aiming ? System.Math.Min(Native.CPC_VISIBLE_SCR_HEIGHT - 1, _probeY + ProbeRadius) : _pickY;
         int lines = _probeBottom - _probeTop + 1;
         if (_probeCount.Length != lines)
         {
@@ -77,6 +81,7 @@ public unsafe partial class CpcMachine
             _probeMa = new uint[lines, ProbeMaxChars];
             _probeChar = new uint[lines, ProbeMaxChars];
             _probeStart = new uint[lines, ProbeMaxChars];
+            _probeRa = new uint[lines];
         }
         else
             System.Array.Clear(_probeCount);
@@ -107,6 +112,9 @@ public unsafe partial class CpcMachine
         if (Native.LightgunProbeTop < 0)
             return;
         Native.LightgunProbeTop = Native.LightgunProbeBottom = -1;
+        ApplyScreenPick();
+        if (_probeX < 0 || !IsAimingDevice)
+            return;
         tNativeCPC* cpc = NativeCPC;
         switch (_mouseDevice)
         {

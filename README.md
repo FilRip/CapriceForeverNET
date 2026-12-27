@@ -278,7 +278,9 @@ positionnelles (ou redéfinies) : la touche du PC qui est à la place d'une touc
 sur la vraie machine. Décochée, une touche qui donne un caractère sur le PC (lettres, chiffres, signes, espace) tape
 ce caractère sur le CPC, avec les touches et SHIFT qu'il y faut : sur un clavier PC français, la touche à gauche du
 SHIFT droit écrit `!` (et non le `=` de la touche du CPC à cet endroit), et `1` se tape avec SHIFT comme sur le PC.
-Un caractère que le CPC n'a pas (é sur un CPC anglais) est ignoré. Le pavé numérique (touches f0 à f9), les flèches,
+Un caractère que le CPC n'a pas (é sur un CPC anglais) est ignoré. Les touches `/ * - +` du pavé numérique tapent
+leur signe, cochée ou non (le CPC n'a pas de touche à leur place ; cochée, sauf si l'une d'elles a reçu une touche du
+CPC dans *Redéfinir les touches du clavier*). Les chiffres du pavé numérique (touches f0 à f9), les flèches,
 RETURN, DEL, SHIFT, CONTROL, COPY et les combinaisons avec CONTROL restent positionnels. Le choix est gardé.
 
 Clavier (*Entrées > Redéfinir les touches du clavier*) : un clavier complet de CPC 6128 avec le joystick 0 ;

@@ -544,14 +544,15 @@ public partial class MainWindow : AppWindow
     }
 
     /// <summary>
-    /// Redefinition off: a key that gives a character on the PC (letters, digits, signs, space; not the numeric
-    /// keypad, nor with CONTROL) types this character on the CPC, with the keys and SHIFT it needs there (! on a
-    /// French PC keyboard gives ! and not the = of the CPC key at that place). A character the CPC cannot type is
-    /// left out. The other keys (arrows, RETURN, DEL, SHIFT, CONTROL, COPY...) stay where they are.
+    /// Redefinition off: a key that gives a character on the PC (letters, digits, signs, space, the / * - + of the
+    /// numeric keypad; not its digits, nor with CONTROL) types this character on the CPC, with the keys and SHIFT it
+    /// needs there (! on a French PC keyboard gives ! and not the = of the CPC key at that place). A character the
+    /// CPC cannot type is left out. The other keys (arrows, RETURN, DEL, SHIFT, CONTROL, COPY...) stay where they are.
     /// </summary>
     bool TypedCharKeyDown(KeyEventArgs e)
     {
-        if (_settings.UseKeyboardMapping)
+        // redefinition on: the / * - + of the numeric keypad too (no CPC key at their place), unless redefined
+        if (_settings.UseKeyboardMapping && !(IsKeypadSign(e.PhysicalKey) && !KeyboardMapper.TryGetCpcKey(e.PhysicalKey, out _)))
             return false;
         if (_typedChars.ContainsKey(e.PhysicalKey))
         {
@@ -560,7 +561,7 @@ public partial class MainWindow : AppWindow
         }
         string symbol = e.KeySymbol;
         if (string.IsNullOrEmpty(symbol) || symbol.Length != 1 || symbol[0] < ' ' || symbol[0] == '\x7F'
-            || e.PhysicalKey.ToString().StartsWith("NumPad", StringComparison.Ordinal)
+            || (e.PhysicalKey.ToString().StartsWith("NumPad", StringComparison.Ordinal) && !IsKeypadSign(e.PhysicalKey))
             || (e.KeyModifiers.HasFlag(KeyModifiers.Control) && !e.KeyModifiers.HasFlag(KeyModifiers.Alt)))
             return false;
         char c = symbol[0];
@@ -570,6 +571,14 @@ public partial class MainWindow : AppWindow
         e.Handled = true;
         return true;
     }
+
+    /// <summary>
+    /// The / * - + keys of the numeric keypad: no key of the CPC at their place (its keypad has the digits, the dot
+    /// and ENTER), so they type their sign, as the same signs of the main keyboard, with the redefinition on or off
+    /// (on: unless one of them is given a CPC key in Entrées > Redéfinir les touches du clavier).
+    /// </summary>
+    static bool IsKeypadSign(PhysicalKey key) => key is PhysicalKey.NumPadDivide or PhysicalKey.NumPadMultiply
+        or PhysicalKey.NumPadSubtract or PhysicalKey.NumPadAdd;
 
     bool TypedCharKeyUp(KeyEventArgs e)
     {

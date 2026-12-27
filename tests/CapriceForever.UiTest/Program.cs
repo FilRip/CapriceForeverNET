@@ -1311,7 +1311,8 @@ if (Environment.GetEnvironmentVariable("BIGFOLDER") is string bigFolder)
 if (Environment.GetEnvironmentVariable("TYPEDCHARS") is string typedShot)
 {
     // Entrées > Utiliser la redéfinition des touches du clavier: the key left of the right SHIFT of a French PC
-    // keyboard (PhysicalKey.Slash, "!"), with the redefinition (positional: the / of the CPC) then without ("!")
+    // keyboard (PhysicalKey.Slash, "!"), with the redefinition (positional: the / of the CPC) then without ("!"),
+    // and the / * - + of the numeric keypad (their sign, with or without it)
     Pump(3000);
     window.Runner.Post(m => m.AutoType(m.AutoTypeStartBasic));     // a CPC+: BASIC from its menu
     Pump(3000);
@@ -1325,6 +1326,7 @@ if (Environment.GetEnvironmentVariable("TYPEDCHARS") is string typedShot)
     MethodInfo toggle = typeof(MainWindow).GetMethod("OnUseKeyboardMapping", BindingFlags.NonPublic | BindingFlags.Instance);
     Key(PhysicalKey.Slash, "!");
     Key(PhysicalKey.Digit1, "&");
+    Key(PhysicalKey.NumPadAdd, "+");                 // with the redefinition too: its sign
     toggle.Invoke(window, new object[] { null, null });
     Key(PhysicalKey.Space, " ");
     Key(PhysicalKey.Slash, "!");
@@ -1332,6 +1334,11 @@ if (Environment.GetEnvironmentVariable("TYPEDCHARS") is string typedShot)
     Key(PhysicalKey.Q, "a");
     Key(PhysicalKey.Semicolon, "M");
     Key(PhysicalKey.Digit2, "\u00E9");
+    // the / * - + of the numeric keypad (no CPC key at their place): their sign
+    Key(PhysicalKey.NumPadDivide, "/");
+    Key(PhysicalKey.NumPadMultiply, "*");
+    Key(PhysicalKey.NumPadSubtract, "-");
+    Key(PhysicalKey.NumPadAdd, "+");
     Pump(500);
     window.CaptureRenderedFrame()?.Save(typedShot);
     toggle.Invoke(window, new object[] { null, null });

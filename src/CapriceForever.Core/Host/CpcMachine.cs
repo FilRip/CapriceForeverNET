@@ -74,6 +74,8 @@ public sealed unsafe partial class CpcMachine : IDisposable
         cpc->Use4MMemoryExtension = (byte)(_settings.Use4MMemoryExtension ? 1 : 0);
         cpc->UseXMEM = (byte)(_settings.XMemRom != null ? 1 : 0);
         cpc->UseXMass = (byte)(_settings.XMassPath != null || _settings.Symbiface2Folder != null ? 1 : 0);
+        // the 2 MB of the RSF3: the extended expansion with 4 blocks of 512 KB (the blocks 4-7 are the blocks 0-3 again)
+        Native.Ram4mBlockMask = _settings.Rsf3UsbFolder != null && _settings.Rsf3Ram ? 3 : 7;
         cpc->UseAlbireo = (byte)(_settings.AlbireoFolder != null ? 1 : 0);
     }
 

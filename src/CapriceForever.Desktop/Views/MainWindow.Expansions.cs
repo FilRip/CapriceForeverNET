@@ -41,6 +41,13 @@ public partial class MainWindow
                     && !line.StartsWith("Symbiface II: * ", StringComparison.Ordinal))
                     Dispatcher.UIThread.Post(() => Flash(line));
             };
+            // RSF3: the errors of its folders (not each ROM or file written)
+            m.Rsf3Log += line =>
+            {
+                if (!line.EndsWith(" *", StringComparison.Ordinal) && !line.EndsWith(" -", StringComparison.Ordinal) && !line.StartsWith("RSF3: + ", StringComparison.Ordinal)
+                    && !line.StartsWith("RSF3: - ", StringComparison.Ordinal) && !line.StartsWith("RSF3: * ", StringComparison.Ordinal))
+                    Dispatcher.UIThread.Post(() => Flash(line));
+            };
             m.AlbireoMonitor = _albireoMonitor;
             m.AlbireoVerbose = _albireoVerbose;
             string folder = m.AlbireoFolder;

@@ -8,6 +8,9 @@
 //   INP &FD11 shows the ROMs of the board, OUT &FD11 hides them;
 //   INP &FD17 shows the ROM selected by &DFxx at &4000-&7FFF, to read and write it (whatever the switches),
 //   OUT &FD17 ends it.
+//
+// The RSF3 (CpcMachine.Rsf3.cs) uses the same code for its 128 ROMs (its compatibility with the Symbiface II): the ROMs
+// seen are those it says (Rsf3Card.IsEnabled), their changes go into its ROM table.
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -18,7 +21,8 @@ public unsafe partial class CpcMachine
 {
     const int Symbiface2RomSize = 32 * Native.ROM_SIZE;
 
-    byte* _sf2Rom;                          // the 32 ROMs (static RAM of the board)
+    byte* _sf2Rom;                          // the 32 ROMs (static RAM of the board), or the 128 of the RSF3
+    int _sf2Pages = 32;
     byte[] _sf2Saved;                       // as last written in their file
     readonly byte*[] _sf2Map = new byte*[256];   // the upper ROMs of the CPC, without the board
     bool _sf2Enabled = true, _sf2Window;
@@ -40,17 +44,37 @@ public unsafe partial class CpcMachine
     /// <summary>The ROMs of the board were written into their file (or could not be: message).</summary>
     public event Action<string> Symbiface2RomsSaved;
 
+    /// <summary>A Symbiface II or a RSF3: ROMs of a board on &amp;DFxx, &amp;FD11, &amp;FD17.</summary>
+    bool HasBoardRoms => HasSymbiface2 || HasRsf3;
+
     /// <summary>Start: the ROMs of the board (after the mapping of the ROMs of the CPC), its disk.</summary>
     void SetupSymbiface2(tNativeCPC* cpc)
     {
-        if (!HasSymbiface2)
+        if (!HasBoardRoms)
             return;
-        if (_sf2Rom == null)
-            _sf2Rom = (byte*)NativeMemory.Alloc(Symbiface2RomSize);
-        Span<byte> rom = new(_sf2Rom, Symbiface2RomSize);
+        if (_sf2Rom != null)
+        {
+            NativeMemory.Free(_sf2Rom);
+            _sf2Rom = null;
+        }
+        _sf2Pages = HasRsf3 ? Rsf3Card.RomCount : 32;
+        _sf2Rom = (byte*)NativeMemory.Alloc((nuint)(_sf2Pages * Native.ROM_SIZE));
+        Span<byte> rom = new(_sf2Rom, _sf2Pages * Native.ROM_SIZE);
         rom.Fill(0xFF);
-        _settings.Symbiface2Roms?.AsSpan(0, Math.Min(_settings.Symbiface2Roms.Length, Symbiface2RomSize)).CopyTo(rom);
-        _sf2Saved = rom.ToArray();
+        if (HasRsf3)
+        {
+            if (!OpenRsf3())
+            {
+                NativeMemory.Free(_sf2Rom);
+                _sf2Rom = null;
+                return;
+            }
+        }
+        else
+        {
+            _settings.Symbiface2Roms?.AsSpan(0, Math.Min(_settings.Symbiface2Roms.Length, Symbiface2RomSize)).CopyTo(rom);
+            _sf2Saved = rom.ToArray();
+        }
         for (int i = 0; i < 256; i++)
             _sf2Map[i] = cpc->memmap_ROM[i];
         _sf2Enabled = true;
@@ -84,7 +108,7 @@ public unsafe partial class CpcMachine
     /// <summary>Reset of the CPC: the ROMs of the board seen again, no window at &amp;4000.</summary>
     void ResetSymbiface2()
     {
-        if (!HasSymbiface2 || _sf2Rom == null || NativeCPC == null)
+        if (!HasBoardRoms || _sf2Rom == null || NativeCPC == null)
             return;
         _sf2Enabled = true;
         _sf2Window = false;
@@ -97,10 +121,12 @@ public unsafe partial class CpcMachine
     {
         tNativeCPC* cpc = NativeCPC;
         uint mask = _settings.Symbiface2RomSlots;
+        bool keepAmsdos = HasRsf3 ? _settings.Rsf3KeepAmsdos : _settings.Symbiface2KeepAmsdos;
         for (int i = 0; i < 256; i++)
         {
-            int slot = i & 31;
-            bool seen = _sf2Enabled && (mask >> slot & 1) != 0 && !(slot == 7 && _settings.Symbiface2KeepAmsdos);
+            int slot = i & (_sf2Pages - 1);
+            bool held = _rsf3 != null ? _rsf3.IsEnabled(slot) && slot < 127 : (mask >> slot & 1) != 0;
+            bool seen = _sf2Enabled && held && !(slot == 7 && keepAmsdos);
             cpc->memmap_ROM[i] = seen ? _sf2Rom + slot * Native.ROM_SIZE : _sf2Map[i];
         }
         // the ROM selected now follows
@@ -134,7 +160,7 @@ public unsafe partial class CpcMachine
     {
         if (port >> 8 == 0xDF)
         {
-            _sf2Page = value & 31;
+            _sf2Page = value & (_sf2Pages - 1);
             if (_sf2Window)
                 OnSymbiface2RomWindow(NativeCPC);
         }
@@ -173,8 +199,9 @@ public unsafe partial class CpcMachine
     /// open), the disk written back into its folder after 1 s without writing.</summary>
     void TickSymbiface2()
     {
-        if (!HasSymbiface2)
+        if (!HasBoardRoms)
             return;
+        TickRsf3();
         if (_sf2Window && ++_sf2RomFrames >= 100)
         {
             _sf2RomFrames = 0;
@@ -206,6 +233,12 @@ public unsafe partial class CpcMachine
     /// <summary>The ROMs of the board into their file, when they changed.</summary>
     public void SaveSymbiface2RomsIfModified()
     {
+        if (_rsf3 != null)
+        {
+            _rsf3.RomsWritten();
+            _rsf3.SaveRoms();
+            return;
+        }
         if (_sf2Rom == null || _sf2Saved == null)
             return;
         ReadOnlySpan<byte> rom = new(_sf2Rom, Symbiface2RomSize);
@@ -232,6 +265,7 @@ public unsafe partial class CpcMachine
     void CloseSymbiface2()
     {
         SaveSymbiface2RomsIfModified();
+        CloseRsf3();
         _sf2Disk?.Dispose();
         _sf2Disk = null;
         Symbiface2RomWindowActive = false;
@@ -243,5 +277,5 @@ public unsafe partial class CpcMachine
     }
 
     /// <summary>The 32 ROMs of the board as they are now (for the settings: what is in each one).</summary>
-    public byte[] Symbiface2Roms() => _sf2Rom == null ? null : new ReadOnlySpan<byte>(_sf2Rom, Symbiface2RomSize).ToArray();
+    public byte[] Symbiface2Roms() => _sf2Rom == null ? null : new ReadOnlySpan<byte>(_sf2Rom, _sf2Pages * Native.ROM_SIZE).ToArray();
 }

@@ -123,6 +123,25 @@ public sealed class MachineProfile
     public long Symbiface2RomSlots { get; set; } = -1;
     /// <summary>The ROM 7 of the CPC (AMSDOS) kept, even when the 7 of the Symbiface II is seen.</summary>
     public bool Symbiface2KeepAmsdos { get; set; } = true;
+    /// <summary>
+    /// RSF3 / Symbiface 3 (TMTlogic): its ARM on &amp;FD40-&amp;FD4F, 128 ROMs (&amp;DFxx), 2 MB of RAM, USB stick and SD card
+    /// (two folders of the PC), USB mouse, clock, Wi-Fi; compatible with the Symbiface II. Not with the Symbiface II nor the X-Mem.
+    /// </summary>
+    public bool Rsf3 { get; set; }
+    /// <summary>Folder of the PC that is the USB stick of the RSF3: a name (in the folder of the settings) or a full path.</summary>
+    public string Rsf3UsbFolder { get; set; } = DefaultRsf3UsbFolder;
+    /// <summary>Folder of the PC that is the SD card of the RSF3 (its ROM table CPC/ROMTABLE/BANKnnn).</summary>
+    public string Rsf3SdFolder { get; set; } = DefaultRsf3SdFolder;
+    /// <summary>Size of the USB stick of the RSF3 seen as a disk (functions 51-55), in MB.</summary>
+    public int Rsf3UsbDiskMB { get; set; } = 512;
+    /// <summary>The 2 MB of RAM of the RSF3 are on (the extended expansion; it replaces the other RAM options).</summary>
+    public bool Rsf3Ram { get; set; } = true;
+    /// <summary>The ROM 7 of the CPC (AMSDOS) kept, even when the RSF3 has a ROM 7.</summary>
+    public bool Rsf3KeepAmsdos { get; set; } = true;
+    /// <summary>The Wi-Fi of the RSF3 uses the network of the PC (off: the board is offline).</summary>
+    public bool Rsf3Network { get; set; }
+    /// <summary>Network card of the PC used by the Wi-Fi of the RSF3 (its id); empty: the one of the system.</summary>
+    public string Rsf3NetworkCard { get; set; } = "";
     /// <summary>Techni-Musique speech synthesizer (TMPI).</summary>
     public bool TechniMusique { get; set; }
     /// <summary>PlayCity (two extra AY chips).</summary>
@@ -156,6 +175,8 @@ public sealed class MachineProfile
     public const string DefaultM4Folder = "M4 SD";
     public const string DefaultUsifacFolder = "USIfAC USB";
     public const string DefaultSymbiface2Folder = "Symbiface II disk";
+    public const string DefaultRsf3UsbFolder = "RSF3 USB";
+    public const string DefaultRsf3SdFolder = "RSF3 SD";
     public const string DefaultSymbiface2RomFile = "Symbiface II ROMs.bin";
 
     /// <summary>Folder of the files of the X-Mem, X-Mass and Albireo given by a name only (the settings folder).</summary>
@@ -184,6 +205,10 @@ public sealed class MachineProfile
     public string UsifacPath => ResolveData(UsifacFolder, "");
     /// <summary>Full path of the folder that is the disk of the Symbiface II.</summary>
     public string Symbiface2Path => ResolveData(Symbiface2Folder, "");
+    /// <summary>Full path of the USB stick of the RSF3.</summary>
+    public string Rsf3UsbPath => ResolveData(Rsf3UsbFolder, "");
+    /// <summary>Full path of the SD card of the RSF3.</summary>
+    public string Rsf3SdPath => ResolveData(Rsf3SdFolder, "");
     /// <summary>Full path of the file of the ROMs of the Symbiface II.</summary>
     public string Symbiface2RomPath => ResolveData(Symbiface2RomFile, "Symbiface II");
 
@@ -312,6 +337,16 @@ public sealed class MachineProfile
         p.Symbiface2RomFile = sf2Rom.Length == 0 ? DefaultSymbiface2RomFile : sf2Rom;
         p.Symbiface2RomSlots = long.TryParse(Get("Roms", "SymbifaceIIROMSlots", "-1"), out long slots) ? slots : -1;
         p.Symbiface2KeepAmsdos = GetBool("SymbifaceIIKeepAMSDOS", true);
+        p.Rsf3 = GetBool("RSF3", false);
+        string rsf3Usb = Get("Storage", "RSF3USBDirectory", "").Trim().TrimEnd('\\', '/');
+        p.Rsf3UsbFolder = rsf3Usb.Length == 0 ? DefaultRsf3UsbFolder : rsf3Usb;
+        string rsf3Sd = Get("Storage", "RSF3SDDirectory", "").Trim().TrimEnd('\\', '/');
+        p.Rsf3SdFolder = rsf3Sd.Length == 0 ? DefaultRsf3SdFolder : rsf3Sd;
+        p.Rsf3UsbDiskMB = int.TryParse(Get("Storage", "RSF3USBDiskMB", "512"), out int rsf3MB) ? Math.Clamp(rsf3MB, 128, 32768) : 512;
+        p.Rsf3Ram = GetBool("RSF3RAM", true);
+        p.Rsf3KeepAmsdos = GetBool("RSF3KeepAMSDOS", true);
+        p.Rsf3Network = GetBool("RSF3Network", false);
+        p.Rsf3NetworkCard = Get("Network", "RSF3Interface", "");
         p.UsifacBluetooth = Get("Network", "UsifacBluetooth", "");
         string module = Get("Network", "UsifacModule", "");
         p.UsifacModule = Enum.TryParse(module, true, out UsifacModuleKind kind) ? kind
@@ -420,6 +455,14 @@ public sealed class MachineProfile
         Set("Roms", "SymbifaceIIROMs", Symbiface2RomFile ?? DefaultSymbiface2RomFile);
         Set("Roms", "SymbifaceIIROMSlots", Symbiface2RomSlots.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Set("Emulator", "SymbifaceIIKeepAMSDOS", B(Symbiface2KeepAmsdos));
+        Set("Emulator", "RSF3", B(Rsf3));
+        Set("Storage", "RSF3USBDirectory", Rsf3UsbFolder ?? DefaultRsf3UsbFolder);
+        Set("Storage", "RSF3SDDirectory", Rsf3SdFolder ?? DefaultRsf3SdFolder);
+        Set("Storage", "RSF3USBDiskMB", Rsf3UsbDiskMB.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Set("Emulator", "RSF3RAM", B(Rsf3Ram));
+        Set("Emulator", "RSF3KeepAMSDOS", B(Rsf3KeepAmsdos));
+        Set("Emulator", "RSF3Network", B(Rsf3Network));
+        Set("Network", "RSF3Interface", Rsf3NetworkCard ?? "");
         Set("Network", "M4Interface", M4Network ?? "");
         Set("Emulator", "TechniMusique", B(TechniMusique));
         Set("Emulator", "PlayCity", B(PlayCity));
@@ -709,6 +752,42 @@ public sealed class MachineProfile
             {
                 warnings.Add(Lang.F("MachineProfile.Symbiface2DisabledFolder", path, ex.Message));
                 s.Symbiface2Folder = null;
+            }
+        }
+        // RSF3: its USB stick and SD card (folders made if needed), its RAM; not with the Symbiface II (the same ports of
+        // compatibility) nor the X-Mem (the same ROM numbers)
+        if (Rsf3 && s.Symbiface2Folder != null)
+            warnings.Add(Lang.T("MachineProfile.Rsf3DisabledSymbiface2"));
+        else if (Rsf3 && s.XMemRom != null)
+            warnings.Add(Lang.T("MachineProfile.Rsf3DisabledXMem"));
+        else if (Rsf3)
+        {
+            string usb = Rsf3UsbPath, sd = Rsf3SdPath;
+            try
+            {
+                Directory.CreateDirectory(usb);
+                Directory.CreateDirectory(sd);
+                s.Rsf3UsbFolder = usb;
+                s.Rsf3SdFolder = sd;
+                int mb = Math.Clamp(Rsf3UsbDiskMB, 128, 32768);
+                s.Rsf3UsbDiskSize = mb == 128 ? XMassImage.Size128 : mb == 512 ? XMassImage.Size512 : (long)mb * 1024 * 1024 / (16 * 63 * 512) * (16 * 63 * 512);
+                s.Rsf3Ram = Rsf3Ram;
+                s.Rsf3KeepAmsdos = Rsf3KeepAmsdos;
+                s.Rsf3Network = Rsf3Network;
+                s.Rsf3NetworkCard = string.IsNullOrWhiteSpace(Rsf3NetworkCard) ? null : Rsf3NetworkCard;
+                if (Rsf3Ram)
+                {
+                    // its 2 MB: the extended expansion (the blocks of 512 KB of port &78xx-&7Fxx), in place of the other RAM
+                    s.Use4MMemoryExtension = true;
+                    s.Use64kMemoryExtension = false;
+                    s.Use256kMemoryExtension = false;
+                    s.Use256kSiliconDisc = false;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                warnings.Add(Lang.F("MachineProfile.Rsf3DisabledFolder", usb + ", " + sd, ex.Message));
+                s.Rsf3UsbFolder = null;
             }
         }
         // USIfAC II: its USB key (made if needed)

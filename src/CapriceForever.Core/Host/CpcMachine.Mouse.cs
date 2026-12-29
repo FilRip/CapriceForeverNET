@@ -137,6 +137,7 @@ public unsafe partial class CpcMachine
                 break;
             case CpcMouseDevice.Symbiface:
                 SymbifaceMove((int)(x * Native.CPC_VISIBLE_SCR_WIDTH * 2), (int)(y * Native.CPC_VISIBLE_SCR_HEIGHT));
+                Rsf3MouseMove((int)(x * Native.CPC_VISIBLE_SCR_WIDTH * 2), (int)(y * Native.CPC_VISIBLE_SCR_HEIGHT));
                 break;
             case CpcMouseDevice.Multiplay:
                 MultiplayMove((int)(x * Native.CPC_VISIBLE_SCR_WIDTH * 2), (int)(y * Native.CPC_VISIBLE_SCR_HEIGHT));
@@ -147,6 +148,7 @@ public unsafe partial class CpcMachine
     /// <summary>The mouse left the CPC screen: the mice start again from the next position.</summary>
     void MouseLeaveCore()
     {
+        Rsf3MouseLeave();
         if (_mouseDevice == CpcMouseDevice.Amx)
             NativeCPC->amx_mouse_reset = 1;
         else if (_mouseDevice == CpcMouseDevice.Symbiface)
@@ -158,6 +160,8 @@ public unsafe partial class CpcMachine
     void MouseButtonChangedCore(CpcMouseButton button, bool pressed, double x, double y)
     {
         tNativeCPC* cpc = NativeCPC;
+        if (_mouseDevice == CpcMouseDevice.Symbiface)
+            Rsf3MouseButton(button, pressed);
         switch (_mouseDevice)
         {
             case CpcMouseDevice.MagnumLightPhaser:

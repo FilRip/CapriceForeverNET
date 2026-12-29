@@ -11,7 +11,7 @@ public unsafe partial class CpcMachine
     void UpdateSymbifacePorts() => SymbifacePortsActive = HasSymbifaceClock;
 
     /// <summary>The clock of the Symbiface II answers: its mouse is used, or a Cyboard or a Symbiface II is plugged.</summary>
-    bool HasSymbifaceClock => _mouseDevice == CpcMouseDevice.Symbiface || _settings.Cyboard || HasSymbiface2;
+    bool HasSymbifaceClock => _mouseDevice == CpcMouseDevice.Symbiface || _settings.Cyboard || HasSymbiface2 || HasRsf3;
 
     /// <summary>A Cyboard is plugged (option of the machine): its PS/2 mouse is the Symbiface II mouse.</summary>
     public bool HasCyboard => _settings.Cyboard;
@@ -22,7 +22,12 @@ public unsafe partial class CpcMachine
         CpcMachine m = _running;
         if (m == null || !m.HasSymbifaceClock)
             return;
-        if (m.HasSymbiface2)
+        if (m._rsf3 != null && port >= 0xFD40 && port <= 0xFD4F)
+        {
+            m._rsf3.Out(port, value);
+            return;
+        }
+        if (m.HasSymbiface2 || (m._rsf3 != null && m._rsf3.Sf2Enabled))
             m.Symbiface2Out(port, value);
         if (port == 0xFD15)
             m._symbifaceRtc.Select(value);
@@ -35,7 +40,13 @@ public unsafe partial class CpcMachine
     internal static void OnSymbifaceIn(ushort port, byte* value, byte* update)
     {
         CpcMachine m = _running;
-        if (m != null && m.HasSymbiface2)
+        if (m != null && m._rsf3 != null && port >= 0xFD40 && port <= 0xFD4F)
+        {
+            *value = m._rsf3.In(port);
+            *update = 1;
+            return;
+        }
+        if (m != null && (m.HasSymbiface2 || (m._rsf3 != null && m._rsf3.Sf2Enabled)))
             m.Symbiface2In(port);
         if (port == 0xFD06 && m != null && (m._settings.Cyboard || m.HasSymbiface2) && m.NativeCPC->UseXMass != 0)
         {

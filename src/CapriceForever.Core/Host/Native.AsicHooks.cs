@@ -98,6 +98,9 @@ public static unsafe partial class Native
     public static void SymbifaceIn(tNativeCPC* NativeCPC, ushort port, byte* value, byte* update) =>
         CpcMachine.OnSymbifaceIn(port, value, update);
 
+    /// <summary>The blocks of 512 KB of the extended RAM (port &amp;78xx-&amp;7Fxx): 7 for 4 MB, 3 for the 2 MB of the RSF3.</summary>
+    public static int Ram4mBlockMask = 7;
+
     /// <summary>The window of the ROMs of the Symbiface II at &amp;4000 is open: the hook of ga_memory_manager is called.</summary>
     public static bool Symbiface2RomWindowActive => CpcMachine.Symbiface2RomWindowActive;
 

@@ -57394,7 +57394,7 @@ public static unsafe partial class Native
             if ((NativeCPC->Use4MMemoryExtension != 0))
             {
                 if ((((((((int)(port.UChar.h)) & 248)) == 120)) && ((((val & 192u)) == 192u))))
-                    NativeCPC->ram_4mb_new_offset = ((uint)(((7 - ((((int)(port.UChar.h)) & 7)))) * 524288));
+                    NativeCPC->ram_4mb_new_offset = ((uint)(((7 - ((((int)(port.UChar.h)) & 7))) & Ram4mBlockMask) * 524288));
             }
             if ((((((int)(port.UChar.h)) & 128)) == 0))
             {

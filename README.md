@@ -553,6 +553,8 @@ Périphériques (*Machine > Réglages de la machine*, F4, et profils `.ini`) :
 - **Cyboard** (salafek) : un Symbiface II sans RAM ni ROM, avec un module Ethernet. Voir *Cyboard* plus bas.
 - **Symbiface II** (Dr.Zed, 2006) : disque dur IDE (un dossier du PC), 512 Ko de RAM, 32 ROM réinscriptibles,
   souris PS/2 et horloge. Voir *Symbiface II* plus bas.
+- **RSF3 / Symbiface 3** (TMTlogic) : 128 ROM, 2 Mo de RAM, clé USB et carte SD (deux dossiers du PC), souris USB,
+  horloge, Wi-Fi (réseau du PC) ; compatible Symbiface II. Voir *RSF3* plus bas.
 - **Techni-Musique** (synthétiseur vocal TMPI, MEA 8000) : la voix est mélangée au son du CPC, échantillon par
   échantillon. Test : disquette de démonstration, `RUN"DEMO"` (horloge parlante toutes les 10 secondes).
 - **PlayCity** : deux puces AY supplémentaires (ports &F8xx/&F9xx), en stéréo, plus son CTC.
@@ -844,6 +846,38 @@ depuis le BASIC : lecture du MBR et d'un fichier du dossier, écriture d'un sect
 fichiers et de dossiers vérifiés avec un disque modifié par mtools ; pas de SymbOS ici. Attention : choisir depuis
 le BASIC une ROM de la carte qui est vue (`OUT &DF00,n`) remplace le BASIC lui-même et plante, comme sur une vraie
 machine — les gestionnaires de ROM le font depuis la RAM.
+
+**RSF3 / Symbiface 3** (cartes de TMTlogic, 2018 et 2023) : *Réglages de la machine > Périphériques > RSF3*. Le
+microcontrôleur ARM de la carte est remplacé par l'émulateur, d'après le manuel de la carte : le CPC écrit un numéro
+de fonction sur &FD41 (0 à 7 : vide le tampon de &FD42+n), ses paramètres sur &FD42-&FD49, lit l'état sur &FD41
+(0 fait, 2 erreur : F72,4 et F72,5 donnent le numéro et le texte) et la réponse sur &FD42 (&FD43 pour les secteurs,
+&FD49 pour le Wi-Fi) ; &FD4F renvoie l'octet écrit, &FD4E est l'état du Wi-Fi. Deux dossiers du PC servent de
+stockage (créés au besoin, par défaut `RSF3 USB` et `RSF3 SD` dans le dossier des réglages) :
+- **la clé USB** : fichier par fichier (fonctions 47 à 49 : chemins de lecture et d'écriture, dossiers, chargement,
+  sauvegarde, catalogue, effacement) et secteur par secteur (51 lecture, 53 écriture, 52 protection, 55 présence et
+  taille), comme le disque du Symbiface II : un disque FAT32 fait du dossier, réécrit dans le dossier une seconde après
+  la dernière écriture. Ce que le CPC écrit fichier par fichier n'est vu secteur par secteur qu'au démarrage suivant ;
+- **la carte SD** : fichier par fichier (appareil 0) et la **table des ROM** `CPC/ROMTABLE/BANKnnn/ROMnnn.BIN`
+  (`ROMnnn.TXT` leur nom, `BANKNAME.TXT`, la banque de démarrage dans `STARTBANK.TXT`) : au démarrage, les ROM de la
+  banque sont chargées et vues par le CPC sur &DFxx (0 à 126) ; celles que le CPC change (F62, F63, F64, F66, la
+  fenêtre &FD17) y sont réécrites. Une ROM activée ou désactivée (F62,3, `|ROMSET`) l'est au prochain reset ;
+- **2 Mo de RAM** : l'extension étendue (port &78xx-&7Fxx, les premiers 512 Ko comme une extension standard, les blocs
+  4 à 7 revenant sur 0 à 3), à la place des autres options de RAM ; case pour la couper ;
+- **souris USB** (F20 : déplacements, boutons, molette ; F79) : la souris du PC, donnée à la carte au démarrage comme
+  pour la Cyboard ; **horloge** (F100 à F111, en BCD par F103/F104, registres F105) : l'heure du PC, réglable ;
+- **Wi-Fi** (fonction 90 : nom → adresse, canal libre, connexion TCP, envoi, octets reçus lus sur &FD45-&FD48,
+  fermeture, configuration IP) : de vraies connexions par le réseau du PC si la case est cochée, sinon la carte est
+  hors ligne ; sous la case, la carte réseau du PC qui sert de réseau (celle du système par défaut), comme pour la
+  M4, la Net4CPC et la Cyboard ;
+- **compatibilité Symbiface II** (F72,23) : souris &FD10, horloge &FD14-&FD15, ROM &FD11/&FD17 (sur les 128 ROM).
+
+Système : F70, F71 (« System: Tmtlogic Symbiface RSF3... », que les logiciels testent), F72 (reset du CPC par F72,0,
+date du firmware, mémoire totale de 4 Mo par F72,14/15...), F125 (mesures). Sans l'audio (VS1053, SE-ONE), l'écran
+TFT, l'OLED, la télécommande, le FTP, TMTNET, le disque HD20 ni le mode M4 : ces fonctions répondent comme une carte qui
+ne les a pas (ou hors ligne). La RSF3 ne va ni avec le Symbiface II (mêmes ports) ni avec l'X-Mem (mêmes numéros de
+ROM). Essayé avec la ROM SF3-RSX de SOS dans la table des ROM (`|VER`, `|ROMS`, `|ROMSET`, `|MEASURE`, `|GERR`) et
+depuis le BASIC : écho, horloge, lecture du MBR de la clé, lecture d'un fichier de la clé, écriture dans une ROM
+réécrite dans la table, RAM de 2 Mo, connexion TCP à un serveur du PC et sa réponse.
 
 Mémoire (*Outils > Mémoire*, fenêtre à part, redimensionnable) : des lignes d'octets et leur texte, lues 3 fois par
 seconde, autant de lignes que la hauteur de la fenêtre en contient, avec une barre de défilement verticale sur les

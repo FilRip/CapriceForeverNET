@@ -169,6 +169,15 @@ if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
         Pump(400);
         dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_symbiface2.png"));
         dlg.Symbiface2ForTest.IsChecked = false;
+        // the RSF3: checking it unchecks the Symbiface II (the same ports)
+        dlg.Symbiface2ForTest.IsChecked = true;
+        dlg.Rsf3ForTest.IsChecked = true;
+        Pump(100);
+        Console.WriteLine($"RSF3 cochée : Symbiface II {dlg.Symbiface2ForTest.IsChecked}");
+        Avalonia.Controls.ControlExtensions.BringIntoView(dlg.Rsf3ForTest, new Avalonia.Rect(0, 0, 10, 420));
+        Pump(400);
+        dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_rsf3.png"));
+        dlg.Rsf3ForTest.IsChecked = false;
     }
     // the row of the cartridge (CPC+), its list of built-in cartridges open
     Button builtIn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.Button>().FirstOrDefault(b => (b.Content as string)?.StartsWith("Intégrée") == true);
@@ -1375,6 +1384,91 @@ if (Environment.GetEnvironmentVariable("SYMBIFACE2") is string sf2Root)
         Sf2Type("X=INP(&FD11)\n");
         Console.WriteLine($"Symbiface II : ROM 5 vue {seen}, cachée par OUT &FD11 {hidden}, revue par INP &FD11 {sf2.NativeCPC->memmap_ROM[5] != null}");
     }
+}
+
+if (Environment.GetEnvironmentVariable("RSF3") is string rsf3Root)
+{
+    // RSF3 (its own machine, a 6128 from the BASIC): USB stick and SD card in RSF3 (emptied; RSF3_ROM, a ROM of the CPC,
+    // put in ROM 5 of the ROM table, e.g. the SF3-RSX of SOS: its |VER and |ROMS shown in RSF3/rsf3.png); the CPC reads
+    // the echo, the clock, the MBR of the stick (F51), a file of the stick (F47,10 + F48), writes a byte of ROM 5 (F62,7,
+    // written back into the ROM table), uses the 2 MB of RAM (block 1 seen again at &7Axx), connects to a TCP server of the
+    // PC (F90) and gets its answer
+    string rsf3Usb = Path.Combine(rsf3Root, "usb"), rsf3Sd = Path.Combine(rsf3Root, "sd"), rsf3Bank = Path.Combine(rsf3Sd, "CPC", "ROMTABLE", "BANK000");
+    foreach (string d in new[] { rsf3Usb, rsf3Sd })
+        if (Directory.Exists(d))
+            Directory.Delete(d, true);
+    Directory.CreateDirectory(rsf3Usb);
+    Directory.CreateDirectory(rsf3Bank);
+    File.WriteAllText(Path.Combine(rsf3Usb, "HELLO.TXT"), "Bonjour de la cle USB");
+    string rsf3Rom = Environment.GetEnvironmentVariable("RSF3_ROM");
+    byte[] rom5 = rsf3Rom != null ? File.ReadAllBytes(rsf3Rom) : [.. Enumerable.Repeat((byte)0xFF, 16384)];
+    if (rsf3Rom == null)
+        rom5[0] = 0xFF;
+    File.WriteAllBytes(Path.Combine(rsf3Bank, "ROM005.BIN"), rom5);
+    MachineProfile rsf3Profile = MachineProfile.BuiltIn.First(p => p.Name == "CPC 6128 UK").Clone();
+    rsf3Profile.Rsf3 = true;
+    rsf3Profile.Rsf3UsbFolder = rsf3Usb;
+    rsf3Profile.Rsf3SdFolder = rsf3Sd;
+    rsf3Profile.Rsf3Network = true;
+    using CpcMachine rsf3 = new(rsf3Profile.CreateSettings(null, []));
+    rsf3.Start();
+    void Rsf3Frames(int n)
+    {
+        for (int i = 0; i < n; i++)
+            rsf3.RunFrame();
+    }
+    void Rsf3Type(string text, int extra)
+    {
+        rsf3.TypeText(text.Replace("\n", "\r"));
+        Rsf3Frames(30 + text.Length * 3 + extra);
+    }
+    Rsf3Frames(200);
+    if (rsf3Rom != null)
+    {
+        Rsf3Type("MODE 2:|VER\n|ROMS\n", 300);
+        unsafe
+        {
+            CapriceForever.Core.Imaging.PngWriter.Save(Path.Combine(rsf3Root, "rsf3.png"), rsf3.ScreenBits, CpcMachine.ScreenWidth, CpcMachine.ScreenHeight, rsf3.ScreenBytesRow);
+        }
+    }
+    System.Net.Sockets.TcpListener echo = new(System.Net.IPAddress.Loopback, 0);
+    echo.Start();
+    int echoPort = ((System.Net.IPEndPoint)echo.LocalEndpoint).Port;
+    new Thread(() =>
+    {
+        using System.Net.Sockets.TcpClient c = echo.AcceptTcpClient();
+        System.Net.Sockets.NetworkStream st = c.GetStream();
+        byte[] b = new byte[64];
+        int n = st.Read(b);
+        st.Write(System.Text.Encoding.ASCII.GetBytes("ECHO:" + System.Text.Encoding.ASCII.GetString(b, 0, n)));
+        Thread.Sleep(3000);
+    }) { IsBackground = true }.Start();
+    Rsf3Type(string.Join("\n",
+        "10 OUT &FD4F,234:POKE &9000,INP(&FD4F)",
+        "20 OUT &FD41,104:POKE &9001,INP(&FD42):POKE &9002,INP(&FD42):POKE &9003,INP(&FD42)",
+        "30 OUT &FD41,1:OUT &FD43,0:OUT &FD43,0:OUT &FD43,0:OUT &FD43,0:OUT &FD43,1:OUT &FD41,51:POKE &9004,INP(&FD41)",
+        "35 FOR I=0 TO 511:POKE &9100+I,INP(&FD43):NEXT:POKE &9005,INP(&FD43)",
+        "40 OUT &FD41,0:OUT &FD42,10:OUT &FD42,1:A$=\"HELLO.TXT\":FOR I=1 TO LEN(A$):OUT &FD42,ASC(MID$(A$,I,1)):NEXT:OUT &FD41,47",
+        "45 POKE &9006,INP(&FD41):OUT &FD41,48:N=INP(&FD42)*256+INP(&FD42):POKE &9007,N:FOR I=0 TO N-1:POKE &9300+I,INP(&FD42):NEXT",
+        "50 OUT &FD41,0:OUT &FD42,7:OUT &FD42,5:OUT &FD42,&3F:OUT &FD42,&FF:OUT &FD42,&5A:OUT &FD41,62:POKE &9008,INP(&FD41)",
+        "60 OUT &7E00,&C4:POKE &4000,77:OUT &7F00,&C4:POKE &4000,11:OUT &7A00,&C4:POKE &9009,PEEK(&4000):OUT &7F00,&C0",
+        "70 OUT &FD41,7:OUT &FD49,13:OUT &FD41,90:S=INP(&FD49)",
+        $"75 OUT &FD41,7:OUT &FD49,5:OUT &FD49,127:OUT &FD49,0:OUT &FD49,0:OUT &FD49,1:OUT &FD49,{echoPort >> 8}:OUT &FD49,{echoPort & 255}:OUT &FD49,S:OUT &FD41,90",
+        "80 W=INP(&FD4E):IF W=1 THEN 80 ELSE POKE &900B,W:POKE &900C,S",
+        "85 OUT &FD41,7:OUT &FD49,8:OUT &FD49,S:OUT &FD49,72:OUT &FD49,73:OUT &FD41,90",
+        "RUN", ""), 2000);
+    // the answer of the server comes in real time (the emulation runs faster here): read after a moment
+    Thread.Sleep(500);
+    Rsf3Type(string.Join("\n",
+        "OUT &FD41,7:OUT &FD49,18:OUT &FD49,S:OUT &FD41,90:N=INP(&FD49)*256+INP(&FD49):POKE &900A,N",
+        "FOR I=0 TO N-1:POKE &9400+I,INP(&FD45+S):NEXT:OUT &FD41,7:OUT &FD49,10:OUT &FD49,S:OUT &FD41,90", ""), 300);
+    byte Rp(int a) => rsf3.PeekBlock(0, (ushort)a);
+    string Rs(int at, int n) => new(Enumerable.Range(0, n).Select(i => (char)Rp(at + i)).ToArray());
+    Console.WriteLine($"RSF3 : écho {Rp(0x9000)}, date {Rp(0x9001):X2}/{Rp(0x9002):X2}/{Rp(0x9003):X2}, F51 {Rp(0x9004)} MBR {Rp(0x9100 + 510):X2} {Rp(0x9100 + 511):X2} fin {Rp(0x9005):X2}");
+    Console.WriteLine($"RSF3 : fichier \"{Rs(0x9300, Rp(0x9007))}\" (état {Rp(0x9006)}), F62,7 {Rp(0x9008)}, RAM bloc 1 en &7Axx {Rp(0x9009)}, réseau \"{Rs(0x9400, Rp(0x900A))}\" (canal {Rp(0x900C)}, Wi-Fi {Rp(0x900B)})");
+    Rsf3Frames(80);
+    byte[] saved = File.ReadAllBytes(Path.Combine(rsf3Bank, "ROM005.BIN"));
+    Console.WriteLine($"RSF3 : ROM005.BIN [&3FFF] = {saved[0x3FFF]:X2}");
 }
 
 if (Environment.GetEnvironmentVariable("TYPEDCHARS") is string typedShot)

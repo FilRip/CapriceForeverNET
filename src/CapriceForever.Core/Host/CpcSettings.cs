@@ -86,4 +86,18 @@ public sealed class CpcSettings
     public uint Symbiface2RomSlots;
     /// <summary>Symbiface II: the ROM 7 is left to the CPC (AMSDOS), even when the 7 of the board is seen.</summary>
     public bool Symbiface2KeepAmsdos = true;
+    /// <summary>RSF3: folder of the PC that is its USB stick; null = no RSF3.</summary>
+    public string Rsf3UsbFolder;
+    /// <summary>RSF3: folder of the PC that is its SD card (its ROM table CPC/ROMTABLE).</summary>
+    public string Rsf3SdFolder;
+    /// <summary>RSF3: size of its USB stick seen as a disk, in bytes.</summary>
+    public long Rsf3UsbDiskSize = 512L * 1024 * 1024;
+    /// <summary>RSF3: its 2 MB of RAM are on.</summary>
+    public bool Rsf3Ram = true;
+    /// <summary>RSF3: the ROM 7 is left to the CPC (AMSDOS).</summary>
+    public bool Rsf3KeepAmsdos = true;
+    /// <summary>RSF3: its Wi-Fi may use the network of the PC.</summary>
+    public bool Rsf3Network;
+    /// <summary>RSF3: network card of the PC used by its Wi-Fi (its id); null: the one of the system.</summary>
+    public string Rsf3NetworkCard;
 }

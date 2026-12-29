@@ -175,6 +175,15 @@ if hook not in text:
     indent = text[line:unchecked_end]
     text = text[:line] + indent + "    " + hook + "\n" + text[line:]
 
+# - Extended RAM of 2 MB (RSF3): the 512 KB block chosen by the port &78xx-&7Fxx is masked (Ram4mBlockMask: 7 for the
+#   4 MB expansion, 3 for 2 MB, the blocks 4-7 being the blocks 0-3 again).
+import re as _re
+_ram = _re.compile(r"(NativeCPC->ram_4mb_new_offset = \(\(uint\)\(\(\(7 - \(\(\(\(int\)\(port\.UChar\.h\)\) & 7\)\)\)\))( \* 524288\)\);)")
+if "Ram4mBlockMask" not in text:
+    if not _ram.search(text):
+        sys.exit("patches.py: the 4 MB expansion offset was not found in Native_CPCExecute.g.cs")
+    text = _ram.sub(lambda m: m.group(1)[:-1] + " & Ram4mBlockMask)" + m.group(2), text, count=1)
+
 path.write_text(text, encoding="utf-8")
 print("patches.py: DMA, FDC head, speech, M4, YM, USIfAC, Symbiface, Net4CPC, lightgun, port breakpoint, execution history and Symbiface II ROM hooks in place")
 

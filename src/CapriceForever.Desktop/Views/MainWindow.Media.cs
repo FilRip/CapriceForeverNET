@@ -32,15 +32,15 @@ public partial class MainWindow
     static FilePickerFileType CartridgeFiles => new(Lang.T("Main.CPCGX4000CartridgesCpr")) { Patterns = new[] { "*.cpr", "*.CPR" } };
     static FilePickerFileType AllCpcFiles => new(Lang.T("Main.CPCFilesDskSnaCdtTzxCswWavCprZip"))
     {
-        Patterns = new[] { "*.dsk", "*.ipf", "*.raw", "*.sna", "*.cdt", "*.tzx", "*.csw", "*.wav", "*.cpr", "*.zip",
-                         "*.DSK", "*.IPF", "*.RAW", "*.SNA", "*.CDT", "*.TZX", "*.CSW", "*.WAV", "*.CPR", "*.ZIP" }
+        Patterns = new[] { "*.dsk", "*.ipf", "*.raw", "*.sna", "*.cdt", "*.tzx", "*.csw", "*.wav", "*.cpr", "*.zip", "*.rar",
+                         "*.DSK", "*.IPF", "*.RAW", "*.SNA", "*.CDT", "*.TZX", "*.CSW", "*.WAV", "*.CPR", "*.ZIP", "*.RAR" }
     };
 
-    /// <summary>Same filter plus the .zip archives (open dialogs).</summary>
+    /// <summary>Same filter plus the .zip and .rar archives (open dialogs).</summary>
     static FilePickerFileType WithZip(FilePickerFileType t) =>
-        new(t.Name.Replace(")", ", *.zip)"))
+        new(t.Name.Replace(")", ", *.zip, *.rar)"))
         {
-            Patterns = t.Patterns.Concat(new[] { "*.zip", "*.ZIP" }).ToArray()
+            Patterns = t.Patterns.Concat(new[] { "*.zip", "*.ZIP", "*.rar", "*.RAR" }).ToArray()
         };
 
     enum MediaKind

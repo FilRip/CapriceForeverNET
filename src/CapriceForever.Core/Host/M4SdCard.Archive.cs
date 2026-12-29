@@ -1,5 +1,5 @@
 // CapriceForever.Core - An archive of the micro SD card of the M4 Board entered as a folder: a ZIP archive
-// (|CD,"GAMES.ZIP") or an ISO 9660 image (|CD,"CPC.ISO"). CAT shows its files, LOAD, RUN, SAVE, |ERA, |REN, |MKDIR,
+// (|CD,"GAMES.ZIP"), a RAR archive (|CD,"GAMES.RAR", read only) or an ISO 9660 image (|CD,"CPC.ISO"). CAT shows its files, LOAD, RUN, SAVE, |ERA, |REN, |MKDIR,
 // |COPYF work in it as on the card, a DSK image or a cartridge in it is entered as on the card.
 // A ZIP archive is read into memory when it is entered, and written again (all of it) at each change; an ISO image
 // is read only, and read as needed (only its folders seen are kept in memory: an image of several hundred MB uses
@@ -15,13 +15,19 @@ namespace CapriceForever.Core.Host;
 public sealed partial class M4SdCard
 {
     const string ReadOnlyIso = "Read only (ISO image).";
+    const string ReadOnlyRar = "Read only (RAR archive).";
+
+    /// <summary>The answer to a change in an archive read only (ISO image, RAR archive).</summary>
+    string ReadOnlyArchive => _archive is RarFolder ? ReadOnlyRar : ReadOnlyIso;
 
     static bool IsZip(string name) => name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
 
     static bool IsIso(string name) => name.EndsWith(".iso", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>A file entered as a folder that is an archive: a ZIP archive, an ISO image.</summary>
-    static bool IsArchive(string name) => IsZip(name) || IsIso(name);
+    static bool IsRar(string name) => name.EndsWith(".rar", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A file entered as a folder that is an archive: a ZIP or RAR archive, an ISO image.</summary>
+    static bool IsArchive(string name) => IsZip(name) || IsRar(name) || IsIso(name);
 
     static string ArchiveJoin(string dir, string name) => dir.Length == 0 ? name : dir + "/" + name;
 
@@ -53,7 +59,7 @@ public sealed partial class M4SdCard
         try
         {
             string file = System.IO.Path.Combine(FullDir(dir), name);
-            IArchive archive = IsIso(name) ? IsoImage.Open(file, name) : ZipFolder.Load(file, name);
+            IArchive archive = IsIso(name) ? IsoImage.Open(file, name) : IsRar(name) ? RarFolder.Load(file, name) : ZipFolder.Load(file, name);
             if (archive == null)
                 return false;
             _current = dir;
@@ -258,7 +264,7 @@ public sealed partial class M4SdCard
         if (mask.Length == 0)
             return "Bad file name.";
         if (_archive.ReadOnly)
-            return ReadOnlyIso;
+            return ReadOnlyArchive;
         Regex regex = Mask(mask);
         string[] files = _archive.Names(dir, false).ToArray();
         Dictionary<string, string> aliases = ShortNames(files);
@@ -280,7 +286,7 @@ public sealed partial class M4SdCard
     string RenameInArchive(string d1, string n1, string d2, string n2)
     {
         if (_archive.ReadOnly)
-            return ReadOnlyIso;
+            return ReadOnlyArchive;
         string r1 = FindInArchive(d1, n1);
         string r2 = FindInArchive(d2, n2);
         (string fromDir, string from, string toDir, string to) = r1 != null && r2 == null ? (d1, r1, d2, n2)
@@ -306,7 +312,7 @@ public sealed partial class M4SdCard
         if (name.Length == 0)
             return "Bad directory name.";
         if (_archive.ReadOnly)
-            return ReadOnlyIso;
+            return ReadOnlyArchive;
         if (FindInArchive(dir, name) != null)
             return $"{name} already exists.";
         _archive.AddFolder(ArchiveJoin(dir, name));
@@ -347,7 +353,7 @@ public sealed partial class M4SdCard
         if (l.Archive)
         {
             if (_archive.ReadOnly)
-                return ReadOnlyIso;
+                return ReadOnlyArchive;
             _archive.Put(ArchiveJoin(l.Dir, l.Real ?? l.Name), data);
             return _archive.Save();
         }

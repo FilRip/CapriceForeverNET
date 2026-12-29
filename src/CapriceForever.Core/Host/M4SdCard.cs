@@ -7,9 +7,9 @@
 // there, the sectors read and written by the BIOS commands are its own; the image is written again at each change.
 // A disk game converted to a cartridge (.CPR with the disk in its pages, see CartridgeDisk) is entered the same way,
 // read only.
-// A ZIP archive (|CD,"GAMES.ZIP") or an ISO image (|CD,"CPC.ISO", read only) is entered as a folder too: its files
-// and folders are read (and written, for a ZIP) as those of the card, a DSK image or a cartridge in it can be
-// entered; |CD,".." at its root, or a path from the root of the card, leaves it (see M4SdCard.Archive.cs).
+// A ZIP archive (|CD,"GAMES.ZIP"), a RAR archive or an ISO image (|CD,"CPC.ISO"; these two read only) is entered as
+// a folder too: its files and folders are read (and written, for a ZIP) as those of the card, a DSK image or a
+// cartridge in it can be entered; |CD,".." at its root, or a path from the root of the card, leaves it (see M4SdCard.Archive.cs).
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -1471,6 +1471,28 @@ if (Environment.GetEnvironmentVariable("RSF3") is string rsf3Root)
     Console.WriteLine($"RSF3 : ROM005.BIN [&3FFF] = {saved[0x3FFF]:X2}");
 }
 
+if (Environment.GetEnvironmentVariable("RAR") is string rarFile)
+{
+    // a .rar archive (RAR=archive): its files listed and read as those of a .zip, then entered as a folder by the M4
+    // (|CD on a copy in a card RAR_M4, emptied): its folders, a file read, a change refused (read only)
+    IReadOnlyList<(string Name, long Size)> rarList = MediaArchive.List(rarFile);
+    byte[] rarFirst = MediaArchive.Read(MediaArchive.Combine(rarFile, rarList[0].Name));
+    Console.WriteLine($"RAR : {rarList.Count} fichiers ({string.Join(", ", rarList.Select(e => e.Name))}), {rarList[0].Name} lu : {rarFirst.Length} octets");
+    string m4Card = Environment.GetEnvironmentVariable("RAR_M4") ?? Path.Combine(Path.GetTempPath(), "rar_m4");
+    if (Directory.Exists(m4Card))
+        Directory.Delete(m4Card, true);
+    Directory.CreateDirectory(m4Card);
+    File.Copy(rarFile, Path.Combine(m4Card, "GAMES.RAR"));
+    M4SdCard m4 = new(m4Card);
+    bool entered = m4.ChangeDirectory("GAMES.RAR");
+    m4.SetDirectoryArguments("");
+    List<string> names = [];
+    for (byte[] e = m4.ReadDirectory(null); e != null && e.Length > 0 && e[0] != 0; e = m4.ReadDirectory(null))
+        names.Add(System.Text.Encoding.Latin1.GetString(e).Replace("\0", "").Trim());
+    Console.WriteLine($"RAR M4 : |CD {entered} {m4.CurrentPath}, CAT : {string.Join(" | ", names)}, |ERA : {m4.Erase("X")}");
+    m4.Dispose();
+}
+
 if (Environment.GetEnvironmentVariable("TYPEDCHARS") is string typedShot)
 {
     // Entrées > Utiliser la redéfinition des touches du clavier: the key left of the right SHIFT of a French PC

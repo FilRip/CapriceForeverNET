@@ -310,10 +310,12 @@ public static unsafe partial class LibretroCore
         }
     }
 
-    /// <summary>A file given by its path: in a ZIP (archive.zip#file.dsk) or alone (a ZIP: its first media file).</summary>
+    /// <summary>A file given by its path: in a ZIP or a RAR (archive.zip#file.dsk) or alone (an archive: its first media file).</summary>
     static byte[] ReadContent(string path)
     {
         int hash = path.IndexOf('#');
+        if (hash > 0 && !File.Exists(path) && MediaArchive.IsRar(path[..hash]))
+            return MediaArchive.Read(MediaArchive.Combine(path[..hash], path[(hash + 1)..]));
         if (hash > 0 && !File.Exists(path))
         {
             using System.IO.Compression.ZipArchive zip = System.IO.Compression.ZipFile.OpenRead(path[..hash]);

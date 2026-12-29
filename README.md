@@ -523,8 +523,8 @@ l'application termine aussi la vidéo.
 Fichiers : disquettes `.dsk`, `.ipf` et `.raw` (lecteurs A et B, enregistrement des modifications), cassettes `.cdt`, `.tzx`,
 `.csw` et `.wav`, snapshots `.sna` (chargement et enregistrement). Un fichier glissé sur la fenêtre est
 chargé et lancé automatiquement (`RUN"` détecté sur la disquette, `|TAPE` + `RUN"` pour une cassette).
-Archives `.zip` : acceptées partout (ouvrir et lancer, glisser-déposer, menus des lecteurs, cassette,
-snapshot, cartouche). Un seul fichier compatible est inséré directement ; s'il y en a plusieurs, une
+Archives `.zip` et `.rar` : acceptées partout (ouvrir et lancer, glisser-déposer, menus des lecteurs, cassette,
+snapshot, cartouche ; les `.rar`, RAR 1.5 à 5 et archives « solides », sont lues avec SharpCompress, en C#). Un seul fichier compatible est inséré directement ; s'il y en a plusieurs, une
 fenêtre demande lequel insérer. L'archive n'est jamais modifiée : une disquette d'archive modifiée par le CPC
 s'enregistre dans un nouveau fichier `.dsk` (proposé à côté de l'archive).
 
@@ -665,6 +665,10 @@ de Caprice Forever ; faite d'après le source de la ROM et la documentation de D
   (`|CD,"JEU.DSK"`), et ses modifications sont écrites dans l'archive. L'archive est lue en mémoire à l'entrée
   (64 Mo au plus une fois décompressée) et réécrite entièrement à chaque modification. Un chemin depuis la racine
   (`/JEUX.ZIP/X.BAS`) n'entre pas dans une archive : il faut y être.
+- **Archives RAR** (ajout de l'émulateur aussi) : une archive `.rar` s'ouvre de la même façon (`|CD,"JEUX.RAR"`,
+  sous-dossiers, `CAT`, `LOAD`, `RUN`, `|COPYF` vers la carte, une image DSK ou une cartouche dedans s'ouvre), mais en
+  lecture seule (aucun programme libre n'écrit le RAR) : `SAVE`, `|ERA`, `|REN`, `|MKDIR` y répondent « Read only (RAR
+  archive). ». Lue en mémoire à l'entrée (64 Mo au plus), en une passe pour une archive solide.
 - **Images ISO** (CD, DVD ; ajout de l'émulateur aussi) : une image `.iso` (ISO 9660) s'ouvre de la même façon,
   en lecture seule : `|CD,"CPC.ISO"`, ses dossiers, `CAT` (fichiers marqués en lecture seule, tailles en Mo au-delà
   de 9999K), `LOAD`, `RUN`, `|COPYF` vers la carte, `|DSKX`, et les images DSK ou cartouches qu'elle contient

@@ -551,6 +551,8 @@ Périphériques (*Machine > Réglages de la machine*, F4, et profils `.ini`) :
   bas.
 - **Net4CPC** (salafek) : carte Ethernet (WIZnet W5100S). Voir *Net4CPC* plus bas.
 - **Cyboard** (salafek) : un Symbiface II sans RAM ni ROM, avec un module Ethernet. Voir *Cyboard* plus bas.
+- **Symbiface II** (Dr.Zed, 2006) : disque dur IDE (un dossier du PC), 512 Ko de RAM, 32 ROM réinscriptibles,
+  souris PS/2 et horloge. Voir *Symbiface II* plus bas.
 - **Techni-Musique** (synthétiseur vocal TMPI, MEA 8000) : la voix est mélangée au son du CPC, échantillon par
   échantillon. Test : disquette de démonstration, `RUN"DEMO"` (horloge parlante toutes les 10 secondes).
 - **PlayCity** : deux puces AY supplémentaires (ports &F8xx/&F9xx), en stéréo, plus son CTC.
@@ -808,6 +810,40 @@ La Cyboard ne va ni avec l'X-Mass ni avec la Net4CPC (mêmes ports) : cocher l'u
 qui aurait les deux démarre avec la Cyboard seule (message). Sans image de Compact Flash, la carte fonctionne sans
 carte (message au démarrage). Essayé depuis les ports (horloge à l'heure du PC, IDENTIFY de la Compact Flash, VERR =
 &51 du W5100S) ; pas de SymbOS ici.
+
+**Symbiface II** (carte de Dr.Zed, 2006) : *Réglages de la machine > Périphériques > Symbiface II*. Comme pour les
+cartes M4, USIfAC II et Albireo, son stockage est **un dossier du PC** (*Dossier du disque*, par défaut
+`Symbiface II disk` dans le dossier des réglages, créé au besoin) :
+- **le disque dur IDE** (&FD06-&FD0F, l'interface IDE de l'X-Mass, LBA et CHS ; &FD06 rend l'état alternatif) : au
+  démarrage de la machine, l'émulateur fait du dossier un disque FAT32 de 128 Mo, 512 Mo, 2 Go ou 8 Go (table de
+  partitions et secteur de démarrage comme un disque formaté sur PC, noms longs, sous-dossiers, dates). Les secteurs
+  des fichiers sont lus dans les fichiers eux-mêmes ; ce que le CPC écrit est gardé en mémoire puis, une seconde
+  après la dernière écriture (et à l'arrêt de la machine), **réécrit dans le dossier** : fichiers et dossiers
+  nouveaux, modifiés, renommés et effacés. Les changements faits sur le PC pendant que le CPC tourne sont vus au
+  prochain démarrage de la machine (le système du CPC garde sa propre copie des tables du disque). Un formatage par
+  le CPC avec d'autres valeurs arrête la réécriture (message) plutôt que de vider le dossier ; un fichier qui ne tient
+  plus sur le disque, ou de 4 Go ou plus, est laissé de côté (message) ;
+- **les 512 Ko de RAM** (&7Fxx, C0 à FF) : l'extension standard (dk'tronics), toujours là avec la carte ;
+- **les 32 ROM réinscriptibles** (512 Ko de RAM statique gardée par une pile, ici le *Fichier des ROM*, par défaut
+  `Symbiface II ROMs.bin` dans le dossier `Symbiface II` des réglages) : &DFxx (décodé en entier, seuls les 5 bits
+  bas du numéro comptent : les 32 ROM reviennent tous les 32 numéros, à la place des ROM du CPC de mêmes numéros) ;
+  `INP(&FD11)` les montre, `OUT &FD11` les cache ; `INP(&FD17)` montre la ROM choisie par &DFxx en &4000-&7FFF pour
+  la lire et l'écrire (quels que soient les interrupteurs), `OUT &FD17` termine. Les ROM changées par le CPC
+  (ROManager...) sont réécrites dans leur fichier. Dans les réglages, la liste montre ce que contient chaque ROM
+  (*Charger une ROM...* y met une ROM du PC, en-tête AMSDOS de 128 octets enlevé ; *Vider* l'efface) ; les cases 0 à
+  31 sont les interrupteurs (ROM 0-7) et le cavalier J2 (ROM 8-31) : les ROM vues par le CPC (par défaut celles qui
+  contiennent une ROM). *Laisser la ROM 7 au CPC* garde AMSDOS même si la 7 de la carte est vue (sur une vraie
+  carte, remplacer la 7 marche plus ou moins bien selon les CPC) ;
+- **la souris PS/2** (&FD10) et **l'horloge** (DS12887, &FD14-&FD15) : comme pour la Cyboard (la souris du PC lui est
+  donnée au démarrage quand aucun autre périphérique ne l'a).
+
+Le Symbiface II ne va ni avec l'X-Mass, ni avec la Cyboard (mêmes ports IDE), ni avec l'X-Mem (même RAM, mêmes
+numéros de ROM) : cocher l'un décoche les autres. Logiciels côté CPC : SymbOS, UniDOS, HDCPM, ROManager. Essayé
+depuis le BASIC : lecture du MBR et d'un fichier du dossier, écriture d'un secteur revenue dans le fichier du PC,
+écriture d'une ROM par &FD17 puis enregistrement, &FD11, horloge, RAM C4 ; création, renommage et effacement de
+fichiers et de dossiers vérifiés avec un disque modifié par mtools ; pas de SymbOS ici. Attention : choisir depuis
+le BASIC une ROM de la carte qui est vue (`OUT &DF00,n`) remplace le BASIC lui-même et plante, comme sur une vraie
+machine — les gestionnaires de ROM le font depuis la RAM.
 
 Mémoire (*Outils > Mémoire*, fenêtre à part, redimensionnable) : des lignes d'octets et leur texte, lues 3 fois par
 seconde, autant de lignes que la hauteur de la fenêtre en contient, avec une barre de défilement verticale sur les

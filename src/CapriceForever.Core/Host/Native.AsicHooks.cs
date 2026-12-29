@@ -97,6 +97,12 @@ public static unsafe partial class Native
     /// <summary>Read of a port (hook in z80_IN_handler): the clock of the Symbiface II.</summary>
     public static void SymbifaceIn(tNativeCPC* NativeCPC, ushort port, byte* value, byte* update) =>
         CpcMachine.OnSymbifaceIn(port, value, update);
+
+    /// <summary>The window of the ROMs of the Symbiface II at &amp;4000 is open: the hook of ga_memory_manager is called.</summary>
+    public static bool Symbiface2RomWindowActive => CpcMachine.Symbiface2RomWindowActive;
+
+    /// <summary>End of ga_memory_manager: the ROM of the Symbiface II selected by &amp;DFxx at &amp;4000-&amp;7FFF.</summary>
+    public static void Symbiface2RomWindow(tNativeCPC* NativeCPC) => CpcMachine.OnSymbiface2RomWindow(NativeCPC);
 }
 
 public static unsafe partial class Native

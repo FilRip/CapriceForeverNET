@@ -45,6 +45,7 @@ public sealed unsafe partial class CpcMachine
     void TickXMem()
     {
         TickXMass();
+        TickSymbiface2();
         if (XMemFlash == null || NativeCPC->XMEM_modified == 0)
         {
             _xmemDirtyFrames = 0;
@@ -98,11 +99,25 @@ public sealed unsafe partial class CpcMachine
     /// <summary>TEmulator::Start (USE_XMASS): the disk image, its size, the sector buffer of the IDE.</summary>
     void SetupXMass(tNativeCPC* cpc)
     {
-        if (_settings.XMassPath == null)
+        if (_settings.XMassPath == null && _settings.Symbiface2Folder == null)
             return;
         tIDE* ide = cpc->IDE;
         ide->sector_size = (uint)Native.IDE_DOM_512M_SECTOR_SIZE;
         ide->nb_sectors = 0;
+        // Symbiface II: its disk is a folder of the PC
+        if (_settings.Symbiface2Folder != null)
+        {
+            FolderFatDisk disk = OpenSymbiface2Disk();
+            if (disk != null)
+            {
+                ide->nb_sectors = (uint)(disk.Length / ide->sector_size);
+                (ide->nb_cylinders, ide->nb_heads, ide->nb_sectors_per_cylinder) = XMassGeometry(disk.Length);
+            }
+            _ideCache = (byte*)NativeMemory.AllocZeroed(ide->sector_size);
+            ide->cacheP = _ideCache;
+            ide->end_cacheP = _ideCache + ide->sector_size;
+            return;
+        }
         try
         {
             _xmass = new FileStream(_settings.XMassPath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
@@ -157,6 +172,11 @@ public sealed unsafe partial class CpcMachine
     void ServiceIde(tNativeCPC* cpc)
     {
         tIDE* ide = cpc->IDE;
+        if (_sf2Disk != null)
+        {
+            ServiceSymbiface2Ide(cpc, ide);
+            return;
+        }
         if (_xmass == null)
         {
             Native.Engine_IDESetError(cpc);
@@ -181,6 +201,40 @@ public sealed unsafe partial class CpcMachine
             }
         }
         catch (Exception)
+        {
+            Native.Engine_IDESetError(cpc);
+        }
+    }
+
+    /// <summary>The sector asked by the engine read or written on the disk of the Symbiface II (its folder).</summary>
+    void ServiceSymbiface2Ide(tNativeCPC* cpc, tIDE* ide)
+    {
+        Span<byte> buffer = new(ide->cacheP, (int)ide->sector_size);
+        try
+        {
+            if (ide->read_count != 0)
+            {
+                if (ide->read_address + buffer.Length > _sf2Disk.Length)
+                {
+                    Native.Engine_IDESetError(cpc);
+                    return;
+                }
+                _sf2Disk.Read(ide->read_address, buffer);
+                Native.Engine_IDEResumeReadOperation(cpc);
+            }
+            else if (ide->write_count != 0)
+            {
+                if (ide->write_address + buffer.Length > _sf2Disk.Length)
+                {
+                    Native.Engine_IDESetError(cpc);
+                    return;
+                }
+                _sf2Disk.Write(ide->write_address, buffer);
+                Symbiface2DiskWritten();
+                Native.Engine_IDEResumeWriteOperation(cpc);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Native.Engine_IDESetError(cpc);
         }
@@ -270,6 +324,7 @@ public sealed unsafe partial class CpcMachine
     {
         _xmass?.Dispose();
         _xmass = null;
+        CloseSymbiface2();
         if (_ideCache != null)
         {
             NativeMemory.Free(_ideCache);

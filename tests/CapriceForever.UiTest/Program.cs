@@ -160,6 +160,15 @@ if (Environment.GetEnvironmentVariable("SETTINGS_SHOT") is string shot)
         dlg.Net4CpcForTest.IsChecked = true;
         Pump(100);
         Console.WriteLine($"Net4CPC recochée : Cyboard {dlg.CyboardForTest.IsChecked}");
+        // the Symbiface II: checking it unchecks the Cyboard (the same IDE ports); folder, size, ROMs, switches under it
+        dlg.CyboardForTest.IsChecked = true;
+        dlg.Symbiface2ForTest.IsChecked = true;
+        Pump(100);
+        Console.WriteLine($"Symbiface II cochée : Cyboard {dlg.CyboardForTest.IsChecked}");
+        Avalonia.Controls.ControlExtensions.BringIntoView(dlg.Symbiface2ForTest, new Avalonia.Rect(0, 0, 10, 520));
+        Pump(400);
+        dlg.CaptureRenderedFrame()?.Save(shot.Replace(".png", "_symbiface2.png"));
+        dlg.Symbiface2ForTest.IsChecked = false;
     }
     // the row of the cartridge (CPC+), its list of built-in cartridges open
     Button builtIn = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dlg).OfType<Avalonia.Controls.Button>().FirstOrDefault(b => (b.Content as string)?.StartsWith("Intégrée") == true);
@@ -1306,6 +1315,66 @@ if (Environment.GetEnvironmentVariable("BIGFOLDER") is string bigFolder)
     while (!fsInfo.IsCompleted)
         Pump(5);
     Console.WriteLine($"Ligne de commande : {window.StatusMediaForTest} / {fsInfo.Result} / fenêtres {window.OwnedWindows.Count}");
+}
+
+if (Environment.GetEnvironmentVariable("SYMBIFACE2") is string sf2Root)
+{
+    // Symbiface II (its own machine, a 6128 from the BASIC): the disk is the folder SYMBIFACE2 (emptied, one file put
+    // in), the CPC reads the MBR and the file through the IDE, writes a sector of the file (back in the folder of the
+    // PC), writes the ROM 6 through the window &FD17 (saved in the file of the ROMs), hides and shows the ROMs of the
+    // board (&FD11, ROM 5 seen), reads the clock and uses the RAM C4
+    string sf2Disk = Path.Combine(sf2Root, "disk"), sf2Roms = Path.Combine(sf2Root, "roms.bin");
+    if (Directory.Exists(sf2Disk))
+        Directory.Delete(sf2Disk, true);
+    Directory.CreateDirectory(sf2Disk);
+    File.WriteAllText(Path.Combine(sf2Disk, "HELLO.TXT"), "Bonjour du PC");
+    File.Delete(sf2Roms);
+    MachineProfile sf2Profile = MachineProfile.BuiltIn.First(p => p.Name == "CPC 6128 UK").Clone();
+    sf2Profile.Symbiface2 = true;
+    sf2Profile.Symbiface2Folder = sf2Disk;
+    sf2Profile.Symbiface2RomFile = sf2Roms;
+    sf2Profile.Symbiface2RomSlots = 1 << 5;
+    List<string> sf2Warnings = [];
+    using CpcMachine sf2 = new(sf2Profile.CreateSettings(null, sf2Warnings));
+    sf2.Start();
+    void Sf2Frames(int n)
+    {
+        for (int i = 0; i < n; i++)
+            sf2.RunFrame();
+    }
+    void Sf2Type(string text)
+    {
+        sf2.TypeText(text.Replace("\n", "\r"));
+        Sf2Frames(20 + text.Length * 3);
+    }
+    Sf2Frames(150);
+    // the data of HELLO.TXT: cluster 3 of the 512 MB disk (the root folder in cluster 2)
+    uint sf2Total = 1015 * 16 * 63, sf2Fat = (sf2Total - 2048 - 32 + 1024) / 1025, sf2Lba = 2048 + 32 + 2 * sf2Fat + 8;
+    string Lba(uint l) => $"OUT &FD0E,&E0:OUT &FD0D,{(l >> 16) & 255}:OUT &FD0C,{(l >> 8) & 255}:OUT &FD0B,{l & 255}:OUT &FD0A,1";
+    Sf2Type("10 " + Lba(0) + ":OUT &FD0F,&20\n15 IF (INP(&FD0F) AND 8)=0 THEN 15\n20 FOR I=0 TO 511:POKE &5000+I,INP(&FD08):NEXT\n"
+        + "30 " + Lba(sf2Lba) + ":OUT &FD0F,&20\n35 IF (INP(&FD0F) AND 8)=0 THEN 35\n40 FOR I=0 TO 511:POKE &5200+I,INP(&FD08):NEXT\n"
+        + "50 " + Lba(sf2Lba) + ":OUT &FD0F,&30\n55 IF (INP(&FD0F) AND 8)=0 THEN 55\n60 A$=\"ECRIT PAR LE CPC\":FOR I=0 TO 511:C=0:IF I<LEN(A$) THEN C=ASC(MID$(A$,I+1,1))\n65 OUT &FD08,C:NEXT\n"
+        + "70 OUT &DF00,6:X=INP(&FD17):POKE &4000,1:POKE &4001,7:FOR I=3 TO 15:POKE &4000+I,I:NEXT:OUT &FD17,0:OUT &DF00,0\n"
+        + "80 OUT &FD15,9:POKE &5400,INP(&FD14)\n"
+        + "90 OUT &7F00,&C4:POKE &4000,123:OUT &7F00,&C0\nRUN\n");
+    Sf2Frames(1500);
+    byte Peek(ushort a) => sf2.PeekBlock(0, a);
+    string read = new(Enumerable.Range(0, 13).Select(i => (char)Peek((ushort)(0x5200 + i))).ToArray());
+    Console.WriteLine($"Symbiface II : MBR {Peek(0x51FE):X2} {Peek(0x51FF):X2} (partition {Peek(0x5000 + 450):X2}), lu par le CPC \"{read}\", "
+        + $"année {Peek(0x5400):X2}, RAM C4 {sf2.PeekBlock(1, 0)}");
+    Sf2Frames(100);
+    sf2.SaveSymbiface2RomsIfModified();
+    byte[] sf2Saved = File.Exists(sf2Roms) ? File.ReadAllBytes(sf2Roms) : new byte[6 * 16384 + 4];
+    Console.WriteLine($"Symbiface II : HELLO.TXT sur le PC \"{File.ReadAllText(Path.Combine(sf2Disk, "HELLO.TXT"))}\", "
+        + $"ROM 6 enregistrée {sf2Saved[6 * 16384]:X2} {sf2Saved[6 * 16384 + 1]:X2} {sf2Saved[6 * 16384 + 3]:X2}");
+    unsafe
+    {
+        bool seen = sf2.NativeCPC->memmap_ROM[5] != null;
+        Sf2Type("OUT &FD11,0\n");
+        bool hidden = sf2.NativeCPC->memmap_ROM[5] == null;
+        Sf2Type("X=INP(&FD11)\n");
+        Console.WriteLine($"Symbiface II : ROM 5 vue {seen}, cachée par OUT &FD11 {hidden}, revue par INP &FD11 {sf2.NativeCPC->memmap_ROM[5] != null}");
+    }
 }
 
 if (Environment.GetEnvironmentVariable("TYPEDCHARS") is string typedShot)

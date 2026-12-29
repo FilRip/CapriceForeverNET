@@ -161,6 +161,20 @@ if "RecordExecution(NativeCPC)" not in text:
     if n != 1:
         sys.exit(f"patches.py: {n} instruction fetches found in Native_CPCExecute.g.cs (1 expected)")
 
+# - Rewritable ROMs of the Symbiface II (CpcMachine.Symbiface2.cs): after INP &FD17 the ROM selected by &DFxx is seen
+#   at &4000-&7FFF (read and write); each new mapping of the memory puts it back there.
+hook = "if (Symbiface2RomWindowActive) Symbiface2RomWindow(NativeCPC);"
+if hook not in text:
+    start = text.find("public static void ga_memory_manager(tNativeCPC* NativeCPC)")
+    if start < 0:
+        sys.exit("patches.py: ga_memory_manager not found in Native_CPCExecute.g.cs")
+    stop = text.find("public static", start + 10)
+    method_end = text.rfind("}", start, stop)                              # closing brace of the method
+    unchecked_end = text.rfind("}", start, method_end)                     # closing brace of unchecked
+    line = text.rfind("\n", start, unchecked_end) + 1
+    indent = text[line:unchecked_end]
+    text = text[:line] + indent + "    " + hook + "\n" + text[line:]
+
 path.write_text(text, encoding="utf-8")
-print("patches.py: DMA, FDC head, speech, M4, YM, USIfAC, Symbiface, Net4CPC, lightgun, port breakpoint and execution history hooks in place")
+print("patches.py: DMA, FDC head, speech, M4, YM, USIfAC, Symbiface, Net4CPC, lightgun, port breakpoint, execution history and Symbiface II ROM hooks in place")
 

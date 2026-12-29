@@ -74,4 +74,16 @@ public sealed class CpcSettings
     /// mouse; its Compact Flash is the IDE of the X-Mass (XMassPath), its W5100S the one of the Net4CPC (Net4Cpc).
     /// </summary>
     public bool Cyboard;
+    /// <summary>Symbiface II: folder of the PC seen as its IDE disk (a FAT32 volume); null = no Symbiface II.</summary>
+    public string Symbiface2Folder;
+    /// <summary>Symbiface II: size of its disk, in bytes.</summary>
+    public long Symbiface2DiskSize = 512L * 1024 * 1024;
+    /// <summary>Symbiface II: its 32 rewritable ROMs (512 Ko).</summary>
+    public byte[] Symbiface2Roms;
+    /// <summary>Symbiface II: file of its ROMs, written again when the CPC changes them.</summary>
+    public string Symbiface2RomPath;
+    /// <summary>Symbiface II: the ROMs seen by the CPC (bit n: ROM n; its switches 0-7 and its jumper J2 for 8-31).</summary>
+    public uint Symbiface2RomSlots;
+    /// <summary>Symbiface II: the ROM 7 is left to the CPC (AMSDOS), even when the 7 of the board is seen.</summary>
+    public bool Symbiface2KeepAmsdos = true;
 }

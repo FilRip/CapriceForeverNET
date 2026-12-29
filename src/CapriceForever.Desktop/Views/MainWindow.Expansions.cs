@@ -1,5 +1,5 @@
-// X-Mem, X-Mass and Albireo on the side of the window: Outils > Opérations Albireo (monitoring), the X-Mem saving
-// messages, the X-Mass activity in the status bar.
+// X-Mem, X-Mass, Albireo and Symbiface II on the side of the window: Outils > Opérations Albireo (monitoring), the
+// X-Mem and Symbiface II messages, the X-Mass activity in the status bar.
 using System;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -28,6 +28,18 @@ public partial class MainWindow
             {
                 if (error != null)
                     Dispatcher.UIThread.Post(() => Flash(error));
+            };
+            // Symbiface II: its ROMs that cannot be saved, its disk that cannot be written back (not each file written)
+            m.Symbiface2RomsSaved += error =>
+            {
+                if (error != null)
+                    Dispatcher.UIThread.Post(() => Flash(error));
+            };
+            m.Symbiface2Log += line =>
+            {
+                if (!line.StartsWith("Symbiface II: + ", StringComparison.Ordinal) && !line.StartsWith("Symbiface II: - ", StringComparison.Ordinal)
+                    && !line.StartsWith("Symbiface II: * ", StringComparison.Ordinal))
+                    Dispatcher.UIThread.Post(() => Flash(line));
             };
             m.AlbireoMonitor = _albireoMonitor;
             m.AlbireoVerbose = _albireoVerbose;

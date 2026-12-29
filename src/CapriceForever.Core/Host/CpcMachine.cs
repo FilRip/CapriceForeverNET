@@ -73,7 +73,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         cpc->Use256kSiliconDisc = (byte)(_settings.Use256kSiliconDisc ? 1 : 0);
         cpc->Use4MMemoryExtension = (byte)(_settings.Use4MMemoryExtension ? 1 : 0);
         cpc->UseXMEM = (byte)(_settings.XMemRom != null ? 1 : 0);
-        cpc->UseXMass = (byte)(_settings.XMassPath != null ? 1 : 0);
+        cpc->UseXMass = (byte)(_settings.XMassPath != null || _settings.Symbiface2Folder != null ? 1 : 0);
         cpc->UseAlbireo = (byte)(_settings.AlbireoFolder != null ? 1 : 0);
     }
 
@@ -118,6 +118,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
 
         SetupXMem(cpc);
         ApplyROMMapping();
+        SetupSymbiface2(cpc);
         SetupPeripherals(cpc);
         SetupXMass(cpc);
         SetupAlbireo();
@@ -253,6 +254,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         ResetUsifac();
         ResetNet4Cpc();
         RestoreMultiface2Rom();
+        ResetSymbiface2();
         ReapplyMouseDevice();         // the reset unplugs the lightguns of the engine
         return err;
     }

@@ -57819,6 +57819,7 @@ public static unsafe partial class Native
                         (&NativeCPC->membank_read_0)[1] = NativeCPC->pbExpansionROM;
                 }
             }
+            if (Symbiface2RomWindowActive) Symbiface2RomWindow(NativeCPC);
         }
     }
 

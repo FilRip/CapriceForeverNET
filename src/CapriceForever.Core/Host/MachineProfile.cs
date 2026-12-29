@@ -108,6 +108,21 @@ public sealed class MachineProfile
     public string CyboardCfFile { get; set; } = DefaultCyboardCfFile;
     /// <summary>Network card of the PC used by the Cyboard (its id); empty: the one of the system.</summary>
     public string CyboardNetwork { get; set; } = "";
+    /// <summary>
+    /// Symbiface II: IDE disk (&amp;FD06-&amp;FD0F, a folder of the PC), 512 Ko of RAM, 32 rewritable ROMs (&amp;DFxx,
+    /// &amp;FD11, &amp;FD17), PS/2 mouse (&amp;FD10), clock (&amp;FD14-&amp;FD15). Not with the X-Mass, the Cyboard nor the X-Mem.
+    /// </summary>
+    public bool Symbiface2 { get; set; }
+    /// <summary>Folder of the PC that is the disk of the Symbiface II: a name (in the folder of the settings) or a full path.</summary>
+    public string Symbiface2Folder { get; set; } = DefaultSymbiface2Folder;
+    /// <summary>Size of the disk of the Symbiface II, in MB.</summary>
+    public int Symbiface2DiskMB { get; set; } = 512;
+    /// <summary>File of the 32 ROMs of the Symbiface II (512 Ko): a name (folder "Symbiface II" of the settings) or a full path.</summary>
+    public string Symbiface2RomFile { get; set; } = DefaultSymbiface2RomFile;
+    /// <summary>ROMs of the Symbiface II seen by the CPC (bit n: ROM n), its switches and its jumper J2; -1: those that hold a ROM.</summary>
+    public long Symbiface2RomSlots { get; set; } = -1;
+    /// <summary>The ROM 7 of the CPC (AMSDOS) kept, even when the 7 of the Symbiface II is seen.</summary>
+    public bool Symbiface2KeepAmsdos { get; set; } = true;
     /// <summary>Techni-Musique speech synthesizer (TMPI).</summary>
     public bool TechniMusique { get; set; }
     /// <summary>PlayCity (two extra AY chips).</summary>
@@ -140,6 +155,8 @@ public sealed class MachineProfile
     public const string DefaultSharedFolder = "Share";             // DEFAULT_SHARED_DIRECTORY
     public const string DefaultM4Folder = "M4 SD";
     public const string DefaultUsifacFolder = "USIfAC USB";
+    public const string DefaultSymbiface2Folder = "Symbiface II disk";
+    public const string DefaultSymbiface2RomFile = "Symbiface II ROMs.bin";
 
     /// <summary>Folder of the files of the X-Mem, X-Mass and Albireo given by a name only (the settings folder).</summary>
     public static string DataFolder { get; set; } = AppContext.BaseDirectory;
@@ -165,6 +182,24 @@ public sealed class MachineProfile
     public string M4Path => ResolveData(M4Folder, "");
     /// <summary>Full path of the USB key of the USIfAC II.</summary>
     public string UsifacPath => ResolveData(UsifacFolder, "");
+    /// <summary>Full path of the folder that is the disk of the Symbiface II.</summary>
+    public string Symbiface2Path => ResolveData(Symbiface2Folder, "");
+    /// <summary>Full path of the file of the ROMs of the Symbiface II.</summary>
+    public string Symbiface2RomPath => ResolveData(Symbiface2RomFile, "Symbiface II");
+
+    /// <summary>The ROMs of the Symbiface II that hold a ROM (a background, foreground or extension ROM: type 0 to 2,
+    /// bit 7 ignored, and not all bytes &amp;FF): bit n for the ROM n.</summary>
+    public static uint Symbiface2RomsHeld(byte[] roms)
+    {
+        uint mask = 0;
+        for (int i = 0; i < 32 && (i + 1) * Native.ROM_SIZE <= roms.Length; i++)
+        {
+            ReadOnlySpan<byte> rom = roms.AsSpan(i * Native.ROM_SIZE, Native.ROM_SIZE);
+            if ((rom[0] & 0x7F) <= 2 && rom.ContainsAnyExcept((byte)0xFF) && rom.ContainsAnyExcept((byte)0))
+                mask |= 1u << i;
+        }
+        return mask;
+    }
 
     public string LowerROM { get; set; } = DefaultOS;
     public string[] UpperROMs { get; set; } = DefaultUpperROMs(true);
@@ -269,6 +304,14 @@ public sealed class MachineProfile
         p.Net4CpcNetwork = Get("Network", "Net4CPCInterface", "");
         p.Cyboard = GetBool("Cyboard", false);
         p.CyboardNetwork = Get("Network", "CyboardInterface", "");
+        p.Symbiface2 = GetBool("SymbifaceII", false);
+        string sf2 = Get("Storage", "SymbifaceIIDirectory", "").Trim().TrimEnd('\\', '/');
+        p.Symbiface2Folder = sf2.Length == 0 ? DefaultSymbiface2Folder : sf2;
+        p.Symbiface2DiskMB = int.TryParse(Get("Storage", "SymbifaceIIDiskMB", "512"), out int sf2MB) ? Math.Clamp(sf2MB, 128, 32768) : 512;
+        string sf2Rom = Get("Roms", "SymbifaceIIROMs", "").Trim();
+        p.Symbiface2RomFile = sf2Rom.Length == 0 ? DefaultSymbiface2RomFile : sf2Rom;
+        p.Symbiface2RomSlots = long.TryParse(Get("Roms", "SymbifaceIIROMSlots", "-1"), out long slots) ? slots : -1;
+        p.Symbiface2KeepAmsdos = GetBool("SymbifaceIIKeepAMSDOS", true);
         p.UsifacBluetooth = Get("Network", "UsifacBluetooth", "");
         string module = Get("Network", "UsifacModule", "");
         p.UsifacModule = Enum.TryParse(module, true, out UsifacModuleKind kind) ? kind
@@ -371,6 +414,12 @@ public sealed class MachineProfile
         Set("Network", "Net4CPCInterface", Net4CpcNetwork ?? "");
         Set("Emulator", "Cyboard", B(Cyboard));
         Set("Network", "CyboardInterface", CyboardNetwork ?? "");
+        Set("Emulator", "SymbifaceII", B(Symbiface2));
+        Set("Storage", "SymbifaceIIDirectory", Symbiface2Folder ?? DefaultSymbiface2Folder);
+        Set("Storage", "SymbifaceIIDiskMB", Symbiface2DiskMB.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Set("Roms", "SymbifaceIIROMs", Symbiface2RomFile ?? DefaultSymbiface2RomFile);
+        Set("Roms", "SymbifaceIIROMSlots", Symbiface2RomSlots.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Set("Emulator", "SymbifaceIIKeepAMSDOS", B(Symbiface2KeepAmsdos));
         Set("Network", "M4Interface", M4Network ?? "");
         Set("Emulator", "TechniMusique", B(TechniMusique));
         Set("Emulator", "PlayCity", B(PlayCity));
@@ -622,6 +671,45 @@ public sealed class MachineProfile
                 s.XMassPath = path;
             else
                 warnings.Add(Lang.F("MachineProfile.CyboardNoCard", path));
+        }
+        // Symbiface II: its disk (a folder of the PC, made if needed), its ROMs (file made if needed), its RAM; not with
+        // the X-Mass nor the Cyboard (the same IDE ports) nor the X-Mem (RAM and ROMs on the same numbers)
+        if (Symbiface2 && (s.XMassPath != null || Cyboard))
+            warnings.Add(Lang.T("MachineProfile.Symbiface2DisabledIde"));
+        else if (Symbiface2 && s.XMemRom != null)
+            warnings.Add(Lang.T("MachineProfile.Symbiface2DisabledXMem"));
+        else if (Symbiface2)
+        {
+            string path = Symbiface2Path;
+            try
+            {
+                Directory.CreateDirectory(path);
+                s.Symbiface2Folder = path;
+                // the sizes of the disks of the X-Mass (DOM of 128 or 512 MB: their geometry), else whole cylinders of 16 heads and 63 sectors
+                int mb = Math.Clamp(Symbiface2DiskMB, 128, 32768);
+                s.Symbiface2DiskSize = mb == 128 ? XMassImage.Size128 : mb == 512 ? XMassImage.Size512 : (long)mb * 1024 * 1024 / (16 * 63 * 512) * (16 * 63 * 512);
+                s.Use256kMemoryExtension = true;          // its 512 Ko: the standard expansion, C0 to FF
+                s.Use256kSiliconDisc = true;
+                s.Use64kMemoryExtension = false;
+                s.Use4MMemoryExtension = false;
+                s.Symbiface2KeepAmsdos = Symbiface2KeepAmsdos;
+                string romPath = Symbiface2RomPath;
+                s.Symbiface2RomPath = romPath;
+                byte[] roms = new byte[32 * Native.ROM_SIZE];
+                Array.Fill(roms, (byte)0xFF);
+                if (File.Exists(romPath))
+                {
+                    byte[] data = File.ReadAllBytes(romPath);
+                    data.AsSpan(0, Math.Min(data.Length, roms.Length)).CopyTo(roms);
+                }
+                s.Symbiface2Roms = roms;
+                s.Symbiface2RomSlots = Symbiface2RomSlots >= 0 ? (uint)Symbiface2RomSlots : Symbiface2RomsHeld(roms);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                warnings.Add(Lang.F("MachineProfile.Symbiface2DisabledFolder", path, ex.Message));
+                s.Symbiface2Folder = null;
+            }
         }
         // USIfAC II: its USB key (made if needed)
         if (Usifac)

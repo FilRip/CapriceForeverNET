@@ -10,29 +10,34 @@ public unsafe partial class CpcMachine
 
     void UpdateSymbifacePorts() => SymbifacePortsActive = HasSymbifaceClock;
 
-    /// <summary>The clock of the Symbiface II answers: its mouse is used, or a Cyboard is plugged.</summary>
-    bool HasSymbifaceClock => _mouseDevice == CpcMouseDevice.Symbiface || _settings.Cyboard;
+    /// <summary>The clock of the Symbiface II answers: its mouse is used, or a Cyboard or a Symbiface II is plugged.</summary>
+    bool HasSymbifaceClock => _mouseDevice == CpcMouseDevice.Symbiface || _settings.Cyboard || HasSymbiface2;
 
     /// <summary>A Cyboard is plugged (option of the machine): its PS/2 mouse is the Symbiface II mouse.</summary>
     public bool HasCyboard => _settings.Cyboard;
 
-    /// <summary>Write to a port (hook in z80_OUT_handler): the clock.</summary>
+    /// <summary>Write to a port (hook in z80_OUT_handler): the clock; with a Symbiface II, its ROMs (&amp;DFxx, &amp;FD11, &amp;FD17).</summary>
     internal static void OnSymbifaceOut(ushort port, byte value)
     {
         CpcMachine m = _running;
         if (m == null || !m.HasSymbifaceClock)
             return;
+        if (m.HasSymbiface2)
+            m.Symbiface2Out(port, value);
         if (port == 0xFD15)
             m._symbifaceRtc.Select(value);
         else if (port == 0xFD14)
             m._symbifaceRtc.Write(value);
     }
 
-    /// <summary>Read of a port (hook in z80_IN_handler): the clock; with a Cyboard, the alternate status of its Compact Flash (&amp;FD06).</summary>
+    /// <summary>Read of a port (hook in z80_IN_handler): the clock; with a Cyboard or a Symbiface II, the alternate status
+    /// of its disk (&amp;FD06); with a Symbiface II, its ROMs (&amp;FD11, &amp;FD17).</summary>
     internal static void OnSymbifaceIn(ushort port, byte* value, byte* update)
     {
         CpcMachine m = _running;
-        if (port == 0xFD06 && m != null && m._settings.Cyboard && m.NativeCPC->UseXMass != 0)
+        if (m != null && m.HasSymbiface2)
+            m.Symbiface2In(port);
+        if (port == 0xFD06 && m != null && (m._settings.Cyboard || m.HasSymbiface2) && m.NativeCPC->UseXMass != 0)
         {
             *value &= m.NativeCPC->IDE->reg_status;
             (*update)++;

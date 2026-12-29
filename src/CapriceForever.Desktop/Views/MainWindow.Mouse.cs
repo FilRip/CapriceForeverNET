@@ -41,8 +41,8 @@ public partial class MainWindow
         _runner.MachineStarted += m =>
         {
             m.SetMouseDevice(_mouseDevice);
-            // a Cyboard: its PS/2 mouse is the Symbiface II mouse, the mouse of the PC goes to it (when nothing else has it)
-            if (m.HasCyboard && _mouseDevice == CpcMouseDevice.None)
+            // a Cyboard or a Symbiface II: its PS/2 mouse is the Symbiface II mouse, the mouse of the PC goes to it (when nothing else has it)
+            if ((m.HasCyboard || m.HasSymbiface2) && _mouseDevice == CpcMouseDevice.None)
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
                     if (_mouseDevice == CpcMouseDevice.None)

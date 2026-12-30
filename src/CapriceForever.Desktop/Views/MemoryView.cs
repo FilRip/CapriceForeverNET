@@ -1,6 +1,7 @@
 // Memory dump (window Mémoire): lines of bytes (hexadecimal + text), 16 bytes per line in groups of 8 by default
 // (BytesPerLine, GroupSize: groups separated by two spaces), as many lines as the height holds (AutoLines), with an
 // edit mode. The bytes modified (SetContent's mask) are drawn in the "modified" colour of the theme. Double-click on a byte: hexadecimal input from this byte; double-click in the text part: text input.
+// Selection, copy and paste: MemoryView.Selection.cs.
 // Enter or Escape leaves the edit mode.
 using System;
 using System.Globalization;
@@ -91,6 +92,7 @@ public sealed partial class MemoryView : Control
         FormattedText probe = Text("0");
         _charWidth = probe.WidthIncludingTrailingWhitespace;
         _lineHeight = Math.Ceiling(probe.Height);
+        InitSelection();
     }
 
     public ushort Start => _start;
@@ -162,6 +164,7 @@ public sealed partial class MemoryView : Control
                 byte b = _bytes[line * _bytesPerLine + i];
                 double xHex = ByteColumn(i) * _charWidth;
                 double xText = (textColumn + i) * _charWidth;
+                RenderSelection(context, a, i, xHex, xText, y);
                 if (_mode != EditMode.None && a == _editAddress)
                 {
                     // edited byte: highlighted in the active part, framed in the other one
@@ -212,11 +215,19 @@ public sealed partial class MemoryView : Control
     {
         base.OnPointerPressed(e);
         Focus();
-        if (e.ClickCount < 2)
+        if (e.ClickCount < 2 || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            SelectionPressed(e);
             return;
+        }
         (int Index, EditMode Mode)? hit = HitTest(e.GetPosition(this));
         if (hit == null)
             return;
+        // the edit mode: the selection of the first click left
+        _dragging = false;
+        e.Pointer.Capture(null);
+        _anchor = _caret = -1;
+        SelectionChanged?.Invoke();
         _mode = hit.Value.Mode;
         _editAddress = (ushort)(_start + hit.Value.Index);
         _nibble = 0;
@@ -227,6 +238,7 @@ public sealed partial class MemoryView : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
+        SelectionMoved(e);
         (int Index, EditMode Mode)? hit = HitTest(e.GetPosition(this));
         AddressPointed?.Invoke(hit == null ? null : (ushort)(_start + hit.Value.Index));
     }
@@ -255,6 +267,7 @@ public sealed partial class MemoryView : Control
         if (_mode == EditMode.None)
             return;
         _mode = EditMode.None;
+        Highlight = _editAddress;                     // the cursor stays there (Coller from the context menu)
         InvalidateVisual();
     }
 
@@ -287,6 +300,11 @@ public sealed partial class MemoryView : Control
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        if (SelectionKey(e))
+        {
+            e.Handled = true;
+            return;
+        }
         if (_mode == EditMode.None)
             return;
         switch (e.Key)

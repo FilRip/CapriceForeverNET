@@ -3,14 +3,16 @@
 // lines are wider than the window. "Octets par ligne" (16) and "Groupe" (8: two spaces between the groups; 0: none)
 // are kept in the settings. The list "Mémoire :" chooses what is shown: the memory seen by the Z80, a block of 64 KB of the RAM (6128,
 // extensions), the lower ROM or an upper ROM present (changed once the user agreed for that ROM, asked at its first
-// change; "Enregistrer la ROM..." writes it into a file). Désassembler opens the Z80 debugger on the memory shown, from
+// change; "Enregistrer la ROM..." writes it into a file). "Importer un binaire..." / "Exporter un binaire...": the bytes of a
+// file into a memory, or from a memory into a file, with or without AMSDOS header (MemoryWindow.Binary.cs). Désassembler opens the Z80 debugger on the memory shown, from
 // the byte framed or the first line. Aller: to an address (or a name: label of the
 // debugger, entry of the firmware, SCREEN); Écrire: a byte at an address; a double-click on a byte writes in
 // hexadecimal, in the text in characters. Under the bytes: what the address pointed by the mouse holds. A right
 // click on a register of the debugger shows the memory at its address here (ShowMemory), as "Voir en mémoire" of
 // the other windows. The bytes changed here (or by the assembler of the debugger) are in the "modified" colour of the
 // theme while they differ from their value of before, those of a page of the cartridge while they differ from its file
-// (CpcMachine.UserEdits.cs). Read 3 times a second.
+// (CpcMachine.UserEdits.cs). Selection of bytes, Copier / Coller (right click, Ctrl+C / Ctrl+V): MemoryWindow.Clipboard.cs.
+// Read 3 times a second.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -82,6 +84,12 @@ public sealed partial class MemoryWindow : Window
         disassemble.Click += async (_, _) => await OpenInDebugger();
         ToolTip.SetTip(disassemble, Lang.T("Memory.DisassembleTip"));
         ToolTip.SetTip(_saveRom, Lang.T("Memory.SaveRomTip"));
+        Button importBin = new() { Content = Lang.T("Memory.BinaryImport") };
+        importBin.Click += async (_, _) => await ImportBinary();
+        ToolTip.SetTip(importBin, Lang.T("Memory.BinaryImportTip"));
+        Button exportBin = new() { Content = Lang.T("Memory.BinaryExport") };
+        exportBin.Click += async (_, _) => await ExportBinary();
+        ToolTip.SetTip(exportBin, Lang.T("Memory.BinaryExportTip"));
         _memory.StartChanged += async start =>
         {
             _start = start;
@@ -101,6 +109,7 @@ public sealed partial class MemoryWindow : Window
             _runner.Post(m => m.PokeBlock(block, address, value));
         };
         _memory.AddressPointed += a => ShowInfo(a ?? _memory.Highlight);
+        InitClipboard();
         _memory.LinesChanged += async () => await RefreshAsync();
 
         // bytes per line, per group (kept in the settings)
@@ -182,6 +191,7 @@ public sealed partial class MemoryWindow : Window
                     },
                 },
                 new WrapPanel { Orientation = Orientation.Horizontal, Children = { Spaced(_memAddress), Spaced(go), Spaced(_pokeAddress), Spaced(_pokeValue), Spaced(poke), Spaced(disassemble), Spaced(_saveRom) } },
+                new WrapPanel { Orientation = Orientation.Horizontal, Children = { Spaced(importBin), Spaced(exportBin) } },
                 // the search (MemoryWindow.Search.cs)
                 BuildSearchRow(),
                 new TextBlock
@@ -410,6 +420,8 @@ public sealed partial class MemoryWindow : Window
 
     void SetBlock(int block)
     {
+        if (block != _block)
+            _memory.ClearSelection();
         _block = block;
         _saveRom.IsVisible = block < 0;
         _fillingBlocks = true;

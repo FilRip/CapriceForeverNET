@@ -2501,6 +2501,105 @@ if (Environment.GetEnvironmentVariable("CARTSWITCH") is string switchCart)
 // Importer .asm (ASMIMPORT): a source (org, a label used before it is defined, equ, an expression, db with a text, dw,
 // ds, run, a comment line) assembled and written; a source with an error writes nothing; an area exported by the
 // debugger imported again gives the same bytes
+// Selection, copy and paste in the window Mémoire (CLIPBOARD)
+if (Environment.GetEnvironmentVariable("CLIPBOARD") is not null)
+{
+    Pump(2500);
+    MemoryWindow cw = window.OpenMemory();
+    Pump(500);
+    window.Runner.Post(m =>
+    {
+        for (int i = 0; i < 4; i++)
+            m.PokeBlock(0, (ushort)(0x4000 + i), (byte)(0xC0 + i));
+    });
+    Task smc = cw.ShowMemory(0x4000, "test");
+    while (!smc.IsCompleted)
+        Pump(10);
+    cw.SelectForTest(0x4000, 4);
+    Task<string> cp = cw.CopyForTest();
+    while (!cp.IsCompleted)
+        Pump(10);
+    Console.WriteLine($"Copier : {cp.Result} -> \"{cw.LastCopiedForTest}\"");
+    cw.SelectForTest(0x4010, 3);
+    Task<string> ps = cw.PasteForTest("11 22 33 44 55");
+    while (!ps.IsCompleted)
+        Pump(10);
+    cw.SelectForTest(0x4020, 1);
+    Task<string> ps2 = cw.PasteForTest("AABBCC\n&DD,0xEE");
+    while (!ps2.IsCompleted)
+        Pump(10);
+    Task<string> ps3 = cw.PasteForTest("12 ZZ");
+    while (!ps3.IsCompleted)
+        Pump(10);
+    Task<byte[]> rd = window.Runner.InvokeAsync(m => Enumerable.Range(0, 0x30).Select(i => m.PeekBlock(0, (ushort)(0x4000 + i))).ToArray());
+    while (!rd.IsCompleted)
+        Pump(10);
+    Console.WriteLine($"Coller (sélection de 3) : {ps.Result} -> {string.Join(" ", rd.Result.Skip(0x10).Take(5).Select(b => b.ToString("X2")))}");
+    Console.WriteLine($"Coller (curseur) : {ps2.Result} -> {string.Join(" ", rd.Result.Skip(0x20).Take(6).Select(b => b.ToString("X2")))}");
+    Console.WriteLine($"Coller (invalide) : {ps3.Result}");
+    cw.SelectForTest(0x4030, 1);
+    Task<string> pt = cw.PasteForTest("Hello\r\nCPC!", true);
+    while (!pt.IsCompleted)
+        Pump(10);
+    window.Runner.Post(m => m.PokeBlock(0, 0x4039, 0xC1));
+    cw.SelectForTest(0x4030, 10);
+    Task<string> ct = cw.CopyForTest(true);
+    while (!ct.IsCompleted)
+        Pump(10);
+    Task<string> pt2 = cw.PasteForTest("é€", true);
+    while (!pt2.IsCompleted)
+        Pump(10);
+    Console.WriteLine($"Coller le texte : {pt.Result} ; Copier le texte : {ct.Result} -> \"{cw.LastCopiedForTest}\" ; invalide : {pt2.Result}");
+    cw.SelectForTest(0x4003, 0x1B);
+    Pump(600);
+    cw.CaptureRenderedFrame()?.Save("/tmp/cart/memory_selection.png");
+    cw.Close();
+}
+
+// Import / export of a binary file in the window Mémoire (BINARY): a file with an AMSDOS header (its load address
+// proposed), written without its header into the RAM, then the RAM from 64 KB exported with a header and read again
+if (Environment.GetEnvironmentVariable("BINARY") is not null)
+{
+    Pump(2500);
+    MemoryWindow bw = window.OpenMemory();
+    Pump(500);
+    byte[] payload = [.. Enumerable.Range(0, 300).Select(i => (byte)(i * 7 + 3))];
+    byte[] file = [.. CapriceForever.Core.Disk.AmsdosHeader.CreateBinary("TEST", "BIN", payload.Length, 0x4123, 0x4200), .. payload, .. new byte[84]];
+    CapriceForever.Core.Disk.AmsdosHeader fh = CapriceForever.Core.Disk.AmsdosHeader.Read(file);
+    BinaryTransferWindow dlg = new(false, "test.bin", file.Length, fh, ["0 - 64", "64 - 128", "ROM 0"], [0, 1, CpcMachine.UpperRomBlock(0)], CpcMachine.UpperRomBlock(0), 0xC000);
+    Console.WriteLine($"Dialogue import : en-tête {fh?.Name} chargement &{fh?.Load:X4}, début proposé {dlg.StateForTest.Start}, mémoire {dlg.StateForTest.MemoryIndex}");
+    dlg.Show();
+    Pump(600);
+    dlg.CaptureRenderedFrame()?.Save("/tmp/cart/binary_import.png");
+    dlg.Close();
+    BinaryTransferWindow dlgE = new(true, "export.bin", 0, null, ["0 - 64", "64 - 128"], [0, 1], 1, 0x8000, true);
+    dlgE.Show();
+    Pump(600);
+    dlgE.CaptureRenderedFrame()?.Save("/tmp/cart/binary_export.png");
+    dlgE.Close();
+    Task<string> ib = bw.ImportBinaryForTest(file, 0, 0x4123, false);
+    while (!ib.IsCompleted)
+        Pump(10);
+    Task<byte[]> rb = window.Runner.InvokeAsync(m => Enumerable.Range(0, 302).Select(i => m.PeekBlock(0, (ushort)(0x4122 + i))).ToArray());
+    while (!rb.IsCompleted)
+        Pump(10);
+    Console.WriteLine($"Import : {ib.Result} ; identique {rb.Result.Skip(1).Take(300).SequenceEqual(payload)}, avant/après &{rb.Result[0]:X2} &{rb.Result[301]:X2}");
+    Task<string> ib2 = bw.ImportBinaryForTest(payload, 1, 0x8000, false);
+    while (!ib2.IsCompleted)
+        Pump(10);
+    Task<string> eb = bw.ExportBinaryForTest("/tmp/cart/export.bin", 1, 0x8000, (ushort)(0x8000 + 299), true, 0x8010);
+    while (!eb.IsCompleted)
+        Pump(10);
+    byte[] back = System.IO.File.ReadAllBytes("/tmp/cart/export.bin");
+    CapriceForever.Core.Disk.AmsdosHeader bh = CapriceForever.Core.Disk.AmsdosHeader.Read(back);
+    Console.WriteLine($"Export : {eb.Result} ; taille {back.Length}, en-tête {bh?.Name} type {bh?.Type} &{bh?.Load:X4} {bh?.Length} exec &{bh?.Entry:X4}, identique {back.Skip(128).SequenceEqual(payload)}");
+    Task<string> eb2 = bw.ExportBinaryForTest("/tmp/cart/export2.bin", 1, 0x8000, 0x8009, false, 0);
+    while (!eb2.IsCompleted)
+        Pump(10);
+    Console.WriteLine($"Export sans en-tête : {eb2.Result} ; taille {System.IO.File.ReadAllBytes("/tmp/cart/export2.bin").Length}");
+    bw.Close();
+}
+
 if (Environment.GetEnvironmentVariable("ASMIMPORT") is not null)
 {
     Pump(2500);

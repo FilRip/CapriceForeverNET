@@ -960,6 +960,27 @@ la souris (label, entrée du firmware, variable du système, place de l'écran).
 sur un registre du débogueur Z80 et par « Voir en mémoire » des autres fenêtres (Action Replay, explorateur
 graphique).
 
+Sélection d'octets : clic (l'octet devient le curseur, encadré), glisser (la vue défile quand le pointeur passe
+au-dessus ou au-dessous des lignes), Maj+clic et Maj+flèches pour l'étendre, Échap pour l'enlever ; la barre d'état
+indique la plage et le nombre d'octets. *Copier* (clic droit ou Ctrl+C) met les octets sélectionnés dans le
+presse-papiers en hexadécimal séparés par un espace (`C3 00 BB`). *Coller* (clic droit ou Ctrl+V) lit des valeurs
+hexadécimales séparées ou non (`C3 00 BB`, `C300BB`, `&C3,&00`, `0xC3`, sur plusieurs lignes) et les écrit à la place
+de la sélection (une sélection de plusieurs octets : ce qui la dépasse n'est pas collé) ou à partir du curseur
+(l'octet en cours de saisie, sinon l'octet cliqué) ; une ROM demande la confirmation habituelle, et les octets collés
+restent sélectionnés. *Copier le texte* / *Coller le texte* (clic droit, Ctrl+Maj+C / Ctrl+Maj+V) font de
+même avec des caractères ASCII : copiés comme la colonne texte les montre (sans le bit 7, un point pour un octet non
+imprimable), collés tels quels (codes Latin-1, retours à la ligne ignorés ; un caractère qui n'existe pas sur le CPC,
+comme €, est signalé et rien n'est collé).
+
+*Importer un binaire...* écrit les octets d'un fichier dans une mémoire choisie (vue par le Z80, bloc de RAM,
+extension, ROM ou page de la cartouche), à partir d'une adresse choisie. Un en-tête AMSDOS est détecté : son nom,
+son type, ses adresses de chargement et d'exécution sont affichés, l'adresse de chargement est proposée comme adresse
+de début, et l'en-tête (128 octets) n'est écrit en mémoire que si on le demande ; seuls les octets annoncés par
+l'en-tête sont importés (pas le remplissage du dernier enregistrement). Une ROM demande la confirmation habituelle et
+les octets doivent tenir dans ses 16 Ko. *Exporter un binaire...* écrit dans un fichier les octets d'une mémoire, de
+l'adresse de début à l'adresse de fin, avec ou sans en-tête AMSDOS (fichier binaire, adresse de chargement = début,
+adresse d'exécution au choix, nom 8.3 tiré du nom du fichier).
+
 *Rechercher* : un texte, ou des octets en hexadécimal (`C3 00 BB`, `??` pour n'importe quel octet), dans la mémoire
 affichée et, avec *Inclure les ROM*, dans la ROM basse et les ROM supérieures présentes (la vue passe dans la ROM
 où c'est trouvé). *Expression régulière* : la syntaxe .NET, en texte (`Ready|Bye`, `[A-Z]{4,}`) comme en hexadécimal

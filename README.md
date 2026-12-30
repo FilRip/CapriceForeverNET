@@ -638,8 +638,9 @@ Périphériques (*Machine > Réglages de la machine*, F4, et profils `.ini`) :
   `30 |SPOF`. La SSA-1 n'a pas de ROM : son pilote se charge depuis sa cassette ou sa disquette (`RUN"SSA1"`).
 
 Stockage (*Réglages de la machine*, section *Stockage*, et clés `.ini` d'origine `XMEM`, `XMEMBoot`, `XMEM_SST`,
-`XMass`, `Albireo`, `XMemROM`, `XMassFilename`, `SharedDirectory`). Un fichier ou un dossier donné par son seul nom
-est rangé dans le dossier des réglages : `X-Mem/`, `X-Mass/`, et `Share/` par défaut pour l'Albireo.
+`XMass`, `Albireo`, `XMemROM`, `XMassFilename`, `SharedDirectory` ; `HD20`, `HD20Filename` pour le HD20). Un fichier
+ou un dossier donné par son seul nom est rangé dans le dossier des réglages : `X-Mem/`, `X-Mass/`, `HD20/`, et
+`Share/` par défaut pour l'Albireo.
 
 **X-Mem** : 512 Ko de flash, soit 32 ROMs, plus 512 Ko de RAM (576 Ko au total).
 - **ROMs** : toutes les ROMs hautes sauf la 7 (AMSDOS) sont prises dans la flash.
@@ -664,6 +665,23 @@ est rangé dans le dossier des réglages : `X-Mem/`, `X-Mass/`, et `Share/` par 
   Montage essayé : UniDOS en ROM 7, `fatfs-p1.rom` en 8 (au-dessus d'UniDOS et en dessous de 16), `fatfs-p2.rom`
   en 9, `fatfs-ft.rom` en 10. Le disque est alors le lecteur `IDE:` (« SymbifaceII/X-Mass hard disk ») :
   `LOAD"IDE:"`, `CAT`, `RUN`, `SAVE`. Après ces opérations, `fsck.fat` trouve toujours l'image correcte.
+
+**Dobbertin HD20** : disque dur de 21 Mo derrière un contrôleur SASI (ports &FBE0 à &FBE4), d'après l'émulation de
+CPCSyntaxError. Il n'est pas dans l'original.
+- **L'image** : les secteurs du disque à la suite, ((cylindre × 4 + tête) × 17 + secteur) × 512 ; 614 cylindres,
+  4 têtes, 17 secteurs de 512 octets, soit 21 377 024 octets (comme `HD20_01.IMG` de TMTLOGIC). *Créer* fait une
+  image vierge (secteurs à &E5 : quatre lecteurs CP/M vides). Les écritures vont directement dans le fichier ; une
+  image en lecture seule fait échouer les écritures. Une image absente désactive le HD20, avec un message.
+- **Le contrôleur** : &FBE0 données (les 6 octets de la commande, les octets des secteurs, puis l'octet d'état),
+  &FBE1 la phase du bus, &FBE2 sélection en écriture et présence en lecture, &FBE3-&FBE4 retour au bus libre.
+  Commandes : test unit ready, recalibrate, request sense, format track, read, write, seek, drive parameters.
+- **Logiciel** : le CPC a besoin de la ROM X-DDOS 2.10 dans une ROM haute ; elle montre le disque en lecteurs E: à H:
+  (cylindres 0, 153, 306 et 459). FutureOS sait aussi s'en servir.
+- **Symbiface 3** : sans HD20 coché ici, l'image `HD20\HD20_01.IMG` de la clé USB de la RSF3 est utilisée, comme le
+  mode HD20 de la carte.
+- **Barre d'état** : « HD20 ▶ » en lecture, « HD20 ● » en écriture ; l'éditeur d'entrées/sorties décrit ses ports.
+- **Essayé** sans la ROM X-DDOS : un programme du CPC lit un secteur par les ports, le réécrit
+  ailleurs, et l'image contient bien le secteur écrit.
 
 **Albireo** (puce USB CH376, ports &FE80 et suivants) : la carte microSD est un dossier du PC.
 - **Utilisation** : avec UniDOS en ROM 7 et son module `albireo.rom` dans un autre emplacement (UniTools en plus si
@@ -939,11 +957,13 @@ stockage (créés au besoin, par défaut `RSF3 USB` et `RSF3 SD` dans le dossier
 
 Système : F70, F71 (« System: Tmtlogic Symbiface RSF3... », que les logiciels testent), F72 (reset du CPC par F72,0,
 date du firmware, mémoire totale de 4 Mo par F72,14/15...), F125 (mesures). Sans l'audio (VS1053, SE-ONE), l'écran
-TFT, l'OLED, la télécommande, le FTP, TMTNET, le disque HD20 ni le mode M4 : ces fonctions répondent comme une carte qui
+TFT, l'OLED, la télécommande, le FTP, TMTNET ni le mode M4 : ces fonctions répondent comme une carte qui
 ne les a pas (ou hors ligne). La RSF3 ne va ni avec le Symbiface II (mêmes ports) ni avec l'X-Mem (mêmes numéros de
 ROM). Essayé avec la ROM SF3-RSX de SOS dans la table des ROM (`|VER`, `|ROMS`, `|ROMSET`, `|MEASURE`, `|GERR`) et
 depuis le BASIC : écho, horloge, lecture du MBR de la clé, lecture d'un fichier de la clé, écriture dans une ROM
-réécrite dans la table, RAM de 2 Mo, connexion TCP à un serveur du PC et sa réponse.
+réécrite dans la table, RAM de 2 Mo, connexion TCP à un serveur du PC et sa réponse. Son mode HD20 : sans HD20 coché
+dans *Stockage*, l'image `HD20\HD20_01.IMG` de sa clé USB (s'il y en a une) est le disque d'un Dobbertin HD20 (voir
+*Stockage*).
 
 Mémoire (*Outils > Mémoire*, fenêtre à part, redimensionnable) : des lignes d'octets et leur texte, lues 3 fois par
 seconde, autant de lignes que la hauteur de la fenêtre en contient, avec une barre de défilement verticale sur les
@@ -1386,8 +1406,8 @@ un OUT ou un IN sur le CPC. Le port (A15 à A0) et la valeur (D7 à D0) se chois
 bit à 1) ou en hexadécimal. En dessous, les circuits choisis par les lignes d'adresse à 0 et l'opération, d'après
 l'état actuel de la machine : Gate Array (stylo, couleur et INK, ROM, mode, configuration de RAM), CRTC (registre
 choisi et sa valeur), choix de la ROM haute, imprimante, PPI (PSG, ligne du clavier, cassette, port B...),
-contrôleur de disquette, extension 4 Mo, X-Mass, Albireo, Multiface 2. Pour un IN, la valeur est lue sur le port
-(sauf la donnée du contrôleur de disquette, que la lecture changerait). « Instruction à PC » reprend le IN ou le
+contrôleur de disquette, extension 4 Mo, X-Mass, HD20, Albireo, Multiface 2. Pour un IN, la valeur est lue sur le port
+(sauf la donnée du contrôleur de disquette et celle du HD20, que la lecture changerait). « Instruction à PC » reprend le IN ou le
 OUT à l'adresse de PC (avec la valeur du registre) ; « Suivre PC » le fait à chaque image, et la fenêtre le fait
 toute seule en pause, à chaque pas du débogueur.
 

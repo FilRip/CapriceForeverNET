@@ -19,13 +19,15 @@ public sealed unsafe partial class CpcMachine
     static string CrtcName(uint r) => r < CrtcRegisterNames.Length ? $"({CrtcRegisterNames[r]})" : r == 31 ? Lang.T("IoDecoder.Status") : Lang.T("IoDecoder.Unknown");
 
     /// <summary>
-    /// Value read on a port (as IN would read it). Null for the data register of the FDC, whose reading would
-    /// change the state of the controller.
+    /// Value read on a port (as IN would read it). Null for the data register of the FDC and that of the HD20, whose
+    /// reading would change the state of the controller.
     /// </summary>
     public byte? ReadPort(ushort port)
     {
         if ((port & 0x0581) == 0x0101)
             return null;          // FDC data (A10 = 0, A7 = 0, A8 = 1, A0 = 1)
+        if (_hd20 != null && port == 0xFBE0)
+            return null;          // HD20 data: the next byte of the sector, or the status
         tLittleEndianRegister r = default;
         r.UShort.l = port;
         return Native.Engine_Z80_IN_Handler(NativeCPC, r);
@@ -187,6 +189,17 @@ public sealed unsafe partial class CpcMachine
                 int r => Lang.F("IoDecoder.Register", r),
             };
             Block(Lang.F("IoDecoder.XMass", (output ? Lang.T("Hardware.Write") : Lang.T("Hardware.Read")), reg, value));
+        }
+        if (_hd20 != null && Hd20Drive.HandlesPort(port))
+        {
+            string reg = port switch
+            {
+                0xFBE0 => Lang.T("IoDecoder.Data"),
+                0xFBE1 => Lang.T("IoDecoder.Hd20Phase"),
+                0xFBE2 => output ? Lang.T("IoDecoder.Hd20Select") : Lang.T("IoDecoder.Hd20Present"),
+                _ => Lang.T("IoDecoder.Hd20Reset"),
+            };
+            Block(Lang.F("IoDecoder.Hd20", output ? Lang.T("Hardware.Write") : Lang.T("Hardware.Read"), reg, value));
         }
         if (cpc->UseAlbireo != 0 && (port & 0xFE80) == 0xFE80)
             Block((port & 1) == 0

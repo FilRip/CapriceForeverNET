@@ -120,6 +120,16 @@ new = old + "        if (Net4CpcPortsActive) Net4CpcIn(NativeCPC, port.UShort.l,
 if new not in text:
     text = text.replace(old, new, 1)
 
+# - Dobbertin HD20 (CpcMachine.Hd20.cs): its SASI controller at &FBE0-&FBE4.
+old = "        if (Net4CpcPortsActive) Net4CpcOut(NativeCPC, port.UShort.l, (byte)val);\n"
+new = old + "        if (Hd20PortsActive) Hd20Out(NativeCPC, port.UShort.l, (byte)val);\n"
+if new not in text:
+    text = text.replace(old, new, 1)
+old = "        if (Net4CpcPortsActive) Net4CpcIn(NativeCPC, port.UShort.l, &ret_val, &val_update);\n"
+new = old + "        if (Hd20PortsActive) Hd20In(NativeCPC, port.UShort.l, &ret_val, &val_update);\n"
+if new not in text:
+    text = text.replace(old, new, 1)
+
 # - Read of a port that nothing answers (IO_PORT_PATCH_1 gives the last value of the bus): &FF when no chip of the
 #   CPC is selected (A15 to A10 at 1), as on a real CPC. Else SymbOS finds a Symbiface 3 at &FD4F (it writes there
 #   and reads the value back) and does not look for the mouse of the Symbiface II.

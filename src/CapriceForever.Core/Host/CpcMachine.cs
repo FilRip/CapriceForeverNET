@@ -128,6 +128,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         SetupM4();
         SetupUsifac();
         SetupNet4Cpc();
+        SetupHd20();
         UpdateSymbifacePorts();
 
         err = Reset();
@@ -276,6 +277,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         ResetM4();
         ResetUsifac();
         ResetNet4Cpc();
+        ResetHd20();
         RestoreMultiface2Rom();
         ResetSymbiface2();
         ResetCartridgeBus();
@@ -596,6 +598,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         TickM4();
         TickUsifac();
         TickNet4Cpc();
+        TickHd20();
         return code;
     }
 
@@ -612,6 +615,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         if (NativeCPC != null)
             DisposeUsifac();
         DisposeNet4Cpc();
+        DisposeHd20();
         if (NativeCPC != null)
             Native.Engine_CPCStop(NativeCPC);
         NativeCPC = null;

@@ -57148,6 +57148,8 @@ public static unsafe partial class Native
                 SymbifaceIn(NativeCPC, port.UShort.l, &ret_val, &val_update);
             if (Net4CpcPortsActive)
                 Net4CpcIn(NativeCPC, port.UShort.l, &ret_val, &val_update);
+            if (Hd20PortsActive)
+                Hd20In(NativeCPC, port.UShort.l, &ret_val, &val_update);
             if (PortBreakpointsActive)
                 PortBreakpointIn(NativeCPC, port.UShort.l);
             if (!(((((int)(port.UChar.h)) & 64)) != 0))
@@ -57375,6 +57377,8 @@ public static unsafe partial class Native
                 SymbifaceOut(NativeCPC, port.UShort.l, (byte)val);
             if (Net4CpcPortsActive)
                 Net4CpcOut(NativeCPC, port.UShort.l, (byte)val);
+            if (Hd20PortsActive)
+                Hd20Out(NativeCPC, port.UShort.l, (byte)val);
             if (PortBreakpointsActive)
                 PortBreakpointOut(NativeCPC, port.UShort.l, (byte)val);
             if ((NativeCPC->enable_ROM_operations != 0))

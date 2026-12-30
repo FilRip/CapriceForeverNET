@@ -388,6 +388,12 @@ public partial class MainWindow : AppWindow
                 2 => "  X-Mass ●",
                 _ => "  X-Mass"
             }) : "")
+            + (_runner.HasHd20 ? (_runner.Hd20Activity switch
+            {
+                1 => "  HD20 ▶",
+                2 => "  HD20 ●",
+                _ => "  HD20"
+            }) : "")
             + (_runner.HasAlbireo ? "  Albireo" : "") + (_runner.HasM4 ? "  M4" : "") + NetStatus();
         Multiface2Item.IsEnabled = Multiface2ResetItem.IsEnabled = _profile?.Multiface2 == true;
         HackerItem.IsEnabled = _profile?.Hacker == true;

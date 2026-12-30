@@ -72,7 +72,7 @@ public sealed partial class SettingsWindow : Window
     // speech synthesizers with the SP0256: only one of the two (checking one unchecks the other)
     readonly CheckBox _speechDk = new() { Content = Lang.T("Settings.DkTronicsSpeechSP0256Speech") };
     readonly CheckBox _speechSsa1 = new() { Content = Lang.T("Settings.AmstradSSA1SpeechSP0256Speech") };
-    // X-Mem, X-Mass, Albireo (TFormEmulatorSettings of the original)
+    // X-Mem, X-Mass, HD20, Albireo (TFormEmulatorSettings of the original; the HD20 is not in the original)
     readonly CheckBox _xmem = new() { Content = Lang.T("Settings.XMem512KBFlashROMs031Except7512KBRAM") };
     readonly TextBox _xmemFile = new() { MinWidth = 260 };
     readonly RadioButton _xmemWinbond = new() { Content = "Winbond", GroupName = "xmemchip" };
@@ -82,6 +82,8 @@ public sealed partial class SettingsWindow : Window
     readonly TextBox _xmassFile = new() { MinWidth = 260 };
     readonly RadioButton _xmass128 = new() { Content = "128M", GroupName = "xmasssize" };
     readonly RadioButton _xmass512 = new() { Content = "512M", GroupName = "xmasssize" };
+    readonly CheckBox _hd20 = new() { Content = Lang.T("Settings.Hd20") };
+    readonly TextBox _hd20File = new() { MinWidth = 260 };
     readonly CheckBox _albireo = new() { Content = Lang.T("Settings.AlbireoMicroSDCardFolderPCUniDOS") };
     readonly TextBox _sharedFolder = new() { MinWidth = 260 };
     readonly TextBlock _expansionMessage = new() { FontSize = 12, Foreground = Brushes.Orange, TextWrapping = TextWrapping.Wrap, IsVisible = false };
@@ -163,6 +165,8 @@ public sealed partial class SettingsWindow : Window
         }
         _xmass512.IsChecked = big;
         _xmass128.IsChecked = !big;
+        _hd20.IsChecked = _p.Hd20;
+        _hd20File.Text = _p.Hd20File;
         _albireo.IsChecked = _p.Albireo;
         _sharedFolder.Text = _p.SharedFolder;
         _lower.Text = _p.LowerROM;
@@ -365,6 +369,26 @@ public sealed partial class SettingsWindow : Window
             },
         };
 
+        // Dobbertin HD20
+        Button hd20Browse = new() { Content = "..." };
+        Button hd20Create = new() { Content = Lang.T("Settings.Create") };
+        hd20Browse.Click += async (_, _) =>
+        {
+            string path = await PickDataFile(Lang.T("Settings.Hd20Image"), "HD20", new FilePickerFileType("HD20 (*.img)") { Patterns = new[] { "*.img", "*.IMG" } });
+            if (path != null)
+                _hd20File.Text = ShortData(path, "HD20");
+        };
+        hd20Create.Click += async (_, _) => await CreateHd20();
+        StackPanel hd20Panel = new()
+        {
+            Spacing = 2,
+            Children =
+            {
+                FileRow(Lang.T("Settings.Image"), _hd20File, hd20Browse, hd20Create),
+                Hint(Lang.T("Settings.Hd20Hint")),
+            },
+        };
+
         // Albireo
         Button sharedBrowse = new() { Content = "..." };
         sharedBrowse.Click += async (_, _) =>
@@ -390,13 +414,15 @@ public sealed partial class SettingsWindow : Window
         {
             xmemPanel.IsEnabled = _xmem.IsChecked == true;
             xmassPanel.IsEnabled = _xmass.IsChecked == true;
+            hd20Panel.IsEnabled = _hd20.IsChecked == true;
             albireoPanel.IsEnabled = _albireo.IsChecked == true;
         }
         _xmem.IsCheckedChanged += (_, _) => Enable();
         _xmass.IsCheckedChanged += (_, _) => Enable();
+        _hd20.IsCheckedChanged += (_, _) => Enable();
         _albireo.IsCheckedChanged += (_, _) => Enable();
         Enable();
-        return new StackPanel { Spacing = 4, Children = { _xmem, xmemPanel, _xmass, xmassPanel, _albireo, albireoPanel, _expansionMessage } };
+        return new StackPanel { Spacing = 4, Children = { _xmem, xmemPanel, _xmass, xmassPanel, _hd20, hd20Panel, _albireo, albireoPanel, _expansionMessage } };
     }
 
     /// <summary>M4 Board: "Carte réseau : [list]", the network cards of the PC.</summary>
@@ -708,6 +734,26 @@ public sealed partial class SettingsWindow : Window
         }
     }
 
+    /// <summary>A new image for the HD20: the whole disc (21 MB), its sectors at &amp;E5 (empty CP/M drives).</summary>
+    async Task CreateHd20()
+    {
+        string path = await PickNewDataFile(Lang.T("Settings.CreateHd20"), "HD20", _hd20File.Text, ".img", "HD20 (*.img)");
+        if (path == null)
+            return;
+        try
+        {
+            ShowExpansionMessage(Lang.T("Settings.CreatingImage"));
+            await Task.Run(() => Hd20Drive.Create(path));
+            _hd20File.Text = ShortData(path, "HD20");
+            _hd20.IsChecked = true;
+            ShowExpansionMessage(Lang.F("Settings.Hd20Created", path));
+        }
+        catch (Exception ex)
+        {
+            ShowExpansionMessage(Lang.F("Settings.CannotCreate", path, ex.Message));
+        }
+    }
+
     static Control Dock(Control c, Avalonia.Controls.Dock d)
     {
         DockPanel.SetDock(c, d);
@@ -957,6 +1003,8 @@ public sealed partial class SettingsWindow : Window
         SaveRsf3();
         _p.XMass = _xmass.IsChecked == true;
         _p.XMassFile = Clean(_xmassFile.Text, MachineProfile.DefaultXMassFile);
+        _p.Hd20 = _hd20.IsChecked == true;
+        _p.Hd20File = Clean(_hd20File.Text, MachineProfile.DefaultHd20File);
         _p.Albireo = _albireo.IsChecked == true;
         _p.SharedFolder = Clean(_sharedFolder.Text, MachineProfile.DefaultSharedFolder);
         _p.LowerROM = Clean(_lower.Text, MachineProfile.DefaultOS);

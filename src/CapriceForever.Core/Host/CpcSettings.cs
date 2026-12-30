@@ -57,6 +57,8 @@ public sealed class CpcSettings
     public bool XMemBoot;
     /// <summary>X-Mass (IDE interface): image file of its disk; null = no X-Mass.</summary>
     public string XMassPath;
+    /// <summary>Dobbertin HD20 (SASI at &amp;FBE0-&amp;FBE4): image file of its disc; null = no HD20.</summary>
+    public string Hd20Path;
     /// <summary>Albireo (USB, CH376): folder of the PC seen as the USB key; null = no Albireo.</summary>
     public string AlbireoFolder;
     /// <summary>M4 Board (its ROM given in the upper ROMs): folder of the PC seen as its micro SD card; null = no M4 Board.</summary>

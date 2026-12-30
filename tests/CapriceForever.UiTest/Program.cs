@@ -2501,6 +2501,130 @@ if (Environment.GetEnvironmentVariable("CARTSWITCH") is string switchCart)
 // Importer .asm (ASMIMPORT): a source (org, a label used before it is defined, equ, an expression, db with a text, dw,
 // ds, run, a comment line) assembled and written; a source with an error writes nothing; an area exported by the
 // debugger imported again gives the same bytes
+// The Dobbertin HD20 (HD20): a blank image made, a sector marked in the file, the 6128 with the HD20; a program of
+// the CPC reads that sector through the SASI ports (&FBE0-&FBE2), writes it into another one, and reads the statuses
+if (Environment.GetEnvironmentVariable("HD20") is not null)
+{
+    Pump(1500);
+    System.IO.Directory.CreateDirectory("/tmp/cart");
+    string img = "/tmp/cart/hd20.img";
+    Hd20Drive.Create(img);
+    using (System.IO.FileStream f = new(img, System.IO.FileMode.Open))
+    {
+        f.Position = 107L * 512;
+        f.Write([.. Enumerable.Range(0, 512).Select(i => (byte)(i * 3 + 1))]);
+    }
+    MachineProfile ph = MachineProfile.BuiltIn[3].Clone();
+    ph.Hd20 = true;
+    ph.Hd20File = img;
+    Task<bool> applied = window.ApplyProfile(ph);
+    while (!applied.IsCompleted)
+        Pump(20);
+    Pump(3000);
+    string code = string.Join("\n",
+        "        org &4000",
+        "        ld bc,&fbe2",
+        "        out (c),a",
+        "        ld hl,cmdr",
+        "        call sendcmd",
+        "w1:     ld bc,&fbe1",
+        "        in a,(c)",
+        "        cp &0b",
+        "        jr nz,w1",
+        "        ld hl,&5000",
+        "        ld de,512",
+        "        ld bc,&fbe0",
+        "rd:     in a,(c)",
+        "        ld (hl),a",
+        "        inc hl",
+        "        dec de",
+        "        ld a,d",
+        "        or e",
+        "        jr nz,rd",
+        "        in a,(c)",
+        "        ld (&5200),a",
+        "        ld bc,&fbe2",
+        "        out (c),a",
+        "        ld hl,cmdw",
+        "        call sendcmd",
+        "        ld bc,&fbe1",
+        "        in a,(c)",
+        "        ld (&5204),a",
+        "        ld hl,&5000",
+        "        ld de,512",
+        "        ld bc,&fbe0",
+        "wr:     ld a,(hl)",
+        "        out (c),a",
+        "        inc hl",
+        "        dec de",
+        "        ld a,d",
+        "        or e",
+        "        jr nz,wr",
+        "        in a,(c)",
+        "        ld (&5201),a",
+        "        ld bc,&fbe2",
+        "        in a,(c)",
+        "        ld (&5202),a",
+        "        ld bc,&fbe1",
+        "        in a,(c)",
+        "        ld (&5203),a",
+        "        ret",
+        "sendcmd: ld bc,&fbe0",
+        "        ld e,6",
+        "sc:     ld a,(hl)",
+        "        out (c),a",
+        "        inc hl",
+        "        dec e",
+        "        jr nz,sc",
+        "        ret",
+        "cmdr:   db 8,2,5,1,1,0",
+        "cmdw:   db &0a,0,0,2,1,0");
+    CapriceForever.Core.Debug.AsmImportResult asm = CapriceForever.Core.Debug.AsmImport.Assemble(code);
+    Console.WriteLine($"HD20 : programme {asm.ByteCount} octets, {asm.Errors.Count} erreur(s), HD20 présent {window.Runner.HasHd20}");
+    window.Runner.Post(m =>
+    {
+        foreach ((ushort address, byte[] bytes) in asm.Chunks)
+            for (int i = 0; i < bytes.Length; i++)
+                m.PokeBlock(0, (ushort)(address + i), bytes[i]);
+    });
+    Pump(300);
+    window.Runner.Post(m => m.AutoType("CALL &4000\n"));
+    Pump(2500);
+    Task<byte[]> res = window.Runner.InvokeAsync(m => Enumerable.Range(0, 0x205).Select(i => m.PeekBlock(0, (ushort)(0x5000 + i))).ToArray());
+    while (!res.IsCompleted)
+        Pump(10);
+    byte[] want = [.. Enumerable.Range(0, 512).Select(i => (byte)(i * 3 + 1))];
+    byte[] fileBack = new byte[512];
+    using (System.IO.FileStream f = new(img, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite))
+    {
+        f.Position = 136L * 512;
+        f.ReadExactly(fileBack);
+    }
+    Console.WriteLine($"HD20 : secteur lu identique {res.Result.Take(512).SequenceEqual(want)}, état lecture &{res.Result[0x200]:X2}, phase avant écriture &{res.Result[0x204]:X2}, état écriture &{res.Result[0x201]:X2}, présence &{res.Result[0x202]:X2}, bus &{res.Result[0x203]:X2}, secteur écrit dans le fichier {fileBack.SequenceEqual(want)}");
+    // a Symbiface 3 without HD20 ticked: the image HD20\HD20_01.IMG of its USB stick (names in any case)
+    System.IO.Directory.CreateDirectory("/tmp/cart/rsf3usb/hd20");
+    System.IO.File.Copy(img, "/tmp/cart/rsf3usb/hd20/Hd20_01.img", true);
+    MachineProfile pr = MachineProfile.BuiltIn[3].Clone();
+    pr.Rsf3 = true;
+    pr.Rsf3UsbFolder = "/tmp/cart/rsf3usb";
+    pr.Rsf3SdFolder = "/tmp/cart/rsf3sd";
+    System.Collections.Generic.List<string> warn = [];
+    CpcSettings rs = pr.CreateSettings(null, warn);
+    pr.Rsf3 = false;
+    pr.Hd20 = true;
+    pr.Hd20File = "/tmp/cart/absent.img";
+    System.Collections.Generic.List<string> warn2 = [];
+    CpcSettings rs2 = pr.CreateSettings(null, warn2);
+    SettingsWindow sw = new(ph, null);
+    sw.Show();
+    Pump(800);
+    sw.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault(c => Equals(c.Content, CapriceForever.Core.Localization.Lang.T("Settings.Hd20")))?.BringIntoView();
+    Pump(500);
+    sw.CaptureRenderedFrame()?.Save("/tmp/cart/settings_hd20.png");
+    sw.Close();
+    Console.WriteLine($"HD20 du Symbiface 3 : {rs.Hd20Path} ; image absente : {rs2.Hd20Path ?? "(aucune)"}, avertissement « {warn2.LastOrDefault()} »");
+}
+
 // Selection, copy and paste in the window Mémoire (CLIPBOARD)
 if (Environment.GetEnvironmentVariable("CLIPBOARD") is not null)
 {

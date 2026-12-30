@@ -125,6 +125,19 @@ public static unsafe partial class Native
 
 public static unsafe partial class Native
 {
+    /// <summary>A Dobbertin HD20 is plugged: the hooks of its ports are called.</summary>
+    public static bool Hd20PortsActive => CpcMachine.Hd20PortsActive;
+
+    /// <summary>Write to a port (hook in z80_OUT_handler): the SASI controller of the HD20.</summary>
+    public static void Hd20Out(tNativeCPC* NativeCPC, ushort port, byte value) => CpcMachine.OnHd20Out(port, value);
+
+    /// <summary>Read of a port (hook in z80_IN_handler): the SASI controller of the HD20.</summary>
+    public static void Hd20In(tNativeCPC* NativeCPC, ushort port, byte* value, byte* update) =>
+        CpcMachine.OnHd20In(port, value, update);
+}
+
+public static unsafe partial class Native
+{
     /// <summary>A Net4CPC is plugged: the hooks of its ports are called.</summary>
     public static bool Net4CpcPortsActive => CpcMachine.Net4CpcPortsActive;
 

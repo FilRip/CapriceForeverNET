@@ -187,6 +187,10 @@ public sealed class MachineProfile
     public bool XMass { get; set; }
     /// <summary>Image of the X-Mass disk: a name (folder "X-Mass" of the settings) or a full path.</summary>
     public string XMassFile { get; set; } = DefaultXMassFile;
+    /// <summary>Dobbertin HD20: hard disc of 21 MB (SASI, X-DDOS 2.10), its disc an image file.</summary>
+    public bool Hd20 { get; set; }
+    /// <summary>Image of the HD20 disc: a name (folder "HD20" of the settings) or a full path.</summary>
+    public string Hd20File { get; set; } = DefaultHd20File;
     /// <summary>Albireo: USB interface, the USB key being a folder of the PC.</summary>
     public bool Albireo { get; set; }
     /// <summary>Folder shared with the Albireo: a name (in the folder of the settings) or a full path.</summary>
@@ -194,6 +198,7 @@ public sealed class MachineProfile
 
     public const string DefaultXMemFile = "New X-Mem.xmem";        // NewXMEMRomName
     public const string DefaultXMassFile = "New X-Mass.xmass";     // NewXMassFilename
+    public const string DefaultHd20File = "HD20_01.IMG";
     public const string DefaultCyboardCfFile = "Compact Flash.img";
     public const string DefaultSharedFolder = "Share";             // DEFAULT_SHARED_DIRECTORY
     public const string DefaultM4Folder = "M4 SD";
@@ -221,6 +226,7 @@ public sealed class MachineProfile
 
     public string XMemPath => ResolveData(XMemFile, "X-Mem");
     public string XMassPath => ResolveData(XMassFile, "X-Mass");
+    public string Hd20Path => ResolveData(Hd20File, "HD20");
     public string CyboardCfPath => ResolveData(CyboardCfFile, "Cyboard");
     public string SharedPath => ResolveData(SharedFolder, "");
     /// <summary>Full path of the micro SD card of the M4 Board.</summary>
@@ -392,6 +398,7 @@ public sealed class MachineProfile
         p.XMemSST = GetBool("XMEM_SST", false);
         p.XMass = GetBool("XMass", false);
         p.Albireo = GetBool("Albireo", false);
+        p.Hd20 = GetBool("HD20", false);
         string Join(string dir, string file)
         {
             if (string.IsNullOrWhiteSpace(file))
@@ -401,6 +408,7 @@ public sealed class MachineProfile
         }
         p.XMemFile = Join(Get("Roms", "XMEMDirectory", ""), Get("Roms", "XMemROM", DefaultXMemFile)) ?? DefaultXMemFile;
         p.XMassFile = Join(Get("Storage", "XMASSDirectory", ""), Get("Storage", "XMassFilename", DefaultXMassFile)) ?? DefaultXMassFile;
+        p.Hd20File = Join(Get("Storage", "HD20Directory", ""), Get("Storage", "HD20Filename", DefaultHd20File)) ?? DefaultHd20File;
         p.CyboardCfFile = Join(Get("Storage", "CyboardDirectory", ""), Get("Storage", "CyboardFilename", DefaultCyboardCfFile)) ?? DefaultCyboardCfFile;
         string shared = Get("Storage", "SharedDirectory", "").Trim().TrimEnd('\\', '/');
         p.SharedFolder = shared.Length == 0 || shared.Equals("Share", StringComparison.OrdinalIgnoreCase) ? DefaultSharedFolder : shared;
@@ -498,6 +506,7 @@ public sealed class MachineProfile
         Set("Emulator", "XMEM_SST", B(XMemSST));
         Set("Emulator", "XMass", B(XMass));
         Set("Emulator", "Albireo", B(Albireo));
+        Set("Emulator", "HD20", B(Hd20));
         void SetFile(string section, string dirKey, string fileKey, string value)
         {
             // like the original: folder and file name in two keys (a name alone: the folder of the original is kept)
@@ -510,6 +519,7 @@ public sealed class MachineProfile
         }
         SetFile("Roms", "XMEMDirectory", "XMemROM", XMemFile);
         SetFile("Storage", "XMASSDirectory", "XMassFilename", XMassFile);
+        SetFile("Storage", "HD20Directory", "HD20Filename", Hd20File);
         SetFile("Storage", "CyboardDirectory", "CyboardFilename", CyboardCfFile);
         Set("Storage", "SharedDirectory", SharedFolder.EndsWith('\\') || SharedFolder.EndsWith('/') ? SharedFolder
             : SharedFolder + (Path.IsPathRooted(SharedFolder) ? Path.DirectorySeparatorChar.ToString() : "\\"));
@@ -834,6 +844,18 @@ public sealed class MachineProfile
                 warnings.Add(Lang.F("MachineProfile.UsifacDisabledFolder", path, ex.Message));
             }
         }
+        // Dobbertin HD20: its image (it must be there); with a Symbiface 3 and no HD20 chosen, HD20\HD20_01.IMG of its
+        // USB stick (the HD20 mode of the board)
+        if (Hd20)
+        {
+            string path = Hd20Path;
+            if (File.Exists(path))
+                s.Hd20Path = path;
+            else
+                warnings.Add(Lang.F("MachineProfile.Hd20DisabledImage", path));
+        }
+        else if (s.Rsf3UsbFolder != null)
+            s.Hd20Path = CpcMachine.Rsf3Hd20Image(s.Rsf3UsbFolder);
         // Albireo: the shared folder (made if needed)
         if (Albireo)
         {

@@ -36,6 +36,9 @@ public sealed unsafe class EmulatorRunner : IDisposable
     public bool HasXMem => _machine?.HasXMem == true;
     public bool HasXMass => _machine?.HasXMass == true;
     public bool HasAlbireo => _machine?.HasAlbireo == true;
+    public bool HasHd20 => _machine?.HasHd20 == true;
+    /// <summary>HD20: 0 idle, 1 reading, 2 writing.</summary>
+    public int Hd20Activity => _machine?.Hd20Activity ?? 0;
     public bool HasM4 => _machine?.HasM4 == true;
     /// <summary>|CTR of the M4 Board: the cartridge to start, given once (null: none).</summary>
     public string TakeM4CartridgeRequest() => _machine?.TakeM4CartridgeRequest();

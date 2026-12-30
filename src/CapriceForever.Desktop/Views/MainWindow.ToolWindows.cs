@@ -23,6 +23,11 @@ public partial class MainWindow
         ["Disquette"] = () => OpenDiskViewer(),
         ["Fichiers"] = () => OpenFiles(),
         ["ExplorateurGraphique"] = () => OpenGraphicsExplorer(),
+        ["ExplorateurCartouche"] = () =>
+        {
+            if (_profile?.IsPlus == true)
+                OpenCartridgeExplorer();
+        },
         ["EntreesSorties"] = () => OpenIoEditor(),
         ["Albireo"] = () => OpenAlbireoWindow(),
         ["Imprimante"] = () => OpenPrinterWindow(),

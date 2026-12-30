@@ -86,7 +86,7 @@ public sealed unsafe partial class CpcMachine
     byte* PageOf(int block, ushort address)
     {
         if (BlockShowsRomAt(block, address))
-            return block == LowerRomBlock ? NativeCPC->pbROMlo : NativeCPC->memmap_ROM[UpperRomOfBlock(block)];
+            return RomOfBlock(NativeCPC, block);
         if (block <= 0)
             return (&NativeCPC->membank_read_0)[address >> 14];
         long a = (long)block * 0x10000 + (address & 0xC000);

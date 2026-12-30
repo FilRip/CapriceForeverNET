@@ -200,7 +200,7 @@ glisser-déposer ou `|CTR` de la carte M4) : le CPC+ redémarre sur la cartouche
 machine n'est pas un CPC+ ou qu'elle est déjà sur sa cartouche système). Les profils `.ini` « PLUS » d'origine sont reconnus ; si leur
 cartouche (`Cartridges\...`) est absente, la cartouche système intégrée de leur langue est utilisée (un message le
 signale).
-Les snapshots CPC+ (bloc `CPC+`) se chargent et s'enregistrent ; ils gardent la cartouche en cours.
+Les snapshots CPC+ (bloc `CPC+`) se chargent et s'enregistrent, avec leur cartouche (voir *Snapshots et cartouche* plus bas) ; un snapshot sans cartouche garde la cartouche en cours.
 
 **Cartouches de plus de 512 Ko** (le port cartouche du Plus n'en voit que 512 Ko, 32 pages de 16 Ko : le programme
 change lui-même ce qu'il voit). Elles s'insèrent comme un `.cpr` (menu, glisser-déposer, `/Cartridge=`, archives
@@ -213,11 +213,37 @@ change lui-même ce qu'il voit). Elles s'insèrent comme un `.cpr` (menu, glisse
   ROMs placées par `RPHY`) ; le premier groupe du fichier est actif au démarrage. Le programme change de groupe par
   des lectures seules, depuis la RAM : `&133C` puis `&25C4` (sans autre lecture de la cartouche entre elles), puis
   `&0010` (sélection : l'octet bas de l'adresse de la lecture suivante est le `GNUM`) ou `&0011` (question : les deux
-  lectures suivantes rendent le `GNUM` puis l'état, 0 correct, 1 groupe inconnu). Ces commandes sont la
-  proposition du guide d'intégration du format (celles de CPCSyntaxError) : la cartouche de validation
-  `Diagnostic-CRO-4Mio.cro` affiche *PASS*.
+  lectures suivantes rendent le `GNUM` puis l'état, 0 correct, 1 groupe inconnu).
 
-Une réinitialisation revient au premier bloc ou groupe ; les snapshots ne gardent pas le bloc ou le groupe en cours.
+Une réinitialisation revient au premier bloc ou groupe.
+
+**Explorateur de cartouche** (*Cartouche > Explorer* ; sans CPC+, on choisit d'abord une cartouche, qui est
+insérée) : la cartouche telle que son fichier la contient, banque de 16 Ko après banque, présentée comme la fenêtre
+*Mémoire* (lignes d'octets et leur texte). La liste « Banque » donne pour chacune son bloc ou groupe (XPR, CPR
+étendu, CRO), sa page là, « vue en page N » quand le Plus la voit maintenant, et le nom de la ROM quand elle commence
+comme une ROM haute. « Adresses » : Auto (là où la banque est vue : &0000 pour la page 0, &C000 pour les autres) ou
+&0000, &4000, &8000, &C000. *Aller* accepte une adresse ou `banque:adresse` (`3:&C100`). La recherche (texte ou
+hexadécimal, `??` pour un octet quelconque) parcourt toutes les banques. *Exporter la banque* écrit ses 16 Ko dans un
+fichier `.bin`, *Importer dans la banque* y lit un fichier du PC (sans son en-tête AMSDOS).
+Double-clic sur un octet : saisie en hexadécimal, dans le texte : saisie de caractères. La modification est appliquée
+**tout de suite** dans le CPC quand la banque est vue (le Z80 lit le nouvel octet) ; la cartouche est alors marquée
+modifiée : une étoile suit son nom dans la barre d'état. Son fichier n'est écrit que par *Enregistrer* (ou
+*Enregistrer sous...*), ou quand la machine va relire la cartouche : éjection, autre cartouche, autre machine ou
+réglages, chargement d'un snapshot, fermeture de l'émulateur (la question est posée, comme pour les disquettes). Seuls
+les octets des banques sont remis à leur place dans le fichier, le reste (en-têtes, chunks `REMU`, libellés des
+groupes) est gardé tel quel. Une cartouche intégrée, ou lue dans une archive `.zip` / `.rar`, s'enregistre sous un
+autre nom, qui devient la cartouche de la machine.
+Le débogueur Z80 et la fenêtre *Mémoire* proposent les pages de la cartouche dans leur liste « Mémoire » (« Cartouche
+page 0 (&0000) », « Cartouche page 1 (&C000) »...), pour les désassembler ; l'explorateur graphique a la source
+« Cartouche » (toutes ses banques à la suite).
+
+**Snapshots et cartouche** : un snapshot pris sur un CPC+ contient sa cartouche (sauf une cartouche système non
+modifiée), dans deux chunks : `CART` (celui d'ACE, lu par d'autres émulateurs : les pages vues par le Plus) et `CFCR`
+(Caprice Forever : le fichier complet de la cartouche avec ses modifications, son nom, le bloc ou groupe en cours). Le
+charger redémarre le CPC+ sur cette cartouche, au bloc ou groupe où elle était, modifiée si elle l'était. Le
+snapshot garde aussi la dernière valeur de RMR2 (la page de la cartouche à la place de la ROM basse, octet &8F5 du
+chunk `CPC+`, comme ACE et No$CPC). Les états du core libretro ne contiennent pas la cartouche (c'est le contenu
+chargé).
 
 Clavier : les touches du PC correspondent aux touches du CPC **par position** ; le CPC français se
 comporte donc en AZERTY et l'anglais en QWERTY, comme les vraies machines. Entrée = RETURN,
@@ -933,7 +959,9 @@ blocs montrent la RAM elle-même (désassemblage et assembleur), au choix seulem
 pause : la liste revient à « 0 - 64 » dès que le Z80 tourne (continuer, pas à pas...), puisqu'il ne peut pas
 exécuter de code dans les autres blocs. Pas de PC ni de points d'arrêt dans les autres blocs.
 La même liste propose aussi les ROMs, pour les déboguer : « ROM basse » et chaque ROM haute présente, nommée d'après
-son en-tête (« ROM 0 : BASIC », « ROM 7 : CPM ROM »...). Ces vues sont en lecture seule ; un point d'arrêt posé dans
+son en-tête (« ROM 0 : BASIC », « ROM 7 : CPM ROM »...), et sur CPC+ les pages de la cartouche (la page 0 à &0000,
+les autres à &C000 ; un octet écrit dans la fenêtre *Mémoire* y change la cartouche). Les vues des ROMs sont en
+lecture seule ; un point d'arrêt posé dans
 une ROM lui est attaché : il n'arrête le Z80 que si cette ROM est connectée à ce moment-là (un point d'arrêt en &0038
 de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
 - Clic droit sur une ligne du désassemblage : pose ou enlève un point d'arrêt (comme F9).
@@ -1228,7 +1256,8 @@ sprites, polices et décors d'un jeu (onglet « Tiles » de l'original). Réglag
   éditée ne change que la copie du fichier (la disquette reste intacte). La source « Disquette entière » (lecteur A
   ou B) donne tous les secteurs de la disquette, piste après piste, face 0 puis face 1, les secteurs d'une piste dans
   l'ordre de leurs ID ; sous la souris et pour la tuile choisie, on lit la piste, la face, le secteur et la position
-  dans le secteur. « Rafraîchir » relit la disquette (si elle a changé) ;
+  dans le secteur. « Rafraîchir » relit la disquette (si elle a changé). La source « Cartouche » donne toutes les
+  banques de la cartouche du CPC+ à la suite (sous la souris : la banque et la position dans la banque) ;
 - Mode : celui de l'écran à cet instant, ou mode 0, 1, 2 (2, 4 ou 8 pixels par octet), avec les couleurs actuelles
   des stylos (palette de l'ASIC sur CPC+, moniteur choisi) ;
 - Couleurs : les 16 stylos utilisés pour dessiner. Par défaut, ceux du CPC (suivis quand le programme les change) ;

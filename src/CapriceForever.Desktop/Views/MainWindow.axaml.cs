@@ -104,9 +104,9 @@ public partial class MainWindow : AppWindow
         {
             if (!_closeConfirmed)
             {
-                // the disks modified by the CPC are saved (or not) before quitting
+                // the disks modified by the CPC, and the cartridge changed, are saved (or not) before quitting
                 e.Cancel = true;
-                if (await ConfirmSaveDisk(DiskDrive.A) && await ConfirmSaveDisk(DiskDrive.B))
+                if (await ConfirmSaveMedia())
                 {
                     // a session being recorded is written before quitting
                     if (_snrState == SnrState.Recording)
@@ -198,7 +198,7 @@ public partial class MainWindow : AppWindow
     {
         if (NetRefuses())
             return false;
-        if (!await ConfirmSaveDisk(DiskDrive.A) || !await ConfirmSaveDisk(DiskDrive.B))
+        if (!await ConfirmSaveMedia())
             return false;
         await FinishTapeRecording(reinsert: true);       // a new tape being recorded goes on as an ordinary tape
         try

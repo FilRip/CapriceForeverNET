@@ -1,7 +1,7 @@
 // CapriceForever.Core - Cartridges that switch the 512 KB the Plus sees (CartridgeImage: XPR, CRO, extended CPR):
 // every read of the CPU in the cartridge goes to the image (hook of read_mem_plus); when it changes its block or its
 // group, the new window is copied into the 32 pages of the machine (the pointers of the engine do not change).
-// The block or group is not kept in the snapshots: the first one comes back at a reset.
+// The block or group comes back at a reset to the first one; the snapshots keep it (CpcMachine.SnapshotCartridge.cs).
 using System;
 
 namespace CapriceForever.Core.Host;
@@ -13,7 +13,7 @@ public unsafe partial class CpcMachine
 
     CartridgeImage _cartridgeImage;
 
-    /// <summary>The cartridge of more than 512 KB or that switches its content (null otherwise).</summary>
+    /// <summary>The cartridge of the CPC+ as its file holds it (null: no cartridge).</summary>
     public CartridgeImage CartridgeImage => _cartridgeImage;
 
     internal static byte OnCartridgeRead(tNativeCPC* cpc, uint address)
@@ -33,7 +33,7 @@ public unsafe partial class CpcMachine
 
     void CopyCartridgeWindow()
     {
-        for (int i = 0; i < CartridgeImage.Pages; i++)
+        for (int i = 0; i < _cartridgeImage.Window.Length; i++)
             _cartridgeImage.Window[i].AsSpan(0, Native.ROM_SIZE).CopyTo(new Span<byte>(_cartridgeData + i * Native.ROM_SIZE, Native.ROM_SIZE));
     }
 

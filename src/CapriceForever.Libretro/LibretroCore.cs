@@ -354,7 +354,10 @@ public static unsafe partial class LibretroCore
         if (info.Version >= 3 && !profile.IsPlus && Option(OptCrtc) == Auto)
             profile.CRTCType = info.CrtcType;
         profile.Memory64k = profile.Memory64k || info.RamSizeKB > 64;
-        CreateMachine(profile);
+        // a CPC+ snapshot with its cartridge (SnapshotCartridge.cs)
+        string name = null;
+        CartridgeImage cartridge = info.CpcModel >= 4 ? SnapshotCartridge.Read(content, out name, out _, out _) : null;
+        CreateMachine(profile, cartridge == null ? null : s => SnapshotCartridge.Apply(s, cartridge, name ?? "snapshot"));
         _machine.RunFrame();
         _machine.RunFrame();
         _machine.LoadSnapshot(content);
@@ -388,12 +391,13 @@ public static unsafe partial class LibretroCore
     static MachineProfile _profile;                       // that of the machine running
     static string _machineKey;                            // the options that made it
 
-    static void CreateMachine(MachineProfile model)
+    static void CreateMachine(MachineProfile model, Action<CpcSettings> adjust = null)
     {
         CloseMachine();
         MachineProfile profile = model.Clone();
         profile.RewindSeconds = 0;                         // the rewind is that of RetroArch
         CpcSettings settings = profile.CreateSettings("", []);
+        adjust?.Invoke(settings);
         CpcMachine m = new(settings);
         uint err = m.Start();
         if (err != 0)

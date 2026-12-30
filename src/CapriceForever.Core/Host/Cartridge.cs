@@ -9,9 +9,6 @@ namespace CapriceForever.Core.Host;
 
 public static class Cartridge
 {
-    const int CPR_HEADER_SIZE = 12;
-    const int CPR_CHUNK_HEADER_SIZE = 8;
-
     /// <summary>System cartridge of the CPC+ (BASIC, AMSDOS and Burnin' Rubber) of the original, searched in the ROMs folder.</summary>
     public const string SystemCartridge = "CPC_PLUS.CPR";
 
@@ -72,67 +69,16 @@ public static class Cartridge
 
     /// <summary>
     /// Reads the 16 Ko pages of a cartridge: RIFF "AMS!" file with "cbNN" chunks, otherwise a raw binary
-    /// cut into 16 Ko pages (like the original).
+    /// cut into 16 Ko pages (like the original); an .xpr or a .cro: the pages the Plus sees at the start.
     /// </summary>
     public static byte[][] Read(byte[] data) => ReadImage(data, out _);
 
-    /// <summary>
-    /// The pages of a cartridge (.cpr, .xpr, .cro, raw) and, for one of more than 512 KB or that switches its content,
-    /// its image (the 32 pages returned are its window at the start: first block, first group).
-    /// </summary>
+    /// <summary>The pages the Plus sees at the start, and the cartridge as its file holds it (CartridgeImage).</summary>
     public static byte[][] ReadImage(byte[] data, out CartridgeImage image)
     {
-        image = CartridgeImage.Read(data);
-        if (image != null)
-            return [.. image.Window];
-        byte[][] pages = ReadCpr(data);
-        image = CartridgeImage.FromExtendedCpr(pages);
-        return image != null ? [.. image.Window] : pages;
+        image = CartridgeImage.Load(data);
+        return [.. image.Window];
     }
-
-    static byte[][] ReadCpr(byte[] data)
-    {
-        if (data == null || data.Length < CPR_HEADER_SIZE)
-            throw new InvalidDataException(Lang.T("Cartridge.InvalidCartridge"));
-        List<byte[]> pages = [];
-        if (data.AsSpan(0, 4).SequenceEqual("RIFF"u8) && data.AsSpan(8, 4).SequenceEqual("AMS!"u8))
-        {
-            long total = Math.Min(ChunkSize(data, 0), data.Length);
-            long offset = CPR_HEADER_SIZE;
-            while (offset + CPR_CHUNK_HEADER_SIZE <= total)
-            {
-                int chunk = (int)offset;
-                long size = ChunkSize(data, chunk);
-                offset += CPR_CHUNK_HEADER_SIZE + size;
-                if (data[chunk] == 'c' && data[chunk + 1] == 'b')
-                {
-                    int index = (data[chunk + 2] - '0') * 10 + (data[chunk + 3] - '0');
-                    if (index < 0 || index > 99)
-                        continue;
-                    while (pages.Count < index + 1)
-                        pages.Add(new byte[Native.ROM_SIZE]);
-                    int count = (int)Math.Min(Math.Min(size, Native.ROM_SIZE), data.Length - chunk - CPR_CHUNK_HEADER_SIZE);
-                    if (count > 0)
-                        Array.Copy(data, chunk + CPR_CHUNK_HEADER_SIZE, pages[index], 0, count);
-                }
-            }
-        }
-        else
-        {
-            for (int offset = 0; offset < data.Length; offset += Native.ROM_SIZE)
-            {
-                byte[] page = new byte[Native.ROM_SIZE];
-                Array.Copy(data, offset, page, 0, Math.Min(Native.ROM_SIZE, data.Length - offset));
-                pages.Add(page);
-            }
-        }
-        if (pages.Count == 0)
-            throw new InvalidDataException(Lang.T("Cartridge.EmptyCartridge"));
-        return [.. pages];
-    }
-
-    static long ChunkSize(byte[] d, int p) =>
-        (uint)(d[p + 4] | d[p + 5] << 8 | d[p + 6] << 16 | d[p + 7] << 24);
 
     /// <summary>
     /// Finds a cartridge file named in a profile ("Cartridges\Game.cpr", a full path, or a plain name):

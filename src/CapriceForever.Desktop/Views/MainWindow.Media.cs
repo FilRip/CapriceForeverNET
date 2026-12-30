@@ -684,7 +684,7 @@ public partial class MainWindow
             return false;
         }
         // Same machine as the snapshot, in the language of the current machine
-        // (a CPC+ snapshot keeps the current cartridge: the game must be the same)
+        // (a CPC+ snapshot keeps the current cartridge, unless it has its own: CART / CFCR chunks)
         MachineProfile profile = (_profile ?? MachineProfile.BuiltIn[3]).Clone();
         if (info.CpcModel >= 4)
         {
@@ -731,12 +731,34 @@ public partial class MainWindow
         }
         profile.CRTCType = info.Version >= 3 ? info.CrtcType : profile.CRTCType;
         profile.Memory64k = info.RamSizeKB > 64;
-        if (!await ConfirmSaveDisk(DiskDrive.A) || !await ConfirmSaveDisk(DiskDrive.B))
+        if (!await ConfirmSaveMedia())
             return false;
+        // a CPC+ snapshot with its cartridge (SnapshotCartridge.cs): the machine starts with it; its file becomes that
+        // of the profile when it is still there
+        CartridgeImage snapshotCartridge = null;
+        string snapshotCartridgeName = null;
+        if (profile.IsPlus)
+        {
+            try
+            {
+                snapshotCartridge = SnapshotCartridge.Read(data, out snapshotCartridgeName, out _, out _);
+            }
+            catch (Exception)
+            {
+                snapshotCartridge = null;           // damaged: the cartridge of the profile
+            }
+            if (snapshotCartridgeName != null && (Cartridge.IsBuiltIn(snapshotCartridgeName) || MediaArchive.Exists(snapshotCartridgeName)))
+            {
+                profile.CartridgeFilename = snapshotCartridgeName;
+                profile.FilePath = null;
+            }
+        }
         CpcSettings settings;
         try
         {
             settings = profile.CreateSettings(_settings.RomsDirectory, []);
+            if (snapshotCartridge != null)
+                SnapshotCartridge.Apply(settings, snapshotCartridge, snapshotCartridgeName ?? Path.GetFileNameWithoutExtension(path) + ".cpr");
         }
         catch (Exception ex)
         {
@@ -918,7 +940,7 @@ public partial class MainWindow
         {
             string cart = _runner.CartridgePath;
             string label = cart == null ? "?" : Cartridge.BuiltInLabel(cart) ?? Path.GetFileNameWithoutExtension(MediaArchive.DisplayName(cart));
-            parts.Add((Lang.T("Main.Cartridge2") + label, Cartridge.IsBuiltIn(cart) ? null : cart));
+            parts.Add((Lang.T("Main.Cartridge2") + label + (_cartridgeModified ? " *" : ""), Cartridge.IsBuiltIn(cart) ? null : cart));
         }
         if (_diskPaths[0] != null)
             parts.Add(("A: " + MediaArchive.DisplayName(_diskPaths[0]) + (_diskModified[0] ? " *" : ""), _diskPaths[0]));
@@ -953,18 +975,19 @@ public partial class MainWindow
         if (_diskModifiedQuery)
             return;
         _diskModifiedQuery = true;
-        _ = _runner.InvokeAsync(m => (m.IsDiskInserted(DiskDrive.A) && m.IsDiskModified(DiskDrive.A), m.IsDiskInserted(DiskDrive.B) && m.IsDiskModified(DiskDrive.B))).ContinueWith(t =>
+        _ = _runner.InvokeAsync(m => (m.IsDiskInserted(DiskDrive.A) && m.IsDiskModified(DiskDrive.A), m.IsDiskInserted(DiskDrive.B) && m.IsDiskModified(DiskDrive.B), m.CartridgeModified)).ContinueWith(t =>
         {
             _diskModifiedQuery = false;
             if (t.IsFaulted)
                 return;
-            (bool a, bool b) = t.Result;
+            (bool a, bool b, bool cart) = t.Result;
             Dispatcher.UIThread.Post(() =>
             {
-                if (a == _diskModified[0] && b == _diskModified[1])
+                if (a == _diskModified[0] && b == _diskModified[1] && cart == _cartridgeModified)
                     return;
                 _diskModified[0] = a;
                 _diskModified[1] = b;
+                _cartridgeModified = cart;
                 RefreshMediaStatus();
             });
         });
@@ -1050,6 +1073,8 @@ public partial class MainWindow
             tip = FullMediaPath(_mediaParts[part].Path);
             if (MediaPartDrive(part) is DiskDrive drive)
                 tip += "\n" + (_diskModified[(int)drive] ? Lang.T("Main.DiskModifiedStar") + "\n" : "") + Lang.T("Main.RightClickEjects");
+            else if (part == 0 && _profile?.IsPlus == true && _cartridgeModified)
+                tip = (tip == null ? "" : tip + "\n") + Lang.T("Cartridge.ModifiedStar");
         }
         // the tooltip service shows it after the usual delay, and follows the part under the pointer
         if (!Equals(ToolTip.GetTip(StatusMedia), tip))

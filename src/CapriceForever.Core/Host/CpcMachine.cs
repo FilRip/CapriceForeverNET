@@ -185,13 +185,18 @@ public sealed unsafe partial class CpcMachine : IDisposable
             cpc->memmap_ROM[i] = upper + i * Native.ROM_SIZE;
             Copy(roms[i], cpc->memmap_ROM[i]);
         }
-        // a cartridge that switches its content (XPR, CRO): the lower ROM and the ROM 0 are its pages 0 and 1 themselves
-        // (not copies), so that its program sees them change with its block or group, and its reads there are seen
-        if (_cartridgeImage != null && !boot)
+        // a CPC+: the lower ROM and the ROM 0 are the pages 0 and 1 of its cartridge themselves (not copies), and the
+        // ROM 7 its page 3 when it is that AMSDOS, as on the hardware: a program that switches the content of its
+        // cartridge (XPR, CRO) sees them change, its reads there are seen, and the bytes changed in the explorer of
+        // the cartridge are those the Z80 reads
+        if (_cartridgeImage != null && xmem == null)
         {
             cpc->pbROMlo = _cartridgeTable[0];
             cpc->memmap_ROM[0] = _cartridgeTable[1];
             cpc->pbROMhi = cpc->pbExpansionROM = cpc->memmap_ROM[0];
+            if (cpc->CartridgePagesCount > 3 && roms[7] != null && roms[7].Length >= Native.ROM_SIZE
+                && roms[7].AsSpan(0, Native.ROM_SIZE).SequenceEqual(new ReadOnlySpan<byte>(_cartridgeTable[3], Native.ROM_SIZE)))
+                cpc->memmap_ROM[7] = _cartridgeTable[3];
         }
     }
 
@@ -202,7 +207,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
     void SetupCartridge(tNativeCPC* cpc)
     {
         FreeCartridge();
-        byte[][] pages = _settings.CartridgePages;
+        byte[][] pages = _settings.CartridgeImage?.Window ?? _settings.CartridgePages;
         if (pages == null || pages.Length == 0 || _settings.CPCDevice < Native.PLUS_MODEL_464_UK)
         {
             cpc->CartridgePagesCount = 0;
@@ -220,9 +225,10 @@ public sealed unsafe partial class CpcMachine : IDisposable
             _cartridgeTable[i] = _cartridgeData + (i % pages.Length) * Native.ROM_SIZE;
         cpc->CartridgePagesCount = (uint)pages.Length;
         cpc->CartridgePages = _cartridgeTable;
-        // XPR, CRO, extended CPR: the 32 pages are the window of the image (CpcMachine.CartridgeBus.cs)
-        _cartridgeImage = pages.Length == CartridgeImage.Pages ? _settings.CartridgeImage : null;
-        CartridgeBusActive = _cartridgeImage != null;
+        // the cartridge as its file holds it: its window is the pages of the machine; XPR, CRO, extended CPR: the
+        // reads of the Z80 there go to it (CpcMachine.CartridgeBus.cs)
+        _cartridgeImage = _settings.CartridgeImage != null && pages == _settings.CartridgeImage.Window ? _settings.CartridgeImage : null;
+        CartridgeBusActive = _cartridgeImage?.Switches == true;
         if (_cartridgeImage != null && _cartridgeImage.Reset())
             CopyCartridgeWindow();
     }

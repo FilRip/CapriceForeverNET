@@ -160,7 +160,7 @@ public partial class MainWindow
             ShowMessage(Lang.T("Main.SNR2Session"), ex.Message);
             return false;
         }
-        if (!await ConfirmSaveDisk(DiskDrive.A) || !await ConfirmSaveDisk(DiskDrive.B))
+        if (!await ConfirmSaveMedia())
             return false;
         await StopSnr();
         ReleaseAllKeys();

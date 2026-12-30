@@ -132,11 +132,11 @@ public sealed partial class MemoryWindow : Window
                 return;
             SetBlock(b);
             _status.Text = b == 0 ? Lang.T("Debugger.MemorySeenZ802")
-                : b < 0 ? RomName(b) + (b == CpcMachine.LowerRomBlock ? " : &0000-&3FFF" : " : &C000-&FFFF")
+                : b < 0 ? RomName(b) + (CpcMachine.RomBlockStart(b) == 0 ? " : &0000-&3FFF" : " : &C000-&FFFF")
                 : Lang.F("Debugger.RAMFromKB", b * 64, b * 64 + 64);
             if (b < 0)
             {
-                _start = b == CpcMachine.LowerRomBlock ? (ushort)0x0000 : (ushort)0xC000;
+                _start = CpcMachine.RomBlockStart(b);
                 _memAddress.Text = $"&{_start:X4}";
             }
             await RefreshAsync();

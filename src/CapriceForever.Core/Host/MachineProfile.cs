@@ -567,7 +567,7 @@ public sealed class MachineProfile
             if (Cartridge.IsBuiltIn(CartridgeFilename))
             {
                 cartridgePath = CartridgeFilename.Trim();
-                cartridge = Cartridge.Read(Cartridge.ReadBuiltIn(cartridgePath));
+                cartridge = Cartridge.ReadImage(Cartridge.ReadBuiltIn(cartridgePath), out cartridgeImage);
             }
             else
             {
@@ -588,7 +588,7 @@ public sealed class MachineProfile
                     }
                 }
                 cartridge = Cartridge.IsBuiltIn(cartridgePath)
-                    ? Cartridge.Read(Cartridge.ReadBuiltIn(cartridgePath))
+                    ? Cartridge.ReadImage(Cartridge.ReadBuiltIn(cartridgePath), out cartridgeImage)
                     : Cartridge.ReadImage(MediaArchive.Read(cartridgePath), out cartridgeImage);
             }
             byte[] Page(int n) => n < cartridge.Length ? cartridge[n] : new byte[Native.ROM_SIZE];

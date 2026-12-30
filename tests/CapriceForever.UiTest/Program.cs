@@ -2498,6 +2498,78 @@ if (Environment.GetEnvironmentVariable("CARTSWITCH") is string switchCart)
         window.CaptureRenderedFrame()?.Save(switchShot);
 }
 
+// Cartouche > Explorer (CARTEXPLORE=.xpr made by the test, CARTEXPLORE_SHOT): the banks listed, a byte changed in a bank
+// seen (the Z80 reads it, a "*" in the status bar) and in one not seen, a search, the debugger (pages of the
+// cartridge in its list), the graphics explorer (source Cartouche), the file with the changes, a snapshot with the
+// cartridge (CART, CFCR) loaded again
+if (Environment.GetEnvironmentVariable("CARTEXPLORE") is string explorePath)
+{
+    Pump(1500);
+    Task t = window.InsertCartridgeForTest(explorePath);
+    while (!t.IsCompleted)
+        Pump(20);
+    Pump(2500);
+    CartridgeWindow cw = window.OpenCartridgeExplorer();
+    Pump(800);
+    (string summary, string[] banks, int bank, ushort cbase, string cinfo) = cw.StateForTest;
+    Console.WriteLine($"Explorateur : {summary} ; {banks.Length} banques ; [0] {banks[0]} ; [8] {banks[8]} ; base &{cbase:X4}");
+    cw.TypeForTest(0x1000, 0x77);                    // bank 0: seen in page 0 (&0000)
+    Task st = cw.ShowBankForTest(8, 0x1000);
+    while (!st.IsCompleted)
+        Pump(10);
+    cw.TypeForTest(0x1001, 0x99);                    // bank 8: block 2, not seen
+    Pump(1200);
+    Task<(byte, byte, bool, byte, byte)> live = window.Runner.InvokeAsync(m => (m.PeekBlock(CpcMachine.CartridgeBlock(0), 0x1000),
+        m.ReadCartridgeBank(8)[0x1001], m.CartridgeModified, m.PeekBlock(CpcMachine.LowerRomBlock, 0x1000), m.ReadCartridgeBank(8)[0x1000]));
+    while (!live.IsCompleted)
+        Pump(10);
+    Console.WriteLine($"En direct : page 0 &1000 = &{live.Result.Item1:X2}, ROM basse &1000 = &{live.Result.Item4:X2}, banque 8 &1001 = &{live.Result.Item2:X2} (&1000 = &{live.Result.Item5:X2}), modifiée {live.Result.Item3}");
+    Console.WriteLine($"Barre d'état : « {window.StatusMediaForTest} » (étoile {window.CartridgeModifiedForTest}) ; {cw.StateForTest.Summary}");
+    Task<string> found = cw.SearchForTest("99", hex: true);
+    while (!found.IsCompleted)
+        Pump(10);
+    Console.WriteLine($"Recherche : {found.Result} ; {cw.StateForTest.Info}");
+    // debugger: the pages of the cartridge in the list, disassembled
+    Task<(string[], string)> dbgRoms = window.Runner.InvokeAsync(m => (m.DebugRoms().Where(r => CpcMachine.CartridgePageOfBlock(r.Block) >= 0).Select(r => r.Name).Take(3).ToArray(),
+        string.Join(" / ", m.Disassemble(0, 4, CpcMachine.CartridgeBlock(0)).Select(l => l.Text))));
+    while (!dbgRoms.IsCompleted)
+        Pump(10);
+    Console.WriteLine($"Débogueur : {string.Join(" | ", dbgRoms.Result.Item1)} ; page 0 : {dbgRoms.Result.Item2}");
+    GraphicsExplorerWindow gx = window.OpenGraphicsExplorer();
+    Pump(500);
+    gx.SetSourceForTest(4);
+    Pump(1000);
+    Console.WriteLine($"Explorateur graphique : {gx.SourceStateForTest.Length} octets, {gx.SourceStateForTest.Info}");
+    // the file with the changes, the snapshot with the cartridge
+    Task<(byte[], byte[])> files = window.Runner.InvokeAsync(m => (m.CartridgeFileBytes(), m.SaveSnapshot()));
+    while (!files.IsCompleted)
+        Pump(10);
+    CartridgeImage again = CartridgeImage.Load(files.Result.Item1);
+    Console.WriteLine($"Fichier : {files.Result.Item1.Length} octets, banque 0 &1000 = &{again.Banks[0][0x1000]:X2}, banque 8 &1001 = &{again.Banks[8][0x1001]:X2}");
+    CartridgeImage inSnapshot = SnapshotCartridge.Read(files.Result.Item2, out string snaName, out int snaCurrent, out bool snaModified);
+    Console.WriteLine($"Snapshot : {files.Result.Item2.Length} octets, cartouche {inSnapshot?.Format} « {Path.GetFileName(snaName)} » bloc {snaCurrent} modifiée {snaModified}, banque 8 &1001 = &{inSnapshot?.Banks[8][0x1001]:X2}");
+    cw.Close();
+    gx.Close();
+    // the snapshot again (the changes forgotten first: no question): its cartridge comes back changed (the "*")
+    Task<byte[]> forget = window.Runner.InvokeAsync(m => m.SaveCartridgeFile());
+    while (!forget.IsCompleted)
+        Pump(10);
+    Task<bool> snaLoad = window.LoadSnapshotDataForTest(files.Result.Item2, "/tmp/cart/test.sna");
+    while (!snaLoad.IsCompleted)
+        Pump(20);
+    Pump(2500);
+    Task<(string, bool, byte)> after = window.Runner.InvokeAsync(m => (m.CartridgePath, m.CartridgeModified, m.PeekRam(0x9000)));
+    while (!after.IsCompleted)
+        Pump(10);
+    Console.WriteLine($"Snapshot rechargé ({snaLoad.Result}) : {Path.GetFileName(after.Result.Item1)}, modifiée {after.Result.Item2}, &9000 = &{after.Result.Item3:X2} ; « {window.StatusMediaForTest} »");
+    if (Environment.GetEnvironmentVariable("CARTEXPLORE_SHOT") is string exploreShot)
+    {
+        CartridgeWindow cw2 = window.OpenCartridgeExplorer();
+        Pump(1000);
+        cw2.CaptureRenderedFrame()?.Save(exploreShot);
+    }
+}
+
 // Cartouche > Éjecter (CARTEJECT: a .cpr which is not a system one): inserted, then ejected (back to the system cartridge)
 if (Environment.GetEnvironmentVariable("CARTEJECT") is string cartPath)
 {

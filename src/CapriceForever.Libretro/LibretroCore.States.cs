@@ -25,7 +25,7 @@ public static unsafe partial class LibretroCore
     {
         _session = Random.Shared.NextInt64(1, long.MaxValue);
         _stateSize = _machine.StateSize;
-        _snapshotSize = _machine.SaveSnapshot().Length + SnapshotMargin;
+        _snapshotSize = _machine.SaveSnapshot(withCartridge: false).Length + SnapshotMargin;
         _stateBuffer = new byte[_stateSize];
     }
 
@@ -41,7 +41,7 @@ public static unsafe partial class LibretroCore
         {
             if (_machine == null || size < (nuint)TotalStateSize)
                 return 0;
-            byte[] snapshot = _machine.SaveSnapshot();
+            byte[] snapshot = _machine.SaveSnapshot(withCartridge: false);
             if (snapshot.Length > _snapshotSize)
                 return 0;
             _machine.SaveState(_stateBuffer);

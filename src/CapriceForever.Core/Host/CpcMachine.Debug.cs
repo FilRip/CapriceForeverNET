@@ -26,10 +26,33 @@ public sealed unsafe partial class CpcMachine
     public static int UpperRomBlock(int rom) => -2 - rom;
 
     /// <summary>Upper ROM shown by a block (-1: none).</summary>
-    public static int UpperRomOfBlock(int block) => block <= -2 ? -2 - block : -1;
+    public static int UpperRomOfBlock(int block) => block <= -2 && block > CartridgeBlockBase ? -2 - block : -1;
+
+    const int CartridgeBlockBase = -1000;
+
+    /// <summary>Block of the debugger showing the page <paramref name="page"/> of the cartridge of the CPC+ (the page 0 in &amp;0000-&amp;3FFF, the others in &amp;C000-&amp;FFFF).</summary>
+    public static int CartridgeBlock(int page) => CartridgeBlockBase - page;
+
+    /// <summary>Page of the cartridge shown by a block (-1: none).</summary>
+    public static int CartridgePageOfBlock(int block) => block <= CartridgeBlockBase && block > CartridgeBlockBase - 256 ? CartridgeBlockBase - block : -1;
 
     /// <summary>The block shows a ROM chosen in the list (not the mapping of the Z80) at this address.</summary>
-    public static bool BlockShowsRomAt(int block, ushort address) => block == LowerRomBlock ? address < 0x4000 : block <= -2 && address >= 0xC000;
+    public static bool BlockShowsRomAt(int block, ushort address) => block < 0 && (RomBlockStart(block) == 0 ? address < 0x4000 : address >= 0xC000);
+
+    /// <summary>Where a block of a ROM shows it: &amp;0000 (the lower ROM, the page 0 of the cartridge) or &amp;C000.</summary>
+    public static ushort RomBlockStart(int block) => block == LowerRomBlock || CartridgePageOfBlock(block) == 0 ? (ushort)0x0000 : (ushort)0xC000;
+
+    /// <summary>The ROM shown by a block (the lower ROM, an upper ROM, a page of the cartridge); null when absent.</summary>
+    static byte* RomOfBlock(tNativeCPC* cpc, int block)
+    {
+        if (block == LowerRomBlock)
+            return cpc->pbROMlo;
+        int page = CartridgePageOfBlock(block);
+        if (page >= 0)
+            return cpc->CartridgePages != null && page < cpc->CartridgePagesCount ? cpc->CartridgePages[page] : null;
+        int rom = UpperRomOfBlock(block);
+        return rom >= 0 && rom < Native.NB_UPPER_ROMS ? cpc->memmap_ROM[rom] : null;
+    }
 
     /// <summary>The ROM shown by the block is the one mapped now (the Z80 runs it).</summary>
     public bool IsRomOfBlockMapped(int block)
@@ -37,6 +60,11 @@ public sealed unsafe partial class CpcMachine
         tGateArray* ga = NativeCPC->GateArray;
         if (block == LowerRomBlock)
             return (ga->ROM_config & 0x04) == 0;
+        if (CartridgePageOfBlock(block) is int page && page >= 0)
+        {
+            byte* rom = RomOfBlock(NativeCPC, block);
+            return rom != null && (&NativeCPC->membank_read_0)[page == 0 ? 0 : 3] == rom;
+        }
         return block <= -2 && (ga->ROM_config & 0x08) == 0 && ga->upper_ROM == UpperRomOfBlock(block);
     }
 
@@ -49,7 +77,7 @@ public sealed unsafe partial class CpcMachine
     {
         if (BlockShowsRomAt(block, address))
         {
-            byte* rom = block == LowerRomBlock ? NativeCPC->pbROMlo : NativeCPC->memmap_ROM[UpperRomOfBlock(block)];
+            byte* rom = RomOfBlock(NativeCPC, block);
             return rom == null ? (byte)0xFF : rom[address & 0x3FFF];
         }
         if (block <= 0)
@@ -65,7 +93,16 @@ public sealed unsafe partial class CpcMachine
     public void PokeBlock(int block, ushort address, byte value)
     {
         if (BlockShowsRomAt(block, address))
+        {
+            // a page of the cartridge: its bank changed (CpcMachine.CartridgeEdit.cs); the ROMs are read only
+            if (CartridgePageOfBlock(block) is int page && page >= 0 && _cartridgeImage != null)
+            {
+                int bank = _cartridgeImage.BankOfWindowPage(page);
+                if (bank >= 0)
+                    PokeCartridge(bank, address & 0x3FFF, value);
+            }
             return;
+        }
         if (block <= 0)
         {
             PokeZ80(address, value);
@@ -90,6 +127,16 @@ public sealed unsafe partial class CpcMachine
                 continue;
             string name = UpperRomName(rom);
             roms.Add((UpperRomBlock(i), name == null ? $"ROM {i}" : $"ROM {i} : {name}"));
+        }
+        // the pages of the cartridge of a CPC+ (those the Plus sees now)
+        if (IsPlus && NativeCPC->CartridgePages != null)
+        {
+            for (int p = 0; p < NativeCPC->CartridgePagesCount && p < 256; p++)
+            {
+                string name = p == 0 ? null : UpperRomName(NativeCPC->CartridgePages[p]);
+                string label = Lang.F("Debugger.CartridgePage", p, p == 0 ? "&0000" : "&C000");
+                roms.Add((CartridgeBlock(p), name == null ? label : $"{label} : {name}"));
+            }
         }
         return roms;
     }
@@ -204,7 +251,7 @@ public sealed unsafe partial class CpcMachine
         if (BlockShowsRomAt(t_dasmBlock, (ushort)address))
         {
             // a ROM chosen in the debugger, mapped or not
-            byte* rom = t_dasmBlock == LowerRomBlock ? cpc->pbROMlo : cpc->memmap_ROM[UpperRomOfBlock(t_dasmBlock)];
+            byte* rom = RomOfBlock(cpc, t_dasmBlock);
             return rom == null ? (byte)0xFF : rom[address & 0x3FFF];
         }
         if (t_dasmBlock > 0)
@@ -351,8 +398,8 @@ public sealed unsafe partial class CpcMachine
     /// </summary>
     public DebugBreakpoint CreateBreakpoint(BreakpointKind kind, ushort address, int block = 0)
     {
-        if (BlockShowsRomAt(block, address))
-            return block == LowerRomBlock
+        if (BlockShowsRomAt(block, address) && (CartridgePageOfBlock(block) < 0 || RomBlockStart(block) == 0))
+            return block == LowerRomBlock || CartridgePageOfBlock(block) == 0
                 ? new DebugBreakpoint(kind, address, true, false, 0)
                 : new DebugBreakpoint(kind, address, false, true, UpperRomOfBlock(block));
         tGateArray* ga = NativeCPC->GateArray;

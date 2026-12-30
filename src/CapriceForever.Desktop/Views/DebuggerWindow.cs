@@ -429,12 +429,12 @@ public sealed partial class DebuggerWindow : Window
             SetBlock(b);
             _followPc.IsChecked = b == 0 && _followPc.IsChecked == true;
             _status.Text = b == 0 ? Lang.T("Debugger.MemorySeenZ802")
-                : b < 0 ? Lang.F("Debugger.RomShown", RomName(b), b == CpcMachine.LowerRomBlock ? "&0000-&3FFF" : "&C000-&FFFF")
+                : b < 0 ? Lang.F("Debugger.RomShown", RomName(b), CpcMachine.RomBlockStart(b) == 0 ? "&0000-&3FFF" : "&C000-&FFFF")
                 : Lang.F("Debugger.RAMFromKB", b * 64, b * 64 + 64);
             if (b < 0)
             {
                 // the start of the ROM
-                _dasmStart = b == CpcMachine.LowerRomBlock ? (ushort)0x0000 : (ushort)0xC000;
+                _dasmStart = CpcMachine.RomBlockStart(b);
                 _dasmAddress.Text = $"&{_dasmStart:X4}";
             }
             await RefreshAsync(centerOnPc: b == 0);
@@ -1201,6 +1201,8 @@ public sealed partial class DebuggerWindow : Window
     {
         if (!CpcMachine.BlockShowsRomAt(block, bp.Address))
             return true;
+        if (CpcMachine.CartridgePageOfBlock(block) is int page && page >= 0)
+            return page == 0 ? bp.LowerRom : bp.UpperRom;
         return block == CpcMachine.LowerRomBlock ? bp.LowerRom : bp.UpperRom && bp.UpperRomIndex == CpcMachine.UpperRomOfBlock(block);
     }
 

@@ -5,8 +5,8 @@
 //   tile &800 bytes apart, as the CPC screen: 40 × 25 tiles from &C000).
 // - Mémoire: the banks read by the Z80, the banks written by the Z80, or the whole RAM (extensions included).
 // - Source: the memory of the CPC, a file of a disk in drive A or B, or a file of the PC (their data, without the
-//   AMSDOS header), or a whole disk of drive A or B (its sectors track after track, side 0 then 1, by ID); these
-//   bytes are a copy (an edited tile changes the copy only).
+//   AMSDOS header), a whole disk of drive A or B (its sectors track after track, side 0 then 1, by ID), or the
+//   cartridge of the CPC+ (all its banks); these bytes are a copy (an edited tile changes the copy only).
 // - Zoom, size of a tile (bytes × lines), size of the grid (or "Ajuster" to fill the window).
 // The scroll bar, the wheel, the buttons -1 / +1 and the address field move the address of the top-left tile.
 // Couleurs: the colours of the pens, those of the CPC (followed as they change), or chosen by a click on a pen, or
@@ -50,7 +50,7 @@ public sealed partial class GraphicsExplorerWindow : Window
     readonly ComboBox _blockBox = new() { ItemsSource = new[] { "0 - 64" }, SelectedIndex = 0, MinWidth = 120 };
     int _block, _blocks = 1;
     // source of the bytes: the memory of the CPC, or a file of a disk (A or B)
-    readonly ComboBox _source = new() { ItemsSource = new[] { Lang.T("GraphicsExplorer.SourceRam"), Lang.T("GraphicsExplorer.SourceDiskFile"), Lang.T("GraphicsExplorer.SourcePcFile"), Lang.T("GraphicsExplorer.SourceWholeDisk") }, SelectedIndex = 0, MinWidth = 160 };
+    readonly ComboBox _source = new() { ItemsSource = new[] { Lang.T("GraphicsExplorer.SourceRam"), Lang.T("GraphicsExplorer.SourceDiskFile"), Lang.T("GraphicsExplorer.SourcePcFile"), Lang.T("GraphicsExplorer.SourceWholeDisk"), Lang.T("GraphicsExplorer.SourceCartridge") }, SelectedIndex = 0, MinWidth = 160 };
     readonly ComboBox _drive = new() { ItemsSource = new[] { "A", "B" }, SelectedIndex = 0, MinWidth = 60 };
     readonly ComboBox _file = new() { MinWidth = 200 };
     readonly TextBlock _sourceInfo = new() { Foreground = Dim, VerticalAlignment = VerticalAlignment.Center };
@@ -253,6 +253,8 @@ public sealed partial class GraphicsExplorerWindow : Window
         {
             if (_source.SelectedIndex == 3)
                 await LoadWholeDisk();      // the disk may have changed
+            else if (_source.SelectedIndex == 4)
+                await LoadCartridge();      // the cartridge may have changed
             else
                 Refresh();
         };
@@ -802,7 +804,7 @@ public sealed partial class GraphicsExplorerWindow : Window
         int i = ((row * _layout.Cols + col) * _layout.TileY + y) * _layout.TileX + x;
         short d = i < _data.Length ? _data[i] : (short)-1;
         _cursor.Text = (d < 0 ? Lang.F("GraphicsExplorer.Cursor", Format(address)) : Lang.F("GraphicsExplorer.Cursor2", Format(address), Format8(d)))
-                       + SectorText(address);
+                       + SectorText(address) + BankText(address);
     }
 
     string Format8(int value) => _hex.IsChecked == true ? $"&{value:X2} ({value})" : $"{value} (&{value:X2})";
@@ -831,7 +833,7 @@ public sealed partial class GraphicsExplorerWindow : Window
         // number from the first tile of the map (TFormGraphicsExplorer::SetTileAddress)
         int index = TileBytes > 0 && a >= _first ? (a - _first) / TileBytes : -1;
         _tile.Text = (index >= 0 ? Lang.F("GraphicsExplorer.TileNo", Format(a), index) : Lang.F("GraphicsExplorer.Tile2", Format(a)))
-                     + SectorText(a);
+                     + SectorText(a) + BankText(a);
     }
 
     /// <summary>Selects a cell of the grid: a tile, or in preview a cell of the map (and the tile it shows).</summary>
@@ -870,6 +872,9 @@ public sealed partial class GraphicsExplorerWindow : Window
         {
             case 3:
                 await LoadWholeDisk();
+                break;
+            case 4:
+                await LoadCartridge();
                 break;
             case 1:
                 await FillFiles();
@@ -1023,6 +1028,35 @@ public sealed partial class GraphicsExplorerWindow : Window
         }
         SetBuffer(r.Dump.Data, Lang.F("GraphicsExplorer.WholeDiskInfo", r.Dump.Data.Length, r.Dump.Tracks, r.Dump.Sides, r.Dump.Sectors.Length));
         _diskSectors = r.Dump.Sectors;
+    }
+
+    /// <summary>The cartridge of the CPC+: all its banks one after the other (those of all its blocks or groups).</summary>
+    async Task LoadCartridge()
+    {
+        if (_source.SelectedIndex != 4)
+            return;
+        (byte[] Data, string Path, bool Ok) r = await _runner.InvokeAsync(m => (m.ReadCartridgeBanks(), m.CartridgePath, true));
+        if (!r.Ok)
+        {
+            SetBuffer([], Lang.T("ActionReplay.NoMachineRunning"));
+            return;
+        }
+        if (r.Data == null)
+        {
+            SetBuffer([], Lang.T("GraphicsExplorer.NoCartridge"));
+            return;
+        }
+        string name = Cartridge.BuiltInLabel(r.Path) ?? System.IO.Path.GetFileName(MediaArchive.DisplayName(r.Path ?? ""));
+        SetBuffer(r.Data, Lang.F("GraphicsExplorer.CartridgeInfo", name, r.Data.Length / 16384, r.Data.Length / 1024));
+    }
+
+    /// <summary>For a cartridge, the bank of a byte of the source: " · banque 3 + &amp;1234".</summary>
+    string BankText(int address)
+    {
+        if (_source.SelectedIndex != 4 || _buffer == null)
+            return "";
+        int offset = _block * 0x10000 + address;
+        return " · " + Lang.F("GraphicsExplorer.BankPosition", offset / 16384, Format8Short(offset % 16384));
     }
 
     /// <summary>For a whole disk, where a byte of the source is: " · piste 3, face 0, secteur &amp;C4 + &amp;12".</summary>

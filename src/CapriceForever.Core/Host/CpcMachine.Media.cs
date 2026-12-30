@@ -557,6 +557,12 @@ public sealed unsafe partial class CpcMachine
                     ApplySnapshotChunkMEM(p, size);
                 else if (p[0] == 'C' && p[1] == 'P' && p[2] == 'C' && p[3] == '+' && IsPlus)
                     ApplySnapshotChunkPLUS(p, size);
+                else if (p[0] == 'C' && p[1] == 'F' && p[2] == 'C' && p[3] == 'R' && size >= 4 && _cartridgeImage != null && _cartridgeData != null)
+                {
+                    // the block or group of the cartridge seen when the snapshot was taken (SnapshotCartridge.cs)
+                    if (_cartridgeImage.Select(p[8] | p[9] << 8 | p[10] << 16 | p[11] << 24))
+                        CopyCartridgeWindow();
+                }
                 p += 8 + size;
             }
         }
@@ -609,7 +615,16 @@ public sealed unsafe partial class CpcMachine
             ch[i].pause_ticks = (ushort)(dataP[4] | dataP[5] << 8);
             ch[i].tick_cycles = dataP[6];
         }
-        dataP += 1;  // internal data
+        // the last value of the secondary ROM mapping register (RMR2, &A0-&BF; ACE, No$CPC): the page of the
+        // cartridge in place of the lower ROM, and where (&0000, &4000, &8000, or the register page at &4000)
+        byte rmr2 = *dataP++;
+        if ((rmr2 & 0xE0) == 0xA0 && n->CartridgePages != null && (rmr2 & 7) < n->CartridgePagesCount)
+        {
+            uint membank = (uint)(rmr2 >> 3) & 3;
+            asic->registerPageOn = (byte)(membank == 3 ? 1 : 0);
+            n->GateArray->lower_ROM_bank = membank == 3 ? 0 : membank;
+            n->pbROMlo = n->CartridgePages[rmr2 & 7];
+        }
         asic->locked = (byte)(*dataP++ != 0 ? Native.cFalse : Native.cTrue);
         asic->lockSeqPos = *dataP;
         Native.Engine_GAMemoryManager(n);
@@ -656,11 +671,27 @@ public sealed unsafe partial class CpcMachine
                 *p++ = (byte)(ch[i].pause_ticks >> 8);
                 *p++ = ch[i].tick_cycles;
             }
-            p += 1;   // internal data
+            *p++ = Rmr2Value();
             *p++ = (byte)(asic->locked == Native.cTrue ? 0 : 1);
             *p++ = (byte)asic->lockSeqPos;
         }
         return chunk;
+    }
+
+    /// <summary>The value of RMR2 that gives the lower ROM of now (a page of the cartridge, where it is): &amp;A0-&amp;BF, 0 if unknown.</summary>
+    byte Rmr2Value()
+    {
+        tNativeCPC* n = NativeCPC;
+        if (n->CartridgePages == null)
+            return 0;
+        for (uint page = 0; page < 8 && page < n->CartridgePagesCount; page++)
+        {
+            if (n->CartridgePages[page] != n->pbROMlo)
+                continue;
+            uint membank = n->ASIC->registerPageOn != 0 ? 3 : n->GateArray->lower_ROM_bank & 3;
+            return (byte)(0xA0 | membank << 3 | page);
+        }
+        return 0;
     }
 
     void ApplySnapshotChunkMEM(byte* p, uint size)
@@ -817,8 +848,11 @@ public sealed unsafe partial class CpcMachine
         crtc->sl_count = crtc->flag_invta != 0 ? 0 : ((crtc->line_count << 3) | (crtc->raster_count & 7));
     }
 
-    /// <summary>Saves a version 3 snapshot (header + uncompressed RAM, readable by every CPC emulator).</summary>
-    public byte[] SaveSnapshot()
+    /// <summary>
+    /// Saves a version 3 snapshot (header + uncompressed RAM, readable by every CPC emulator); on a CPC+, with its
+    /// cartridge unless <paramref name="withCartridge"/> is false (the states of libretro: the cartridge is the content).
+    /// </summary>
+    public byte[] SaveSnapshot(bool withCartridge = true)
     {
         tNativeCPC* n = NativeCPC;
         uint ramKB = Math.Min(n->ram_size, 128u);
@@ -913,6 +947,14 @@ public sealed unsafe partial class CpcMachine
             int len = file.Length;
             Array.Resize(ref file, len + plus.Length);
             plus.CopyTo(file, len);
+            // and its cartridge (CART, CFCR: SnapshotCartridge.cs), but a system one not changed (the snapshot stays small)
+            if (withCartridge && _cartridgeImage != null && (_cartridgeImage.Modified || !Cartridge.IsSystem(_settings.CartridgePath)))
+            {
+                byte[] cart = SnapshotCartridge.Chunks(_cartridgeImage, _settings.CartridgePath);
+                len = file.Length;
+                Array.Resize(ref file, len + cart.Length);
+                cart.CopyTo(file, len);
+            }
         }
         return file;
     }

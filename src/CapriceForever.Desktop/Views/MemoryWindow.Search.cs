@@ -71,7 +71,7 @@ public sealed partial class MemoryWindow
     }
 
     /// <summary>The range of a block searched: a ROM its 16 KB, the RAM and the memory seen by the Z80 their 64 KB.</summary>
-    static (int First, int Last) Range(int block) => block == CpcMachine.LowerRomBlock ? (0x0000, 0x3FFF)
+    static (int First, int Last) Range(int block) => block < 0 && CpcMachine.RomBlockStart(block) == 0 ? (0x0000, 0x3FFF)
         : block < 0 ? (0xC000, 0xFFFF) : (0x0000, 0xFFFF);
 
     async Task Search(bool backward)

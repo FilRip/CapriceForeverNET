@@ -45,7 +45,7 @@ public static unsafe partial class LibretroCore
     static readonly byte* LibraryName = Utf8("Caprice Forever");
     // the version of the core: the one of its csproj (<Version>), "2.0"
     static readonly byte* LibraryVersion = Utf8(VersionText());
-    static readonly byte* Extensions = Utf8("dsk|m3u|sna|cpr|cdt");
+    static readonly byte* Extensions = Utf8("dsk|m3u|sna|cpr|xpr|cro|cdt");
 
     static byte* Utf8(string s)
     {
@@ -210,6 +210,8 @@ public static unsafe partial class LibretroCore
                 {
                     case ".sna":
                     case ".cpr":
+                    case ".xpr":
+                    case ".cro":
                     case ".cdt":
                         break;
                     case ".m3u":
@@ -282,6 +284,8 @@ public static unsafe partial class LibretroCore
                 LoadSnapshot(_content);
                 return true;
             case ".cpr":
+            case ".xpr":
+            case ".cro":
                 LoadCartridge(_content);
                 return true;
             case ".cdt":

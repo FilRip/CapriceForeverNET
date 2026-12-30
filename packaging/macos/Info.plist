@@ -43,7 +43,7 @@
         </dict>
         <dict>
             <key>CFBundleTypeName</key>       <string>Cartouche Amstrad CPC+ / GX4000</string>
-            <key>CFBundleTypeExtensions</key> <array><string>cpr</string></array>
+            <key>CFBundleTypeExtensions</key> <array><string>cpr</string><string>xpr</string><string>cro</string></array>
             <key>CFBundleTypeIconFile</key>   <string>CapriceForever</string>
             <key>CFBundleTypeRole</key>       <string>Viewer</string>
             <key>LSHandlerRank</key>          <string>Owner</string>

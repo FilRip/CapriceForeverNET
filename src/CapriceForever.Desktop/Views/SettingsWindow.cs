@@ -894,7 +894,7 @@ public sealed partial class SettingsWindow : Window
             Title = cartridge ? Lang.T("Settings.ChooseCartridge") : Lang.T("Settings.ChooseROM"),
             SuggestedStartLocation = start,
             FileTypeFilter = cartridge
-                ? new[] { new FilePickerFileType(Lang.T("Settings.CartridgesCpr")) { Patterns = new[] { "*.cpr", "*.CPR" } }, FilePickerFileTypes.All }
+                ? new[] { new FilePickerFileType(Lang.T("Settings.CartridgesCpr")) { Patterns = new[] { "*.cpr", "*.xpr", "*.cro", "*.CPR", "*.XPR", "*.CRO" } }, FilePickerFileTypes.All }
                 : new[] { new FilePickerFileType("ROMs (*.rom, *.bin)") { Patterns = new[] { "*.rom", "*.ROM", "*.bin", "*.BIN" } }, FilePickerFileTypes.All },
         });
         string path = files.FirstOrDefault()?.LocalPath();

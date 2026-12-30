@@ -29,11 +29,11 @@ public partial class MainWindow
     };
     static FilePickerFileType TapeFiles => new(Lang.T("Main.TapesCdtTzxCswWav")) { Patterns = new[] { "*.cdt", "*.tzx", "*.csw", "*.wav", "*.CDT", "*.TZX", "*.CSW", "*.WAV" } };
     static readonly FilePickerFileType SnapshotFiles = new("Snapshots (*.sna)") { Patterns = new[] { "*.sna", "*.SNA" } };
-    static FilePickerFileType CartridgeFiles => new(Lang.T("Main.CPCGX4000CartridgesCpr")) { Patterns = new[] { "*.cpr", "*.CPR" } };
+    static FilePickerFileType CartridgeFiles => new(Lang.T("Main.CPCGX4000CartridgesCpr")) { Patterns = new[] { "*.cpr", "*.xpr", "*.cro", "*.CPR", "*.XPR", "*.CRO" } };
     static FilePickerFileType AllCpcFiles => new(Lang.T("Main.CPCFilesDskSnaCdtTzxCswWavCprZip"))
     {
-        Patterns = new[] { "*.dsk", "*.ipf", "*.raw", "*.sna", "*.cdt", "*.tzx", "*.csw", "*.wav", "*.cpr", "*.zip", "*.rar",
-                         "*.DSK", "*.IPF", "*.RAW", "*.SNA", "*.CDT", "*.TZX", "*.CSW", "*.WAV", "*.CPR", "*.ZIP", "*.RAR" }
+        Patterns = new[] { "*.dsk", "*.ipf", "*.raw", "*.sna", "*.cdt", "*.tzx", "*.csw", "*.wav", "*.cpr", "*.xpr", "*.cro", "*.zip", "*.rar",
+                         "*.DSK", "*.IPF", "*.RAW", "*.SNA", "*.CDT", "*.TZX", "*.CSW", "*.WAV", "*.CPR", "*.XPR", "*.CRO", "*.ZIP", "*.RAR" }
     };
 
     /// <summary>Same filter plus the .zip and .rar archives (open dialogs).</summary>
@@ -57,7 +57,7 @@ public partial class MainWindow
         ".dsk" or ".ipf" or ".raw" => MediaKind.Disk,
         ".cdt" or ".tzx" or ".csw" or ".wav" => MediaKind.Tape,
         ".sna" => MediaKind.Snapshot,
-        ".cpr" => MediaKind.Cartridge,
+        ".cpr" or ".xpr" or ".cro" => MediaKind.Cartridge,
         _ => MediaKind.Unknown,
     };
 

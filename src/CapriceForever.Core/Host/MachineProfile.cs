@@ -559,6 +559,7 @@ public sealed class MachineProfile
         byte[] sys;            // OS + BASIC (32 Ko)
         byte[] amsdos;
         byte[][] cartridge = null;
+        CartridgeImage cartridgeImage = null;
         string cartridgePath = null;
         if (IsPlus)
         {
@@ -588,7 +589,7 @@ public sealed class MachineProfile
                 }
                 cartridge = Cartridge.IsBuiltIn(cartridgePath)
                     ? Cartridge.Read(Cartridge.ReadBuiltIn(cartridgePath))
-                    : Cartridge.Read(MediaArchive.Read(cartridgePath));
+                    : Cartridge.ReadImage(MediaArchive.Read(cartridgePath), out cartridgeImage);
             }
             byte[] Page(int n) => n < cartridge.Length ? cartridge[n] : new byte[Native.ROM_SIZE];
             sys = new byte[2 * Native.ROM_SIZE];
@@ -613,6 +614,7 @@ public sealed class MachineProfile
             Use256kSiliconDisc = SiliconDisc256k,
             Use4MMemoryExtension = Memory4M,
             CartridgePages = cartridge,
+            CartridgeImage = cartridgeImage,
             CartridgePath = cartridgePath,
             UseTechniMusique = TechniMusique,
             UsePlayCity = PlayCity,

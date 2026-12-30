@@ -30,6 +30,8 @@ public sealed class CpcSettings
     public byte[][] UpperROMs;
     /// <summary>16 Ko pages of the cartridge (CPC+ only). Page 0 = lower ROM, 1 = BASIC, 3 = AMSDOS.</summary>
     public byte[][] CartridgePages;
+    /// <summary>A cartridge of more than 512 KB or that switches its content (XPR, CRO, extended CPR): its blocks or groups.</summary>
+    public CartridgeImage CartridgeImage;
     /// <summary>Path of the cartridge file (information, snapshots).</summary>
     public string CartridgePath;
     /// <summary>ROM of the Multiface 2 (8 Ko); null = no Multiface 2.</summary>

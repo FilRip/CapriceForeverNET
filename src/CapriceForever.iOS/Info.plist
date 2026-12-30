@@ -141,7 +141,7 @@
             <key>UTTypeDescription</key>       <string>Cartouche Amstrad CPC+ / GX4000</string>
             <key>UTTypeConformsTo</key>        <array><string>public.data</string></array>
             <key>UTTypeTagSpecification</key>
-            <dict><key>public.filename-extension</key><array><string>cpr</string></array></dict>
+            <dict><key>public.filename-extension</key><array><string>cpr</string><string>xpr</string><string>cro</string></array></dict>
         </dict>
     </array>
 </dict>

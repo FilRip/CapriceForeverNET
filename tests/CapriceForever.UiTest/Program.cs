@@ -2480,6 +2480,24 @@ if (Environment.GetEnvironmentVariable("DISKSTAR") is string starShot)
     Console.WriteLine($"Non modifiée : {window.StatusMediaForTest} ; clic droit : {RightClick(1)} -> « {window.StatusMediaForTest} »");
 }
 
+// Cartridges that switch their content (CARTSWITCH=.xpr / .cro, CARTSWITCH_MS, CARTSWITCH_SHOT): inserted, run, then the
+// results their program wrote at &9000 (the diagnostic CRO of CPCSyntaxError: A5 00 00 00 01 00 when it passes)
+if (Environment.GetEnvironmentVariable("CARTSWITCH") is string switchCart)
+{
+    Pump(1500);
+    Task t = window.InsertCartridgeForTest(switchCart);
+    while (!t.IsCompleted)
+        Pump(20);
+    Pump(int.Parse(Environment.GetEnvironmentVariable("CARTSWITCH_MS") ?? "3000"));
+    Task<(string, int, int, byte[])> r = window.Runner.InvokeAsync(m => (m.CartridgeImage?.Format, m.CartridgeImage?.Count ?? 0,
+        m.CartridgeImage?.Current ?? -1, Enumerable.Range(0, 8).Select(i => m.PeekRam(0x9000 + i)).ToArray()));
+    while (!r.IsCompleted)
+        Pump(10);
+    Console.WriteLine($"Cartouche {r.Result.Item1} : {r.Result.Item2} blocs/groupes, actif {r.Result.Item3}, &9000 : {Convert.ToHexString(r.Result.Item4)}");
+    if (Environment.GetEnvironmentVariable("CARTSWITCH_SHOT") is string switchShot)
+        window.CaptureRenderedFrame()?.Save(switchShot);
+}
+
 // Cartouche > Éjecter (CARTEJECT: a .cpr which is not a system one): inserted, then ejected (back to the system cartridge)
 if (Environment.GetEnvironmentVariable("CARTEJECT") is string cartPath)
 {

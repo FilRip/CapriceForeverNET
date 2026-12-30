@@ -82,6 +82,13 @@ for fn in ("read_mem", "read_mem_plus"):
         at = end
     if not text.startswith(usifac_read, at):
         text = text[:at] + usifac_read + text[at:]
+    # - Cartridges that switch their content (CpcMachine.CartridgeBus.cs: XPR, CRO, extended CPR): every read of
+    #   the CPU in the cartridge (its pages are seen at &0000, &4000 or &C000) goes to Native.CartridgeRead.
+    cartridge_read = ("        if (CartridgeBusActive)\n"
+                      "          return CartridgeRead(NativeCPC, addr);\n")
+    if fn == "read_mem_plus" and not text.startswith(cartridge_read, at + len(usifac_read)):
+        at += len(usifac_read)
+        text = text[:at] + cartridge_read + text[at:]
 old = ("  public static void z80_OUT_handler(tNativeCPC* NativeCPC, tLittleEndianRegister port, uint val)\n  {\n    unchecked\n    {\n")
 new = old + "        if (UsifacPortsActive) val = UsifacOut(NativeCPC, port.UShort.l, val);\n"
 if new not in text:

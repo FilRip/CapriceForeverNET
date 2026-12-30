@@ -190,6 +190,8 @@ public static unsafe partial class Native
             }
             if (UsifacRomData != null && (&NativeCPC->membank_read_0)[3] == UsifacRomData && addr >= 49152u)
                 return UsifacRead(NativeCPC, addr);
+            if (CartridgeBusActive)
+                return CartridgeRead(NativeCPC, addr);
             return ((*(((&NativeCPC->membank_read_0)[(((addr >> (int)14)) & 3u)] + ((addr & 16383u))))));
         }
     }

@@ -185,6 +185,14 @@ public sealed unsafe partial class CpcMachine : IDisposable
             cpc->memmap_ROM[i] = upper + i * Native.ROM_SIZE;
             Copy(roms[i], cpc->memmap_ROM[i]);
         }
+        // a cartridge that switches its content (XPR, CRO): the lower ROM and the ROM 0 are its pages 0 and 1 themselves
+        // (not copies), so that its program sees them change with its block or group, and its reads there are seen
+        if (_cartridgeImage != null && !boot)
+        {
+            cpc->pbROMlo = _cartridgeTable[0];
+            cpc->memmap_ROM[0] = _cartridgeTable[1];
+            cpc->pbROMhi = cpc->pbExpansionROM = cpc->memmap_ROM[0];
+        }
     }
 
     byte* _cartridgeData;
@@ -212,6 +220,11 @@ public sealed unsafe partial class CpcMachine : IDisposable
             _cartridgeTable[i] = _cartridgeData + (i % pages.Length) * Native.ROM_SIZE;
         cpc->CartridgePagesCount = (uint)pages.Length;
         cpc->CartridgePages = _cartridgeTable;
+        // XPR, CRO, extended CPR: the 32 pages are the window of the image (CpcMachine.CartridgeBus.cs)
+        _cartridgeImage = pages.Length == CartridgeImage.Pages ? _settings.CartridgeImage : null;
+        CartridgeBusActive = _cartridgeImage != null;
+        if (_cartridgeImage != null && _cartridgeImage.Reset())
+            CopyCartridgeWindow();
     }
 
     void FreeCartridge()
@@ -222,6 +235,8 @@ public sealed unsafe partial class CpcMachine : IDisposable
             NativeMemory.Free(_cartridgeTable);
         _cartridgeData = null;
         _cartridgeTable = null;
+        _cartridgeImage = null;
+        CartridgeBusActive = false;
     }
 
     public bool IsPlus => _settings.CPCDevice >= Native.PLUS_MODEL_464_UK;
@@ -257,6 +272,7 @@ public sealed unsafe partial class CpcMachine : IDisposable
         ResetNet4Cpc();
         RestoreMultiface2Rom();
         ResetSymbiface2();
+        ResetCartridgeBus();
         ReapplyMouseDevice();         // the reset unplugs the lightguns of the engine
         return err;
     }

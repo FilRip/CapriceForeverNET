@@ -112,7 +112,7 @@ CapriceForever /NewDiskData /ImportFile=monprog.bin /Command="RUN""MONPROG.BIN"
 | `/DriveB=fichier` | disquette dans le lecteur B |
 | `/Tape=fichier` | cassette insérée, lancée (`RUN"` puis lecture) |
 | `/SNA=fichier` | snapshot chargé |
-| `/Cartridge=fichier` | cartouche CPC+ (.cpr) |
+| `/Cartridge=fichier` | cartouche CPC+ (.cpr, .xpr, .cro) |
 | `/Settings=fichier` | réglages de la machine lus dans ce fichier (`.ini` de l'original ou `settings.json`) ; les réglages ne sont alors pas réenregistrés |
 | `/Script=fichier` | script lancé (comme *Cheats Mode > Scripts*) |
 | `/Command=texte` | texte tapé au clavier une fois le BASIC prêt, suivi de Entrée |
@@ -201,6 +201,23 @@ machine n'est pas un CPC+ ou qu'elle est déjà sur sa cartouche système). Les 
 cartouche (`Cartridges\...`) est absente, la cartouche système intégrée de leur langue est utilisée (un message le
 signale).
 Les snapshots CPC+ (bloc `CPC+`) se chargent et s'enregistrent ; ils gardent la cartouche en cours.
+
+**Cartouches de plus de 512 Ko** (le port cartouche du Plus n'en voit que 512 Ko, 32 pages de 16 Ko : le programme
+change lui-même ce qu'il voit). Elles s'insèrent comme un `.cpr` (menu, glisser-déposer, `/Cartridge=`, archives
+`.zip` / `.rar`, core libretro) :
+- **XPR** (RASM, `BUILDCPR EXTENDED`, jusqu'à 4 Mo) : des blocs de `NBBK` banques ; une lecture de la banque 0 à
+  `&3F00-&3FFF` choisit le bloc `&FF -` l'octet bas de l'adresse (cette lecture rend encore l'octet de l'ancien bloc ;
+  un bloc absent ne change rien) ;
+- **CPR étendu** (chunks `cb32` à `cb95`, 1,5 Mo) : la même commutation, par blocs de 32 banques ;
+- **CRO** (format « Containers ROms » de Logon System) : des groupes `GRRO` (numéro `GNUM`, libellé, masque `GMSK`,
+  ROMs placées par `RPHY`) ; le premier groupe du fichier est actif au démarrage. Le programme change de groupe par
+  des lectures seules, depuis la RAM : `&133C` puis `&25C4` (sans autre lecture de la cartouche entre elles), puis
+  `&0010` (sélection : l'octet bas de l'adresse de la lecture suivante est le `GNUM`) ou `&0011` (question : les deux
+  lectures suivantes rendent le `GNUM` puis l'état, 0 correct, 1 groupe inconnu). Ces commandes sont la
+  proposition du guide d'intégration du format (celles de CPCSyntaxError) : la cartouche de validation
+  `Diagnostic-CRO-4Mio.cro` affiche *PASS*.
+
+Une réinitialisation revient au premier bloc ou groupe ; les snapshots ne gardent pas le bloc ou le groupe en cours.
 
 Clavier : les touches du PC correspondent aux touches du CPC **par position** ; le CPC français se
 comporte donc en AZERTY et l'anglais en QWERTY, comme les vraies machines. Entrée = RETURN,
@@ -1524,7 +1541,7 @@ L'application n'est pas signée par un développeur Apple identifié. Au premier
 faut passer par *Réglages Système > Confidentialité et sécurité > Ouvrir quand même*, ou taper
 `xattr -cr "/Applications/Caprice Forever .NET.app"` (expliqué dans `LISEZMOI.txt`).
 
-Les `.dsk`, `.cdt`, `.sna` et `.cpr` s'ouvrent par double-clic dans le Finder ou en les déposant sur l'icône du
+Les `.dsk`, `.cdt`, `.sna`, `.cpr`, `.xpr` et `.cro` s'ouvrent par double-clic dans le Finder ou en les déposant sur l'icône du
 Dock. macOS transmet ces fichiers par un événement, pas par la ligne de commande : `App.axaml.cs` les reçoit et
 `MainWindow.OpenFromSystem` les charge une fois la machine démarrée.
 
@@ -1542,7 +1559,7 @@ programmes et aux scripts leurs droits d'exécution Linux, même quand elle est 
 - `capriceforever` : lancement sans installation, par exemple `./capriceforever jeu.dsk` ;
 - `install.sh` : installe pour soi dans `~/.local`, ou pour tous les utilisateurs avec `sudo ./install.sh --system`
   (dans `/opt/capriceforever`). Il ajoute le menu des applications (Jeux), l'icône, la commande `capriceforever` et
-  l'ouverture des `.dsk`, `.cdt`, `.sna` et `.cpr` par double-clic ;
+  l'ouverture des `.dsk`, `.cdt`, `.sna`, `.cpr`, `.xpr` et `.cro` par double-clic ;
 - `uninstall.sh` : désinstalle, en gardant les réglages ;
 - `LISEZMOI.txt` : mode d'emploi.
 
@@ -1606,7 +1623,7 @@ RetroArch le sort de l'archive). Le contenu démarre comme dans l'émulateur :
   lecteur, en ajoute (*Charger un nouveau disque*) ; RetroArch se souvient de la disquette en cours (fichier
   `.ldci`). Ce que le CPC écrit sur une disquette reste avec elle tant que RetroArch tourne, pas dans son fichier ;
 - **SNA** : sur la machine du snapshot (464, 664, 6128, 464 ou 6128 Plus), ou sur le modèle des options ;
-- **CPR** : un 6128 Plus (ou le Plus choisi dans les options) avec la cartouche ;
+- **CPR**, **XPR**, **CRO** : un 6128 Plus (ou le Plus choisi dans les options) avec la cartouche ;
 - **CDT** : dans le lecteur de cassettes, `|TAPE` (si le CPC a un lecteur de disquettes) puis `RUN"` avec PLAY
   enfoncé ;
 - sans contenu (*Démarrer le core*) : le CPC en BASIC.
@@ -1761,7 +1778,7 @@ Comme pour Android, le projet `src/CapriceForever.iOS` compile les fichiers de `
 - **Fichiers** : ouverture par le sélecteur de l'app Fichiers (copie de travail comme sur Android). Ce que
   l'émulateur enregistre va dans le dossier Documents de l'application, visible dans l'app Fichiers (*Sur mon
   iPhone > Caprice Forever*) : la boîte « Enregistrer » d'iOS n'exporte qu'une copie, que l'émulateur ne pourrait
-  plus écrire. Un `.dsk`, `.cdt`, `.sna`, `.cpr`... touché dans l'app Fichiers s'ouvre dans l'émulateur.
+  plus écrire. Un `.dsk`, `.cdt`, `.sna`, `.cpr`, `.xpr`, `.cro`... touché dans l'app Fichiers s'ouvre dans l'émulateur.
 - **Manettes** : pas de SDL sur iOS ; le joystick tactile les remplace. Les touches d'un clavier branché sur un iPad
   sont celles du CPC.
 

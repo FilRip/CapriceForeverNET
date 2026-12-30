@@ -106,6 +106,12 @@ public static unsafe partial class Native
 
     /// <summary>End of ga_memory_manager: the ROM of the Symbiface II selected by &amp;DFxx at &amp;4000-&amp;7FFF.</summary>
     public static void Symbiface2RomWindow(tNativeCPC* NativeCPC) => CpcMachine.OnSymbiface2RomWindow(NativeCPC);
+
+    /// <summary>A cartridge that switches its content is plugged (XPR, CRO, extended CPR): the hook of read_mem_plus is called.</summary>
+    public static bool CartridgeBusActive => CpcMachine.CartridgeBusActive;
+
+    /// <summary>A read of the CPU on a Plus (hook in read_mem_plus): the switches of the cartridge.</summary>
+    public static byte CartridgeRead(tNativeCPC* NativeCPC, uint address) => CpcMachine.OnCartridgeRead(NativeCPC, address);
 }
 
 public static unsafe partial class Native

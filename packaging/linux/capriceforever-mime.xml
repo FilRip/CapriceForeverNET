@@ -27,5 +27,7 @@
     <comment>Amstrad CPC+ / GX4000 cartridge</comment>
     <comment xml:lang="fr">Cartouche Amstrad CPC+ / GX4000</comment>
     <glob pattern="*.cpr"/>
+    <glob pattern="*.xpr"/>
+    <glob pattern="*.cro"/>
   </mime-type>
 </mime-info>

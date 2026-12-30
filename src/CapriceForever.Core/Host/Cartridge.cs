@@ -1,4 +1,5 @@
-// CapriceForever.Core - CPC+ / GX4000 cartridges (.cpr), port of TEmulator::LoadCartridge.
+// CapriceForever.Core - CPC+ / GX4000 cartridges (.cpr), port of TEmulator::LoadCartridge; the .xpr and .cro
+// (and the CPR of more than 32 banks) whose program changes the 512 KB it sees: CartridgeImage.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -73,7 +74,23 @@ public static class Cartridge
     /// Reads the 16 Ko pages of a cartridge: RIFF "AMS!" file with "cbNN" chunks, otherwise a raw binary
     /// cut into 16 Ko pages (like the original).
     /// </summary>
-    public static byte[][] Read(byte[] data)
+    public static byte[][] Read(byte[] data) => ReadImage(data, out _);
+
+    /// <summary>
+    /// The pages of a cartridge (.cpr, .xpr, .cro, raw) and, for one of more than 512 KB or that switches its content,
+    /// its image (the 32 pages returned are its window at the start: first block, first group).
+    /// </summary>
+    public static byte[][] ReadImage(byte[] data, out CartridgeImage image)
+    {
+        image = CartridgeImage.Read(data);
+        if (image != null)
+            return [.. image.Window];
+        byte[][] pages = ReadCpr(data);
+        image = CartridgeImage.FromExtendedCpr(pages);
+        return image != null ? [.. image.Window] : pages;
+    }
+
+    static byte[][] ReadCpr(byte[] data)
     {
         if (data == null || data.Length < CPR_HEADER_SIZE)
             throw new InvalidDataException(Lang.T("Cartridge.InvalidCartridge"));

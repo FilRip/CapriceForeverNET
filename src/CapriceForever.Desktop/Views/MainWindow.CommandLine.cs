@@ -1,7 +1,7 @@
 // Command line. With the parameters of the original (CommandLine.cs: /DriveA=, /Tape=, /Command=... ) the media are
 // inserted (the disk of /DriveA started, the tape of /Tape played, as the original), the others of the last session
 // being inserted again. With one file only: CapriceForever <fichier ou dossier>
-// - .dsk, .ipf, .raw: the disk in drive A; .cdt, .tzx, .csw, .wav: the tape; .sna: the snapshot; .cpr: the cartridge
+// - .dsk, .ipf, .raw: the disk in drive A; .cdt, .tzx, .csw, .wav: the tape; .sna: the snapshot; .cpr, .xpr, .cro: the cartridge
 //   (.zip: the file chosen in the archive), in a new machine (the media of the last session are not inserted again);
 // - .bin, .bas, or a file without extension: put on a new disk (in memory, saved in the temporary folder) in drive A
 //   and started (RUN"NAME.BIN), as if it had been on a disk: with its AMSDOS header (binary, BASIC: loaded at its

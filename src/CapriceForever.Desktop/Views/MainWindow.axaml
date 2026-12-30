@@ -205,6 +205,7 @@
         <Separator />
         <MenuItem Header="{v:Tr Menu.Memory}" Click="OnMemory" />
         <MenuItem Header="{v:Tr Menu.GraphicsExplorer}" Click="OnGraphicsExplorer" />
+        <MenuItem Header="{v:Tr Menu.Modifications}" Click="OnModifications" />
         <Separator />
         <MenuItem Header="{v:Tr Menu.Disk}" Click="OnDiskViewer" />
         <MenuItem Header="{v:Tr Menu.Files}" Click="OnFiles" />

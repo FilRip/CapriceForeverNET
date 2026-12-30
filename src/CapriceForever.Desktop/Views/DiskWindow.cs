@@ -284,7 +284,13 @@ public sealed class DiskWindow : Window
     /// Shows a sector given by its track, its side and its ID (a click in the map of Outils > Fichiers): in the
     /// drive asked, the first sector with this ID on the track (the first sector of the track when none has it).
     /// </summary>
-    public async Task GoToSector(DiskDrive drive, int track, int side, byte id)
+    public async Task GoToSector(DiskDrive drive, int track, int side, byte id) => await GoToSector(drive, track, side, id, 0, 0);
+
+    /// <summary>
+    /// Shows a sector (as <see cref="GoToSector(DiskDrive, int, int, byte)"/>) with <paramref name="length"/> bytes from
+    /// <paramref name="offset"/> highlighted (Outils > Modifications); 0: none.
+    /// </summary>
+    public async Task GoToSector(DiskDrive drive, int track, int side, byte id, int offset, int length)
     {
         DiskInfo info = await _runner.InvokeAsync(m => m.GetDiskInfo(drive));
         DiskTrackInfo t = info?.TrackList.FirstOrDefault(x => x.Track == track && x.Side == side);
@@ -299,6 +305,8 @@ public sealed class DiskWindow : Window
             _disk = null;
         }
         Activate();
+        if (length > 0)
+            _foundToShow = (new DiskPosition(track, side, index, offset), length);
         SelectSector(track, side, index);
     }
 

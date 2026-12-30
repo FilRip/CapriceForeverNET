@@ -1190,6 +1190,18 @@ tableaux, HIMEM. *Rafraîchir* relit la mémoire ; *Rafraîchir en permanence* l
 Pointeurs lus (BASIC 1.1 / 1.0) : programme &AE64 / &AE81, variables &AE68 / &AE85, tableaux &AE6A / &AE87, place
 libre &AE6C-&B071 / &AE89-&B08D, HIMEM &AE5E / &AE7B, ligne en cours &AE1D / &AE36.
 
+Modifications (*Outils > Modifications*) : la liste de tout ce qui est modifié, relue deux fois par seconde. La liste
+« Afficher » choisit *Mémoire* (la RAM modifiée par vous dans la fenêtre *Mémoire* ou le débogueur, les 64 premiers Ko
+puis les extensions « RAM 64-128 Ko »…, et les ROMs modifiées) ou *Support* (les disquettes, comparées à la disquette
+insérée ou enregistrée : lecteur, piste, face, secteur &C1… et sa position sur la piste ; la cartouche, comparée à son
+fichier : banque). Une ligne : l'endroit, l'adresse (ou la position dans le secteur, dans la banque), l'octet d'avant
+→ l'octet d'après ; des octets qui se suivent font une seule ligne avec la fourchette d'adresses (et le nombre
+d'octets). Un secteur qui n'existait pas (piste reformatée, autre ID) apparaît en entier. Double-clic (ou Entrée) : la
+fenêtre *Mémoire* à l'adresse (bloc de RAM ou ROM), *Disquette* au secteur (octets surlignés), l'explorateur de
+cartouche à la banque. *Annuler la ligne* (ou Suppr) remet les octets de la ligne choisie à leur valeur d'avant : la RAM
+et les ROMs à leur valeur avant votre modification, la disquette à celle insérée ou enregistrée, la cartouche à son
+fichier (un secteur qui n'existait pas, piste reformatée, ne peut pas être annulé).
+
 Disquette (*Outils > Disquette*) : le contenu des disquettes, secteur par secteur. Boutons Lecteur A: et Lecteur B:,
 informations sur la disquette (fichier, DSK standard ou étendu, pistes et faces, format Data / Système / IBM ou non
 standard avec le nombre et la taille des secteurs, pistes irrégulières, protection, modifiée ou non), liste des pistes

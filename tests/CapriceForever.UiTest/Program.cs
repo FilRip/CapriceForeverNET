@@ -2498,6 +2498,63 @@ if (Environment.GetEnvironmentVariable("CARTSWITCH") is string switchCart)
         window.CaptureRenderedFrame()?.Save(switchShot);
 }
 
+// Outils > Modifications (MODLIST=capture): bytes of the RAM (one, a range, an extension), of a ROM, of a disk changed;
+// the lists Mémoire and Support; a double-click opens Mémoire at the address, Disquette at the sector
+if (Environment.GetEnvironmentVariable("MODLIST") is string modShot)
+{
+    Pump(2500);
+    Task<int> prep = window.Runner.InvokeAsync(m =>
+    {
+        m.PokeBlock(0, 0x4000, (byte)(m.PeekBlock(0, 0x4000) ^ 0xFF));
+        for (int i = 0; i < 4; i++)
+            m.PokeBlock(0, (ushort)(0x5000 + i), (byte)(0x41 + i));
+        if (m.RamBlocks > 1)
+            m.PokeBlock(1, 0x1234, 0x99);
+        m.PokeBlock(CpcMachine.UpperRomBlock(0), 0xC006, (byte)(m.PeekBlock(CpcMachine.UpperRomBlock(0), 0xC006) ^ 0x01));
+        m.InsertDisk(DiskDrive.B, CapriceForever.Core.Disk.BlankDisk.Create(CapriceForever.Core.Disk.BlankDiskFormat.Data), "blank.dsk");
+        m.WriteDiskSectorByte(DiskDrive.B, 2, 0, 1, 0x10, 0x55);
+        m.WriteDiskSectorByte(DiskDrive.B, 2, 0, 1, 0x11, 0x56);
+        m.WriteDiskSectorByte(DiskDrive.B, 3, 0, 0, 0x05, 0x01);
+        return 0;
+    });
+    while (!prep.IsCompleted)
+        Pump(10);
+    ModificationsWindow mods = window.OpenModifications();
+    Pump(800);
+    Console.WriteLine("Modifications, Mémoire :\n  " + string.Join("\n  ", mods.LinesForTest));
+    Task om = mods.OpenForTest(0);
+    while (!om.IsCompleted)
+        Pump(10);
+    Pump(500);
+    Console.WriteLine($"Double-clic : Mémoire {window.MemoryWindowOpen?.StateForTest.Label}, encadré &{window.MemoryWindowOpen?.StateForTest.Highlight:X4}");
+    mods.ShowKind(1);
+    Pump(1200);
+    Console.WriteLine("Modifications, Support :\n  " + string.Join("\n  ", mods.LinesForTest));
+    mods.CaptureRenderedFrame()?.Save(modShot);
+    // Annuler la ligne: the second byte of the disk, then the range of the RAM
+    Task<string> rv = mods.RevertForTest(1);
+    while (!rv.IsCompleted)
+        Pump(10);
+    Pump(800);
+    Console.WriteLine($"Annuler : {rv.Result} ; Support : {mods.LinesForTest.Count} ligne(s)");
+    Task od2 = mods.OpenForTest(0);
+    while (!od2.IsCompleted)
+        Pump(10);
+    Pump(1000);
+    DiskWindow dw = window.OpenDiskViewer();
+    Console.WriteLine($"Double-clic : Disquette {dw.TrackLineForTest} / secteur {dw.SectorLineForTest}");
+    mods.ShowKind(0);
+    Pump(1200);
+    rv = mods.RevertForTest(1);
+    while (!rv.IsCompleted)
+        Pump(10);
+    Pump(800);
+    Task<(byte, byte)> ramBack = window.Runner.InvokeAsync(m => (m.PeekBlock(0, 0x5000), m.PeekBlock(0, 0x5003)));
+    while (!ramBack.IsCompleted)
+        Pump(10);
+    Console.WriteLine($"Annuler : {rv.Result} ; Mémoire : {mods.LinesForTest.Count} ligne(s), &5000 = &{ramBack.Result.Item1:X2}, &5003 = &{ramBack.Result.Item2:X2}");
+}
+
 // The ROMs changed (ROMEDIT=capture): a 6128 with a blank ROM in 5 (Réglages de la machine), started ("|EMPTY"
 // answers nothing), a byte of it changed (modified, listed to be saved), put back; the assembler of the debugger in
 // the memory seen by the Z80 writes into the ROM mapped there

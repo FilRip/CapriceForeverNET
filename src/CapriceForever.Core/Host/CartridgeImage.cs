@@ -112,6 +112,9 @@ public sealed class CartridgeImage
         _forcedModified = false;
     }
 
+    /// <summary>The value of a byte in the file (as read or written).</summary>
+    public byte SavedByte(int bank, int offset) => _saved[bank][offset];
+
     /// <summary>The byte differs from the file (a change not saved).</summary>
     public bool IsByteModified(int bank, int offset) =>
         bank >= 0 && bank < _banks.Length && offset >= 0 && offset < Page && _banks[bank][offset] != _saved[bank][offset];

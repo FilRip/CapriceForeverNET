@@ -469,6 +469,15 @@ public sealed class CartridgeWindow : Window
         }
     }
 
+    /// <summary>Shows a bank from a byte of it, framed (Outils > Modifications).</summary>
+    public async Task ShowBankAt(int bank, int offset)
+    {
+        Activate();
+        await ShowBank(bank, Math.Max(0, offset - _memory.BytesPerLine));
+        _memory.Highlight = (ushort)(Base + offset);
+        ShowInfo(_memory.Highlight);
+    }
+
     /// <summary>The byte to start from: the one framed (Aller, search), otherwise the first line shown.</summary>
     int StartOffset => _memory.Highlight is ushort h && (ushort)(h - Base) < BankSize ? (ushort)(h - Base) : _offset;
 

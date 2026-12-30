@@ -2,7 +2,8 @@
 // (file, DSK format, tracks, sides, organisation), a list of the tracks, a list of the sectors of the track,
 // then the bytes of the sector with their text, which can be changed by a double-click as in the memory of the
 // debugger, and selected, copied, pasted and deleted (Ctrl+C, Ctrl+V, Del, right click). Refreshed 4 times a second: the writes of the CPC are
-// seen at once. Désassembler and Lire le BASIC show the bytes of the sector in a new window (ListingWindow).
+// seen at once; the bytes that differ from the disk as inserted or saved are in the "modified" colour of the theme
+// (CpcMachine.DiskOriginal.cs). Désassembler and Lire le BASIC show the bytes of the sector in a new window (ListingWindow).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -457,11 +458,12 @@ public sealed class DiskWindow : Window
         {
             DiskDrive drive = _drive;
             (int Track, int Side, int Index) sel = Selected();
-            (DiskInfo disk, byte[] data) = await _runner.InvokeAsync(m =>
+            (DiskInfo disk, byte[] data, byte[] original) = await _runner.InvokeAsync(m =>
             {
                 DiskInfo info = m.GetDiskInfo(drive);
-                byte[] bytes = info != null && sel.Track >= 0 ? m.ReadDiskSector(drive, sel.Track, sel.Side, sel.Index) : null;
-                return (info, bytes);
+                bool read = info != null && sel.Track >= 0;
+                byte[] bytes = read ? m.ReadDiskSector(drive, sel.Track, sel.Side, sel.Index) : null;
+                return (info, bytes, read ? m.ReadDiskSectorOriginal(drive, sel.Track, sel.Side, sel.Index) : null);
             });
             if (drive != _drive)
                 return;
@@ -471,9 +473,11 @@ public sealed class DiskWindow : Window
             {
                 // the lists changed (other disk): read again the sector now selected
                 sel = now;
-                data = now.Track >= 0 ? await _runner.InvokeAsync(m => m.ReadDiskSector(drive, now.Track, now.Side, now.Index)) : null;
+                (data, original) = now.Track >= 0
+                    ? await _runner.InvokeAsync(m => (m.ReadDiskSector(drive, now.Track, now.Side, now.Index), m.ReadDiskSectorOriginal(drive, now.Track, now.Side, now.Index)))
+                    : (null, null);
             }
-            ShowSector(sel, data);
+            ShowSector(sel, data, original);
         }
         catch (Exception)
         {
@@ -669,7 +673,7 @@ public sealed class DiskWindow : Window
         Row(Lang.T("Disk.State"), state.ToString(), disk.Modified ? Warning : null);
     }
 
-    void ShowSector((int Track, int Side, int Index) sel, byte[] data)
+    void ShowSector((int Track, int Side, int Index) sel, byte[] data, byte[] original = null)
     {
         bool same = sel == _shown;
         _shown = sel;
@@ -694,7 +698,7 @@ public sealed class DiskWindow : Window
         if (!same)
             _scroll.Offset = default;
         // the edited byte is shown by the view at once; the refresh confirms it
-        _view.SetContent(data, same);
+        _view.SetContent(data, same, original);
         if (_foundToShow is { } found && found.Position.Track == sel.Track && found.Position.Side == sel.Side && found.Position.Index == sel.Index)
         {
             _foundToShow = null;

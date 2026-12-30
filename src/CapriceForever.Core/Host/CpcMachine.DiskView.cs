@@ -355,8 +355,8 @@ public sealed unsafe partial class CpcMachine
     /// </summary>
     public void SwapDisks()
     {
-        (byte[] Image, string Name, bool WriteProtected, bool Modified) a = TakeDisk(DiskDrive.A);
-        (byte[] Image, string Name, bool WriteProtected, bool Modified) b = TakeDisk(DiskDrive.B);
+        (byte[] Image, string Name, bool WriteProtected, bool Modified, DiskOriginal Original) a = TakeDisk(DiskDrive.A);
+        (byte[] Image, string Name, bool WriteProtected, bool Modified, DiskOriginal Original) b = TakeDisk(DiskDrive.B);
         if (a.Image != null)
             EjectDisk(DiskDrive.A);
         if (b.Image != null)
@@ -365,18 +365,19 @@ public sealed unsafe partial class CpcMachine
         PutDisk(DiskDrive.B, a);
     }
 
-    (byte[] Image, string Name, bool WriteProtected, bool Modified) TakeDisk(DiskDrive d)
+    (byte[] Image, string Name, bool WriteProtected, bool Modified, DiskOriginal Original) TakeDisk(DiskDrive d)
     {
         if (!IsDiskInserted(d))
             return default;
         bool modified = IsDiskModified(d);
-        return (GetDiskImage(d), GetDiskName(d), IsDiskWriteProtected(d), modified);
+        return (GetDiskImage(d, saved: false), GetDiskName(d), IsDiskWriteProtected(d), modified, _diskOriginal[(int)d]);
     }
 
-    void PutDisk(DiskDrive d, (byte[] Image, string Name, bool WriteProtected, bool Modified) disk)
+    void PutDisk(DiskDrive d, (byte[] Image, string Name, bool WriteProtected, bool Modified, DiskOriginal Original) disk)
     {
         if (disk.Image == null)
             return;
+        _diskCarry = disk.Original;       // the disk is compared with what it was before the swap
         InsertDisk(d, disk.Image, disk.Name, disk.WriteProtected);
         if (disk.Modified)
             GetDrive(d)->altered = 1;      // still to be saved

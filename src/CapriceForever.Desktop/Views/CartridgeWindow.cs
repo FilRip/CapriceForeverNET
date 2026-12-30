@@ -4,7 +4,8 @@
 // of the lines: those where the bank is seen (Auto: &0000 for the page 0, the lower ROM at the start; &C000 for the
 // others, as an upper ROM) or one chosen. A double-click on a byte writes in hexadecimal, in the text in characters:
 // the bank changes at once in the CPC when the Plus sees it; the cartridge is then modified (a "*" after its name in
-// the status bar) and its file is written by Enregistrer, or when it is ejected or replaced (asked then). Rechercher
+// the status bar, the bytes that differ from its file in the "modified" colour of the theme; all put back to their
+// values: no longer modified) and its file is written by Enregistrer, or when it is ejected or replaced (asked then). Rechercher
 // goes through all the banks (text or hexadecimal, as in the window Mémoire). Exporter / Importer write a bank into a
 // file of the PC or read one into it. Désassembler opens the Z80 debugger on the page where the Plus sees the bank
 // (paused), Graphismes the graphics explorer on the source Cartouche, both from the byte framed or the first line
@@ -277,7 +278,9 @@ public sealed class CartridgeWindow : Window
         try
         {
             int bank = _bank;
-            (CartridgeSummary cart, byte[] data) = await _runner.InvokeAsync(m => (m.DescribeCartridge(), m.ReadCartridgeBank(bank)));
+            int first = _offset, count = _memory.ByteCount;
+            (CartridgeSummary cart, byte[] data, bool[] modified) = await _runner.InvokeAsync(m =>
+                (m.DescribeCartridge(), m.ReadCartridgeBank(bank), m.CartridgeModifiedMask(bank, first, count)));
             UpdateCart(cart);
             if (cart == null || data == null)
             {
@@ -290,7 +293,7 @@ public sealed class CartridgeWindow : Window
             byte[] shown = new byte[_memory.ByteCount];
             for (int i = 0; i < shown.Length && _offset + i < BankSize; i++)
                 shown[i] = data[_offset + i];
-            _memory.SetContent((ushort)(Base + _offset), shown);
+            _memory.SetContent((ushort)(Base + _offset), shown, first == _offset ? modified : null);
             if (_found is { } f && f.Bank == _bank)
                 _memory.Found = ((ushort)(Base + f.Offset), f.Length);
             UpdateScrollBar();

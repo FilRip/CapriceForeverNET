@@ -6,7 +6,9 @@
 // debugger, entry of the firmware, SCREEN); Écrire: a byte at an address; a double-click on a byte writes in
 // hexadecimal, in the text in characters. Under the bytes: what the address pointed by the mouse holds. A right
 // click on a register of the debugger shows the memory at its address here (ShowMemory), as "Voir en mémoire" of
-// the other windows. Read 3 times a second.
+// the other windows. The bytes changed here (or by the assembler of the debugger) are in the "modified" colour of the
+// theme while they differ from their value of before, those of a page of the cartridge while they differ from its file
+// (CpcMachine.UserEdits.cs). Read 3 times a second.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -292,17 +294,17 @@ public sealed partial class MemoryWindow : Window
             Dictionary<ushort, string> labels = DebugAnnotations.Session.Labels(Math.Max(0, block));
             Dictionary<ushort, string> comments = DebugAnnotations.Session.FirstCommentLines(Math.Max(0, block));
             bool french = Lang.Code == "fr";
-            (byte[] bytes, int blocks, List<(int, string)> roms, DebugSymbols symbols) = await _runner.InvokeAsync(m =>
+            (byte[] bytes, bool[] modified, int blocks, List<(int, string)> roms, DebugSymbols symbols) = await _runner.InvokeAsync(m =>
             {
                 byte[] b = new byte[count];
                 for (int i = 0; i < b.Length; i++)
                     b[i] = m.PeekBlock(block, (ushort)(start + i));
-                return (b, m.RamBlocks, m.DebugRoms(), DebugSymbols.Of(m, labels, comments, french));
+                return (b, m.ModifiedMask(block, start, count), m.RamBlocks, m.DebugRoms(), DebugSymbols.Of(m, labels, comments, french));
             });
             _symbols = symbols;
             UpdateBlocks(blocks, roms);
             if (block == _block && start == _start && count == _memory.ByteCount)
-                _memory.SetContent(start, bytes);
+                _memory.SetContent(start, bytes, modified);
             UpdateScrollBar();
         }
         catch (Exception)
@@ -390,6 +392,8 @@ public sealed partial class MemoryWindow : Window
     }
 
     // ------------------------------------------------------------------ tests
+    public bool ModifiedShownForTest(int index) => _memory.IsModifiedShown(index);
+
     public string InfoForTest(ushort address)
     {
         ShowInfo(address);

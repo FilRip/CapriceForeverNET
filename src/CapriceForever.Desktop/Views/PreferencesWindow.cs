@@ -336,6 +336,7 @@ public sealed class PreferencesWindow : Window
         "DasmAddress" => "Preferences.DasmAddress",
         "DasmBytes" => "Preferences.DasmBytes",
         "DasmInstruction" => "Preferences.DasmInstruction",
+        "Modified" => "Preferences.ModifiedColour",
         _ => "Preferences.ThemeAccent",
     };
 

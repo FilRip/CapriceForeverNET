@@ -23,8 +23,19 @@ public sealed unsafe partial class CpcMachine
 
     public bool IsDiskInserted(DiskDrive d) => GetDrive(d)->dataP != null;
 
-    /// <summary>The disk was written by the CPC since it was inserted or saved.</summary>
-    public bool IsDiskModified(DiskDrive d) => GetDrive(d)->altered != 0;
+    /// <summary>
+    /// The disk differs from the disk as it was inserted or saved (written by the CPC, changed in Outils > Disquette);
+    /// its bytes put back to their values: no longer modified (CpcMachine.DiskOriginal.cs).
+    /// </summary>
+    public bool IsDiskModified(DiskDrive d)
+    {
+        tDrive* drive = GetDrive(d);
+        if (drive->altered == 0)
+            return false;
+        if (drive->dataP != null && !DiskDiffers(d))
+            drive->altered = 0;           // the same as on the disk again
+        return drive->altered != 0;
+    }
 
     public bool IsDiskWriteProtected(DiskDrive d) => GetDrive(d)->write_protected != 0;
 
@@ -50,6 +61,7 @@ public sealed unsafe partial class CpcMachine
             op->DiskContentP = null;
         }
         _diskNames[(int)d] = null;
+        _diskOriginal[(int)d] = null;
         op->Drive->signal_updated++;
         op->Drive->signal_content_change++;
     }
@@ -93,6 +105,7 @@ public sealed unsafe partial class CpcMachine
         }
         if (err != 0)
         {
+            _diskCarry = null;
             EjectDisk(d);
             throw new InvalidDataException(err switch
             {
@@ -104,10 +117,17 @@ public sealed unsafe partial class CpcMachine
             });
         }
         _diskNames[(int)d] = name;
+        // what it is compared with: the disk inserted, or that of a disk inserted again (swap, USIfAC)
+        _diskOriginal[(int)d] = _diskCarry ?? TakeDiskOriginal(d);
+        _diskCarry = null;
     }
 
-    /// <summary>TEmulator::WriteDisk: returns the DSK image of the disk in the drive, with the CPC's changes.</summary>
-    public byte[] GetDiskImage(DiskDrive d)
+    /// <summary>
+    /// TEmulator::WriteDisk: returns the DSK image of the disk in the drive, with the CPC's changes. <paramref name="saved"/>:
+    /// the image is written into its file (no longer modified, the disk is compared with it from now); false: a copy
+    /// (an SNR session, a disk swapped), the disk stays as it was.
+    /// </summary>
+    public byte[] GetDiskImage(DiskDrive d, bool saved = true)
     {
         tDrive* drive = GetDrive(d);
         if (drive->dataP == null)
@@ -115,6 +135,7 @@ public sealed unsafe partial class CpcMachine
         tDiskOperation* op = DiskOperation;
         op->NativeCPC = NativeCPC;
         op->Drive = drive;
+        uint altered = drive->altered;
         if (drive->new_data_size != 0)
         {
             Native.Engine_DiskOptimize(op);
@@ -125,7 +146,13 @@ public sealed unsafe partial class CpcMachine
             throw new IOException(Lang.F("Media.ErrorWhileSavingDiskImageCode0x", err));
         byte[] result = new byte[drive->data_size];
         new ReadOnlySpan<byte>(drive->dataP, result.Length).CopyTo(result);
-        drive->altered = 0;
+        if (saved)
+        {
+            drive->altered = 0;
+            KeepDiskOriginal(d);
+        }
+        else
+            drive->altered = altered;
         return result;
     }
 

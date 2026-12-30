@@ -57,8 +57,13 @@ public sealed class CartridgeImage
     public IReadOnlyList<string> Names => _groups?.Select(g => $"{g.Number} {g.Label}".Trim()).ToList()
         ?? [.. Enumerable.Range(0, _blocks).Select(b => $"{b}")];
 
-    /// <summary>A byte of a bank was changed since the file was read or written.</summary>
-    public bool Modified { get; private set; }
+    /// <summary>A byte of a bank differs from the file (as read or written); a byte put back to its value is no longer a change.</summary>
+    public bool Modified => _differences > 0 || _forcedModified;
+
+    /// <summary>The banks as the file holds them (read or written): what a byte is compared with.</summary>
+    byte[][] _saved;
+    int _differences;                                 // bytes of the banks that differ from _saved
+    bool _forcedModified;                             // changes whose origin is unknown (a snapshot of a cartridge not found)
 
     byte[][] _banks;
     byte[] _source;
@@ -95,7 +100,46 @@ public sealed class CartridgeImage
         else
             c = ReadRaw(data);
         c._source = data;
+        c.KeepSaved();
         return c;
+    }
+
+    /// <summary>The banks of now become those of the file (read, written): no byte differs.</summary>
+    void KeepSaved()
+    {
+        _saved = [.. _banks.Select(b => (byte[])b.Clone())];
+        _differences = 0;
+        _forcedModified = false;
+    }
+
+    /// <summary>The byte differs from the file (a change not saved).</summary>
+    public bool IsByteModified(int bank, int offset) =>
+        bank >= 0 && bank < _banks.Length && offset >= 0 && offset < Page && _banks[bank][offset] != _saved[bank][offset];
+
+    /// <summary>
+    /// The banks of the file the cartridge came from (a snapshot of a cartridge changed): what its bytes are compared
+    /// with. Ignored when that file does not have the same banks.
+    /// </summary>
+    public void CompareWith(byte[] originalFile)
+    {
+        CartridgeImage o;
+        try
+        {
+            o = Load(originalFile);
+        }
+        catch (Exception)
+        {
+            return;
+        }
+        if (o._banks.Length != _banks.Length)
+            return;
+        _saved = o._banks;
+        _differences = 0;
+        for (int b = 0; b < _banks.Length; b++)
+            for (int i = 0; i < Page; i++)
+                if (_banks[b][i] != _saved[b][i])
+                    _differences++;
+        _forcedModified = false;
     }
 
     static uint U32(byte[] d, int p) => (uint)(d[p] | d[p + 1] << 8 | d[p + 2] << 16 | d[p + 3] << 24);
@@ -479,9 +523,10 @@ public sealed class CartridgeImage
     {
         if (bank < 0 || bank >= _banks.Length || offset < 0 || offset >= Page)
             return -1;
-        if (_banks[bank][offset] != value)
-            Modified = true;
+        bool was = _banks[bank][offset] != _saved[bank][offset];
         _banks[bank][offset] = value;
+        bool now = value != _saved[bank][offset];
+        _differences += (now ? 1 : 0) - (was ? 1 : 0);
         int page = WindowPageOfBank(bank);
         if (_groups != null)
         {
@@ -501,7 +546,7 @@ public sealed class CartridgeImage
         foreach (Segment s in _segments)
             Array.Copy(_banks[s.Bank], s.BankOffset, file, s.FileOffset, s.Length);
         _source = file;
-        Modified = false;
+        KeepSaved();
         return (byte[])file.Clone();
     }
 
@@ -515,5 +560,5 @@ public sealed class CartridgeImage
     }
 
     /// <summary>The changes are kept (a snapshot brings back a modified cartridge): written when the user saves it.</summary>
-    public void MarkModified() => Modified = true;
+    public void MarkModified() => _forcedModified = true;
 }

@@ -186,7 +186,7 @@ public unsafe partial class CpcMachine
             BinaryWriter bw = new(w);
             bw.Write(GetDiskName(drive) ?? "");
             bw.Write(IsDiskWriteProtected(drive));
-            WriteBytes(bw, GetDiskImage(drive));
+            WriteBytes(bw, GetDiskImage(drive, saved: false));
             WriteChunk(s, d == 0 ? "DSKA" : "DSKB", w.ToArray());
         }
         if (_tapeImage != null && IsTapeInserted)

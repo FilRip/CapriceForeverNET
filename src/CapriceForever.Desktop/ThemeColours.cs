@@ -15,4 +15,7 @@ public sealed class ThemeColours
     public string DasmAddress { get; set; }
     public string DasmBytes { get; set; }
     public string DasmInstruction { get; set; }
+
+    /// <summary>The bytes modified (null: that of the theme).</summary>
+    public string Modified { get; set; }
 }

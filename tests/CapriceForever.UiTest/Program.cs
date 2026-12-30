@@ -2498,6 +2498,69 @@ if (Environment.GetEnvironmentVariable("CARTSWITCH") is string switchCart)
         window.CaptureRenderedFrame()?.Save(switchShot);
 }
 
+// The bytes modified (MODIFIED): a byte of the RAM written by the window Mémoire (in the "modified" colour there and in
+// the debugger), put back (no longer); a byte of a disk changed (the disk modified, the sector shows it), put back
+// (the disk no longer modified)
+if (Environment.GetEnvironmentVariable("MODIFIED") is not null)
+{
+    Pump(2500);
+    MemoryWindow mw = window.OpenMemory();
+    Pump(500);
+    Task<byte> before = window.Runner.InvokeAsync(m => m.PeekBlock(0, 0x4000));
+    while (!before.IsCompleted)
+        Pump(10);
+    byte old = before.Result;
+    window.Runner.Post(m => m.PokeBlock(0, 0x4000, (byte)(old ^ 0xFF)));
+    Task go = mw.ShowMemory(0x4000, "test");
+    while (!go.IsCompleted)
+        Pump(10);
+    Pump(800);
+    Task<(bool, bool)> mod1 = window.Runner.InvokeAsync(m => (m.IsModifiedAt(0, 0x4000), m.IsModifiedAt(0, 0x4001)));
+    while (!mod1.IsCompleted)
+        Pump(10);
+    Console.WriteLine($"Mémoire : &4000 modifié {mod1.Result.Item1}, &4001 {mod1.Result.Item2}, affiché en couleur {mw.ModifiedShownForTest(0)} / {mw.ModifiedShownForTest(1)}");
+    mw.CaptureRenderedFrame()?.Save("/tmp/cart/modified_memory.png");
+    // the debugger: the line at &4000
+    DebuggerWindow md = window.OpenDebugger();
+    Pump(500);
+    Task f5 = md.RunCommand(Key.F5);
+    while (!f5.IsCompleted)
+        Pump(10);
+    Task gd = md.ShowAddressForTest(0x4000);
+    while (!gd.IsCompleted)
+        Pump(10);
+    Pump(500);
+    Console.WriteLine($"Débogueur : lignes modifiées {string.Join(",", md.ModifiedLinesForTest.Select(a => $"&{a:X4}"))} ; 1re ligne {md.DasmTextForTest.FirstOrDefault()?.Trim()}");
+    md.CaptureRenderedFrame()?.Save("/tmp/cart/modified_debugger.png");
+    window.Runner.Post(m => m.PokeBlock(0, 0x4000, old));
+    Pump(1500);
+    gd = md.ShowAddressForTest(0x4000);
+    while (!gd.IsCompleted)
+        Pump(10);
+    Task<bool> mod2 = window.Runner.InvokeAsync(m => m.IsModifiedAt(0, 0x4000));
+    while (!mod2.IsCompleted)
+        Pump(10);
+    Console.WriteLine($"Remis : &4000 modifié {mod2.Result}, affiché en couleur {mw.ModifiedShownForTest(0)}, débogueur {md.ModifiedLinesForTest.Count} ligne(s)");
+    f5 = md.RunCommand(Key.F5);
+    while (!f5.IsCompleted)
+        Pump(10);
+    // a disk: a byte changed, then put back
+    Task<(bool, bool, bool, bool)> disk = window.Runner.InvokeAsync(m =>
+    {
+        m.InsertDisk(DiskDrive.B, CapriceForever.Core.Disk.BlankDisk.Create(CapriceForever.Core.Disk.BlankDiskFormat.Data), "blank.dsk");
+        bool fresh = m.IsDiskModified(DiskDrive.B);
+        m.WriteDiskSectorByte(DiskDrive.B, 0, 0, 0, 5, 0x42);
+        bool changed = m.IsDiskModified(DiskDrive.B);
+        byte[] original = m.ReadDiskSectorOriginal(DiskDrive.B, 0, 0, 0);
+        bool differs = original != null && original[5] != 0x42;
+        m.WriteDiskSectorByte(DiskDrive.B, 0, 0, 0, 5, original[5]);
+        return (fresh, changed, differs, m.IsDiskModified(DiskDrive.B));
+    });
+    while (!disk.IsCompleted)
+        Pump(10);
+    Console.WriteLine($"Disquette : neuve modifiée {disk.Result.Item1}, après un octet {disk.Result.Item2} (l'original diffère {disk.Result.Item3}), remise {disk.Result.Item4}");
+}
+
 // Cartouche > Explorer (CARTEXPLORE=.xpr made by the test, CARTEXPLORE_SHOT): the banks listed, a byte changed in a bank
 // seen (the Z80 reads it, a "*" in the status bar) and in one not seen, a search, the debugger (pages of the
 // cartridge in its list), the graphics explorer (source Cartouche), the file with the changes, a snapshot with the
@@ -2557,6 +2620,20 @@ if (Environment.GetEnvironmentVariable("CARTEXPLORE") is string explorePath)
     Task<(byte[], byte[])> files = window.Runner.InvokeAsync(m => (m.CartridgeFileBytes(), m.SaveSnapshot()));
     while (!files.IsCompleted)
         Pump(10);
+    // the bytes put back to their values: no longer modified (no "*")
+    Task<(bool, bool)> back = window.Runner.InvokeAsync(m =>
+    {
+        bool before = m.CartridgeModified;
+        m.PokeCartridge(0, 0x1000, 0x40);
+        m.PokeCartridge(8, 0x1001, 0x00);
+        bool after = m.CartridgeModified;
+        m.PokeCartridge(0, 0x1000, 0x77);
+        m.PokeCartridge(8, 0x1001, 0x99);
+        return (before, after);
+    });
+    while (!back.IsCompleted)
+        Pump(10);
+    Console.WriteLine($"Remises à leur valeur : modifiée avant {back.Result.Item1}, après {back.Result.Item2}");
     CartridgeImage again = CartridgeImage.Load(files.Result.Item1);
     Console.WriteLine($"Fichier : {files.Result.Item1.Length} octets, banque 0 &1000 = &{again.Banks[0][0x1000]:X2}, banque 8 &1001 = &{again.Banks[8][0x1001]:X2}");
     CartridgeImage inSnapshot = SnapshotCartridge.Read(files.Result.Item2, out string snaName, out int snaCurrent, out bool snaModified);

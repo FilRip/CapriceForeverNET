@@ -18,6 +18,7 @@ public sealed unsafe partial class CpcMachine
     byte[] _usifacSavedDisk;
     string _usifacSavedName;
     bool _usifacSavedReadOnly, _usifacSavedModified, _usifacSavedPresent;
+    DiskOriginal _usifacSavedOriginal;                // what the disk of the drive A is compared with
     string _usifacImage;                                // file of the image in the drive A, null: none
 
     /// <summary>The USIfAC II, null when there is none.</summary>
@@ -123,7 +124,8 @@ public sealed unsafe partial class CpcMachine
             _usifacSavedPresent = IsDiskInserted(DiskDrive.A);
             if (_usifacSavedPresent)
             {
-                _usifacSavedDisk = GetDiskImage(DiskDrive.A);
+                _usifacSavedDisk = GetDiskImage(DiskDrive.A, saved: false);
+                _usifacSavedOriginal = _diskOriginal[(int)DiskDrive.A];
                 _usifacSavedName = GetDiskName(DiskDrive.A);
                 _usifacSavedReadOnly = IsDiskWriteProtected(DiskDrive.A);
                 _usifacSavedModified = IsDiskModified(DiskDrive.A);
@@ -164,6 +166,7 @@ public sealed unsafe partial class CpcMachine
         _usifacImage = null;
         if (_usifacSavedPresent && _usifacSavedDisk != null)
         {
+            _diskCarry = _usifacSavedOriginal;
             InsertDiskCore(DiskDrive.A, _usifacSavedDisk, _usifacSavedName, _usifacSavedReadOnly);
             if (_usifacSavedModified)
                 GetDrive(DiskDrive.A)->altered = 1;

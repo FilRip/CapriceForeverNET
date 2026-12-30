@@ -751,6 +751,19 @@ public partial class MainWindow
             {
                 profile.CartridgeFilename = snapshotCartridgeName;
                 profile.FilePath = null;
+                // changed when the snapshot was taken: compared with its file (the bytes that differ are shown)
+                if (snapshotCartridge?.Modified == true)
+                {
+                    try
+                    {
+                        snapshotCartridge.CompareWith(Cartridge.IsBuiltIn(snapshotCartridgeName)
+                            ? Cartridge.ReadBuiltIn(snapshotCartridgeName) : MediaArchive.Read(snapshotCartridgeName));
+                    }
+                    catch (Exception)
+                    {
+                        // unreadable: modified, the bytes not known
+                    }
+                }
             }
         }
         CpcSettings settings;

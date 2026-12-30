@@ -61,9 +61,16 @@ public sealed partial class SectorView : Control
     FormattedText Text(string s, IBrush brush = null) =>
         new(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, _typeface, _fontSize, brush ?? Brushes.White);
 
-    /// <summary>New content. <paramref name="sameSector"/>: the edit mode goes on (refresh of the same sector).</summary>
-    public void SetContent(byte[] bytes, bool sameSector)
+    byte[] _original;
+
+    /// <summary>
+    /// New content. <paramref name="sameSector"/>: the edit mode goes on (refresh of the same sector).
+    /// <paramref name="original"/>: the sector as the disk was inserted or saved (its bytes that differ are drawn in the
+    /// "modified" colour; empty: a sector that was not there, all modified; null: nothing to compare).
+    /// </summary>
+    public void SetContent(byte[] bytes, bool sameSector, byte[] original = null)
     {
+        _original = original;
         bool resized = (bytes?.Length ?? 0) != _bytes.Length;
         _bytes = bytes ?? [];
         if (!sameSector || _edit >= _bytes.Length)
@@ -75,6 +82,9 @@ public sealed partial class SectorView : Control
             InvalidateMeasure();
         InvalidateVisual();
     }
+
+    /// <summary>The byte differs from the disk as inserted or saved.</summary>
+    public bool IsModified(int offset) => _original != null && offset < _bytes.Length && (offset >= _original.Length || _original[offset] != _bytes[offset]);
 
     protected override Size MeasureOverride(Size availableSize) =>
         new((TextColumn + 16 + 1) * _charWidth, Math.Max(1, Lines) * _lineHeight + 2);
@@ -122,9 +132,10 @@ public sealed partial class SectorView : Control
                         context.DrawRectangle(framePen, new Rect(xHex, y, 2 * _charWidth, _lineHeight));
                     }
                 }
-                context.DrawText(Text(b.ToString("X2")), new Point(xHex, y));
+                IBrush brush = IsModified(o) ? AppTheme.DasmBrush("Modified") : null;
+                context.DrawText(Text(b.ToString("X2"), brush), new Point(xHex, y));
                 char c = (char)(b & 0x7F);
-                context.DrawText(Text(c >= 32 && c < 127 ? c.ToString() : "."), new Point(xText, y));
+                context.DrawText(Text(c >= 32 && c < 127 ? c.ToString() : ".", brush), new Point(xText, y));
             }
         }
     }

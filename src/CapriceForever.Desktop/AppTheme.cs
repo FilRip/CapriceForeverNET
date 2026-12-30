@@ -4,7 +4,9 @@
 //   Text        the texts (white)
 //   Accent      the ticked boxes, the radio buttons, the selections
 // and the 6 colours of the disassembly of the Z80 debugger (DebuggerColours: labels, comments of the user, automatic
-// comments, addresses, bytes, instructions; always a colour, the brushes DasmBrush change with the theme).
+// comments, addresses, bytes, instructions; always a colour, the brushes DasmBrush change with the theme), with the
+// colour of the bytes modified (Modified: red by default) in the windows Mémoire, Disquette, the explorer of the
+// cartridge and the debugger.
 // Each one can be "the accent colour" of the user (empty in the file): that of the system, followed when it changes.
 // The brushes of the Fluent theme (dark) get them in place of their colours of origin (the black of the background,
 // the white of the text and their transparent shades, the greys of the menus), so all the controls of all the
@@ -44,12 +46,14 @@ public sealed class AppTheme
     public Color? DasmAddress { get; set; } = Color.FromRgb(0x79, 0xC0, 0xFF);       // light blue
     public Color? DasmBytes { get; set; } = Color.FromRgb(0x8B, 0x8B, 0x8B);         // grey
     public Color? DasmInstruction { get; set; } = Color.FromRgb(0xF0, 0xF0, 0xF0);   // white
+    /// <summary>The bytes modified (Mémoire, Disquette, explorer of the cartridge, debugger).</summary>
+    public Color? Modified { get; set; } = Color.FromRgb(0xFF, 0x00, 0x00);          // red
 
     /// <summary>The names of the 4 colours (Background, Controls, Text, Accent).</summary>
     public static readonly string[] Colours = ["Background", "Controls", "Text", "Accent"];
 
-    /// <summary>The names of the 6 colours of the disassembly of the debugger.</summary>
-    public static readonly string[] DebuggerColours = ["DasmLabel", "DasmComment", "DasmAuto", "DasmAddress", "DasmBytes", "DasmInstruction"];
+    /// <summary>The names of the 6 colours of the disassembly of the debugger, and that of the bytes modified.</summary>
+    public static readonly string[] DebuggerColours = ["DasmLabel", "DasmComment", "DasmAuto", "DasmAddress", "DasmBytes", "DasmInstruction", "Modified"];
 
     /// <summary>A colour of the theme by its name (null: the accent colour of the user).</summary>
     public Color? this[string which]
@@ -65,6 +69,7 @@ public sealed class AppTheme
             "DasmAddress" => DasmAddress,
             "DasmBytes" => DasmBytes,
             "DasmInstruction" => DasmInstruction,
+            "Modified" => Modified,
             _ => Accent,
         };
         set
@@ -88,6 +93,9 @@ public sealed class AppTheme
                     break;
                 case "DasmInstruction":
                     DasmInstruction = value;
+                    break;
+                case "Modified":
+                    Modified = value;
                     break;
                 case "Background":
                     Background = value;
@@ -223,7 +231,7 @@ public sealed class AppTheme
             sb.AppendLine("; Colours #RRGGBB. Background: the windows; Controls: menus, buttons, status bar; Text: the texts;");
             sb.AppendLine("; Accent: ticked boxes, radio buttons, selections. Empty: the accent colour of the user (of the system).");
             sb.AppendLine("; Dasm...: the disassembly of the Z80 debugger (labels, comments of the user, automatic comments, addresses,");
-            sb.AppendLine("; bytes, instructions).");
+            sb.AppendLine("; bytes, instructions); Modified: the bytes modified (Memoire, Disquette, cartridge, debugger).");
             sb.AppendLine("[Theme]");
             foreach (string which in Colours.Concat(DebuggerColours))
                 sb.AppendLine(which + "=" + HexOrEmpty(this[which]));
@@ -281,6 +289,7 @@ public sealed class AppTheme
             t.DasmAddress = Parse(c.DasmAddress) ?? t.DasmAddress;
             t.DasmBytes = Parse(c.DasmBytes) ?? t.DasmBytes;
             t.DasmInstruction = Parse(c.DasmInstruction) ?? t.DasmInstruction;
+            t.Modified = Parse(c.Modified) ?? t.Modified;
         }
         return t;
     }
@@ -302,6 +311,7 @@ public sealed class AppTheme
             DasmAddress = NullOrHex(DasmAddress),
             DasmBytes = NullOrHex(DasmBytes),
             DasmInstruction = NullOrHex(DasmInstruction),
+            Modified = NullOrHex(Modified),
         };
     }
 

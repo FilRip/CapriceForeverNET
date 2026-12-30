@@ -5,7 +5,7 @@ Avec quelques ajouts. Le code d'origine est sous licence GPL v3, ce portage auss
 Notez ausi que j'a obté pour Caprice Forever car il s'agit, pour moi, du meilleur de tous. C'est plus un hommage. Sans vouloir être méchant avec les autres, il en existe de très bon, c'est une simple appréciation personnelle.
 Et très utile Comme JavaCPC Desktop, très fun.
 
-Pourquoi ce portage ? Parce que, grand fan de cette machine (toujouts en possession d'un 6128 et d'un 6128+), ancien programmeur (surtout de demos, fanzines, et de petits jeux gratuits. Seul un seul "grand" jeu a été réalisé par mes soins : "Banlieu" (oui, sans le 'e' à la fin) sur 2 faces, malheureusement introuvable maintenant, sans doute car pas assez distribué)
+Pourquoi ce portage ? Parce que, grand fan de cette machine (toujours en possession d'un 6128 et d'un 6128+), ancien programmeur (surtout de demos, fanzines, et de petits jeux gratuits. Seul un seul "grand" jeu a été réalisé par mes soins : "Banlieu" (oui, sans le 'e' à la fin) sur 2 faces, malheureusement introuvable maintenant, sans doute car pas assez distribué)
 je voulais surtout apporter des modifications, mais n'étant pas un grand fan du C++, et le code source publique de l'original "Caprice Forever" étant incomplet, je l'ai donc converti en C# pour y apporter des modifications personnelles et peut être deux-trois corrections et facilité son portage sur différentes machines récentes
 
 Voyez les pages wiki pour de la documentation sur cet émulateur https://github.com/FilRip/CapriceForeverNET/wiki
@@ -1382,6 +1382,16 @@ Le thème a aussi les 6 couleurs du désassemblage du débogueur Z80 (*Couleurs 
 adresses (bleu clair `#79C0FF`), octets (gris `#8B8B8B`) et instructions (blanc `#F0F0F0`) ; clés `DasmLabel`,
 `DasmComment`, `DasmAuto`, `DasmAddress`, `DasmBytes`, `DasmInstruction` du fichier (absentes : ces couleurs).
 Les repères du désassemblage gardent leurs couleurs : point d'arrêt ● en rouge, PC ▶ en jaune.
+Une septième couleur, *Octets modifiés* (rouge `#FF0000` par défaut, clé `Modified`), montre les octets modifiés :
+- fenêtre *Mémoire* : un octet écrit par la fenêtre (ou par l'assembleur du débogueur) tant qu'il diffère de sa valeur
+  d'avant ; sur les pages de la cartouche, un octet qui diffère de son fichier ;
+- *Outils > Disquette* : un octet d'un secteur qui diffère de la disquette telle qu'elle a été insérée ou enregistrée
+  (tout le secteur quand il n'existait pas : piste reformatée, autre ID) ;
+- explorateur de cartouche : un octet qui diffère du fichier de la cartouche ;
+- débogueur Z80 : les octets et l'instruction d'une ligne dont un octet est modifié (mêmes règles que la fenêtre
+  *Mémoire*).
+Un octet remis à sa valeur reprend sa couleur normale ; quand plus rien ne diffère, la disquette ou la cartouche n'est
+plus modifiée : l'étoile de la barre d'état disparaît et rien n'est demandé à l'éjection.
 
 ```ini
 [Theme]

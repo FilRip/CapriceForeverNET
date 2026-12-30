@@ -1,6 +1,6 @@
 // Memory dump (window Mémoire): lines of bytes (hexadecimal + text), 16 bytes per line in groups of 8 by default
 // (BytesPerLine, GroupSize: groups separated by two spaces), as many lines as the height holds (AutoLines), with an
-// edit mode. Double-click on a byte: hexadecimal input from this byte; double-click in the text part: text input.
+// edit mode. The bytes modified (SetContent's mask) are drawn in the "modified" colour of the theme. Double-click on a byte: hexadecimal input from this byte; double-click in the text part: text input.
 // Enter or Escape leaves the edit mode.
 using System;
 using System.Globalization;
@@ -99,14 +99,23 @@ public sealed partial class MemoryView : Control
     FormattedText Text(string s, IBrush brush = null) =>
         new(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, _typeface, _fontSize, brush ?? Brushes.White);
 
-    /// <summary>New content (<see cref="ByteCount"/> bytes from <paramref name="start"/>).</summary>
-    public void SetContent(ushort start, ReadOnlySpan<byte> bytes)
+    bool[] _modified;
+
+    /// <summary>
+    /// New content (<see cref="ByteCount"/> bytes from <paramref name="start"/>); <paramref name="modified"/>: the
+    /// bytes modified (null: none), drawn in the "modified" colour.
+    /// </summary>
+    public void SetContent(ushort start, ReadOnlySpan<byte> bytes, bool[] modified = null)
     {
         _start = start;
         Array.Clear(_bytes);
         bytes[..Math.Min(bytes.Length, _bytes.Length)].CopyTo(_bytes);
+        _modified = modified;
         InvalidateVisual();
     }
+
+    /// <summary>The byte of the index shown is modified (for the tests).</summary>
+    public bool IsModifiedShown(int index) => _modified != null && index < _modified.Length && _modified[index];
 
     protected override Size MeasureOverride(Size availableSize) =>
         new((TextColumn + _bytesPerLine + 1) * _charWidth,
@@ -174,9 +183,11 @@ public sealed partial class MemoryView : Control
                     context.FillRectangle(FoundBrush, new Rect(xHex - 1, y, 2 * _charWidth + 2, _lineHeight));
                     context.FillRectangle(FoundBrush, new Rect(xText, y, _charWidth, _lineHeight));
                 }
-                context.DrawText(Text(b.ToString("X2"), foreground), new Point(xHex, y));
+                int index = line * _bytesPerLine + i;
+                IBrush brush = _modified != null && index < _modified.Length && _modified[index] ? AppTheme.DasmBrush("Modified") : foreground;
+                context.DrawText(Text(b.ToString("X2"), brush), new Point(xHex, y));
                 char c = (char)(b & 0x7F);
-                context.DrawText(Text(c >= 32 && c < 127 ? c.ToString() : ".", foreground), new Point(xText, y));
+                context.DrawText(Text(c >= 32 && c < 127 ? c.ToString() : ".", brush), new Point(xText, y));
             }
         }
     }

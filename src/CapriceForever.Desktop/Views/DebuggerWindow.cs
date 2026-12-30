@@ -1262,6 +1262,13 @@ public sealed partial class DebuggerWindow : Window
     public int SelectedLineForTest => _dasm.SelectedIndex;
     public CheckBox FollowPcForTest => _followPc;
     public IReadOnlyList<string> DasmTextForTest => _dasm.ItemsSource as IReadOnlyList<string> ?? [];
+    public HashSet<ushort> ModifiedLinesForTest => _modifiedLines;
+    public async Task ShowAddressForTest(ushort address)
+    {
+        _followPc.IsChecked = false;
+        _dasmStart = address;
+        await RefreshAsync();
+    }
 
     /// <summary>For the tests: F9 on the line of this address (the disassembly starts there).</summary>
     public async Task ToggleBreakpointAtForTest(ushort address)
@@ -1286,7 +1293,7 @@ public sealed partial class DebuggerWindow : Window
     sealed record Snapshot(Z80State Regs, string Mapping, List<CpcMachine.DasmLine> Lines, ushort DasmStart,
                            string Stack, List<DebugBreakpoint> Breakpoints, int Blocks,
                            List<(int Block, string Name)> Roms, bool PcInView, List<AnnotatedLine> Annotated,
-                           DebugSymbols Symbols, List<int> Hits, ulong Cycles, List<char> Heat);
+                           DebugSymbols Symbols, List<int> Hits, ulong Cycles, List<char> Heat, HashSet<ushort> Modified);
 
     // a refresh asked while another one runs is done right after it (never lost: breakpoint, step...)
     bool _pendingRefresh, _pendingCenter;
@@ -1408,7 +1415,10 @@ public sealed partial class DebuggerWindow : Window
                 return new Snapshot(r, m.MappingAt(r.PC), lines, start, sb.ToString(),
                                     [.. m.Breakpoints], m.RamBlocks, m.DebugRoms(), pcInView,
                                     annotated, symbols, [.. m.Breakpoints.Select(m.HitCount)], m.CyclesFromReset,
-                                    heat ? [.. lines.Select(l => HeatOf(m.CoverageAt(block, l.Address), m.CoverageCycles, heatLevels))] : null);
+                                    heat ? [.. lines.Select(l => HeatOf(m.CoverageAt(block, l.Address), m.CoverageCycles, heatLevels))] : null,
+                                    m.HasModifications
+                                        ? [.. lines.Where(l => Enumerable.Range(0, Math.Max(1, l.Length)).Any(k => m.IsModifiedAt(block, (ushort)(l.Address + k)))).Select(l => l.Address)]
+                                        : []);
             }
             if (snap == null)
                 return;
@@ -1445,6 +1455,7 @@ public sealed partial class DebuggerWindow : Window
             // the lines chosen stay where they are (by address): scrolling does not move them (DebuggerWindow.Selection.cs)
             _restoring = true;
             _lines = shown;
+            _modifiedLines = snap.Modified;          // the lines whose bytes were modified (DebuggerWindow.Annotations.cs)
             _dasm.ItemsSource = items;
             _restoring = false;
             int pcIndex = pcLine < shown.Count ? pcLine : -1;

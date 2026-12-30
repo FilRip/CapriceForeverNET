@@ -105,12 +105,19 @@ public sealed unsafe partial class CpcMachine
         }
         if (block <= 0)
         {
+            // the RAM where the Z80 writes: the value of before kept (CpcMachine.UserEdits.cs)
+            byte* bank = (&NativeCPC->membank_write_0)[address >> 14];
+            if (bank != null)
+                NoteRamEdit(RamOffset(bank + (address & 0x3FFF)), value);
             PokeZ80(address, value);
             return;
         }
         long a = (long)block * 0x10000 + address;
         if (a < (long)NativeCPC->ram_size * 1024)
+        {
+            NoteRamEdit(a, value);
             NativeCPC->pbRAM[a] = value;
+        }
     }
 
     /// <summary>

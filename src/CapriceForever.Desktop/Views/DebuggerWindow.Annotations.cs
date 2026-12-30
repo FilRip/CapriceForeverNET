@@ -157,14 +157,18 @@ public sealed partial class DebuggerWindow
     static readonly IBrush BreakpointBrush = new SolidColorBrush(Color.FromRgb(0xFF, 0x55, 0x55));
     static readonly IBrush PcBrush = new SolidColorBrush(Color.FromRgb(0xFF, 0xE0, 0x60));
 
+    /// <summary>The addresses of the lines shown whose bytes were modified (RAM changed by the user, cartridge changed).</summary>
+    HashSet<ushort> _modifiedLines = [];
+
     /// <summary>
     /// The lines of the disassembly in colours (those of the theme: Fichier > Préférences): labels, comments of the
-    /// user, automatic comments, addresses, bytes, instructions; the breakpoint in red, the PC in yellow. The items
-    /// stay texts (copy, tests): their colours come from their columns.
+    /// user, automatic comments, addresses, bytes, instructions; the breakpoint in red, the PC in yellow; the bytes and
+    /// the instruction of a line modified in the "modified" colour. The items stay texts (copy, tests): their colours
+    /// come from their columns.
     /// </summary>
     void InitColours()
     {
-        _dasm.ItemTemplate = new FuncDataTemplate<string>((text, _) => ColouredLines(text), supportsRecycling: false);
+        _dasm.ItemTemplate = new FuncDataTemplate<string>((text, _) => ColouredLines(text, _modifiedLines), supportsRecycling: false);
         AppTheme.Applied += OnThemeApplied;
         Closed += (_, _) => AppTheme.Applied -= OnThemeApplied;
     }
@@ -175,7 +179,7 @@ public sealed partial class DebuggerWindow
         await RefreshAsync();
     });
 
-    static TextBlock ColouredLines(string text)
+    static TextBlock ColouredLines(string text, HashSet<ushort> modified)
     {
         TextBlock block = new() { FontFamily = Mono, FontSize = 13 };
         if (text == null)
@@ -185,7 +189,7 @@ public sealed partial class DebuggerWindow
         {
             if (i > 0)
                 block.Inlines.Add(new LineBreak());
-            AddLine(block.Inlines, lines[i]);
+            AddLine(block.Inlines, lines[i], modified);
         }
         return block;
     }
@@ -200,7 +204,7 @@ public sealed partial class DebuggerWindow
     /// A line: "label:   ; description" (from the left edge), "                      ; comment of the user", or
     /// "●▶ 4000  CD 5A BB      call TXT_OUTPUT (#BB5A)   ; comment" (markers, address, bytes, instruction).
     /// </summary>
-    static void AddLine(InlineCollection inlines, string line)
+    static void AddLine(InlineCollection inlines, string line, HashSet<ushort> modified)
     {
         const string CommentSeparator = "   ; ";
         if (line.Length > 0 && line[0] != ' ' && line[0] != '●' && line[0] != '▶')
@@ -224,11 +228,14 @@ public sealed partial class DebuggerWindow
         Add(inlines, line[1..2], PcBrush);
         Add(inlines, line[2..3], HeatBrush(line[2]) ?? AppTheme.DasmBrush("DasmInstruction"));
         Add(inlines, line[3..7], AppTheme.DasmBrush("DasmAddress"));
+        // a line whose bytes were modified: its bytes and its instruction in the "modified" colour
+        bool changed = modified.Count > 0 && ushort.TryParse(line[3..7], System.Globalization.NumberStyles.HexNumber, null, out ushort address)
+                       && modified.Contains(address);
         int text = Math.Min(22, line.Length);
-        Add(inlines, line[7..text], AppTheme.DasmBrush("DasmBytes"));
+        Add(inlines, line[7..text], AppTheme.DasmBrush(changed ? "Modified" : "DasmBytes"));
         string rest = line[text..];
         int comment = rest.IndexOf(CommentSeparator, StringComparison.Ordinal);
-        Add(inlines, comment < 0 ? rest : rest[..comment], AppTheme.DasmBrush("DasmInstruction"));
+        Add(inlines, comment < 0 ? rest : rest[..comment], AppTheme.DasmBrush(changed ? "Modified" : "DasmInstruction"));
         if (comment >= 0)
             Add(inlines, rest[comment..], AppTheme.DasmBrush("DasmAuto"));
     }

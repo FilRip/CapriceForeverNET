@@ -570,7 +570,14 @@ public sealed partial class DebuggerWindow : Window
         try
         {
             ushort at = (ushort)address;
-            int block = _block;
+            // a ROM mapped at the address (the instructions shown are its own): written into it, asked once first
+            int shown = _block;
+            int block = await _runner.InvokeAsync(m => m.WriteTargetBlock(shown, at));
+            if (CpcMachine.IsRomBlock(block) && !await _main.ConfirmRomWrite(block, RomName(block)))
+            {
+                _status.Text = Lang.T("Memory.RomNotChanged");
+                return;
+            }
             (byte[] bytes, string error, ushort next) = await _runner.InvokeAsync(m =>
             {
                 try

@@ -206,6 +206,7 @@ public partial class MainWindow : AppWindow
             List<string> warnings = [];
             CpcSettings settings = profile.CreateSettings(_settings.RomsDirectory, warnings);
             _profile = profile;
+            ForgetRomWritesAllowed();             // the ROMs change: asked again before changing one
             UpdateRewindKeys();
             _settings.Profile = profile;
             ReleaseAllKeys();

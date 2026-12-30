@@ -87,20 +87,23 @@ public sealed unsafe partial class CpcMachine
     }
 
     /// <summary>
-    /// Writes in the memory shown by the debugger (block 0: where the Z80 would write, as <see cref="PokeZ80"/>). The
-    /// ROMs are read only: nothing is written there.
+    /// Writes in the memory shown by the debugger (block 0: where the Z80 would write, as <see cref="PokeZ80"/>). A ROM
+    /// shown is written itself (its content of before kept: CpcMachine.UserEdits.cs), a page of the cartridge too.
     /// </summary>
     public void PokeBlock(int block, ushort address, byte value)
     {
         if (BlockShowsRomAt(block, address))
         {
-            // a page of the cartridge: its bank changed (CpcMachine.CartridgeEdit.cs); the ROMs are read only
-            if (CartridgePageOfBlock(block) is int page && page >= 0 && _cartridgeImage != null)
+            // a page of the cartridge: its bank changed (CpcMachine.CartridgeEdit.cs); a ROM: changed, its content of
+            // before kept (CpcMachine.UserEdits.cs; the window asked the user first)
+            if (CartridgePageOfBlock(block) is int page && page >= 0)
             {
-                int bank = _cartridgeImage.BankOfWindowPage(page);
+                int bank = _cartridgeImage?.BankOfWindowPage(page) ?? -1;
                 if (bank >= 0)
                     PokeCartridge(bank, address & 0x3FFF, value);
             }
+            else
+                PokeRom(block, address, value);
             return;
         }
         if (block <= 0)
@@ -118,6 +121,30 @@ public sealed unsafe partial class CpcMachine
             NoteRamEdit(a, value);
             NativeCPC->pbRAM[a] = value;
         }
+    }
+
+    /// <summary>
+    /// Where the assembler of the debugger writes at an address of a block: the memory seen by the Z80 (block 0) with a
+    /// ROM mapped there writes into that ROM (the instructions shown are its own), or into the page of the cartridge.
+    /// </summary>
+    public int WriteTargetBlock(int block, ushort address)
+    {
+        if (block != 0)
+            return block;
+        tGateArray* ga = NativeCPC->GateArray;
+        byte* seen = (&NativeCPC->membank_read_0)[address >> 14];
+        if (seen == null || RamOffset(seen) >= 0)
+            return 0;
+        int page = CartridgePageOf(seen);
+        if (page >= 0)
+            return CartridgeBlock(page);
+        if (address < 0x4000 && (ga->ROM_config & 0x04) == 0 && seen == NativeCPC->pbROMlo)
+            return LowerRomBlock;
+        if (address >= 0xC000 && (ga->ROM_config & 0x08) == 0)
+            for (int i = 0; i < Native.NB_UPPER_ROMS; i++)
+                if (NativeCPC->memmap_ROM[i] == seen)
+                    return UpperRomBlock(i);
+        return 0;
     }
 
     /// <summary>

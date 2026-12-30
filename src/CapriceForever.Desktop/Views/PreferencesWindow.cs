@@ -24,6 +24,7 @@ public sealed class PreferencesWindow : Window
     readonly CheckBox _turboDisk = new() { Content = Lang.T("Preferences.MaximumSpeedDuringDiskAccesses") };
     readonly CheckBox _turboTape = new() { Content = Lang.T("Preferences.MaximumSpeedWhileTapeLoading") };
 
+
     public bool Accepted { get; private set; }
     public string RomsDirectory { get; private set; }
     /// <summary>Null = default folder ("Settings" next to the program, or next to the ROMs folder).</summary>

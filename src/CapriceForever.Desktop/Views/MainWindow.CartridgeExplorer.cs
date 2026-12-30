@@ -126,9 +126,9 @@ public partial class MainWindow
         return answer == 1 || await SaveCartridge(saveAs: false);
     }
 
-    /// <summary>The disks and the cartridge changed: saved or not (false: the user cancels).</summary>
+    /// <summary>The disks, the cartridge and the ROMs changed: saved or not (false: the user cancels).</summary>
     async Task<bool> ConfirmSaveMedia() =>
-        await ConfirmSaveDisk(DiskDrive.A) && await ConfirmSaveDisk(DiskDrive.B) && await ConfirmSaveCartridge();
+        await ConfirmSaveDisk(DiskDrive.A) && await ConfirmSaveDisk(DiskDrive.B) && await ConfirmSaveCartridge() && await ConfirmSaveRoms();
 
     // ------------------------------------------------------------------ tests
     public Task<bool> LoadSnapshotDataForTest(byte[] data, string path) => LoadSnapshotData(data, path);

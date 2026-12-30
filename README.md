@@ -146,6 +146,22 @@ ROMs hautes) : « Default M4 Board » (ROM de la carte M4, v2.0.6), « Default P
 (ROM de la carte USIfAC II, firmware 7g). Cocher *Silicon Disc 256 Ko* dans
 les réglages met sa ROM intégrée dans le premier emplacement libre (1 à 15, sauf 7) si elle n'y est pas ; le décocher
 l'enlève (comme pour Speech dk'tronics).
+*Intégrée ▾ > ROM vide (à programmer)* (« Default Blank ROM ») met une ROM haute vide, pour y écrire du code en direct
+dans le débogueur : 16 Ko à zéro, sauf un petit en-tête de ROM d'arrière-plan (type 1, version 1.00) dont la seule
+commande, `|EMPTY`, est son initialisation (`SCF`, `RET` : rien à faire). Le firmware la reconnaît au démarrage
+(« ROM 5 : EMPTY » dans le débogueur) sans rien changer.
+
+**Modifier une ROM** : la fenêtre *Mémoire* (ROM choisie dans sa liste) et l'assembleur du débogueur Z80 (une ROM de
+sa liste, ou la mémoire vue par le Z80 là où une ROM est connectée : les instructions affichées sont les siennes)
+écrivent dans la ROM elle-même. À la première modification de chaque ROM, une confirmation est demandée ; accordée,
+elle vaut pour cette ROM pendant la session, jusqu'au prochain changement des ROMs (*Machine > Réglages de la machine*,
+un autre profil du menu *Machine*, un snapshot), où elle est demandée de nouveau ; une ROM vide (à programmer) mise
+par les réglages de la machine ne demande rien. Les octets changés sont en couleur
+*Octets modifiés*. Quand la machine va relire ses ROMs (une autre ROM dans *Machine > Réglages
+de la machine*, un autre profil de *Machine*, un snapshot, la fermeture de l'émulateur), chaque ROM modifiée est
+proposée à l'enregistrement dans un fichier choisi (« nom_modifiee.rom » dans le dossier des ROMs) : la ROM d'origine
+n'est jamais remplacée directement. *Enregistrer la ROM...* de la fenêtre *Mémoire* écrit à tout moment la ROM
+affichée dans un fichier.
 Le dossier `Roms` sert aux autres ROMs d'extension (Utopia, Protext…) ; il est cherché à côté de
 l'application puis dans ses dossiers parents, sinon : *Fichier > Préférences...* (Dossier des ROMs).
 
@@ -934,8 +950,8 @@ seconde, autant de lignes que la hauteur de la fenêtre en contient, avec une ba
 64 Ko et une horizontale quand les lignes sont plus larges que la fenêtre. *Octets par ligne* (16 par défaut, de 1
 à 64) et *Groupe* (8 par défaut : deux espaces entre les groupes ; 0 : pas de groupes) sont gardés dans les réglages.
 La liste « Mémoire : » choisit ce qui est montré : la mémoire vue par le Z80 (« 0 - 64 »), un bloc de 64 Ko de la
-RAM elle-même (6128, extensions, même pendant que le CPC tourne), la ROM basse ou une ROM haute présente (lecture
-seule). *Aller* (une adresse, ou un nom : label du débogueur, entrée du firmware, `SCREEN`), *Écrire* un octet à
+RAM elle-même (6128, extensions, même pendant que le CPC tourne), la ROM basse ou une ROM haute présente (modifiable
+après une confirmation, voir *Modifier une ROM* ; *Enregistrer la ROM...* l'écrit dans un fichier). *Aller* (une adresse, ou un nom : label du débogueur, entrée du firmware, `SCREEN`), *Écrire* un octet à
 une adresse, double-clic sur un octet : saisie en hexadécimal, dans le texte : saisie de caractères (Tab : changer,
 Entrée/Échap : terminer), molette et flèches pour défiler. Sous les octets : ce que contient l'adresse pointée par
 la souris (label, entrée du firmware, variable du système, place de l'écran). Elle s'ouvre aussi par un clic droit
@@ -963,8 +979,8 @@ pause : la liste revient à « 0 - 64 » dès que le Z80 tourne (continuer, pas 
 exécuter de code dans les autres blocs. Pas de PC ni de points d'arrêt dans les autres blocs.
 La même liste propose aussi les ROMs, pour les déboguer : « ROM basse » et chaque ROM haute présente, nommée d'après
 son en-tête (« ROM 0 : BASIC », « ROM 7 : CPM ROM »...), et sur CPC+ les pages de la cartouche (la page 0 à &0000,
-les autres à &C000 ; un octet écrit dans la fenêtre *Mémoire* y change la cartouche). Les vues des ROMs sont en
-lecture seule ; un point d'arrêt posé dans
+les autres à &C000 ; un octet écrit dans la fenêtre *Mémoire* y change la cartouche). L'assembleur écrit dans la ROM
+affichée (voir *Modifier une ROM*) ; un point d'arrêt posé dans
 une ROM lui est attaché : il n'arrête le Z80 que si cette ROM est connectée à ce moment-là (un point d'arrêt en &0038
 de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
 - Clic droit sur une ligne du désassemblage : pose ou enlève un point d'arrêt (comme F9).

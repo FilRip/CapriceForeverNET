@@ -779,6 +779,7 @@ public partial class MainWindow
             return false;
         }
         _profile = profile;
+        ForgetRomWritesAllowed();                 // the ROMs of the snapshot's machine: asked again
         UpdateRewindKeys();
         _settings.Profile = profile;
         ReleaseAllKeys();

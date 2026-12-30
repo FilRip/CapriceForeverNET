@@ -21,6 +21,8 @@ public sealed class MachineProfile
     public const string DefaultM4 = "Default M4 Board";
     public const string DefaultParaDOS = "Default ParaDOS 1.2";
     public const string DefaultUsifac = "Default USIfAC II";
+    /// <summary>An upper ROM to write in (16 KB): a background ROM "EMPTY" that does nothing, the rest zeros (BlankRom).</summary>
+    public const string DefaultBlankRom = "Default Blank ROM";
 
     /// <summary>Upper ROMs built into the emulator, with their label (Réglages de la machine, "Intégrée").</summary>
     public static (string Name, string Label)[] BuiltInUpperRoms => new (string Name, string Label)[] {
@@ -31,7 +33,29 @@ public sealed class MachineProfile
         (DefaultM4, "M4 Board 2.0.6"),
         (DefaultParaDOS, "ParaDOS 1.2"),
         (DefaultUsifac, "USIfAC II (7g)"),
+        (DefaultBlankRom, Lang.T("MachineProfile.BlankRom")),
     };
+
+    /// <summary>
+    /// The blank upper ROM (to write a ROM in it, in the debugger): a background ROM (type 1, version 1.00) whose table
+    /// of commands has one name, EMPTY, the entry of its initialisation (SCF, RET: nothing to do, the memory limits kept,
+    /// as the firmware asks); the rest zeros.
+    /// </summary>
+    public static byte[] BlankRom()
+    {
+        byte[] rom = new byte[Native.ROM_SIZE];
+        byte[] header =
+        [
+            0x01, 0x01, 0x00, 0x00,                 // background ROM, version 1.00
+            0x09, 0xC0,                             // table of the names at &C009
+            0xC3, 0x10, 0xC0,                       // jump table: initialisation at &C010
+            (byte)'E', (byte)'M', (byte)'P', (byte)'T', (byte)('Y' | 0x80), 0x00,
+            0x00,
+            0x37, 0xC9,                             // &C010: SCF, RET
+        ];
+        header.CopyTo(rom, 0);
+        return rom;
+    }
 
     public static readonly string[] DeviceNames =
     [
@@ -846,6 +870,8 @@ public sealed class MachineProfile
                 s.UpperROMs[i] = sys.AsSpan(Native.ROM_SIZE, Native.ROM_SIZE).ToArray();
             else if (r == DefaultAMSDOS)
                 s.UpperROMs[i] = amsdos;
+            else if (r == DefaultBlankRom)
+                s.UpperROMs[i] = BlankRom();
             else if (r == DefaultSiliconDisc)
                 s.UpperROMs[i] = BuiltInRom("ROMSILICONDISK13");
             else if (r.Equals(DefaultDkSpeech, StringComparison.OrdinalIgnoreCase))

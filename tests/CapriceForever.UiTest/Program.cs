@@ -2498,6 +2498,38 @@ if (Environment.GetEnvironmentVariable("CARTSWITCH") is string switchCart)
         window.CaptureRenderedFrame()?.Save(switchShot);
 }
 
+// The ROMs changed (ROMEDIT=capture): a 6128 with a blank ROM in 5 (Réglages de la machine), started ("|EMPTY"
+// answers nothing), a byte of it changed (modified, listed to be saved), put back; the assembler of the debugger in
+// the memory seen by the Z80 writes into the ROM mapped there
+if (Environment.GetEnvironmentVariable("ROMEDIT") is string romEditShot)
+{
+    Pump(1500);
+    Task<byte[]> forgetCart = window.Runner.InvokeAsync(m => m.SaveCartridgeFile());
+    while (!forgetCart.IsCompleted)
+        Pump(10);
+    MachineProfile p6128 = MachineProfile.BuiltIn[3].Clone();
+    p6128.UpperROMs[5] = MachineProfile.DefaultBlankRom;
+    Task<bool> applied = window.ApplyProfile(p6128);
+    while (!applied.IsCompleted)
+        Pump(20);
+    Pump(3000);
+    window.Runner.Post(m => m.AutoType("|EMPTY\n"));
+    Pump(2500);
+    Task<(string, bool, int, int, int)> rom = window.Runner.InvokeAsync(m =>
+    {
+        string name = m.DebugRoms().FirstOrDefault(r => r.Block == CpcMachine.UpperRomBlock(5)).Name;
+        m.PokeBlock(CpcMachine.UpperRomBlock(5), 0xC100, 0xC9);
+        bool modified = m.IsModifiedAt(CpcMachine.UpperRomBlock(5), 0xC100);
+        int listed = m.ModifiedRoms().Count;
+        m.PokeBlock(CpcMachine.UpperRomBlock(5), 0xC100, 0x00);
+        return (name, modified, listed, m.ModifiedRoms().Count, m.WriteTargetBlock(0, 0xC000));
+    });
+    while (!rom.IsCompleted)
+        Pump(10);
+    Console.WriteLine($"ROM vide : « {rom.Result.Item1} », modifiée {rom.Result.Item2}, à enregistrer {rom.Result.Item3}, remise {rom.Result.Item4} ; assembleur en &C000 -> bloc {rom.Result.Item5} (ROM 0 = {CpcMachine.UpperRomBlock(0)})");
+    window.CaptureRenderedFrame()?.Save(romEditShot);
+}
+
 // The bytes modified (MODIFIED): a byte of the RAM written by the window Mémoire (in the "modified" colour there and in
 // the debugger), put back (no longer); a byte of a disk changed (the disk modified, the sector shows it), put back
 // (the disk no longer modified)

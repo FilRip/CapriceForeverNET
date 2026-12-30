@@ -2,7 +2,8 @@
 // can be resized: as many lines as its height holds, a vertical scroll bar over the 64 KB, a horizontal one when the
 // lines are wider than the window. "Octets par ligne" (16) and "Groupe" (8: two spaces between the groups; 0: none)
 // are kept in the settings. The list "Mémoire :" chooses what is shown: the memory seen by the Z80, a block of 64 KB of the RAM (6128,
-// extensions), the lower ROM or an upper ROM present (read only). Aller: to an address (or a name: label of the
+// extensions), the lower ROM or an upper ROM present (changed once the user agreed for that ROM, asked at its first
+// change; "Enregistrer la ROM..." writes it into a file). Aller: to an address (or a name: label of the
 // debugger, entry of the firmware, SCREEN); Écrire: a byte at an address; a double-click on a byte writes in
 // hexadecimal, in the text in characters. Under the bytes: what the address pointed by the mouse holds. A right
 // click on a register of the debugger shows the memory at its address here (ShowMemory), as "Voir en mémoire" of
@@ -39,6 +40,7 @@ public sealed partial class MemoryWindow : Window
     bool _scrolling;
     readonly ComboBox _blockBox = new() { MinWidth = 120, ItemsSource = new[] { "0 - 64" }, SelectedIndex = 0, VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock _memLabel = new() { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+    readonly Button _saveRom = new() { Content = Lang.T("Memory.SaveRom"), IsVisible = false };
     readonly TextBox _memAddress = new() { Width = 80, Text = "&0000" };
     readonly TextBox _pokeAddress = new() { Width = 80, Watermark = Lang.T("Debugger.Address") };
     readonly TextBox _pokeValue = new() { Width = 60, Watermark = Lang.T("Debugger.Byte2") };
@@ -74,16 +76,24 @@ public sealed partial class MemoryWindow : Window
         go.Click += async (_, _) => await GoTo();
         Button poke = new() { Content = Lang.T("ActionReplay.Write") };
         poke.Click += async (_, _) => await Poke();
+        _saveRom.Click += async (_, _) => await SaveRom();
+        ToolTip.SetTip(_saveRom, Lang.T("Memory.SaveRomTip"));
         _memory.StartChanged += async start =>
         {
             _start = start;
             _memAddress.Text = $"&{start:X4}";
             await RefreshAsync();
         };
-        // a byte typed in the dump: written in the order of typing (Post keeps the order)
-        _memory.WriteByte += (address, value) =>
+        // a byte typed in the dump: written in the order of typing (Post keeps the order); a ROM: asked once first
+        _memory.WriteByte += async (address, value) =>
         {
             int block = _block;
+            if (CpcMachine.IsRomBlock(block) && !_main.RomWritesAllowed(block) && !await _main.ConfirmRomWrite(block, RomName(block)))
+            {
+                _memory.StopEditing();
+                _status.Text = Lang.T("Memory.RomNotChanged");
+                return;
+            }
             _runner.Post(m => m.PokeBlock(block, address, value));
         };
         _memory.AddressPointed += a => ShowInfo(a ?? _memory.Highlight);
@@ -167,7 +177,7 @@ public sealed partial class MemoryWindow : Window
                         Spaced(new TextBlock { Text = Lang.T("Memory.Group"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) }), Spaced(_perGroup),
                     },
                 },
-                new WrapPanel { Orientation = Orientation.Horizontal, Children = { Spaced(_memAddress), Spaced(go), Spaced(_pokeAddress), Spaced(_pokeValue), Spaced(poke) } },
+                new WrapPanel { Orientation = Orientation.Horizontal, Children = { Spaced(_memAddress), Spaced(go), Spaced(_pokeAddress), Spaced(_pokeValue), Spaced(poke), Spaced(_saveRom) } },
                 // the search (MemoryWindow.Search.cs)
                 BuildSearchRow(),
                 new TextBlock
@@ -242,6 +252,11 @@ public sealed partial class MemoryWindow : Window
             return;
         }
         int block = _block;
+        if (CpcMachine.IsRomBlock(block) && CpcMachine.BlockShowsRomAt(block, a) && !await _main.ConfirmRomWrite(block, RomName(block)))
+        {
+            _status.Text = Lang.T("Memory.RomNotChanged");
+            return;
+        }
         await _runner.InvokeAsync(m =>
         {
             m.PokeBlock(block, a, (byte)v);
@@ -249,6 +264,23 @@ public sealed partial class MemoryWindow : Window
         });
         _status.Text = $"&{a:X4} = &{v:X2}";
         await RefreshAsync();
+    }
+
+    /// <summary>Enregistrer la ROM...: the ROM shown (with its changes) into a file chosen (never over its own file).</summary>
+    async Task SaveRom()
+    {
+        int block = _block;
+        if (block >= 0)
+            return;
+        ushort start = CpcMachine.RomBlockStart(block);
+        byte[] data = await _runner.InvokeAsync(m =>
+        {
+            byte[] b = new byte[0x4000];
+            for (int i = 0; i < b.Length; i++)
+                b[i] = m.PeekBlock(block, (ushort)(start + i));
+            return b;
+        });
+        await _main.SaveRomAs(RomName(block), data);
     }
 
     /// <summary>An address typed: hexadecimal, a label of the debugger, an entry of the firmware, SCREEN.</summary>
@@ -361,6 +393,7 @@ public sealed partial class MemoryWindow : Window
     void SetBlock(int block)
     {
         _block = block;
+        _saveRom.IsVisible = block < 0;
         _fillingBlocks = true;
         _blockBox.SelectedIndex = Math.Max(0, _blockCodes.IndexOf(block));
         _fillingBlocks = false;

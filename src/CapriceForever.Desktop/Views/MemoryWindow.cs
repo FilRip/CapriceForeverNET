@@ -3,7 +3,8 @@
 // lines are wider than the window. "Octets par ligne" (16) and "Groupe" (8: two spaces between the groups; 0: none)
 // are kept in the settings. The list "Mémoire :" chooses what is shown: the memory seen by the Z80, a block of 64 KB of the RAM (6128,
 // extensions), the lower ROM or an upper ROM present (changed once the user agreed for that ROM, asked at its first
-// change; "Enregistrer la ROM..." writes it into a file). Aller: to an address (or a name: label of the
+// change; "Enregistrer la ROM..." writes it into a file). Désassembler opens the Z80 debugger on the memory shown, from
+// the byte framed or the first line. Aller: to an address (or a name: label of the
 // debugger, entry of the firmware, SCREEN); Écrire: a byte at an address; a double-click on a byte writes in
 // hexadecimal, in the text in characters. Under the bytes: what the address pointed by the mouse holds. A right
 // click on a register of the debugger shows the memory at its address here (ShowMemory), as "Voir en mémoire" of
@@ -77,6 +78,9 @@ public sealed partial class MemoryWindow : Window
         Button poke = new() { Content = Lang.T("ActionReplay.Write") };
         poke.Click += async (_, _) => await Poke();
         _saveRom.Click += async (_, _) => await SaveRom();
+        Button disassemble = new() { Content = Lang.T("Cartridge.Disassemble") };
+        disassemble.Click += async (_, _) => await OpenInDebugger();
+        ToolTip.SetTip(disassemble, Lang.T("Memory.DisassembleTip"));
         ToolTip.SetTip(_saveRom, Lang.T("Memory.SaveRomTip"));
         _memory.StartChanged += async start =>
         {
@@ -177,7 +181,7 @@ public sealed partial class MemoryWindow : Window
                         Spaced(new TextBlock { Text = Lang.T("Memory.Group"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) }), Spaced(_perGroup),
                     },
                 },
-                new WrapPanel { Orientation = Orientation.Horizontal, Children = { Spaced(_memAddress), Spaced(go), Spaced(_pokeAddress), Spaced(_pokeValue), Spaced(poke), Spaced(_saveRom) } },
+                new WrapPanel { Orientation = Orientation.Horizontal, Children = { Spaced(_memAddress), Spaced(go), Spaced(_pokeAddress), Spaced(_pokeValue), Spaced(poke), Spaced(disassemble), Spaced(_saveRom) } },
                 // the search (MemoryWindow.Search.cs)
                 BuildSearchRow(),
                 new TextBlock
@@ -264,6 +268,20 @@ public sealed partial class MemoryWindow : Window
         });
         _status.Text = $"&{a:X4} = &{v:X2}";
         await RefreshAsync();
+    }
+
+    /// <summary>
+    /// Désassembler: the Z80 debugger on the memory shown here (the memory seen by the Z80, a block of the RAM, a ROM),
+    /// from the byte framed or the first line shown (paused for the other blocks than the memory seen by the Z80).
+    /// </summary>
+    async Task OpenInDebugger()
+    {
+        int block = _block;
+        ushort address = _memory.Highlight is ushort h && (ushort)(h - _start) < _memory.ByteCount ? h : _start;
+        DebuggerWindow dbg = _main.OpenDebugger();
+        _status.Text = await dbg.ShowBlock(block, address)
+            ? Lang.F("Memory.DisassembleShown", address, _memLabel.Text)
+            : Lang.T("Memory.DisassembleNotShown");
     }
 
     /// <summary>Enregistrer la ROM...: the ROM shown (with its changes) into a file chosen (never over its own file).</summary>
@@ -426,6 +444,7 @@ public sealed partial class MemoryWindow : Window
 
     // ------------------------------------------------------------------ tests
     public bool ModifiedShownForTest(int index) => _memory.IsModifiedShown(index);
+    public Task OpenInDebuggerForTest() => OpenInDebugger();
 
     public string InfoForTest(ushort address)
     {

@@ -2552,6 +2552,24 @@ if (Environment.GetEnvironmentVariable("MODIFIED") is not null)
         Pump(10);
     Console.WriteLine($"Mémoire : &4000 modifié {mod1.Result.Item1}, &4001 {mod1.Result.Item2}, affiché en couleur {mw.ModifiedShownForTest(0)} / {mw.ModifiedShownForTest(1)}");
     mw.CaptureRenderedFrame()?.Save("/tmp/cart/modified_memory.png");
+    // the shortcut Désassembler: the debugger on the ROM shown here (paused), from its first line
+    Task sbk = mw.SetBlockForTest(CpcMachine.UpperRomBlock(0));
+    while (!sbk.IsCompleted)
+        Pump(10);
+    Task odb = mw.OpenInDebuggerForTest();
+    while (!odb.IsCompleted)
+        Pump(20);
+    Pump(500);
+    DebuggerWindow sd = window.OpenDebugger();
+    Console.WriteLine($"Désassembler (Mémoire) : {mw.StateForTest.Label} -> débogueur {sd.MemoryLabelForTest}, pause {window.Runner.Paused}, 1re ligne {sd.DasmTextForTest.FirstOrDefault()?.Trim()}");
+    sd.Close();
+    window.SetPaused(false);
+    sbk = mw.SetBlockForTest(0);
+    while (!sbk.IsCompleted)
+        Pump(10);
+    go = mw.ShowMemory(0x4000, "test");
+    while (!go.IsCompleted)
+        Pump(10);
     // the debugger: the line at &4000
     DebuggerWindow md = window.OpenDebugger();
     Pump(500);

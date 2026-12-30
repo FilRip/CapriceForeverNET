@@ -1217,8 +1217,26 @@ public sealed partial class DebuggerWindow : Window
     /// The disassembly of a page of the cartridge (the button of the explorer of the cartridge) from an address: the
     /// machine is paused (the other blocks are shown only in pause). False when the page is not in the list.
     /// </summary>
-    public async Task<bool> ShowCartridgePage(int page, ushort address)
+    public Task<bool> ShowCartridgePage(int page, ushort address) => ShowBlock(CpcMachine.CartridgeBlock(page), address);
+
+    /// <summary>
+    /// The disassembly of a block from an address (the buttons of the windows Mémoire and explorer of the cartridge):
+    /// the memory seen by the Z80, a block of the RAM, a ROM, a page of the cartridge; the machine is paused for the
+    /// other blocks than the memory seen by the Z80. False when the block is not in the list.
+    /// </summary>
+    public async Task<bool> ShowBlock(int block, ushort address)
     {
+        if (block == 0)
+        {
+            if (_block != 0)
+                SetBlock(0);
+            _followPc.IsChecked = false;
+            _dasmStart = address;
+            _dasmAddress.Text = $"&{address:X4}";
+            _status.Text = Lang.T("Debugger.MemorySeenZ802");
+            await RefreshAsync();
+            return true;
+        }
         if (!_runner.Paused)
         {
             _main.SetPaused(true);
@@ -1229,7 +1247,6 @@ public sealed partial class DebuggerWindow : Window
             });
             UpdateRunButton();
         }
-        int block = CpcMachine.CartridgeBlock(page);
         if (!_blockCodes.Contains(block))
             await RefreshAsync();               // the list follows the machine
         if (!_blockCodes.Contains(block))
@@ -1238,7 +1255,9 @@ public sealed partial class DebuggerWindow : Window
         _followPc.IsChecked = false;
         _dasmStart = address;
         _dasmAddress.Text = $"&{address:X4}";
-        _status.Text = Lang.F("Debugger.RomShown", RomName(block), CpcMachine.RomBlockStart(block) == 0 ? "&0000-&3FFF" : "&C000-&FFFF");
+        _status.Text = block < 0
+            ? Lang.F("Debugger.RomShown", RomName(block), CpcMachine.RomBlockStart(block) == 0 ? "&0000-&3FFF" : "&C000-&FFFF")
+            : Lang.F("Debugger.RAMFromKB", block * 64, block * 64 + 64);
         await RefreshAsync();
         return true;
     }

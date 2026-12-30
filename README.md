@@ -951,7 +951,9 @@ seconde, autant de lignes que la hauteur de la fenêtre en contient, avec une ba
 à 64) et *Groupe* (8 par défaut : deux espaces entre les groupes ; 0 : pas de groupes) sont gardés dans les réglages.
 La liste « Mémoire : » choisit ce qui est montré : la mémoire vue par le Z80 (« 0 - 64 »), un bloc de 64 Ko de la
 RAM elle-même (6128, extensions, même pendant que le CPC tourne), la ROM basse ou une ROM haute présente (modifiable
-après une confirmation, voir *Modifier une ROM* ; *Enregistrer la ROM...* l'écrit dans un fichier). *Aller* (une adresse, ou un nom : label du débogueur, entrée du firmware, `SCREEN`), *Écrire* un octet à
+après une confirmation, voir *Modifier une ROM* ; *Enregistrer la ROM...* l'écrit dans un fichier). *Désassembler*
+ouvre le débogueur Z80 sur la même mémoire (vue par le Z80, bloc de RAM ou ROM), depuis l'octet encadré ou la première
+ligne affichée (la machine est mise en pause pour les autres blocs que la mémoire vue par le Z80). *Aller* (une adresse, ou un nom : label du débogueur, entrée du firmware, `SCREEN`), *Écrire* un octet à
 une adresse, double-clic sur un octet : saisie en hexadécimal, dans le texte : saisie de caractères (Tab : changer,
 Entrée/Échap : terminer), molette et flèches pour défiler. Sous les octets : ce que contient l'adresse pointée par
 la souris (label, entrée du firmware, variable du système, place de l'écran). Elle s'ouvre aussi par un clic droit

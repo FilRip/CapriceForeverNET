@@ -1112,6 +1112,17 @@ de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
   instructions, ceux qui sont hors de la zone (firmware, labels extérieurs, `SCREEN`) donnés par `equ`, les
   commentaires de l'utilisateur au-dessus de leur ligne et ceux de l'assistant en fin de ligne, puis `org` et `run`
   avec le point d'entrée (son label quand il en a un).
+- *Importer .asm...* (à côté) : assemble un fichier source et l'écrit dans la mémoire choisie dans la liste
+  « Mémoire » (en pause, ou CPC en marche si « Suivre PC » est décoché ; là où une ROM est connectée dans la mémoire
+  vue par le Z80, dans cette ROM, avec la confirmation par ROM). Deux passes : un label peut servir avant d'être
+  défini. Reconnus : `org` (plusieurs blocs), `label:` (ou un nom seul en début de ligne), `nom equ valeur` (ou
+  `nom = valeur`), `db` / `defb` / `dm` (octets et "textes"), `dw` / `defw`, `ds` / `defs` nombre[,valeur], `run`,
+  `end`, les instructions de l'assembleur en ligne ; expressions avec nombres (`&12`, `#12`, `$12`, `0x12`, `12h`,
+  `%101`, `'A'`), noms, `$`, `+ - * / %`, `& | ^ << >> ~` et parenthèses. Les labels du fichier deviennent ceux du
+  débogueur, les lignes de commentaire juste au-dessus d'une instruction son commentaire. Une erreur (nom inconnu,
+  instruction non reconnue...) : rien n'est écrit, la liste des erreurs (ligne, texte, message) s'affiche. Le
+  désassemblage va au point d'entrée (`run`), et en pause l'émulateur propose d'y mettre le PC. Un fichier exporté
+  se réimporte tel quel. Pas encore : `include`, `incbin`, macros, `if`, `repeat`.
 - Plusieurs lignes : Maj+clic, Ctrl+clic (Ctrl+A : toutes) ; Ctrl+C les copie telles qu'affichées (labels et
   commentaires compris). Les lignes choisies et la ligne courante sont gardées par leur adresse : faire défiler
   (molette, barre de défilement) ne les déplace pas ; un Maj+clic choisit depuis la première ligne choisie, même

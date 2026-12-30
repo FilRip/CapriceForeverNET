@@ -2498,6 +2498,72 @@ if (Environment.GetEnvironmentVariable("CARTSWITCH") is string switchCart)
         window.CaptureRenderedFrame()?.Save(switchShot);
 }
 
+// Importer .asm (ASMIMPORT): a source (org, a label used before it is defined, equ, an expression, db with a text, dw,
+// ds, run, a comment line) assembled and written; a source with an error writes nothing; an area exported by the
+// debugger imported again gives the same bytes
+if (Environment.GetEnvironmentVariable("ASMIMPORT") is not null)
+{
+    Pump(2500);
+    DebuggerWindow ai = window.OpenDebugger();
+    Pump(500);
+    if (!window.Runner.Paused)
+    {
+        Task p5 = ai.RunCommand(Key.F5);
+        while (!p5.IsCompleted)
+            Pump(10);
+    }
+    string src = string.Join("\n",
+        "; a test",
+        "screen  equ &C000",
+        "        org &9000",
+        "        run start",
+        "; the start: jumps over the data",
+        "start:  ld hl,message",
+        "        ld bc,screen+80*2",
+        "        jr suite",
+        "message db \"HELLO\",0",
+        "table:  dw start,table",
+        "        ds 3,&AA",
+        "suite   ld a,(ix+2)",
+        "        call &BB5A",
+        "        ret");
+    Task<string> imp = ai.ImportSourceForTest(src);
+    while (!imp.IsCompleted)
+        Pump(10);
+    CapriceForever.Core.Debug.AsmImportResult okResult = CapriceForever.Core.Debug.AsmImport.Assemble(src);
+    if (okResult.Errors.Count > 0)
+        Console.WriteLine("  " + string.Join(" | ", okResult.Errors.Select(e => $"{e.Line} {e.Text} -> {e.Message}")));
+    Task<string> bytes = window.Runner.InvokeAsync(m => string.Join(" ", Enumerable.Range(0, 32).Select(i => m.PeekBlock(0, (ushort)(0x9000 + i)).ToString("X2"))));
+    while (!bytes.IsCompleted)
+        Pump(10);
+    ushort? startLabel = CapriceForever.Core.Debug.DebugAnnotations.Session.FindLabel("suite");
+    Console.WriteLine($"Import : {imp.Result}\n  &9000 : {bytes.Result}\n  label suite = &{startLabel:X4}, commentaire start : {CapriceForever.Core.Debug.DebugAnnotations.Session.Get(0, 0x9000)?.Comment}");
+    Task<string> bad = ai.ImportSourceForTest("        org &9100\n        jp nulle_part\n        ld a,\n");
+    while (!bad.IsCompleted)
+        Pump(10);
+    CapriceForever.Core.Debug.AsmImportResult badResult = CapriceForever.Core.Debug.AsmImport.Assemble("        org &9100\n        jp nulle_part\n        ld a,\n");
+    Console.WriteLine($"Erreurs : {bad.Result} ; " + string.Join(" | ", badResult.Errors.Select(e => $"{e.Line} {e.Text} -> {e.Message}")));
+    CapriceForever.Core.Debug.AsmImportResult various = CapriceForever.Core.Debug.AsmImport.Assemble(string.Join("\n",
+        "off = 4", " org &9200", " ld a,-1", " jr $", " rst &38", " im 1", " bit 3,(ix+off)", " ld (ix-2),a", " out (c),a",
+        " ex af,af'", " ld a,'Z'", " ld hl,(fin)", " ld de,fin-&9200 ; comment", " djnz $-2", "fin: dw (1<<8)|%101"));
+    Console.WriteLine("Divers : " + (various.Errors.Count > 0 ? string.Join(" | ", various.Errors.Select(e => $"{e.Line} {e.Text} -> {e.Message}"))
+        : string.Join(" ", various.Chunks.SelectMany(c => c.Bytes).Select(x => x.ToString("X2")))));
+    // round trip: the jumpblock of the firmware exported, then imported again at its place
+    Task<string> exported = ai.AsmForTest(0xBB00, 0xBB5F, 0xBB00);
+    while (!exported.IsCompleted)
+        Pump(10);
+    Task<byte[]> beforeBytes = window.Runner.InvokeAsync(m => Enumerable.Range(0, 0x60).Select(i => m.PeekBlock(0, (ushort)(0xBB00 + i))).ToArray());
+    while (!beforeBytes.IsCompleted)
+        Pump(10);
+    CapriceForever.Core.Debug.AsmImportResult again = CapriceForever.Core.Debug.AsmImport.Assemble(exported.Result);
+    byte[] reassembled = new byte[0x60];
+    foreach ((ushort at, byte[] b) in again.Chunks)
+        for (int i = 0; i < b.Length; i++)
+            if (at + i - 0xBB00 is int k && k >= 0 && k < 0x60)
+                reassembled[k] = b[i];
+    Console.WriteLine($"Aller-retour export/import : {again.Errors.Count} erreur(s){(again.Errors.Count > 0 ? " (" + again.Errors[0].Line + " " + again.Errors[0].Text + " -> " + again.Errors[0].Message + ")" : "")}, {again.ByteCount} octets, identiques {reassembled.SequenceEqual(beforeBytes.Result)}");
+}
+
 // The assembler while the CPC runs (LIVEASM): "Suivre PC" unticked, an instruction typed at &4000 is written at once
 if (Environment.GetEnvironmentVariable("LIVEASM") is not null)
 {

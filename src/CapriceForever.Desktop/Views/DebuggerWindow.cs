@@ -316,7 +316,7 @@ public sealed partial class DebuggerWindow : Window
                 // under the disassembly: Exporter .asm on the left, the time since the stop before on the right
                 Dock(new DockPanel
                 {
-                    Children = { Dock(BuildExportButton(), Avalonia.Controls.Dock.Left), _cyclesText },
+                    Children = { Dock(BuildExportButton(), Avalonia.Controls.Dock.Left), Dock(BuildImportButton(), Avalonia.Controls.Dock.Left), _cyclesText },
                 }, Avalonia.Controls.Dock.Bottom),
                 BuildDasmView(),
             },

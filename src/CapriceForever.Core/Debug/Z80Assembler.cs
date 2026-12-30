@@ -192,6 +192,21 @@ public static unsafe class Z80Assembler
     /// <summary>Number of instruction forms known (for the tests).</summary>
     public static int Count => Table.Count;
 
+    static HashSet<string> _mnemonics;
+
+    /// <summary>The word is a mnemonic of the Z80 (ld, call, jr...) or a data directive (db, dw).</summary>
+    public static bool IsMnemonic(string word)
+    {
+        if (_mnemonics == null)
+        {
+            HashSet<string> set = new(StringComparer.OrdinalIgnoreCase) { "db", "defb", "dm", "defm", "dw", "defw" };
+            foreach (string key in Table.Keys)
+                set.Add(key.Split(' ', 2)[0]);
+            _mnemonics = set;
+        }
+        return word != null && _mnemonics.Contains(word);
+    }
+
     // ------------------------------------------------------------------ numbers
     static readonly Regex InputNumber = new(@"(?<![a-z0-9_'])((?<=[ ,(])-)?(&[0-9a-f]+|#[0-9a-f]+|\$[0-9a-f]+|0x[0-9a-f]+|[0-9][0-9a-f]*h|[0-9]+|'.')(?![0-9a-z_])");
 

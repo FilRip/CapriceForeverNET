@@ -104,22 +104,37 @@ public sealed partial class DebuggerWindow : Window
     List<CpcMachine.DasmLine> _lines = [];
     bool _refreshing;
 
-    public DebuggerWindow(MainWindow main, EmulatorRunner runner)
+    /// <summary>
+    /// A view (Outils > Nouveau débogueur Z80): the disassembly, the assembler, the registers, the labels, without the
+    /// controls of the Z80 (run, steps, breakpoints, rewind: those of the debugger itself, the only one to answer the
+    /// breakpoints); its memory can be another block than that of the debugger, even while the CPC runs.
+    /// </summary>
+    public bool IsView { get; }
+
+    public DebuggerWindow(MainWindow main, EmulatorRunner runner, int view = 0)
     {
         _main = main;
         _runner = runner;
-        Title = Lang.T("Debugger.Z80Debugger");
-        Width = 1180;
+        IsView = view > 0;
+        Title = IsView ? Lang.F("Debugger.ViewTitle", view) : Lang.T("Debugger.Z80Debugger");
+        Width = IsView ? 1000 : 1180;
         Height = 760;
         Icon = main.Icon;
 
-        _runner.BreakpointReached += OnBreakpointReached;
-        _runner.MachineStarted += OnMachineStarted;
+        // the breakpoints (reached, put back in a new machine): the debugger itself only
+        if (!IsView)
+        {
+            _runner.BreakpointReached += OnBreakpointReached;
+            _runner.MachineStarted += OnMachineStarted;
+        }
         Closed += (_, _) =>
         {
             _timer.Stop();
-            _runner.BreakpointReached -= OnBreakpointReached;
-            _runner.MachineStarted -= OnMachineStarted;
+            if (!IsView)
+            {
+                _runner.BreakpointReached -= OnBreakpointReached;
+                _runner.MachineStarted -= OnMachineStarted;
+            }
         };
 
         // compact lines in the lists (disassembly, breakpoints)
@@ -185,34 +200,44 @@ public sealed partial class DebuggerWindow : Window
         {
             LineSpacing = 4,
             Margin = new Thickness(8),
-            Children =
-            {
-                _runButton,
-                B(Lang.T("Debugger.StepIntoF7"), Lang.T("Debugger.RunsOneInstruction"), StepInto),
-                B(Lang.T("Debugger.StepOverF8"), Lang.T("Debugger.RunsCALLRSTDJNZLDIROnce"), StepOver),
-                B(Lang.T("Debugger.StepOutShiftF8"), Lang.T("Debugger.RunsUntilReturnProcedure"), StepOut),
-                B(Lang.T("Debugger.RunSelectedLineF4"), Lang.T("Debugger.RunsUntilSelectedLineDisassembly"), RunToCursor),
-                B(Lang.T("Debugger.WaitNextVBLF6"), Lang.T("Debugger.RunsUntilStartNextVerticalSyncVSYNC"), RunToVbl),
-                B(Lang.T("Debugger.BreakpointF9"), Lang.T("Debugger.AddsRemovesBreakpointSelectedLine"), ToggleBreakpointAtCursor),
-                _liveRefresh,
-                BuildBeamControls(),
-                _status,
-            },
         };
+        // the beam and the rewind: made in a view too (their state is followed), shown in the debugger only
+        Control beamControls = BuildBeamControls();
+        if (IsView)
+        {
+            // a view: no controls of the Z80 (those of the debugger itself)
+            toolbar.Children.Add(_liveRefresh);
+            toolbar.Children.Add(_status);
+            _status.Text = Lang.T("Debugger.ViewHint");
+        }
+        else
+        {
+            toolbar.Children.Add(_runButton);
+            toolbar.Children.Add(B(Lang.T("Debugger.StepIntoF7"), Lang.T("Debugger.RunsOneInstruction"), StepInto));
+            toolbar.Children.Add(B(Lang.T("Debugger.StepOverF8"), Lang.T("Debugger.RunsCALLRSTDJNZLDIROnce"), StepOver));
+            toolbar.Children.Add(B(Lang.T("Debugger.StepOutShiftF8"), Lang.T("Debugger.RunsUntilReturnProcedure"), StepOut));
+            toolbar.Children.Add(B(Lang.T("Debugger.RunSelectedLineF4"), Lang.T("Debugger.RunsUntilSelectedLineDisassembly"), RunToCursor));
+            toolbar.Children.Add(B(Lang.T("Debugger.WaitNextVBLF6"), Lang.T("Debugger.RunsUntilStartNextVerticalSyncVSYNC"), RunToVbl));
+            toolbar.Children.Add(B(Lang.T("Debugger.BreakpointF9"), Lang.T("Debugger.AddsRemovesBreakpointSelectedLine"), ToggleBreakpointAtCursor));
+            toolbar.Children.Add(_liveRefresh);
+            toolbar.Children.Add(beamControls);
+            toolbar.Children.Add(_status);
+        }
 
         // disassembly
-        // double-click: assembler when the machine is paused, breakpoint while it runs
-        _dasm.DoubleTapped += async (_, _) =>
+        // double-click: the assembler (paused, or the CPC running when the disassembly does not follow the PC); the
+        // breakpoints: the right click, F9
+        _dasm.DoubleTapped += (_, _) =>
         {
-            if (_runner.Paused)
+            if (CanAssemble)
                 StartAssembler(_dasm.SelectedIndex);
             else
-                await ToggleBreakpointAtCursor();
+                _status.Text = Lang.T("Debugger.PauseMachineF5Assemble");
         };
         // right click on a line: breakpoint on it (as F9: added, or removed if there is one)
         _dasm.AddHandler(PointerPressedEvent, async (_, e) =>
         {
-            if (!e.GetCurrentPoint(_dasm).Properties.IsRightButtonPressed)
+            if (IsView || !e.GetCurrentPoint(_dasm).Properties.IsRightButtonPressed)
                 return;
             ListBoxItem item = (e.Source as Avalonia.Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
             int index = item == null ? -1 : _dasm.IndexFromContainer(item);
@@ -285,7 +310,7 @@ public sealed partial class DebuggerWindow : Window
                 Dock(BuildNotesBar(), Avalonia.Controls.Dock.Top),
                 Dock(new TextBlock
                 {
-                    Text = Lang.T("Debugger.WhenPausedDoubleClickLineEnter") + "\n" + Lang.T("Debugger.NotesHelp"),
+                    Text = (IsView ? Lang.T("Debugger.ViewHint") : Lang.T("Debugger.WhenPausedDoubleClickLineEnter")) + "\n" + Lang.T("Debugger.NotesHelp"),
                     FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
                 }, Avalonia.Controls.Dock.Bottom),
                 // under the disassembly: Exporter .asm on the left, the time since the stop before on the right
@@ -380,14 +405,16 @@ public sealed partial class DebuggerWindow : Window
             Margin = new Thickness(0, 10, 0, 0),
             Items =
             {
-                new TabItem { Header = Lang.T("Debugger.Breakpoints"), FontSize = 14, Content = bpPanel },
+                new TabItem { Header = Lang.T("Debugger.Breakpoints"), FontSize = 14, Content = bpPanel, IsVisible = !IsView },
                 new TabItem { Header = Lang.T("Debugger.Labels"), FontSize = 14, Content = BuildLabelsTab() },
                 new TabItem { Header = Lang.T("Debugger.Watches"), FontSize = 14, Content = BuildWatchesTab() },
-                new TabItem { Header = Lang.T("Debugger.Traces"), FontSize = 14, Content = BuildTracesTab() },
+                new TabItem { Header = Lang.T("Debugger.Traces"), FontSize = 14, Content = BuildTracesTab(), IsVisible = !IsView },
                 new TabItem { Header = Lang.T("Debugger.CallStack"), FontSize = 14, Content = BuildCallStackTab() },
                 new TabItem { Header = Lang.T("Debugger.Coverage"), FontSize = 14, Content = BuildCoverageTab() },
             },
         };
+        if (IsView)
+            tabs.SelectedIndex = 1;               // the labels (the breakpoints are those of the debugger)
         Grid right = new() { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(12, 0, 0, 0) };
         Grid.SetRow(tabs, 1);
         right.Children.Add(regPanel);
@@ -418,7 +445,8 @@ public sealed partial class DebuggerWindow : Window
                 return;
             int line = _blockBox.SelectedIndex;
             int b = line >= 0 && line < _blockCodes.Count ? _blockCodes[line] : 0;
-            if (b != 0 && !_runner.Paused)
+            // the debugger: the other blocks only while paused (the Z80 runs in the memory it sees); a view: any time
+            if (b != 0 && !_runner.Paused && !IsView)
             {
                 SetBlock(0);
                 _status.Text = Lang.T("Debugger.PauseMachineF5SeeAnotherPartRAM");
@@ -459,6 +487,12 @@ public sealed partial class DebuggerWindow : Window
     // ------------------------------------------------------------------ inline assembler
     bool _asmBusy;
     double _charWidth;
+
+    /// <summary>
+    /// The assembler can write: the machine paused, or running while the disassembly stays where it is ("Suivre le PC"
+    /// unticked, or another block than the memory seen by the Z80): the bytes are written between two frames.
+    /// </summary>
+    bool CanAssemble => _runner.Paused || _followPc.IsChecked != true || _block != 0;
 
     void StartAssembler(int index)
     {
@@ -559,7 +593,7 @@ public sealed partial class DebuggerWindow : Window
             _status.Text = Lang.T("Debugger.Paused");
             return;
         }
-        if (!_runner.Paused)
+        if (!CanAssemble)
         {
             StopAssembler();
             _status.Text = Lang.T("Debugger.PauseMachineF5Assemble");
@@ -689,6 +723,8 @@ public sealed partial class DebuggerWindow : Window
 
     async void OnKey(object sender, KeyEventArgs e)
     {
+        if (IsView)
+            return;                               // the keys of the Z80 (F5, F7...): the debugger itself
         // the debugger keys must not reach the CPC or the main window
         Func<Task> action = CommandFor(e.Key, e.KeyModifiers);
         if (action == null)
@@ -855,7 +891,7 @@ public sealed partial class DebuggerWindow : Window
 
     async Task RunToVbl()
     {
-        if (!_runner.Paused)
+        if (!_runner.Paused && !IsView)
         {
             _main.SetPaused(true);
             UpdateRunButton();
@@ -1237,7 +1273,7 @@ public sealed partial class DebuggerWindow : Window
             await RefreshAsync();
             return true;
         }
-        if (!_runner.Paused)
+        if (!_runner.Paused && !IsView)
         {
             _main.SetPaused(true);
             await _runner.InvokeAsync(m =>
@@ -1311,7 +1347,7 @@ public sealed partial class DebuggerWindow : Window
     void UpdateRunButton()
     {
         _runButton.Content = _runner.Paused ? Lang.T("Debugger.ContinueF5") : Lang.T("Debugger.PauseF5");
-        _blockBox.IsEnabled = _runner.Paused;
+        _blockBox.IsEnabled = _runner.Paused || IsView;
         _ = UpdateRewindButtons();
     }
 
@@ -1372,8 +1408,8 @@ public sealed partial class DebuggerWindow : Window
     async Task DoRefreshAsync(bool centerOnPc, string reason)
     {
         {
-            if (!_runner.Paused)
-                ResetBlock();          // the Z80 runs: the memory it sees
+            if (!_runner.Paused && !IsView)
+                ResetBlock();          // the Z80 runs: the memory it sees (a view keeps its block)
             int block = _block;
             bool follow = _followPc.IsChecked == true && block == 0;
             centerOnPc &= block == 0;
@@ -1494,7 +1530,7 @@ public sealed partial class DebuggerWindow : Window
             if (_asmAddress is int editing)
             {
                 int i = _lines.FindIndex(l => l.Address == editing);
-                if (i < 0 || !_runner.Paused)
+                if (i < 0 || !CanAssemble)
                     StopAssembler();
                 else
                 {

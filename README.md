@@ -970,7 +970,7 @@ derniers octets trouvés et font le tour de la mémoire ; les octets trouvés so
 Débogueur Z80 (*Outils > Débogueur Z80*) : désassemblage (désassembleur de l'original) qui suit PC,
 registres et indicateurs (modifiables), pile, points d'arrêt en exécution, lecture ou écriture (liés à la ROM présente à l'adresse), pas à pas (F7),
 pas par-dessus les CALL/RST/DJNZ/LDIR (F8), exécution jusqu'au curseur (F4), point d'arrêt sur la ligne (F9,
-ou double-clic pendant l'exécution), continuer/pause (F5), attendre le prochain VBL (F6 : exécution jusqu'au
+ou clic droit), continuer/pause (F5), attendre le prochain VBL (F6 : exécution jusqu'au
 début de la synchro verticale du CRTC, l'écran montre l'image dessinée jusque-là). Les points d'arrêt sont
 conservés lors d'un changement de machine. Dans le désassemblage, les flèches haut/bas font défiler au-delà de la
 page, Page précédente/suivante affichent la page d'avant/d'après.
@@ -985,6 +985,13 @@ les autres à &C000 ; un octet écrit dans la fenêtre *Mémoire* y change la ca
 affichée (voir *Modifier une ROM*) ; un point d'arrêt posé dans
 une ROM lui est attaché : il n'arrête le Z80 que si cette ROM est connectée à ce moment-là (un point d'arrêt en &0038
 de la ROM basse ne s'arrête pas quand la RAM est visible à cette adresse).
+- *Outils > Nouveau débogueur Z80* ouvre une nouvelle fenêtre du débogueur à chaque clic (« vue 1 », « vue 2 »…), ou
+  le débogueur lui-même s'il n'est pas ouvert. Une vue a le désassemblage, l'assembleur, les registres, la pile, les
+  labels, les observations, la pile d'appels et la couverture, sans les commandes du Z80 (continuer, pas à pas,
+  points d'arrêt, retour en arrière, faisceau) : celles du débogueur, qui reste le seul à répondre aux points
+  d'arrêt. Sa liste « Mémoire » est la sienne et peut être changée même quand le CPC tourne : deux vues peuvent
+  montrer deux blocs de RAM, deux ROMs ou deux pages de cartouche en même temps (l'assembleur y écrit même quand le
+  CPC tourne).
 - Clic droit sur une ligne du désassemblage : pose ou enlève un point d'arrêt (comme F9).
 - La pile est à droite des registres : 10 mots à partir de SP (le nom d'un label quand un mot en est un), avec une
   barre de défilement (et la molette) pour aller plus loin vers &FFFF.
@@ -1368,8 +1375,10 @@ changer en orange (pratique en pas à pas) :
   bouton et vu-mètre pour chaque canal DMA (canal coupé : ses écritures de volume dans le PSG sont mises à 0).
   Les sprites cachés et les canaux coupés reviennent à la fermeture de la fenêtre.
 
-Assembleur en ligne : machine en pause, double-clic sur une ligne du désassemblage, la saisie s'ouvre à droite
-de la ligne (qui reste visible). Entrée écrit l'instruction à l'adresse de la ligne (quelle que soit sa taille)
+Assembleur en ligne : double-clic sur une ligne du désassemblage, machine en pause, ou pendant que le CPC tourne si
+« Suivre PC » est décoché (ou dans une vue montrant un autre bloc) : les octets sont écrits entre deux images, le
+programme prend le nouveau code tout de suite (il peut planter si on change ce qu'il exécute). La saisie s'ouvre à
+droite de la ligne (qui reste visible). Le double-clic ne pose plus de point d'arrêt (clic droit ou F9). Entrée écrit l'instruction à l'adresse de la ligne (quelle que soit sa taille)
 et passe à la ligne suivante ; Entrée sur une saisie vide ou Échap pour sortir ; flèches haut/bas pour changer
 de ligne. Même syntaxe que le désassembleur, instructions non documentées comprises (`sll`, `ixh`, `out (c),0`...).
 Nombres : `&12`, `#12`, `$12`, `0x12`, `12h`, décimal, `'A'` ; `$` = adresse de la ligne (`jr $-2`) ;

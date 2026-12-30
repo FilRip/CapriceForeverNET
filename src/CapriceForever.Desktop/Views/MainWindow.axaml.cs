@@ -127,6 +127,8 @@ public partial class MainWindow : AppWindow
             // open is kept for the next start
             RememberToolWindows();
             _debugger?.Close();
+            foreach (DebuggerWindow view in _debuggerViews.ToList())
+                view.Close();
             _poke?.Close();
             _actionReplay?.Close();
             _mixer?.Close();
@@ -720,6 +722,30 @@ public partial class MainWindow : AppWindow
             _debugger.Activate();
         return _debugger;
     }
+
+    // the views of the debugger (Outils > Nouveau débogueur Z80): as many as wanted
+    readonly List<DebuggerWindow> _debuggerViews = [];
+    int _debuggerViewCount;
+
+    void OnNewDebugger(object sender, RoutedEventArgs e) => OpenNewDebugger();
+
+    /// <summary>
+    /// Outils > Nouveau débogueur Z80: a new view of the debugger (without the controls of the Z80); the debugger itself
+    /// when it is not open (it has the controls).
+    /// </summary>
+    public DebuggerWindow OpenNewDebugger()
+    {
+        if (_debugger == null)
+            return OpenDebugger();
+        DebuggerWindow view = new(this, _runner, ++_debuggerViewCount);
+        _debuggerViews.Add(view);
+        view.Closed += (_, _) => _debuggerViews.Remove(view);
+        view.Show();
+        return view;
+    }
+
+    /// <summary>The views of the debugger open.</summary>
+    public IReadOnlyList<DebuggerWindow> DebuggerViews => _debuggerViews;
 
     // chip windows (Outils menu): one per chip
     readonly Dictionary<HardwareComponent, HardwareWindow> _hardware = [];

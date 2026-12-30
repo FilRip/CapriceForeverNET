@@ -200,6 +200,7 @@
       <MenuItem Header="{v:Tr Menu.Tools}">
         <!-- the debuggers, then the memory, then the disks -->
         <MenuItem Header="{v:Tr Menu.Z80Debugger}" InputGesture="F12" Click="OnDebugger" />
+        <MenuItem Header="{v:Tr Menu.NewZ80Debugger}" Click="OnNewDebugger" />
         <MenuItem Header="{v:Tr Menu.BASICDebugger}" Click="OnBasicDebugger" />
         <MenuItem Header="{v:Tr Menu.Disassembler}" Click="OnDisassembler" />
         <Separator />

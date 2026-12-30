@@ -2498,6 +2498,47 @@ if (Environment.GetEnvironmentVariable("CARTSWITCH") is string switchCart)
         window.CaptureRenderedFrame()?.Save(switchShot);
 }
 
+// The assembler while the CPC runs (LIVEASM): "Suivre PC" unticked, an instruction typed at &4000 is written at once
+if (Environment.GetEnvironmentVariable("LIVEASM") is not null)
+{
+    Pump(2500);
+    DebuggerWindow la = window.OpenDebugger();
+    Pump(500);
+    if (window.Runner.Paused)
+        window.SetPaused(false);
+    Pump(300);
+    Task<string> typed = la.AssembleForTest(0x4000, "ld a,#12");
+    while (!typed.IsCompleted)
+        Pump(10);
+    Pump(300);
+    Task<(byte, byte)> written = window.Runner.InvokeAsync(m => (m.PeekBlock(0, 0x4000), m.PeekBlock(0, 0x4001)));
+    while (!written.IsCompleted)
+        Pump(10);
+    Console.WriteLine($"Assembleur en marche : {typed.Result} ; &4000 = &{written.Result.Item1:X2} &{written.Result.Item2:X2} ; CPC en marche {!window.Runner.Paused}");
+}
+
+// Outils > Nouveau débogueur Z80 (NEWDBG=capture): the first one is the debugger itself (no debugger open), the next
+// ones views without the controls; a view shows the RAM from 64 KB while the CPC runs, the debugger the memory seen
+if (Environment.GetEnvironmentVariable("NEWDBG") is string newDbgShot)
+{
+    Pump(2500);
+    window.OpenDebugger().Close();                   // no debugger open (it may come back with the windows of before)
+    Pump(300);
+    DebuggerWindow first = window.OpenNewDebugger();
+    Pump(500);
+    DebuggerWindow view1 = window.OpenNewDebugger();
+    DebuggerWindow view2 = window.OpenNewDebugger();
+    Pump(800);
+    _ = view1.SetBlockForTest(1);                    // the CPC runs: the view refreshes without end, no wait
+    Pump(1500);
+    Console.WriteLine($"Nouveau débogueur : 1er vue {first.IsView} ({first.Title}), puis {view1.Title} / {view2.Title} ; vues {window.DebuggerViews.Count}");
+    Console.WriteLine($"Vue 1 : {view1.MemoryLabelForTest}, CPC en marche {!window.Runner.Paused} ; débogueur : {first.MemoryLabelForTest}");
+    view1.CaptureRenderedFrame()?.Save(newDbgShot);
+    view2.Close();
+    Pump(300);
+    Console.WriteLine($"Vue 2 fermée : vues {window.DebuggerViews.Count}");
+}
+
 // Outils > Modifications (MODLIST=capture): bytes of the RAM (one, a range, an extension), of a ROM, of a disk changed;
 // the lists Mémoire and Support; a double-click opens Mémoire at the address, Disquette at the sector
 if (Environment.GetEnvironmentVariable("MODLIST") is string modShot)

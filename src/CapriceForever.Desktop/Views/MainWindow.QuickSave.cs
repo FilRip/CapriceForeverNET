@@ -264,6 +264,8 @@ public partial class MainWindow
         (_settings.DebuggerHeatWarm, _settings.DebuggerHeatHot, _settings.DebuggerHeatHottest) = dlg.HeatLevels;
         if (_debugger != null)
             await _debugger.HeatLevelsChanged();
+        foreach (DebuggerWindow view in _debuggerViews)
+            await view.HeatLevelsChanged();
         // the theme of the interface (already applied while it was chosen)
         dlg.ChosenTheme.Apply();
         dlg.ChosenTheme.ToSettings(_settings);

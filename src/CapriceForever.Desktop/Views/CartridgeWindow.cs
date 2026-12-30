@@ -6,7 +6,9 @@
 // the bank changes at once in the CPC when the Plus sees it; the cartridge is then modified (a "*" after its name in
 // the status bar) and its file is written by Enregistrer, or when it is ejected or replaced (asked then). Rechercher
 // goes through all the banks (text or hexadecimal, as in the window Mémoire). Exporter / Importer write a bank into a
-// file of the PC or read one into it. Read 3 times a second.
+// file of the PC or read one into it. Désassembler opens the Z80 debugger on the page where the Plus sees the bank
+// (paused), Graphismes the graphics explorer on the source Cartouche, both from the byte framed or the first line
+// shown. Read 3 times a second.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -158,6 +160,12 @@ public sealed class CartridgeWindow : Window
         Button export = new() { Content = Lang.T("Cartridge.ExportBank") };
         export.Click += async (_, _) => await ExportBank();
         ToolTip.SetTip(export, Lang.T("Cartridge.ExportBankTip"));
+        Button disassemble = new() { Content = Lang.T("Cartridge.Disassemble") };
+        disassemble.Click += async (_, _) => await OpenInDebugger();
+        ToolTip.SetTip(disassemble, Lang.T("Cartridge.DisassembleTip"));
+        Button graphics = new() { Content = Lang.T("Cartridge.Graphics") };
+        graphics.Click += async (_, _) => await OpenInGraphicsExplorer();
+        ToolTip.SetTip(graphics, Lang.T("Cartridge.GraphicsTip"));
         Button import = new() { Content = Lang.T("Cartridge.ImportBank") };
         import.Click += async (_, _) => await ImportBank();
         ToolTip.SetTip(import, Lang.T("Cartridge.ImportBankTip"));
@@ -179,6 +187,7 @@ public sealed class CartridgeWindow : Window
                     },
                 },
                 new WrapPanel { Children = { Spaced(_goAddress), Spaced(go), Spaced(save), Spaced(saveAs), Spaced(export), Spaced(import) } },
+                new WrapPanel { Children = { Spaced(disassemble), Spaced(graphics) } },
                 new WrapPanel
                 {
                     Children =
@@ -457,6 +466,40 @@ public sealed class CartridgeWindow : Window
         }
     }
 
+    /// <summary>The byte to start from: the one framed (Aller, search), otherwise the first line shown.</summary>
+    int StartOffset => _memory.Highlight is ushort h && (ushort)(h - Base) < BankSize ? (ushort)(h - Base) : _offset;
+
+    /// <summary>Désassembler: the Z80 debugger on the page where the Plus sees the bank (the machine paused).</summary>
+    async Task OpenInDebugger()
+    {
+        int page = _cart != null && _bank < _cart.Banks ? _cart.BankWindowPage[_bank] : -1;
+        if (page < 0)
+        {
+            _status.Text = Lang.T("Cartridge.DisassembleNotSeen");
+            return;
+        }
+        int offset = StartOffset;
+        ushort address = (ushort)((page == 0 ? 0x0000 : 0xC000) + offset);
+        DebuggerWindow dbg = _main.OpenDebugger();
+        if (!await dbg.ShowCartridgePage(page, address))
+        {
+            _status.Text = Lang.T("Cartridge.DisassembleNotSeen");
+            return;
+        }
+        _status.Text = Lang.F("Cartridge.DisassembleShown", _bank, page, address);
+    }
+
+    /// <summary>Graphismes: the graphics explorer on the source Cartouche, from the byte of this bank.</summary>
+    async Task OpenInGraphicsExplorer()
+    {
+        if (_cart == null)
+            return;
+        int offset = _bank * BankSize + StartOffset;
+        GraphicsExplorerWindow gx = _main.OpenGraphicsExplorer();
+        await gx.ShowCartridge(offset);
+        _status.Text = Lang.F("Cartridge.GraphicsShown", _bank, offset);
+    }
+
     async Task ExportBank()
     {
         int bank = _bank;
@@ -518,6 +561,9 @@ public sealed class CartridgeWindow : Window
 
     // ------------------------------------------------------------------ tests
     public Task ShowBankForTest(int bank, int offset) => ShowBank(bank, offset);
+    public Task OpenInDebuggerForTest() => OpenInDebugger();
+    public Task OpenInGraphicsExplorerForTest() => OpenInGraphicsExplorer();
+    public string StatusForTest => _status.Text;
 
     public void TypeForTest(int offset, byte value)
     {

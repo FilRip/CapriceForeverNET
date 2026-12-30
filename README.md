@@ -224,7 +224,10 @@ insérée) : la cartouche telle que son fichier la contient, banque de 16 Ko apr
 comme une ROM haute. « Adresses » : Auto (là où la banque est vue : &0000 pour la page 0, &C000 pour les autres) ou
 &0000, &4000, &8000, &C000. *Aller* accepte une adresse ou `banque:adresse` (`3:&C100`). La recherche (texte ou
 hexadécimal, `??` pour un octet quelconque) parcourt toutes les banques. *Exporter la banque* écrit ses 16 Ko dans un
-fichier `.bin`, *Importer dans la banque* y lit un fichier du PC (sans son en-tête AMSDOS).
+fichier `.bin`, *Importer dans la banque* y lit un fichier du PC (sans son en-tête AMSDOS). Deux raccourcis, depuis
+l'octet encadré (*Aller*, recherche) ou la première ligne affichée : *Désassembler* ouvre le débogueur Z80 sur la page
+où le Plus voit la banque (la machine est mise en pause ; une banque que le Plus ne voit pas en ce moment ne peut pas
+y être montrée), *Graphismes* ouvre l'explorateur graphique sur la source « Cartouche », à cette banque.
 Double-clic sur un octet : saisie en hexadécimal, dans le texte : saisie de caractères. La modification est appliquée
 **tout de suite** dans le CPC quand la banque est vue (le Z80 lit le nouvel octet) ; la cartouche est alors marquée
 modifiée : une étoile suit son nom dans la barre d'état. Son fichier n'est écrit que par *Enregistrer* (ou

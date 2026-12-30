@@ -2535,11 +2535,24 @@ if (Environment.GetEnvironmentVariable("CARTEXPLORE") is string explorePath)
     while (!dbgRoms.IsCompleted)
         Pump(10);
     Console.WriteLine($"Débogueur : {string.Join(" | ", dbgRoms.Result.Item1)} ; page 0 : {dbgRoms.Result.Item2}");
-    GraphicsExplorerWindow gx = window.OpenGraphicsExplorer();
-    Pump(500);
-    gx.SetSourceForTest(4);
+    // the shortcuts: the debugger on the page of the bank shown (bank 8: page 8, &C000), the graphics explorer on it
+    Task sb = cw.ShowBankForTest(8, 0x0100);
+    while (!sb.IsCompleted)
+        Pump(10);
+    Task od = cw.OpenInDebuggerForTest();
+    while (!od.IsCompleted)
+        Pump(20);
+    Pump(800);
+    DebuggerWindow cdbg = window.OpenDebugger();
+    Console.WriteLine($"Désassembler : {cw.StatusForTest} ; débogueur {cdbg.MemoryLabelForTest}, pause {window.Runner.Paused}, 1re ligne {cdbg.DasmTextForTest.FirstOrDefault()?.Trim()}");
+    Task og = cw.OpenInGraphicsExplorerForTest();
+    while (!og.IsCompleted)
+        Pump(20);
     Pump(1000);
-    Console.WriteLine($"Explorateur graphique : {gx.SourceStateForTest.Length} octets, {gx.SourceStateForTest.Info}");
+    GraphicsExplorerWindow gx = window.OpenGraphicsExplorer();
+    Console.WriteLine($"Graphismes : {cw.StatusForTest} ; explorateur graphique {gx.SourceStateForTest.Length} octets, {gx.SourceStateForTest.Info}, bloc {gx.BlockStateForTest.Block}");
+    cdbg.Close();
+    window.SetPaused(false);                         // the CPC runs again
     // the file with the changes, the snapshot with the cartridge
     Task<(byte[], byte[])> files = window.Runner.InvokeAsync(m => (m.CartridgeFileBytes(), m.SaveSnapshot()));
     while (!files.IsCompleted)

@@ -1206,6 +1206,36 @@ public sealed partial class DebuggerWindow : Window
         return block == CpcMachine.LowerRomBlock ? bp.LowerRom : bp.UpperRom && bp.UpperRomIndex == CpcMachine.UpperRomOfBlock(block);
     }
 
+    /// <summary>
+    /// The disassembly of a page of the cartridge (the button of the explorer of the cartridge) from an address: the
+    /// machine is paused (the other blocks are shown only in pause). False when the page is not in the list.
+    /// </summary>
+    public async Task<bool> ShowCartridgePage(int page, ushort address)
+    {
+        if (!_runner.Paused)
+        {
+            _main.SetPaused(true);
+            await _runner.InvokeAsync(m =>
+            {
+                _runner.PublishNow();
+                return 0;
+            });
+            UpdateRunButton();
+        }
+        int block = CpcMachine.CartridgeBlock(page);
+        if (!_blockCodes.Contains(block))
+            await RefreshAsync();               // the list follows the machine
+        if (!_blockCodes.Contains(block))
+            return false;
+        SetBlock(block);
+        _followPc.IsChecked = false;
+        _dasmStart = address;
+        _dasmAddress.Text = $"&{address:X4}";
+        _status.Text = Lang.F("Debugger.RomShown", RomName(block), CpcMachine.RomBlockStart(block) == 0 ? "&0000-&3FFF" : "&C000-&FFFF");
+        await RefreshAsync();
+        return true;
+    }
+
     /// <summary>The Z80 runs: back to the memory it sees (it cannot run code in the other blocks).</summary>
     void ResetBlock()
     {

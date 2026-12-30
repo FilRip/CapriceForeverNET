@@ -140,7 +140,11 @@ public sealed partial class GraphicsExplorerWindow : Window
         };
 
         _mode.SelectionChanged += (_, _) => Changed();
-        _source.SelectionChanged += async (_, _) => await SourceChanged();
+        _source.SelectionChanged += async (_, _) =>
+        {
+            if (!_quietSource)
+                await SourceChanged();
+        };
         _drive.SelectionChanged += async (_, _) =>
         {
             if (_source.SelectedIndex == 1)
@@ -650,6 +654,13 @@ public sealed partial class GraphicsExplorerWindow : Window
         }).ContinueWith(t => Dispatcher.UIThread.Post(() =>
         {
             _busy = false;
+            if (!ReferenceEquals(buffer, _buffer))
+            {
+                // the source changed meanwhile: its blocks are not those read
+                _again = false;
+                Refresh();
+                return;
+            }
             if (t.IsCompletedSuccessfully && t.Result.Data != null)
             {
                 (short[] Data, GraphicsMap Map, int[] Pens, int Mode, int Max, int Top, int Blocks, int[] Hw, int Border, List<PaletteSpan> Spans) r = t.Result;
@@ -1028,6 +1039,26 @@ public sealed partial class GraphicsExplorerWindow : Window
         }
         SetBuffer(r.Dump.Data, Lang.F("GraphicsExplorer.WholeDiskInfo", r.Dump.Data.Length, r.Dump.Tracks, r.Dump.Sides, r.Dump.Sectors.Length));
         _diskSectors = r.Dump.Sectors;
+    }
+
+    bool _quietSource;
+
+    /// <summary>
+    /// The source Cartouche from a byte of it (the button of the explorer of the cartridge): its block of 64 KB, the
+    /// first tile there.
+    /// </summary>
+    public async Task ShowCartridge(int offset)
+    {
+        _quietSource = true;
+        _source.SelectedIndex = 4;
+        _quietSource = false;
+        await SourceChanged();
+        if (_buffer == null || offset >= _buffer.Length)
+            return;
+        SetBlock(offset >> 16);
+        _topLeft = offset & 0xFFFF;
+        ShowAddress();
+        Refresh();
     }
 
     /// <summary>The cartridge of the CPC+: all its banks one after the other (those of all its blocks or groups).</summary>
